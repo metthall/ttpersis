@@ -70,7 +70,7 @@ Yönetim sayfası `/admin` (yalnız `kullanici.yonet`). Ekranlar: **Durum, Ayarl
 - **Tehlikeli işlemler** (güncelleme, geri yükleme, yeniden başlatma) `/admin`'den yapılmaz; yalnız betik/menüden yapılır. `/admin` okur ve ayar değiştirir.
 - Ayarlar ekranı DB `settings` tablosunu yönetir: yedek saati (20:00), çalışma saatleri, bildirimler, özellik bayrakları.
 
-## Tek giriş: `ttpersis.cmd` menüsü (yazıldı, Windows'ta denenmedi)
+## Tek giriş: `ttpersis.cmd` menüsü (yazıldı; Windows'ta yalnız salt okunur maddeler denendi)
 Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, kurulum, sağlık kontrolü ve güvenlik duvarı da aynı dosyadadır; eve alma `apps\server\scripts\` araçlarını çağırır; WinSW hizmetleri planlıdır. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).
 | # | Madde |
 |---|---|

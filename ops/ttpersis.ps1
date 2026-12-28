@@ -2,7 +2,7 @@
   TT Persis yönetim menüsü (tek dosya).
   Kullanım: menü için çift tıklayın (ttpersis.cmd). Komut satırı: ttpersis durum | log [satir] [-f] | ayar | ozel [ad] | yardim
 
-  Durum: İSKELET. Yalnız OKUMA maddeleri çalışır (durum, log, ayar, özel betikler).
+  Durum: Windows'ta yalnız OKUMA maddeleri denendi (durum, log, ayar, özel betik listesi).
   Tüm menü maddeleri yazıldı; güncelleme, eve alma ve kurulum bu dosyadadır (otomatik başlatma Görev Zamanlayıcı ile; WinSW hizmetleri hâlâ planlı).
   Kural: parola betiğe yazılmaz; ayarlar config\server.env (yoksa .env.local) dosyasından okunur ve ekranda maskelenir.
 #>
@@ -132,7 +132,7 @@ function Goster-Log([int]$Satir = 40, [bool]$Canli = $false) {
   $dosya = Get-ChildItem -LiteralPath $klasor -Recurse -File -Include *.log, *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
   if (-not $dosya) { Uyari "Klasörde günlük dosyası yok: $klasor"; return }
   Write-Host "  Dosya: $($dosya.FullName) (son $Satir satır)"
-  if ($Canli) { Get-Content -LiteralPath $dosya.FullName -Tail $Satir -Wait } else { Get-Content -LiteralPath $dosya.FullName -Tail $Satir }
+  if ($Canli) { Get-Content -LiteralPath $dosya.FullName -Encoding UTF8 -Tail $Satir -Wait } else { Get-Content -LiteralPath $dosya.FullName -Encoding UTF8 -Tail $Satir }
 }
 
 function Goster-Ayar {

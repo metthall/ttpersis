@@ -3,7 +3,7 @@ import { migrasyonDosyalari, uygulananlar } from "@bordro/db-pg";
 import { jsonYanit } from "../http.js";
 import type { Rota } from "../sunucu.js";
 
-const SURUM: string = (() => {
+export const SURUM: string = (() => {
   try { return String(JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version); } catch { return "?"; }
 })();
 

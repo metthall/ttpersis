@@ -8,6 +8,7 @@ import { HttpHatasi } from "../kimlik.js";
 import { sonYoneticiKorumasi } from "./yetki.js";
 import { kullaniciOlustur, parolaSifirla, yetkiKuraliDogrula } from "../kimlik-servisi.js";
 import type { Rota } from "../sunucu.js";
+import { SURUM } from "./saglik.js";
 
 const sayiDizisi = (v: unknown): number[] | undefined => {
   if (v === undefined) return undefined;
@@ -184,7 +185,7 @@ export const yonetimRotalari: Rota[] = [
       const sonIslemler = (await c.db.query(
         "SELECT to_char(zaman AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD HH24:MI:SS') AS zaman, kullanici, tablo, islem, olay FROM denetim_izi ORDER BY id DESC LIMIT 15")).rows;
       jsonYanit(c.yanit, 200, {
-        sunucu: { surum: process.env.npm_package_version ?? null, sema, calismaSuresiSn: Math.round((Date.now() - sunucuAcilis.getTime()) / 1000), veritabaniMs: dbMs, node: process.version },
+        sunucu: { surum: SURUM, sema, calismaSuresiSn: Math.round((Date.now() - sunucuAcilis.getTime()) / 1000), veritabaniMs: dbMs, node: process.version },
         aktifKullanicilar: aktif, yedek, aylar, bekleyenTalepler, sonIslemler,
       });
     },
