@@ -9,7 +9,7 @@
 | İş (canlı sunucu) | `C:\Servers\TTPersis_Server` | `ttpersis_main` |
 | GitHub | özel repo `TT_Persis` | — |
 
-`main` test bitene kadar canlıya alınmaz; her iş ayrı dalda ve PR ile ilerler. Eski `hrstudio` düzeni (`C:\hrstudio`, veritabanı `hrstudio`) yeni sistem kanıtlanana kadar çalışır durumda bırakılır.
+Proje henüz başlamadığı için şimdilik doğrudan `main`'de çalışılır (Metin, 29 Aralık 2026); sistem oturunca işler ayrı dallara ve PR'a geçer. Eski `hrstudio` düzeni (`C:\hrstudio`, veritabanı `hrstudio`) yeni sistem kanıtlanana kadar çalışır durumda bırakılır.
 
 ## Katmanlar
 ```
@@ -70,8 +70,8 @@ Yönetim sayfası `/admin` (yalnız `kullanici.yonet`). Ekranlar: **Durum, Ayarl
 - **Tehlikeli işlemler** (güncelleme, geri yükleme, yeniden başlatma) `/admin`'den yapılmaz; yalnız betik/menüden yapılır. `/admin` okur ve ayar değiştirir.
 - Ayarlar ekranı DB `settings` tablosunu yönetir: yedek saati (20:00), çalışma saatleri, bildirimler, özellik bayrakları.
 
-## Tek giriş: `ttpersis.cmd` menüsü (planlı)
-Çok sayıda .cmd yerine tek menü (`scripts\ttpersis.ps1` arkasında). Her madde küçük, tek amaçlı bir betiği çağırır; tehlikeli maddeler onay ister.
+## Tek giriş: `ttpersis.cmd` menüsü (yazıldı, Windows'ta denenmedi)
+Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, eve alma ve kurulum eski `hizmet\` betiklerini çağırır; WinSW hizmetleri planlıdır. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).
 | # | Madde |
 |---|---|
 | 1 | Durum |

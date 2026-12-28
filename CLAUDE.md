@@ -7,7 +7,7 @@ TT Persis, bir **ayakkabı perakende firmasının** (çok firmalı, ~100 lokasyo
 Çalışan yapı: **web arayüzü + Node.js sunucusu + PostgreSQL.** Kullanıcı: Metin Halaç. Kullanıcıya her zaman **Türkçe**, kısa ve sade yaz; ham döküm yapıştırma. Saat dilimi `Europe/Istanbul`. Ekran metinleri Türkçe; yeni sunucu katmanında dosya/klasör/ayar adları İngilizce.
 
 ## Önce bunları bil
-1. **`main` kararlıdır.** Doğrudan `main`'e push yok. Her iş ayrı dalda yapılır, `main`'e yalnız PR ile ve Metin'in onayıyla girer.
+1. **Şimdilik doğrudan `main`'de çalışılır** (Metin, 29 Aralık 2026: proje henüz başlamadı). Sistem oturunca işler ayrı dallara ve PR'a geçer; geçiş kararını Metin verir. Commit/push için Metin'in onayı beklenir.
 2. **Gerçek kişisel veri depoya girmez** (ad, TC, IBAN, gerçek ücret, telefon, e-posta). Örnekler uydurma ("Personel A"). `ttpersis_files/`, `.env*`, `config/secrets/`, yedekler ve veritabanı dosyaları git dışıdır.
 3. **Bordro hesap kuralları izinsiz değişmez** (oran, tavan, dilim, yuvarlama, sıra). Ayrıntı: `docs/bordro-kurallari.md`.
 4. **Yayımlanmış veritabanı göçü değiştirilmez**, yeni göç eklenir. Numaralar sıralıdır. Ayrıntı: `docs/veritabani.md`.
@@ -50,7 +50,7 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 - Motor kuralı değişirse sıra: Python referansı + `test_golden` → TS → fikstürü yeniden üret → eşitlik testi.
 
 ## Betikler ve klasör sınırı
-- **Sunucu işletimi `ops/` altındadır** (çalışır: durum, log, ayar, yedek, geri yükleme provası, özel betikler; gerisi planlı) (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
+- **Sunucu işletimi `ops/` altındadır** (menünün tüm maddeleri yazıldı; güncelleme, eve alma ve kurulum eski `hizmet/` betiklerini çağırır, WinSW hizmetleri planlı) (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
 - `apps/server/scripts/` uygulamanın iç Node araçlarıdır; yeni betik ekleme, kullanıcı orada çalışmaz.
 - **Eklentiler `plugins/` altındadır** (manifest zorunlu, bordroya yazmaz; ayrıntı `plugins/README.md`).
 - Yer tutucu klasörler (planlı): `tests/smoke/`, `templates/`, `seeds/`, `hooks/`, `i18n/`, `docs/runbooks/`; her birinin README'si amacını söyler.

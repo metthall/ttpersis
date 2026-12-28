@@ -7,8 +7,8 @@ Sunucuyu kuran, çalıştıran, yedekleyen ve güncelleyen her şey burada. Kök
 | `ttpersis.ps1` | Tüm menü ve işletim işleri (durum, hizmet, yedek, geri yükleme, güncelleme, günlük, eve alma, kurulum/onarım) |
 | `custom/` | **Kendi betiklerin.** `.ps1` ve `.cmd` dosyaları menüde "Özel betikler" altında otomatik listelenir |
 
-**Durum:** iskelet çalışır: `durum`, `log`, `ayar`, `ozel` (okuma) ve `yedek` (şifreli yedek alır) ve `geri-yukle` (yedeği deneme veritabanında sınar). Canlıya geri koyma, güncelleme, hizmet, eve alma ve kurulum maddeleri "planlı" yazar. Tasarım: `docs/sunucu/mimari.md`.
-Komut satırı: `ttpersis durum`, `ttpersis log 100 -f`, `ttpersis ayar`, `ttpersis ozel <ad>`.
+**Durum:** menünün 9 maddesi yazıldı, ama **Windows'ta henüz denenmedi**. Çalışanlar: `durum`, `log`, `ayar`, `ozel`, `baslat|durdur|yeniden` (TTPersis hizmeti, yönetici), `yedek` (şifreli yedek), `geri-yukle` (yedeği deneme veritabanında sınar; canlıya dokunmaz), `guncelle`, `eve-al`, `kur`. Güncelleme, eve alma ve kurulum şimdilik eski `apps/server/hizmet/` betiklerini ve `apps/server/scripts/` araçlarını çağırır. Hâlâ planlı: WinSW hizmetleri (`TTPersis`, `TTPersisDb`), 20:00 zamanlaması, Drive kopyası görevi. Tasarım: `docs/sunucu/mimari.md`.
+Komut satırı: `ttpersis durum`, `ttpersis log 100 -f`, `ttpersis ayar`, `ttpersis ozel <ad>`, `ttpersis yedek`, `ttpersis geri-yukle`, `ttpersis baslat|durdur|yeniden`, `ttpersis guncelle`, `ttpersis eve-al`, `ttpersis kur`.
 
 ## Kurallar
 - Yeni işletim betiği buraya girer. `apps/server/scripts/` uygulamanın iç Node araçlarıdır; oraya yeni betik konmaz, el ile çalışılmaz.

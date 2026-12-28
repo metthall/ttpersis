@@ -1,6 +1,6 @@
 # Yedek, geri yükleme, güncelleme
 
-**Durum: planlı (tasarım kararları 28 Aralık 2026).** Mevcut eski betikler (`yedek.mjs`, `geri-koy.mjs`, `guncelle.ps1`) davranış olarak temel alınır, yeni düzene göre yeniden yazılır.
+**Durum: tasarım kararlı; menüde `ttpersis yedek` ve `ttpersis geri-yukle` (prova) çalışır, 20:00 zamanlaması ve Drive kopyası planlıdır.** Mevcut eski betikler (`yedek.mjs`, `geri-koy.mjs`, `guncelle.ps1`) davranış olarak temel alınır, yeni düzene göre yeniden yazılır.
 
 ## Yedek
 - **Ne zaman:** her gün **20:00**. Yedek geceye ya da mesai saatine bağlı değildir. Sunucu kapalıyken kaçan yedek açılışta telafi edilir (`backup.catchup_hours`, bkz. `config.md`).
