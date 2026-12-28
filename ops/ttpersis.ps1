@@ -3,7 +3,7 @@
   Kullanım: menü için çift tıklayın (ttpersis.cmd). Komut satırı: ttpersis durum | log [satir] [-f] | ayar | ozel [ad] | yardim
 
   Durum: İSKELET. Yalnız OKUMA maddeleri çalışır (durum, log, ayar, özel betikler).
-  Yedek, geri yükleme, güncelleme, hizmet, eve alma ve kurulum "planlı"dır; bu dosyaya sonra eklenir.
+  Yedek (menü 3) çalışır; geri yükleme, güncelleme, hizmet, eve alma ve kurulum "planlı"dır; bu dosyaya sonra eklenir.
   Kural: parola betiğe yazılmaz; ayarlar config\server.env (yoksa .env.local) dosyasından okunur ve ekranda maskelenir.
 #>
 param(
@@ -166,6 +166,32 @@ function Ozel-Betikler([string]$Ad = "") {
 }
 $script:PSScriptRootOps = $PSScriptRoot
 
+function Yedek-Al {
+  # Şifreli yedeği apps\server\scripts\yedek.mjs alır (pg_dump + AES-256-GCM + doğrulama + saklama + varsa ikinci kopya).
+  $e = Env-Oku
+  Baslik "Yedek al"
+  $eksik = @()
+  if (-not $e["TT_YEDEK_KLASOR"]) { $eksik += "TT_YEDEK_KLASOR" }
+  if (-not $e["TT_YEDEK_PAROLA"] -or $e["TT_YEDEK_PAROLA"].Length -lt 16) { $eksik += "TT_YEDEK_PAROLA (en az 16 karakter)" }
+  if (-not $e["TT_PG_USER"] -or -not $e["TT_PG_PASSWORD"]) { $eksik += "TT_PG_USER / TT_PG_PASSWORD" }
+  if ($eksik.Count -gt 0) { Hata "Ayar eksik: $($eksik -join ', '). Ayar dosyası: $(Env-Dosyasi)"; return }
+  $node = Get-Command node -ErrorAction SilentlyContinue
+  if (-not $node) { Hata "Node.js bulunamadı (PATH)."; return }
+  if (-not $e["TT_YEDEK_KOPYA_KLASOR"]) { Uyari "TT_YEDEK_KOPYA_KLASOR tanımlı değil: yedek yalnız bu bilgisayarda kalacak (ikinci kopya yok)." }
+  Write-Host "  Yedek klasörü: $($e['TT_YEDEK_KLASOR'])"
+  Write-Host "  Yedek alınıyor, bekleyin..."
+  Push-Location $script:Repo
+  try {
+    & $node.Source "apps\server\scripts\yedek.mjs"
+    $kod = $LASTEXITCODE
+  } finally { Pop-Location }
+  switch ($kod) {
+    0 { Tamam "Yedek tamamlandı. Ayrıntı yukarıda; son yedek için 'durum' maddesine bakın." }
+    4 { Uyari "Başka bir yedek zaten çalışıyor; bu çalışma atlandı." }
+    default { Hata "Yedek BAŞARISIZ (çıkış kodu $kod). Yukarıdaki mesajı okuyun; gerekirse günlükleri açın (7)." }
+  }
+}
+
 # ---------------------------------------------------------------- Menü
 
 function Yardim {
@@ -174,8 +200,9 @@ function Yardim {
   Write-Host "  ttpersis durum           hizmetler, port, sağlık, son yedek, disk"
   Write-Host "  ttpersis log [satır] [-f] son günlük satırları (-f: canlı izle)"
   Write-Host "  ttpersis ayar            ayarlar (parolalar maskeli)"
+  Write-Host "  ttpersis yedek           şifreli yedek alır"
   Write-Host "  ttpersis ozel [ad]       ops\custom içindeki betikleri listeler/çalıştırır"
-  Write-Host "  (planlı) baslat | durdur | yedek | guncelle | geri-yukle | eve-al | kur"
+  Write-Host "  (planlı) baslat | durdur | guncelle | geri-yukle | eve-al | kur"
 }
 
 function Menu {
@@ -186,7 +213,7 @@ function Menu {
     Write-Host ""
     Write-Host "  1) Durum"
     Write-Host "  2) Başlat / durdur / yeniden başlat   (planlı)"
-    Write-Host "  3) Yedek al                            (planlı)"
+    Write-Host "  3) Yedek al"
     Write-Host "  4) Güncelle                            (planlı)"
     Write-Host "  5) Geri yükle                          (planlı)"
     Write-Host "  6) Eve alma paketi                     (planlı)"
@@ -200,7 +227,7 @@ function Menu {
     switch -Regex ($s) {
       "^1$" { Goster-Durum }
       "^2$" { Planli "Hizmet başlat/durdur" }
-      "^3$" { Planli "Yedek" }
+      "^3$" { Yedek-Al }
       "^4$" { Planli "Güncelleme" }
       "^5$" { Planli "Geri yükleme" }
       "^6$" { Planli "Eve alma paketi" }
@@ -228,8 +255,9 @@ switch ($Komut.ToLowerInvariant()) {
     Goster-Log $sat $canli
   }
   "ayar" { Goster-Ayar }
+  "yedek" { Yedek-Al }
   "ozel" { Ozel-Betikler ($Arg | Select-Object -First 1) }
   { $_ -in "yardim", "help", "-h", "/?" } { Yardim }
-  { $_ -in "baslat", "durdur", "yedek", "guncelle", "geri-yukle", "eve-al", "kur" } { Planli $Komut }
+  { $_ -in "baslat", "durdur", "guncelle", "geri-yukle", "eve-al", "kur" } { Planli $Komut }
   default { Hata "Bilinmeyen komut: $Komut"; Yardim; exit 1 }
 }
