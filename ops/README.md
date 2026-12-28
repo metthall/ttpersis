@@ -7,7 +7,7 @@ Sunucuyu kuran, çalıştıran, yedekleyen ve güncelleyen her şey burada. Kök
 | `ttpersis.ps1` | Tüm menü ve işletim işleri (durum, hizmet, yedek, geri yükleme, güncelleme, günlük, eve alma, kurulum/onarım) |
 | `custom/` | **Kendi betiklerin.** `.ps1` ve `.cmd` dosyaları menüde "Özel betikler" altında otomatik listelenir |
 
-**Durum:** iskelet çalışır: `durum`, `log`, `ayar`, `ozel` (okuma) ve `yedek` (şifreli yedek alır). Geri yükleme, güncelleme, hizmet, eve alma ve kurulum maddeleri "planlı" yazar. Tasarım: `docs/sunucu/mimari.md`.
+**Durum:** iskelet çalışır: `durum`, `log`, `ayar`, `ozel` (okuma) ve `yedek` (şifreli yedek alır) ve `geri-yukle` (yedeği deneme veritabanında sınar). Canlıya geri koyma, güncelleme, hizmet, eve alma ve kurulum maddeleri "planlı" yazar. Tasarım: `docs/sunucu/mimari.md`.
 Komut satırı: `ttpersis durum`, `ttpersis log 100 -f`, `ttpersis ayar`, `ttpersis ozel <ad>`.
 
 ## Kurallar

@@ -192,6 +192,40 @@ function Yedek-Al {
   }
 }
 
+function Geri-Yukle {
+  # GÜVENLİ sürüm: seçilen yedeği BOŞ bir deneme veritabanına açar ve tabloları sayar (apps\server\scripts\geri-yukleme-denemesi.mjs).
+  # Canlı veritabanına dokunmaz. Canlıya geri koyma bilerek yok (tasarım: docs\sunucu\yedek-guncelleme.md).
+  $e = Env-Oku
+  Baslik "Geri yükle (prova: yedek deneme veritabanına açılır)"
+  $klasor = $e["TT_YEDEK_KLASOR"]
+  if (-not $klasor -or -not (Test-Path -LiteralPath $klasor)) { Hata "Yedek klasörü yok ya da TT_YEDEK_KLASOR tanımsız."; return }
+  if (-not $e["TT_YEDEK_PAROLA"]) { Hata "TT_YEDEK_PAROLA tanımlı değil (yedeği çözmek için gerekir)."; return }
+  $deneme = $e["TT_PG_DENEME_DB"]
+  if (-not $deneme) { Hata "TT_PG_DENEME_DB tanımlı değil. Önce BOŞ bir deneme veritabanı açıp adını bu ayara yazın."; return }
+  if ($deneme -eq $e["TT_PG_DATABASE"]) { Hata "Deneme veritabanı canlı veritabanıyla aynı olamaz. Durduruldu."; return }
+  $node = Get-Command node -ErrorAction SilentlyContinue
+  if (-not $node) { Hata "Node.js bulunamadı (PATH)."; return }
+  $liste = @(Get-ChildItem -LiteralPath $klasor -Filter *.hryedek -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 10)
+  if ($liste.Count -eq 0) { Hata "Klasörde .hryedek dosyası yok: $klasor"; return }
+  Write-Host "  Son yedekler (en yenisi 1):"
+  for ($i = 0; $i -lt $liste.Count; $i++) { Write-Host ("   {0}) {1}   {2}   {3:N0} KB" -f ($i + 1), $liste[$i].Name, $liste[$i].LastWriteTime.ToString("dd.MM.yyyy HH:mm"), ($liste[$i].Length / 1KB)) }
+  $s = Read-Host "  Hangisi? (Enter = 1, q = vazgeç)"
+  if ($s -eq "q") { Write-Host "  Vazgeçildi."; return }
+  if (-not $s) { $s = "1" }
+  $n = 0
+  if (-not [int]::TryParse($s, [ref]$n) -or $n -lt 1 -or $n -gt $liste.Count) { Hata "Geçersiz seçim."; return }
+  $yedek = $liste[$n - 1].FullName
+  Write-Host "  Seçilen: $($liste[$n - 1].Name)"
+  Write-Host "  Hedef (deneme) veritabanı: $deneme   [canlı: $($e['TT_PG_DATABASE']) - dokunulmaz]" -ForegroundColor Yellow
+  Write-Host "  Deneme veritabanındaki mevcut tablolar SİLİNİP yedekle değiştirilir."
+  $o = Read-Host "  Devam edilsin mi? (e/H)"
+  if ($o -ne "e") { Write-Host "  Vazgeçildi."; return }
+  Push-Location $script:Repo
+  try { & $node.Source "apps\server\scripts\geri-yukleme-denemesi.mjs" $yedek; $kod = $LASTEXITCODE } finally { Pop-Location }
+  if ($kod -eq 0) { Tamam "Prova başarılı: yedek sağlam ve geri yüklenebilir." } else { Hata "Prova BAŞARISIZ (çıkış kodu $kod). Yukarıdaki mesajı okuyun." }
+  Write-Host "  Not: canlı veriyi bir yedekle değiştirmek bilerek bu menüde YOK; gerekirse birlikte, adım adım yapılır." -ForegroundColor DarkGray
+}
+
 # ---------------------------------------------------------------- Menü
 
 function Yardim {
@@ -201,8 +235,9 @@ function Yardim {
   Write-Host "  ttpersis log [satır] [-f] son günlük satırları (-f: canlı izle)"
   Write-Host "  ttpersis ayar            ayarlar (parolalar maskeli)"
   Write-Host "  ttpersis yedek           şifreli yedek alır"
+  Write-Host "  ttpersis geri-yukle      yedeği deneme veritabanına açıp sınar (canlıya dokunmaz)"
   Write-Host "  ttpersis ozel [ad]       ops\custom içindeki betikleri listeler/çalıştırır"
-  Write-Host "  (planlı) baslat | durdur | guncelle | geri-yukle | eve-al | kur"
+  Write-Host "  (planlı) baslat | durdur | guncelle | eve-al | kur"
 }
 
 function Menu {
@@ -215,7 +250,7 @@ function Menu {
     Write-Host "  2) Başlat / durdur / yeniden başlat   (planlı)"
     Write-Host "  3) Yedek al"
     Write-Host "  4) Güncelle                            (planlı)"
-    Write-Host "  5) Geri yükle                          (planlı)"
+    Write-Host "  5) Geri yükle (prova)"
     Write-Host "  6) Eve alma paketi                     (planlı)"
     Write-Host "  7) Günlükleri göster"
     Write-Host "  8) Ayarlar"
@@ -229,7 +264,7 @@ function Menu {
       "^2$" { Planli "Hizmet başlat/durdur" }
       "^3$" { Yedek-Al }
       "^4$" { Planli "Güncelleme" }
-      "^5$" { Planli "Geri yükleme" }
+      "^5$" { Geri-Yukle }
       "^6$" { Planli "Eve alma paketi" }
       "^7$" { Goster-Log }
       "^8$" { Goster-Ayar }
@@ -256,8 +291,9 @@ switch ($Komut.ToLowerInvariant()) {
   }
   "ayar" { Goster-Ayar }
   "yedek" { Yedek-Al }
+  "geri-yukle" { Geri-Yukle }
   "ozel" { Ozel-Betikler ($Arg | Select-Object -First 1) }
   { $_ -in "yardim", "help", "-h", "/?" } { Yardim }
-  { $_ -in "baslat", "durdur", "guncelle", "geri-yukle", "eve-al", "kur" } { Planli $Komut }
+  { $_ -in "baslat", "durdur", "guncelle", "eve-al", "kur" } { Planli $Komut }
   default { Hata "Bilinmeyen komut: $Komut"; Yardim; exit 1 }
 }
