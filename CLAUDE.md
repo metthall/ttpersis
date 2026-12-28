@@ -49,6 +49,11 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 - Başarısız test yeşil gösterilmez; çalıştırılamayan test PR'da açıkça yazılır.
 - Motor kuralı değişirse sıra: Python referansı + `test_golden` → TS → fikstürü yeniden üret → eşitlik testi.
 
+## Betikler ve klasör sınırı
+- **Sunucu işletimi `ops/` altındadır** (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
+- `apps/server/scripts/` uygulamanın iç Node araçlarıdır; yeni betik ekleme, kullanıcı orada çalışmaz.
+- `apps/server/hizmet/` eski düzendir ve `ops/` yazılınca kaldırılacaktır; yenisini oraya ekleme.
+
 ## Yeni sunucu katmanı (planlanan)
 Sunucu işletimi baştan düzenleniyor: `TT_` önekli ayarlar (`config/server.env`), `config/secrets/`, Windows hizmeti (WinSW), `/admin` yönetim sayfası + monitoring, tek menü `ttpersis.cmd`, 20:00 yedeği ve Google Drive kopyası. Tasarım ve kararlar: `docs/sunucu/`. Bunlar henüz kod değilse belgede "planlı" yazar; planlı olanı mevcut gibi anlatma.
 
