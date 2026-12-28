@@ -23,18 +23,35 @@ kod varsayılanları         en düşük öncelik
 ## Klasör düzeni (sunucu kökü)
 ```
 C:\Servers\TTPersis_Server\
-  app\            uygulama kodu (sürüm klasörleri; eski sürüm yanında durur, geri dönüş hızlı)
-  config\         server.env, secrets\
-  data\           yerel PostgreSQL veri kümesi (TTPersisDb)
-  files\          disk modunda yüklenen dosyalar (şimdilik boş; dosyalar veritabanında)
-  imports\        Metin'in yüklediği Excel/PDF için geçici alan
-  backups\        yerel şifreli yedekler
-  logs\           uygulama, hizmet, yedek günlükleri
-  runtime\        pid, kilit, durum dosyaları
-  scripts\        ttpersis.cmd + tek amaçlı betikler
-  integrations\   bağlantı (connector) ayarları ve durumları
-  tmp\            geçici dosyalar (yeniden başlatmada temizlenir)
+  app\             kodun temiz kopyası (git). Güncellemede değişir, içine veri yazılmaz; eski sürüm klasörü yanında durur
+  config\          server.env, secrets\, tls\ (sertifikalar), integrations\ (bağlantı ayarları)
+  data\postgres\   PostgreSQL veri klasörü (yalnız TTPersisDb kullanır)
+  files\           disk modunda yüklenen/üretilen dosyalar (şimdilik boş; dosyalar veritabanında)
+    documents\     özlük ve personel belgeleri   <company>\<year>\<record-id>
+    uploads\       yüklenen Excel/PDF            <type>\<year>\<month>
+    exports\       üretilen çıktılar (PDF, Excel, XML)
+    templates\     belge şablonları
+    branding\      logolar
+  imports\         otomatik okunan giriş klasörleri
+    payroll\  pdks\  sales\  bonus\  sgk\
+      incoming\   processed\   failed\
+  backups\
+    db\            daily\ weekly\ monthly\
+    files\         files klasörünün kopyaları
+    config\        ayar yedekleri
+  logs\            server\ database\ worker\ integrations\
+  runtime\         kurulu araçlar: node\ python\ postgres\ (sürüm klasörleriyle); pid ve kilit dosyaları
+  integrations\    başka uygulamalar (her biri kendi klasöründe)
+  tmp\             geçici dosyalar (günlük temizlenir)
 ```
+- İşletim betikleri sunucuda ayrı `scripts\` klasöründe **durmaz**: `app\ops\` içindedir (`ttpersis.cmd` + `ops\ttpersis.ps1`, kullanıcının betikleri `ops\custom\`).
+- `files\` klasörü şimdilik kullanılmaz: dosyalar önce veritabanında kalır, `storage.mode` ayarıyla (`db`/`disk`) iki yönlü geçilir. Yapı hazır olsun diye baştan açılır.
+- `imports\` klasörleri **otomatik veri kaynağıdır:** dosya `incoming\`'e düşünce sunucu okur, başarılıysa `processed\`, hatalıysa `failed\` (hata nedeniyle yan dosyayla) klasörüne taşır. Ayrıntı ve ilk dosya türleri AÇIK.
+- Eve alma paketi ve yedek `files\` klasörünü de kapsar.
+- **Kök yol:** iş bilgisayarında `C:\Servers\TTPersis_Server`, evde `D:\01-Claude Project\TTPersis_Server`. (Eski taslaktaki `D:\TTPersis` yolu terk edildi.)
+
+## Depo klasörleri (kod tarafı)
+`ops/` (işletim betikleri), `plugins/` (eklentiler), `tests/smoke/` (duman testi), `templates/` (şablonlar), `seeds/` (örnek ve ilk kurulum verisi), `hooks/` (olay betikleri), `i18n/`, `docs/runbooks/`. Hepsi şimdilik yer tutucudur; her klasörün README'si durumunu söyler.
 
 ## Windows hizmetleri (planlı)
 | Hizmet | Ne | Not |
