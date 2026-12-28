@@ -1,0 +1,10 @@
+{
+  "id": "example",
+  "name": "Örnek eklenti",
+  "version": "0.0.1",
+  "description": "Yalnız manifest biçimini göstermek için; yüklenmez.",
+  "permissions": ["server.status.read"],
+  "settings": ["example.interval_minutes"],
+  "secrets": [],
+  "enabled": false
+}
