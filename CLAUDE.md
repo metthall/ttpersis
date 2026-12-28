@@ -50,11 +50,11 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 - Motor kuralı değişirse sıra: Python referansı + `test_golden` → TS → fikstürü yeniden üret → eşitlik testi.
 
 ## Betikler ve klasör sınırı
-- **Sunucu işletimi `ops/` altındadır** (menünün tüm maddeleri yazıldı; güncelleme, eve alma ve kurulum eski `hizmet/` betiklerini çağırır, WinSW hizmetleri planlı) (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
+- **Sunucu işletimi `ops/` altındadır** (menünün tüm maddeleri yazıldı; hepsi tek dosyada (`ops/ttpersis.ps1`); eve alma `apps/server/scripts/` araçlarını çağırır, WinSW hizmetleri planlı) (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
 - `apps/server/scripts/` uygulamanın iç Node araçlarıdır; yeni betik ekleme, kullanıcı orada çalışmaz.
 - **Eklentiler `plugins/` altındadır** (manifest zorunlu, bordroya yazmaz; ayrıntı `plugins/README.md`).
 - Yer tutucu klasörler (planlı): `tests/smoke/`, `templates/`, `seeds/`, `hooks/`, `i18n/`, `docs/runbooks/`; her birinin README'si amacını söyler.
-- `apps/server/hizmet/` eski düzendir ve `ops/` yazılınca kaldırılacaktır; yenisini oraya ekleme.
+- Eski `apps/server/hizmet/` klasörü kaldırıldı; işleri `ops/ttpersis.ps1` içine taşındı. `ops/` altına ayrı betik dosyası ekleme.
 
 ## Yeni sunucu katmanı (planlanan)
 Sunucu işletimi baştan düzenleniyor: `TT_` önekli ayarlar (`config/server.env`), `config/secrets/`, Windows hizmeti (WinSW), `/admin` yönetim sayfası + monitoring, tek menü `ttpersis.cmd`, 20:00 yedeği ve Google Drive kopyası. Tasarım ve kararlar: `docs/sunucu/`. Bunlar henüz kod değilse belgede "planlı" yazar; planlı olanı mevcut gibi anlatma.

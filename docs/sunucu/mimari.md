@@ -1,6 +1,6 @@
 # Sunucu mimarisi
 
-**Durum: tasarım kararlaştırıldı, kod henüz yazılmadı (28 Aralık 2026).** Bu belgede "planlı" yazanı mevcut gibi anlatma. Mevcut betikler (`apps/server/hizmet/`) eski düzendedir ve yeni düzene göre yeniden yazılacaktır.
+**Durum: tasarım kararlaştırıldı, kod henüz yazılmadı (28 Aralık 2026).** Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
 
 ## Üç ortam
 | Ortam | Yer | Veritabanı |
@@ -71,7 +71,7 @@ Yönetim sayfası `/admin` (yalnız `kullanici.yonet`). Ekranlar: **Durum, Ayarl
 - Ayarlar ekranı DB `settings` tablosunu yönetir: yedek saati (20:00), çalışma saatleri, bildirimler, özellik bayrakları.
 
 ## Tek giriş: `ttpersis.cmd` menüsü (yazıldı, Windows'ta denenmedi)
-Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, eve alma ve kurulum eski `hizmet\` betiklerini çağırır; WinSW hizmetleri planlıdır. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).
+Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, kurulum, sağlık kontrolü ve güvenlik duvarı da aynı dosyadadır; eve alma `apps\server\scripts\` araçlarını çağırır; WinSW hizmetleri planlıdır. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).
 | # | Madde |
 |---|---|
 | 1 | Durum |

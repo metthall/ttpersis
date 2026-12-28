@@ -3,7 +3,7 @@
   Kullanım: menü için çift tıklayın (ttpersis.cmd). Komut satırı: ttpersis durum | log [satir] [-f] | ayar | ozel [ad] | yardim
 
   Durum: İSKELET. Yalnız OKUMA maddeleri çalışır (durum, log, ayar, özel betikler).
-  Tüm menü maddeleri yazıldı; güncelleme, eve alma ve kurulum şimdilik eski hizmet\ betiklerini çağırır (WinSW hizmetleri hâlâ planlı).
+  Tüm menü maddeleri yazıldı; güncelleme, eve alma ve kurulum bu dosyadadır (otomatik başlatma Görev Zamanlayıcı ile; WinSW hizmetleri hâlâ planlı).
   Kural: parola betiğe yazılmaz; ayarlar config\server.env (yoksa .env.local) dosyasından okunur ve ekranda maskelenir.
 #>
 param(
@@ -263,11 +263,9 @@ function Hizmet-Menu {
   switch ($s) { "1" { Hizmet-Islem "baslat" } "2" { Hizmet-Islem "durdur" } "3" { Hizmet-Islem "yeniden" } default { } }
 }
 
-function Hizmet-Betigi($ad, [string[]]$arg = @()) {
-  # Eski hizmet\ klasöründeki sağlam betikleri çalıştırır (ops yazılınca bunlar buraya taşınacak).
-  $yol = Join-Path $script:Repo "apps\server\hizmet\$ad"
-  if (-not (Test-Path -LiteralPath $yol)) { Hata "Betik yok: $yol"; return }
-  & powershell -NoProfile -ExecutionPolicy Bypass -File $yol @arg
+function Alt-Surec([string]$komut, [string[]]$arg = @()) {
+  # Uzun işleri ayrı bir PowerShell sürecinde çalıştırır (içlerindeki `exit` menüyü kapatmasın).
+  & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath $komut @arg
 }
 
 function Node-Betigi($ad, [string[]]$arg = @()) {
@@ -284,11 +282,11 @@ function Guncelle {
   Write-Host "  1) Yalnız kontrol (hiçbir şey değişmez)   2) Güncelle   q) Geri"
   $s = Read-Host "  Seçim"
   switch ($s) {
-    "1" { Hizmet-Betigi "guncelle.ps1" @("-SadeceKontrol") }
+    "1" { Alt-Surec "_guncelle" @("-SadeceKontrol") }
     "2" {
       Write-Host "  Sunucu kısa süre kapanır; herkesin programdan çıktığından emin olun." -ForegroundColor Yellow
       $o = Read-Host "  Devam edilsin mi? (e/H)"
-      if ($o -eq "e") { Hizmet-Betigi "guncelle.ps1" } else { Write-Host "  Vazgeçildi." }
+      if ($o -eq "e") { Alt-Surec "_guncelle" } else { Write-Host "  Vazgeçildi." }
     }
     default { }
   }
@@ -322,20 +320,633 @@ function Kurulum {
   Write-Host "  2) Otomatik başlatmayı kur (yönetici gerekir)"
   Write-Host "  3) HTTPS sertifikası üret"
   Write-Host "  4) Güvenlik duvarı kuralını aç   5) Güvenlik duvarı kuralını kaldır"
+  Write-Host "  6) Otomatik başlatmayı KALDIR (yönetici gerekir)"
   Write-Host "  q) Geri"
   Write-Host "  Not: WinSW hizmeti (TTPersis, TTPersisDb) henüz yazılmadı; şimdilik Görev Zamanlayıcı ile kurulur." -ForegroundColor DarkGray
   $s = Read-Host "  Seçim"
   switch ($s) {
-    "1" { Hizmet-Betigi "hizmet-kur.ps1" @("-SadeceKontrol") }
+    "1" { Alt-Surec "_kur" @("-SadeceKontrol") }
     "2" {
       if (-not (Yonetici-Mi)) { Hata "ttpersis.cmd'yi 'Yönetici olarak çalıştır' ile açın."; return }
-      Hizmet-Betigi "hizmet-kur.ps1"
+      Alt-Surec "_kur"
     }
     "3" { Node-Betigi "sertifika-uret.mjs" }
-    "4" { if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir."; return }; & cmd /c (Join-Path $script:Repo "apps\server\hizmet\guvenlik-duvari-ac.cmd") }
-    "5" { if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir."; return }; & cmd /c (Join-Path $script:Repo "apps\server\hizmet\guvenlik-duvari-kaldir.cmd") }
+    "4" { Guvenlik-Duvari "ac" }
+    "5" { Guvenlik-Duvari "kaldir" }
+    "6" { if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir."; return }; Alt-Surec "_kaldir" }
     default { }
   }
+}
+
+# ---------------------------------------------------------------- Eski hizmet betiklerinden taşınan işler (tek dosya)
+$script:GorevAdi = "HRStudioSunucu"   # AÇIK: görev adları TTPersis olarak yeniden adlandırılacak
+$script:SaglikGorevAdi = "HRStudioSaglik"
+
+function Env-Deger([string]$depo, [string]$ad) {
+  $v = [Environment]::GetEnvironmentVariable($ad)
+  if ($v) { return $v.Trim() }
+  $d = Join-Path $depo ".env.local"
+  if (Test-Path $d) {
+    foreach ($s in Get-Content $d -Encoding UTF8) {
+      if ($s -match "^\s*$([regex]::Escape($ad))\s*=\s*(.*?)\s*$") { return $Matches[1].Trim('"', "'") }
+    }
+  }
+  return ""
+}
+
+# SYSTEM hesabı bu yola okuyabilir/yazabilir mi? (SYSTEM; SYSTEM, Yöneticiler, Kullanıcılar, Kimliği Doğrulanmış Kullanıcılar veya Herkes izinlerinden birini taşır)
+function Sistem-Erisimi([string]$yol, [bool]$yazma) {
+  try { $acl = Get-Acl -LiteralPath $yol -ErrorAction Stop } catch { return $false }
+  $hak = if ($yazma) { [System.Security.AccessControl.FileSystemRights]::WriteData } else { [System.Security.AccessControl.FileSystemRights]::ReadData }
+  $sidler = @("S-1-5-18", "S-1-5-32-544", "S-1-5-32-545", "S-1-5-11", "S-1-1-0")
+  foreach ($a in $acl.Access) {
+    if ($a.AccessControlType -ne "Allow") { continue }
+    try { $sid = $a.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { continue }
+    if (($sidler -contains $sid) -and (($a.FileSystemRights -band $hak) -ne 0)) { return $true }
+  }
+  return $false
+}
+
+function Port-Dinleyen([int]$port) {
+  try { return Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction Stop | Select-Object -First 1 } catch { return $null }
+}
+
+# Görev durdurulunca portu hâlâ tutan, DEPO klasörüne ait artık süreç varsa (görevin kendi çocuğu) sonlandırır. Başkasının sürecine dokunmaz.
+function Sunucuyu-Durdur([string]$depo, [int]$port) {
+  $g = Get-ScheduledTask -TaskName $script:GorevAdi -ErrorAction SilentlyContinue
+  if ($g -and $g.State -eq "Running") { Stop-ScheduledTask -TaskName $script:GorevAdi -ErrorAction SilentlyContinue }
+  $bitis = (Get-Date).AddSeconds(20)
+  while ((Get-Date) -lt $bitis -and (Port-Dinleyen $port)) { Start-Sleep -Seconds 1 }
+  $d = Port-Dinleyen $port
+  if ($d) {
+    $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($d.OwningProcess)" -ErrorAction SilentlyContinue
+    if ($p -and $p.Name -like "node*" -and $p.CommandLine -like "*$depo*") {
+      Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+      Start-Sleep -Seconds 2
+    }
+  }
+  return -not (Port-Dinleyen $port)
+}
+
+function Saglik-Bekle([string]$depo, [int]$saniye) {
+  $node = (Get-Command node -ErrorAction Stop).Source
+  $bitis = (Get-Date).AddSeconds($saniye)
+  $son = ""
+  while ((Get-Date) -lt $bitis) {
+    $c = (& $node (Join-Path $depo "apps\server\scripts\saglik-https.mjs") 2>&1 | Out-String).Trim()
+    $son = $c
+    try { if (($c | ConvertFrom-Json).ok) { return @{ ok = $true; mesaj = $c } } } catch { }
+    Start-Sleep -Seconds 3
+  }
+  return @{ ok = $false; mesaj = $son }
+}
+
+function Arg-Var([string]$ad) { return ($script:Arg -contains $ad) }
+function Arg-Deger([string]$ad, [string]$varsayilan) {
+  $i = [array]::IndexOf($script:Arg, $ad)
+  if ($i -ge 0 -and $i + 1 -lt $script:Arg.Count) { return $script:Arg[$i + 1] }
+  return $varsayilan
+}
+
+function Sunucu-Calistir {
+  # Zamanlanmış görev açılışta çağırır (`_sunucu <node klasörü>`): PostgreSQL'i bekler, sunucuyu başlatır, çıktıyı kayit\sunucu.log'a yazar (10 MB'ta döner, 5 dosya).
+  $nodeKlasor = if ($script:Arg.Count -gt 0) { $script:Arg[0] } else { "" }
+  if ($nodeKlasor) { $env:PATH = "$nodeKlasor;$env:PATH" }
+  Set-Location $script:Repo
+  $kayit = Join-Path $script:Repo "kayit"; New-Item -ItemType Directory -Force $kayit | Out-Null
+  $log = Join-Path $kayit "sunucu.log"
+  if ((Test-Path $log) -and (Get-Item $log).Length -gt 10485760) {
+    Remove-Item (Join-Path $kayit "sunucu.5.log") -Force -ErrorAction SilentlyContinue
+    foreach ($n in 4..1) { $a = Join-Path $kayit "sunucu.$n.log"; if (Test-Path $a) { Move-Item $a (Join-Path $kayit ("sunucu.$($n + 1).log")) -Force } }
+    Move-Item $log (Join-Path $kayit "sunucu.1.log") -Force
+  }
+  Add-Content -Path $log -Value "[$(Get-Date -Format 'dd.MM.yyyy HH:mm:ss')] sunucu baslatiliyor"
+  & cmd.exe /c "node apps\server\scripts\pg-bekle.mjs >> kayit\sunucu.log 2>&1"
+  & cmd.exe /c "npm.cmd run start -w @bordro/server >> kayit\sunucu.log 2>&1"
+  $kod = $LASTEXITCODE
+  Add-Content -Path $log -Value "[$(Get-Date -Format 'dd.MM.yyyy HH:mm:ss')] sunucu kapandi (kod $kod)"
+  exit $kod
+}
+
+function Guvenlik-Duvari($islem) {
+  Baslik "Güvenlik duvarı: $islem"
+  if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir (ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır')."; return }
+  $port = Port-Bul
+  if ($islem -eq "ac") {
+    Write-Host "  Eklenecek kural: gelen TCP, port $port; YALNIZ Etki alanı/Özel ağ profilleri ve YALNIZ yerel alt ağdan gelenler. İnternete AÇILMAZ."
+    $o = Read-Host "  Kural eklensin mi? (e/H)"
+    if ($o -ne "e") { Write-Host "  Vazgeçildi."; return }
+    & netsh advfirewall firewall delete rule name="HR Studio ($port)" 2>&1 | Out-Null
+    & netsh advfirewall firewall delete rule name="TT Persis ($port)" 2>&1 | Out-Null
+    & netsh advfirewall firewall add rule name="TT Persis ($port)" dir=in action=allow protocol=TCP localport=$port profile=domain,private remoteip=localsubnet
+    if ($LASTEXITCODE -eq 0) { Tamam "Kural eklendi. Ağ türü 'Genel' ise kural işe yaramaz: bağlantıyı 'Özel ağ' yapın." } else { Hata "Kural eklenemedi." }
+  } else {
+    & netsh advfirewall firewall delete rule name="HR Studio ($port)" 2>&1 | Out-Null
+    & netsh advfirewall firewall delete rule name="TT Persis ($port)"
+  }
+}
+
+function Guncelle-Calistir {
+  # GitHub'daki son sürüme güncelleme. Sıra: önkontrol, şifreli yedek + doğrulama, git ileri sarma, npm ci, web:build, durdur, db:migrate, başlat, sağlık.
+  # Yedek yoksa/doğrulanamazsa HİÇBİR ŞEY değişmez. Veritabanından önce hata olursa eski sürüme döner; sonra olursa otomatik geri yükleme YAPMAZ, adımları gösterir.
+  $ErrorActionPreference = "Continue"
+  $DepoKlasoru = Arg-Deger "-DepoKlasoru" $script:Repo
+  $Dal = Arg-Deger "-Dal" ""
+  $HizmetAdi = Arg-Deger "-HizmetAdi" $script:GorevAdi
+  $Evet = Arg-Var "-Evet"; $SadeceKontrol = Arg-Var "-SadeceKontrol"; $Yukseltilmis = Arg-Var "-Yukseltilmis"
+  Set-Location $DepoKlasoru
+  $kayitKlasoru = Join-Path $DepoKlasoru "kayit"
+  New-Item -ItemType Directory -Force $kayitKlasoru | Out-Null
+  $gunluk = Join-Path $kayitKlasoru ("guncelle-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log")
+  try { Start-Transcript -Path $gunluk -Force | Out-Null } catch { }
+
+  function Baslik([string]$m) { Write-Host ""; Write-Host "== $m" -ForegroundColor Cyan }
+  function Tamam([string]$m) { Write-Host "   $m" -ForegroundColor Green }
+  function Uyari([string]$m) { Write-Host "   UYARI: $m" -ForegroundColor Yellow }
+  function Dur([string]$m, [int]$kod = 1) {
+    Write-Host ""; Write-Host "DURDU: $m" -ForegroundColor Red
+    Write-Host "Günlük dosyası: $gunluk" -ForegroundColor DarkGray
+    try { Stop-Transcript | Out-Null } catch { }
+    exit $kod
+  }
+  # Yönetici olarak yeniden başlatır: yeni (yükseltilmiş) pencere, iş bitince "bir tuşa basın" diyerek AÇIK KALIR (sonuç okunabilsin). Bu pencere sonucu beklemez-bekler, sonra kapanır.
+  function Yukselt([string]$neden) {
+    Write-Host ""; Write-Host "   $neden" -ForegroundColor Yellow
+    if ($Yukseltilmis) { Dur "Yönetici olarak yeniden başlatıldı ama yine de gerekli izin alınamadı. ttpersis.cmd'ye SAĞ tıklayıp 'Yönetici olarak çalıştır' deyin." }
+    Write-Host "   Yönetici izni isteniyor: açılan 'değişiklik yapmasına izin vermek istiyor musunuz?' kutusuna EVET deyin. Güncelleme yeni açılan pencerede sürecek." -ForegroundColor Yellow
+    $arg = "/c chcp 65001 >nul & powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" _guncelle -Yukseltilmis -DepoKlasoru `"$DepoKlasoru`" -Dal `"$Dal`" -HizmetAdi `"$HizmetAdi`"" + $(if ($Evet) { " -Evet" } else { "" }) + " & echo. & pause"
+    try { Stop-Transcript | Out-Null } catch { }
+    try {
+      $pr = Start-Process -FilePath "cmd.exe" -ArgumentList $arg -Verb RunAs -Wait -PassThru -ErrorAction Stop
+      exit 0
+    } catch {
+      Write-Host ""
+      Write-Host "DURDU: Yönetici izni verilmedi (kutuda Hayır dendi ya da bu hesap yönetici değil). Hiçbir şey değiştirilmedi." -ForegroundColor Red
+      Write-Host "Çözüm: ttpersis.cmd'ye sağ tıklayın > 'Yönetici olarak çalıştır'; yönetici şifresi isterse bilgisayarın yöneticisine yaptırın." -ForegroundColor Yellow
+      exit 1
+    }
+  }
+  function Sor([string]$soru) {
+    if ($Evet) { Write-Host "   $soru -> Evet (-Evet verildi)"; return $true }
+    $c = Read-Host "   $soru (E/H)"
+    return ($c -match '^(e|evet|y|yes)$')
+  }
+  # .env.local (varsa) ve ortam değişkenlerinden tek değer okur; DEĞER EKRANA YAZILMAZ.
+  function EnvOku([string]$ad) {
+    $v = [Environment]::GetEnvironmentVariable($ad)
+    if ($v) { return $v.Trim() }
+    $d = Join-Path $DepoKlasoru ".env.local"
+    if (Test-Path $d) {
+      foreach ($s in Get-Content $d -Encoding UTF8) {
+        if ($s -match "^\s*$([regex]::Escape($ad))\s*=\s*(.*?)\s*$") { return $Matches[1].Trim('"', "'") }
+      }
+    }
+    return ""
+  }
+  function Npm { & npm.cmd @args 2>&1 | Out-Host; return [int]$LASTEXITCODE }
+  function Saglik([int]$saniye, [string]$adres, [int]$beklenenSema) {
+    # Denetim NODE ile yapılır (saglik-https.mjs): yalnız 127.0.0.1, HTTPS'te GERÇEK sertifika doğrulamasıyla (şirket kökü varsa ona güvenir).
+    # (Eskiden Invoke-RestMethod + ServerCertificateValidationCallback kullanılıyordu: Windows PowerShell 5.1'de o geri çağrı runspace'siz iş parçacığında çalışıp
+    #  "Gönderme işleminde beklenmeyen hata oluştu" ile HER ZAMAN düşüyordu; sunucu sağlıklı olsa bile.)
+    $betik = Join-Path $DepoKlasoru "apps\server\scripts\saglik-https.mjs"
+    $bitis = (Get-Date).AddSeconds($saniye)
+    $son = ""
+    $baglandi = $false      # sunucudan geçerli bir JSON yanıt alındı mı (yanıt yoksa denetim aracı mı, sunucu mu sorunlu ayırt edilemez)
+    while ((Get-Date) -lt $bitis) {
+      $c = (& node $betik ([string][int]$script:port) 2>&1 | Out-String).Trim()
+      try {
+        $r = $c | ConvertFrom-Json
+        if ($r.ok -and ($beklenenSema -le 0 -or [int]$r.sema -eq $beklenenSema)) { return @{ ok = $true; baglandi = $true; mesaj = "sağlık: ok, şema $($r.sema)" } }
+        if ($r.durum) { $baglandi = $true; $son = "durum=$($r.durum) şema=$($r.sema) beklenen=$($r.beklenen)" } else { $son = if ($r.mesaj) { [string]$r.mesaj } else { $c } }
+      } catch { $son = $c }
+      Start-Sleep -Seconds 3
+    }
+    return @{ ok = $false; baglandi = $baglandi; mesaj = $son }
+  }
+  function Yardimci([string]$komut) {
+    $c = & node (Join-Path $DepoKlasoru "apps\server\scripts\guncelle-yardimci.mjs") $komut 2>&1 | Out-String
+    try { return ($c.Trim() | ConvertFrom-Json) } catch { return [pscustomobject]@{ durum = "hata"; mesaj = $c.Trim() } }
+  }
+
+  Write-Host "TT Persis sunucu güncelleme aracı" -ForegroundColor White
+  Write-Host "Klasör: $DepoKlasoru"
+
+  # ---------------------------------------------------------------- 1) ÖNKONTROL (hiçbir şey değişmez)
+  Baslik "1/8 Önkontrol"
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Dur "git kurulu değil. Önce Git for Windows kurulmalı." }
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Dur "Node.js kurulu değil." }
+  if (-not (Test-Path (Join-Path $DepoKlasoru ".git"))) { Dur "Bu klasör bir git deposu değil: $DepoKlasoru" }
+  $simdikiDal = (& git rev-parse --abbrev-ref HEAD 2>$null | Out-String).Trim()
+  if (-not $Dal) {
+    if ($simdikiDal -in @("main", "claude/server")) { $Dal = $simdikiDal } else { Dur "Bu klasör '$simdikiDal' dalında; güncelleme yalnız 'main' ya da 'claude/server' dalında çalışır. Hiçbir şey değiştirilmedi." }
+  }
+  if ($simdikiDal -ne $Dal) { Dur "Bu klasör '$simdikiDal' dalında; güncelleme yalnız '$Dal' dalında çalışır. Hiçbir şey değiştirilmedi." }
+  $degisen = (& git status --porcelain --untracked-files=no 2>$null | Out-String).Trim()
+  # npm install package-lock.json'daki "peer" satırlarını siler; yalnız bu dosya değiştiyse geri al (başka değişiklik varsa aşağıda durulur)
+  if ($degisen) {
+    $baska = @($degisen -split "`r?`n" | Where-Object { $_.Trim() -and ($_ -notmatch '^..\s+package-lock\.json$') })
+    if ($baska.Count -eq 0) {
+      Write-Host "package-lock.json yerelde değişmiş (npm install kaynaklı); eski haline alınıyor."
+      & git checkout -- package-lock.json
+      if ($LASTEXITCODE -ne 0) { Dur "package-lock.json geri alınamadı. Hiçbir şey değiştirilmedi." }
+      $degisen = (& git status --porcelain --untracked-files=no 2>$null | Out-String).Trim()
+    } else { $degisen = ($baska -join "`n") }
+  }
+  if ($degisen) { Dur "Bu bilgisayarda kaydedilmemiş yerel değişiklik var (aşağıdaki dosyalar). Güncelleme dosyalarınızı ezmesin diye durdum, hiçbir şey değiştirilmedi.`n$degisen" }
+  & cmd /c "git fetch origin $Dal 2>&1" | Out-Host
+  if ($LASTEXITCODE -ne 0) { Dur "GitHub'a ulaşılamadı (internet bağlantısını kontrol edin). Hiçbir şey değiştirilmedi." }
+  $eski = (& git rev-parse HEAD | Out-String).Trim()
+  $yeni = (& git rev-parse "origin/$Dal" | Out-String).Trim()
+  if ($eski -eq $yeni) { Tamam "Zaten güncel (son sürüm: $($eski.Substring(0,7))). Yapılacak bir şey yok."; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
+  & git merge-base --is-ancestor $eski $yeni 2>$null
+  if ($LASTEXITCODE -ne 0) { Dur "Bu bilgisayardaki sürümde GitHub'da olmayan değişiklikler var; otomatik güncelleme yalnız düz ileri sarma yapar. Hiçbir şey değiştirilmedi." }
+  $kacDegisiklik = (& git rev-list --count "$eski..$yeni" | Out-String).Trim()
+  Tamam "Bu sürüm: $($eski.Substring(0,7))  ->  yeni sürüm: $($yeni.Substring(0,7))  ($kacDegisiklik değişiklik)"
+
+  $port = EnvOku "TT_SERVER_PORT"; if (-not $port) { $port = "8443" }
+  $dev = EnvOku "TT_DEV_HTTP"; $tls = EnvOku "TT_TLS_CERT"
+  $adres = $(if ($tls -and $dev -ne "1") { "https" } else { "http" }) + "://127.0.0.1:$port/api/saglik"
+  $yonetici = Yonetici-Mi
+  $hizmet = $null; $gorevHatasi = $null
+  try { $hizmet = Get-ScheduledTask -TaskName $HizmetAdi -ErrorAction Stop }
+  catch { if ($_.Exception.Message -notmatch "No MSFT_ScheduledTask|bulunamad|not found|does not exist") { $gorevHatasi = $_.Exception.Message } }   # erişim reddi gibi: görev VAR olabilir ama görünmüyor
+  $dinleyen = $null
+  try { $dinleyen = Get-NetTCPConnection -LocalPort ([int]$port) -State Listen -ErrorAction Stop | Select-Object -First 1 } catch { }
+  $elleSunucu = $null
+  if ($gorevHatasi -and -not $yonetici) { Yukselt "Otomatik başlatma görevi bu pencereden görülemiyor (yönetici izni gerekiyor)." }
+  if ($hizmet -and -not $yonetici -and -not $SadeceKontrol) { Yukselt "Otomatik başlatma görevi ($HizmetAdi) bulundu; görevi durdurmak için yönetici izni gerekiyor." }
+  if ($hizmet) { Tamam "Otomatik başlatma görevi bulundu: $HizmetAdi ($($hizmet.State))" }
+  elseif ($dinleyen) {
+    $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($dinleyen.OwningProcess)" -ErrorAction SilentlyContinue
+    # Yönetici olmayan bir pencere başka hesabın (SYSTEM / yönetici) sürecinin komut satırını göremez: "yabancı program" DEĞİL, yükseltip yeniden bakılır.
+    if (-not $yonetici -and (-not $p -or -not $p.CommandLine)) { Yukselt "Port $port'u dinleyen programın ne olduğu bu pencereden görülemiyor (yönetici izni gerekiyor)." }
+    if ($p -and ($p.CommandLine -like "*$DepoKlasoru*" -or $p.CommandLine -like "*tsx*" -or $p.CommandLine -like "*apps\server*")) { $elleSunucu = $p; Tamam "Sunucu elle çalışıyor (işlem $($p.ProcessId)); güncellemede kapatılıp yeniden açılacak." }
+    else { Dur "Port $port başka bir program tarafından kullanılıyor: $($dinleyen.OwningProcess) numaralı işlem ($($p.Name)); onu kapatmadım. Hiçbir şey değiştirilmedi. Bu sunucunun kendisiyse, hangi yolla başlatıldığını (komut satırı) yazıp bildirin." }
+  }
+  else { Tamam "Sunucu şu an çalışmıyor; güncellemeden sonra yeniden açılacak." }
+
+  $bag = Yardimci "baglanti"
+  if ($bag.durum -ne "ok") { Dur "Veritabanına bağlanılamadı ($($bag.mesaj)). Yedek alınamayacağı için durdum. Hiçbir şey değiştirilmedi." }
+  if ($bag.aktif -gt 0) {
+    Uyari "Şu an bağlı görünen kullanıcı: $($bag.aktif) kişi ($($bag.kullanicilar -join ', ')). Güncelleme sırasında bağlantıları kesilir; kaydetmedikleri işlem kaybolabilir."
+    if (-not (Sor "Yine de devam edilsin mi")) { Dur "Vazgeçildi. Hiçbir şey değiştirilmedi." 0 }
+  }
+  # Yedek ayarları: eksikse ne yazılacağını açıkça söyle (hiçbir şey değişmeden dur)
+  $eksikAyar = @()
+  $ykl = EnvOku "TT_YEDEK_KLASOR"; $ypr = EnvOku "TT_YEDEK_PAROLA"; $pgb = EnvOku "TT_PG_BIN"
+  if (-not $ykl) { $eksikAyar += "TT_YEDEK_KLASOR=D:\HRStudioYedek    (yedeklerin yazılacağı klasör; mümkünse ayrı bir disk)" }
+  if (-not $ypr -or $ypr.Length -lt 16) { $eksikAyar += "TT_YEDEK_PAROLA=...    (en az 16 karakterlik uzun bir parola; yedekleri şifreler, kaybederseniz yedekler açılamaz, güvenli bir yere not edin)" }
+  $pgDump = $null
+  if ($pgb) { $pgDump = Join-Path $pgb "pg_dump.exe"; if (-not (Test-Path $pgDump)) { $eksikAyar += "TT_PG_BIN=C:\Program Files\PostgreSQL\17\bin    (şu an yazılan klasörde pg_dump.exe yok: $pgb)" } }
+  elseif (-not (Get-Command pg_dump -ErrorAction SilentlyContinue)) { $eksikAyar += "TT_PG_BIN=C:\Program Files\PostgreSQL\17\bin    (PostgreSQL'in bin klasörü, içinde pg_dump.exe olan; sürüm numarasını kendi kurulumunuza göre yazın)" }
+  if ($eksikAyar.Count -gt 0) {
+    Write-Host ""
+    Write-Host "Yedek almadan güncelleme yapmam. $DepoKlasoru\.env.local dosyasını Not Defteri ile açıp şu satır(lar)ı ekleyin:" -ForegroundColor Yellow
+    foreach ($e in $eksikAyar) { Write-Host "   $e" -ForegroundColor Yellow }
+    Dur "Yedek ayarları eksik. Dosyayı kaydedip bu aracı yeniden çalıştırın. Hiçbir şey değiştirilmedi."
+  }
+  $oncekiSema = [int](Yardimci "sema").surum
+  Tamam "Veritabanı şema sürümü: $oncekiSema"
+  if ($SadeceKontrol) { Tamam "Önkontroller tamam (-SadeceKontrol: hiçbir şey değiştirilmedi)."; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
+  if (-not (Sor "Güncelleme başlasın mı")) { Dur "Vazgeçildi. Hiçbir şey değiştirilmedi." 0 }
+
+  # ---------------------------------------------------------------- 2) YEDEK
+  Baslik "2/8 Şifreli yedek alınıyor ve doğrulanıyor"
+  $yedekKlasoru = EnvOku "TT_YEDEK_KLASOR"
+  if (-not $yedekKlasoru) { Dur "TT_YEDEK_KLASOR tanımlı değil; yedek almadan güncelleme yapmam. Hiçbir şey değiştirilmedi." }
+  $yedekBasla = Get-Date
+  $null = Npm run yedek -w "@bordro/server"
+  $yedekKod = $LASTEXITCODE
+  if ($yedekKod -ne 0 -and $yedekKod -ne 3) { Dur "Yedek alınamadı (kod $yedekKod). Yedek olmadan güncelleme yapmam. Hiçbir şey değiştirilmedi." }
+  if ($yedekKod -eq 3) { Uyari "Ana yedek alındı ama ikinci kopya (Google Drive / ağ klasörü) yazılamadı." }
+  $yedekDosya = Get-ChildItem -Path $yedekKlasoru -Filter "hrstudio-*.hryedek" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  $shaVar = $yedekDosya -and (Test-Path ($yedekDosya.FullName + ".sha256"))
+  if (-not $yedekDosya -or -not $shaVar -or $yedekDosya.LastWriteTime -lt $yedekBasla.AddSeconds(-10) -or $yedekDosya.Length -le 0) {
+    Dur "Yeni yedek dosyası bulunamadı ya da doğrulanamadı. Hiçbir şey değiştirilmedi."
+  }
+  Tamam "Yedek tamam ve doğrulandı: $($yedekDosya.Name) ($([math]::Round($yedekDosya.Length / 1MB, 1)) MB)"
+
+  # ---------------------------------------------------------------- yardımcı: eski sürüme dönüş (yalnız veritabanına dokunulmadan ÖNCE)
+  $npmCalisti = $false
+  $sunucuAcikti = ($hizmet -and $hizmet.State -eq "Running") -or ($null -ne $elleSunucu)
+  function SunucuBaslat {
+    if ($hizmet) { Start-ScheduledTask -TaskName $HizmetAdi -ErrorAction Stop }
+    else { Start-Process -FilePath "cmd.exe" -ArgumentList "/k", "title TT Persis Sunucu && npm run server" -WorkingDirectory $DepoKlasoru | Out-Null }
+  }
+  # Sağlık görevi 5 dakikada bir kapalı sunucuyu yeniden açar: güncelleme bitene kadar kapalı tutulur (yoksa göç sırasında sunucuyu açabilir).
+  $saglikKapatildi = $false
+  function SaglikKapat {
+    $g = Get-ScheduledTask -TaskName $script:SaglikGorevAdi -ErrorAction SilentlyContinue
+    if (-not $g -or $g.State -eq "Disabled") { return }
+    Disable-ScheduledTask -TaskName $script:SaglikGorevAdi -ErrorAction Stop | Out-Null
+    $script:saglikKapatildi = $true
+    Stop-ScheduledTask -TaskName $script:SaglikGorevAdi -ErrorAction SilentlyContinue
+  }
+  function SaglikAc {
+    if (-not $script:saglikKapatildi) { return }
+    try { Enable-ScheduledTask -TaskName $script:SaglikGorevAdi -ErrorAction Stop | Out-Null; $script:saglikKapatildi = $false }
+    catch { Uyari "Sağlık görevi yeniden açılamadı. Yönetici PowerShell'de çalıştırın: Enable-ScheduledTask -TaskName $script:SaglikGorevAdi" }
+  }
+  $durduruldu = $false
+  function SunucuDurdur {
+    if ($script:durduruldu) { return }
+    SaglikKapat
+    if ($hizmet) {
+      if (-not (Sunucuyu-Durdur $DepoKlasoru ([int]$port))) { throw "Sunucu durdurulamadı: port $port hâlâ dolu." }
+    } elseif ($elleSunucu) {
+      Stop-Process -Id $elleSunucu.ProcessId -Force -ErrorAction Stop
+      Start-Sleep -Seconds 3
+    }
+    $script:durduruldu = $true
+  }
+  function GeriDon([string]$neden) {
+    Write-Host ""; Write-Host "SORUN: $neden" -ForegroundColor Red
+    Write-Host "Eski sürüme dönülüyor (veritabanına dokunulmadı)..." -ForegroundColor Yellow
+    & cmd /c "git reset --hard $eski 2>&1" | Out-Host
+    if ($npmCalisti) { $env:ELECTRON_SKIP_BINARY_DOWNLOAD = "1"; $null = Npm ci }
+    $null = Npm run web:build
+    if ($sunucuAcikti) {
+      try { SunucuBaslat } catch { Uyari "Sunucu yeniden başlatılamadı: $($_.Exception.Message)" }
+      $s = Saglik 60 $adres $oncekiSema
+      if ($s.ok) { Tamam "Eski sürüm çalışıyor ($($s.mesaj))." } else { Uyari "Eski sürüm başlatıldı ama sağlık denetimi geçmedi ($($s.mesaj))." }
+    }
+    SaglikAc
+    Dur "Güncelleme YAPILAMADI; eski sürüme dönüldü, veriler olduğu gibi. Yedek: $($yedekDosya.Name). Nedeni: $neden"
+  }
+  function YedektenDonusAdimlari {
+    Write-Host ""
+    Write-Host "YEDEKTEN DÖNÜŞ ADIMLARI (veritabanı güncelleme sırasında değişti; otomatik geri yükleme YAPILMADI):" -ForegroundColor Yellow
+    Write-Host "  Güncelleme öncesi yedek: $($yedekDosya.FullName)"
+    Write-Host "  1) Sunucuyu durdurun (otomatik başlatma görevi varsa: Stop-ScheduledTask -TaskName $HizmetAdi)."
+    Write-Host "  2) PostgreSQL'de BOŞ yeni bir veritabanı açın (ör. hrstudio_geri; sahibi uygulama rolü)."
+    Write-Host "  3) Depo klasöründe şunu çalıştırın (PowerShell): `$env:TT_PG_DENEME_DB='hrstudio_geri'; npm run geri-yukleme-denemesi -w @bordro/server -- '$($yedekDosya.FullName)'"
+    Write-Host "  4) 'GERİ YÜKLEME PROVASI BAŞARILI' yazarsa .env.local içinde TT_PG_DATABASE değerini hrstudio_geri yapın."
+    Write-Host "  5) Eski kod sürümüne dönmek için: git reset --hard $($eski.Substring(0,7)) ; npm ci ; npm run web:build ; sunucuyu başlatın."
+    if ($script:saglikKapatildi) { Write-Host "  6) Sağlık görevi kapalı bırakıldı; sunucu düzelince açın: Enable-ScheduledTask -TaskName $script:SaglikGorevAdi" }
+    Write-Host "  Ayrıntı: docs/sunucu/yedek-guncelleme.md > 'Güncelleme' bölümü. Eski veritabanı silinmez, yanında kalır."
+  }
+
+  # ---------------------------------------------------------------- 3) KOD
+  Baslik "3/8 Yeni sürüm indiriliyor (yalnız ileri sarma)"
+  & cmd /c "git merge --ff-only origin/$Dal 2>&1" | Out-Host
+  if ($LASTEXITCODE -ne 0) { & git merge --abort 2>$null; Dur "Yeni sürüm uygulanamadı (git ileri sarma başarısız). Hiçbir şey değişmedi." }
+  Tamam "Kod güncellendi: $($yeni.Substring(0,7))"
+
+  Baslik "4/8 Bağımlılıklar"
+  $bagDegisti = (& git diff --name-only $eski $yeni -- package-lock.json package.json "apps/*/package.json" "packages/*/package.json" | Out-String).Trim()
+  if ($bagDegisti -or -not (Test-Path (Join-Path $DepoKlasoru "node_modules"))) {
+    # Çalışan sunucu node_modules içindeki programları (esbuild.exe) kilitler; Windows'ta npm ci onları silemez. Önce sunucu kapatılır.
+    try { SunucuDurdur; Tamam "Sunucu paket kurulumu için durduruldu." } catch { GeriDon "Sunucu durdurulamadı: $($_.Exception.Message)" }
+    $npmCalisti = $true
+    # Sunucu bilgisayarında masaüstü uygulaması (Electron) çalıştırılmaz: Electron'un ~100 MB'lık programı indirilmez (indirme hatası/uyarısı da çıkmaz).
+    $env:ELECTRON_SKIP_BINARY_DOWNLOAD = "1"
+    if ((Npm ci) -ne 0) { GeriDon "npm ci başarısız oldu (bağımlılıklar kurulamadı)." }
+    Tamam "npm ci tamam."
+  } else { Tamam "Bağımlılık dosyaları değişmedi; npm ci atlandı." }
+
+  Baslik "5/8 Web arayüzü derleniyor"
+  if ((Npm run web:build) -ne 0) { GeriDon "Web arayüzü derlenemedi." }
+  Tamam "Derleme tamam."
+
+  # Python yardımcı programı (Excel/PDF/PDKS): kuruluysa kütüphaneleri güncel tutar; kurulu değilse güncellemeyi DURDURMAZ, yalnız uyarır.
+  $pyKontrol = $null
+  try { $pyKontrol = (& node (Join-Path $DepoKlasoru "apps\server\scripts\python-kur.mjs") --kontrol 2>&1 | Out-String).Trim() | ConvertFrom-Json } catch { }
+  if ($pyKontrol -and $pyKontrol.ok) {
+    $uvYol = (Get-Command uv -ErrorAction SilentlyContinue).Source
+    if (-not $uvYol) { foreach ($a in @((Join-Path $DepoKlasoru ".araclar\uv\uv.exe"), (Join-Path $env:USERPROFILE ".local\bin\uv.exe"))) { if (Test-Path $a) { $uvYol = $a; break } } }
+    if ($uvYol -and (Test-Path (Join-Path $DepoKlasoru "python\uv.lock"))) {
+      $arac = Join-Path $DepoKlasoru ".araclar\python"; if (Test-Path $arac) { $env:UV_PYTHON_INSTALL_DIR = $arac }
+      Push-Location (Join-Path $DepoKlasoru "python"); & $uvYol sync --frozen 2>&1 | Out-Host; $uvKod = $LASTEXITCODE; Pop-Location
+      if ($uvKod -eq 0) { Tamam "Python kütüphaneleri güncel (uv sync)." } else { Uyari "Python kütüphaneleri güncellenemedi (uv sync). Güncelleme sürüyor; Excel/PDF için gerekirse python-kur.cmd dosyasını çalıştırın." }
+    } else { Tamam "Python yardımcı programı kurulu." }
+  } else {
+    Uyari "Excel / PDF / PDKS yardımcı programı (Python) kurulu değil. Güncelleme sürüyor; bu işlemlerin çalışması için 'node apps\server\scripts\python-kur.mjs' komutunu çalıştırın (bir kez, internet gerekir)."
+  }
+
+  # ---------------------------------------------------------------- 4) DURDUR + GÖÇ
+  Baslik "6/8 Sunucu durduruluyor"
+  try { SunucuDurdur; Tamam "Sunucu durduruldu." } catch { GeriDon "Sunucu durdurulamadı: $($_.Exception.Message)" }
+
+  Baslik "7/8 Veritabanı güncelleniyor (göç)"
+  $goc = Npm run db:migrate
+  $sonraSema = [int](Yardimci "sema").surum
+  if ($goc -ne 0) {
+    if ($sonraSema -eq $oncekiSema) { GeriDon "Veritabanı göçü başarısız oldu (veritabanında değişiklik olmadı)." }
+    Write-Host ""; Write-Host "SORUN: Veritabanı göçü yarıda kaldı (şema $oncekiSema -> $sonraSema)." -ForegroundColor Red
+    Write-Host "Sunucu BAŞLATILMADI; veriyi korumak için otomatik geri yükleme yapılmadı." -ForegroundColor Red
+    YedektenDonusAdimlari
+    Dur "Güncelleme yarım kaldı. Lütfen yukarıdaki adımları izleyin ya da çıktıyı destekten isteyin."
+  }
+  Tamam "Veritabanı şeması: $oncekiSema -> $sonraSema"
+
+  # ---------------------------------------------------------------- 5) BAŞLAT + SAĞLIK
+  Baslik "8/8 Sunucu başlatılıyor ve sağlık denetimi"
+  try { SunucuBaslat } catch { Write-Host "SORUN: Sunucu başlatılamadı: $($_.Exception.Message)" -ForegroundColor Red; YedektenDonusAdimlari; Dur "Sunucu başlatılamadı." }
+  $s = Saglik 90 $adres $sonraSema
+  if (-not $s.ok) {
+    Write-Host "SORUN: Sunucu açıldı ama sağlık denetimi geçmedi ($($s.mesaj))." -ForegroundColor Red
+    if (-not $s.baglandi) {
+      Write-Host "   ÖNCE TARAYICIDAN KONTROL EDİN: $adres adresine ($(if ($adres -like 'https*') { 'ya da sunucunun normal adresine' } else { 'tarayıcıdan' })) girip program açılıyorsa sunucu SAĞLIKLIDIR, yalnız bu denetim aracı bağlanamamış demektir; geri dönüş yapmayın." -ForegroundColor Yellow
+      Write-Host "   Program tarayıcıda da açılmıyorsa aşağıdaki geri dönüş adımlarını izleyin." -ForegroundColor Yellow
+    }
+    YedektenDonusAdimlari
+    Dur "Sağlık denetimi geçmedi. Veritabanı yeni sürümde olduğu için kodu otomatik eski sürüme çevirmedim."
+  }
+  Tamam $s.mesaj
+  SaglikAc
+  Write-Host ""
+  Write-Host "GÜNCELLEME TAMAM: $($eski.Substring(0,7)) -> $($yeni.Substring(0,7)); şema $oncekiSema -> $sonraSema." -ForegroundColor Green
+  Write-Host "Yedek: $($yedekDosya.Name)    Günlük: $gunluk"
+  try { Stop-Transcript | Out-Null } catch { }
+  exit 0
+
+}
+
+function Otomatik-Baslatma-Kur {
+  # Görev Zamanlayıcı ile otomatik başlatma + 5 dakikalık sağlık kontrolü kurar (SYSTEM hesabı, yönetici gerekir). WinSW hizmetleri planlı.
+  $ErrorActionPreference = "Continue"
+  $DepoKlasoru = Arg-Deger "-DepoKlasoru" $script:Repo
+  $SadeceKontrol = Arg-Var "-SadeceKontrol"; $Evet = Arg-Var "-Evet"
+  $hata = @(); $uyari = @()
+  function Tamam([string]$m) { Write-Host "   TAMAM: $m" -ForegroundColor Green }
+  function Sorun([string]$m) { $script:hata += $m; Write-Host "   SORUN: $m" -ForegroundColor Red }
+  function Dikkat([string]$m) { $script:uyari += $m; Write-Host "   UYARI: $m" -ForegroundColor Yellow }
+
+  Write-Host ""
+  Write-Host "TT Persis sunucusu: Windows açılışında otomatik başlatma kurulumu" -ForegroundColor White
+  Write-Host "Klasör: $DepoKlasoru"
+  if (-not $SadeceKontrol -and -not (Yonetici-Mi)) { Write-Host "Yönetici izni gerekiyor (ttpersis.cmd > Kurulum ile açın)." -ForegroundColor Red; exit 1 }
+
+  Write-Host ""; Write-Host "== Denetimler (hiçbir şey değişmez)" -ForegroundColor Cyan
+  # 1) ayar dosyası ve HTTPS
+  $envDosya = Join-Path $DepoKlasoru ".env.local"
+  if (-not (Test-Path $envDosya)) { Sorun ".env.local yok: veritabanı ve sertifika ayarları orada olmalı ($envDosya)." } else { Tamam ".env.local var." }
+  $dev = Env-Deger $DepoKlasoru "TT_DEV_HTTP"; $cert = Env-Deger $DepoKlasoru "TT_TLS_CERT"; $key = Env-Deger $DepoKlasoru "TT_TLS_KEY"
+  if ($dev -eq "1") { Sorun "TT_DEV_HTTP=1 açık (şifresiz deneme modu). Önce ttpersis.cmd > Kurulum > sertifika ile HTTPS'i kurun; otomatik başlatma yalnız HTTPS ile kurulur." }
+  elseif (-not $cert -or -not $key) { Sorun "HTTPS ayarlı değil (TT_TLS_CERT / TT_TLS_KEY yok). Önce ttpersis.cmd > Kurulum > sertifika üretin." }
+  elseif (-not (Test-Path $cert) -or -not (Test-Path $key)) { Sorun "TT_TLS_CERT / TT_TLS_KEY dosyaları bulunamadı (yol yanlış ya da silinmiş). Kurulum > sertifika üretimini yeniden çalıştırın." }
+  else { Tamam "HTTPS ayarlı ve sertifika dosyaları var." }
+  $port = Env-Deger $DepoKlasoru "TT_SERVER_PORT"; if (-not $port) { $port = "8443" }
+  $portSayi = 0; if (-not [int]::TryParse($port, [ref]$portSayi)) { Sorun "TT_SERVER_PORT sayı olmalı." }
+  foreach ($ad in @("TT_PG_PASSWORD")) { if (-not (Env-Deger $DepoKlasoru $ad)) { Sorun ".env.local içinde $ad yok." } }
+
+  # 2) Node, paketler
+  $nodeKomut = Get-Command node -ErrorAction SilentlyContinue
+  $nodeKlasor = ""
+  if (-not $nodeKomut) { Sorun "Node.js bulunamadı." }
+  else {
+    $nodeKlasor = Split-Path $nodeKomut.Source
+    Tamam "Node.js: $($nodeKomut.Source)"
+    if (-not (Sistem-Erisimi $nodeKomut.Source $false)) { Sorun "SYSTEM hesabı node.exe'ye erişemiyor ($($nodeKomut.Source)). Node.js'i 'C:\Program Files\nodejs' altına tüm kullanıcılar için kurun." }
+    elseif ($nodeKomut.Source -like "$env:USERPROFILE*") { Dikkat "Node.js kullanıcı klasörünüzde kurulu; SYSTEM erişemeyebilir. 'C:\Program Files\nodejs' altına kurulması önerilir." }
+    if (-not (Test-Path (Join-Path $nodeKlasor "npm.cmd"))) { Sorun "npm.cmd Node.js klasöründe yok ($nodeKlasor)." }
+  }
+  if (-not (Test-Path (Join-Path $DepoKlasoru "node_modules"))) { Sorun "node_modules yok: önce 'npm install' çalıştırın." } else { Tamam "Paketler kurulu (node_modules)." }
+
+  # 3) SYSTEM erişimi: depo, ayar, anahtar, yedek
+  if (-not (Sistem-Erisimi $DepoKlasoru $true)) { Sorun "SYSTEM hesabı depo klasörüne yazamıyor (kayit\ günlükleri için gerekli): $DepoKlasoru" } else { Tamam "SYSTEM depo klasörüne erişebiliyor." }
+  if ((Test-Path $envDosya) -and -not (Sistem-Erisimi $envDosya $false)) { Sorun "SYSTEM hesabı .env.local dosyasını okuyamıyor." }
+  if ($key -and (Test-Path $key)) { if (Sistem-Erisimi $key $false) { Tamam "SYSTEM sertifika anahtarını okuyabiliyor." } else { Sorun "SYSTEM hesabı sertifika anahtarını okuyamıyor ($key). icacls ile SYSTEM'e okuma izni verin ya da Kurulum > sertifika üretimini yeniden çalıştırın." } }
+  $yedek = Env-Deger $DepoKlasoru "TT_YEDEK_KLASOR"
+  if (-not $yedek) { Dikkat "TT_YEDEK_KLASOR tanımlı değil: sunucu yedek ALMAYACAK (güncelleme aracı da yedeksiz durur). .env.local'a ekleyin (docs/sunucu/yedek-guncelleme.md §3)." }
+  elseif (-not (Test-Path $yedek)) { Dikkat "Yedek klasörü yok ($yedek); ilk yedekte oluşturulur, üst klasöre SYSTEM'in yazabildiğinden emin olun." }
+  elseif (-not (Sistem-Erisimi $yedek $true)) { Sorun "SYSTEM hesabı yedek klasörüne yazamıyor ($yedek)." } else { Tamam "SYSTEM yedek klasörüne yazabiliyor." }
+  $kopya = Env-Deger $DepoKlasoru "TT_YEDEK_KOPYA_KLASOR"
+  if ($kopya) {
+    $kopyaSorunlu = $false
+    if ($kopya.StartsWith("\\")) { Dikkat "İkinci yedek kopyası ağ paylaşımında ($kopya). Görev SYSTEM ile çalışır ve ağda 'BILGISAYARADI`$' hesabıyla görünür: paylaşıma bu bilgisayar hesabına yazma izni verilmelidir; aksi halde kopya başarısız olur (yedek yine alınır, uyarı verilir)."; $kopyaSorunlu = $true }
+    else {
+      try {
+        $sur = [System.IO.DriveInfo]::new($kopya.Substring(0, 1))
+        if ($sur.DriveType -eq "Network") { Dikkat "İkinci yedek kopyası eşlenmiş ağ sürücüsünde ($kopya). Sürücü eşlemeleri oturuma özeldir, SYSTEM göremez: UNC yolunu (\\sunucu\paylaşım) kullanın."; $kopyaSorunlu = $true }
+        elseif ($sur.IsReady -and $sur.VolumeLabel -like "*Google*") { Dikkat "İkinci yedek kopyası Google Drive sürücüsünde ($kopya). Bu sürücü yalnız oturum açmış kullanıcının programında vardır; SYSTEM erişemez. Çözüm: kopya klasörünü yerel bir klasör yapın (ör. D:\HRStudioKopya) ve Google Drive'a o klasörü eşitleyin (docs/sunucu/yedek-guncelleme.md §5b)."; $kopyaSorunlu = $true }
+      } catch { }
+      if (-not $kopyaSorunlu -and $kopya -like "*\Google Drive*") { Dikkat "İkinci yedek kopyası Google Drive klasöründe görünüyor ($kopya); SYSTEM erişemeyebilir. Yerel klasör + Drive eşitleme önerilir (docs/sunucu/yedek-guncelleme.md §5b)." }
+      if (-not $kopyaSorunlu -and (Test-Path $kopya) -and -not (Sistem-Erisimi $kopya $true)) { Dikkat "SYSTEM hesabı ikinci kopya klasörüne yazamıyor ($kopya)." }
+    }
+  }
+
+  # 4) PostgreSQL hizmeti
+  $pgHost = Env-Deger $DepoKlasoru "TT_PG_HOST"; if (-not $pgHost) { $pgHost = "127.0.0.1" }
+  $pgHizmetleri = @(Get-Service | Where-Object { $_.Name -like "postgresql*" })
+  if ($pgHost -in @("127.0.0.1", "localhost", "::1")) {
+    if ($pgHizmetleri.Count -eq 0) { Dikkat "Bu bilgisayarda postgresql* adlı Windows hizmeti bulunamadı; veritabanı başka bir yolla açılıyor olabilir. Sunucu görevi, açılışta PostgreSQL'e bağlanabilene kadar bekler/yeniden dener." }
+    else {
+      foreach ($h in $pgHizmetleri) {
+        Tamam "PostgreSQL hizmeti: $($h.Name) ($($h.Status), başlangıç: $($h.StartType))"
+        if ($h.StartType -ne "Automatic") { Dikkat "$($h.Name) hizmeti 'Otomatik' değil: bilgisayar açılınca PostgreSQL başlamaz. services.msc'den 'Otomatik' yapın." }
+      }
+    }
+  } else { Tamam "Veritabanı başka bilgisayarda ($pgHost); açılışta ona bağlanabilene kadar beklenir." }
+
+  # 5) port
+  if ($portSayi -gt 0) {
+    $g = Get-ScheduledTask -TaskName $script:GorevAdi -ErrorAction SilentlyContinue
+    $d = Port-Dinleyen $portSayi
+    if ($d -and -not ($g -and $g.State -eq "Running")) {
+      $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($d.OwningProcess)" -ErrorAction SilentlyContinue
+      $ad = if ($p) { "$($p.Name) (işlem $($p.ProcessId))" } else { "işlem $($d.OwningProcess)" }
+      Sorun "Port $portSayi şu an dolu: $ad. Sunucuyu elle açtığınız pencere varsa onu KAPATIN (Ctrl+C, sonra pencereyi kapatın) ve bu kurulumu yeniden çalıştırın. Ben süreç öldürmem."
+    } elseif ($d) { Tamam "Port $portSayi mevcut TT Persis görevi tarafından kullanılıyor (yeniden kurulumda görev önce durdurulur)." }
+    else { Tamam "Port $portSayi boş." }
+  }
+
+  Write-Host ""
+  if ($hata.Count -gt 0) {
+    Write-Host "KURULUM YAPILMADI: $($hata.Count) sorun var (yukarıda SORUN satırları). Düzeltip tekrar çalıştırın. Hiçbir şey değiştirilmedi." -ForegroundColor Red
+    exit 1
+  }
+  if ($SadeceKontrol) { Write-Host "Denetimler tamam (-SadeceKontrol: hiçbir şey kurulmadı)." -ForegroundColor Green; exit 0 }
+
+  Write-Host "Kurulacak:" -ForegroundColor White
+  Write-Host "  - Görev '$($script:GorevAdi)': bilgisayar açılınca (30 sn sonra) SYSTEM hesabıyla sunucuyu başlatır; çökerse 1 dakika sonra yeniden başlatır (süre sınırı yok)."
+  Write-Host "  - Görev '$($script:SaglikGorevAdi)': 5 dakikada bir sunucunun HTTPS sağlığına bakar; yanıt vermezse sunucuyu yeniden başlatır."
+  Write-Host "  - Günlük: $DepoKlasoru\kayit\sunucu.log (10 MB'ta döner, 5 dosya tutulur)."
+  Write-Host "  Güvenlik duvarı, veritabanı ve yedeklere DOKUNULMAZ."
+  if (-not $Evet) { $c = Read-Host "Kurulsun mu? (E/H)"; if ($c -notmatch '^(e|evet|y|yes)$') { Write-Host "Vazgeçildi. Hiçbir şey değiştirilmedi."; exit 0 } }
+
+  # --- kurulum
+  $ttps1 = $PSCommandPath
+  $mevcut = Get-ScheduledTask -TaskName $script:GorevAdi -ErrorAction SilentlyContinue
+  if ($mevcut) { Write-Host "Önceki görev bulundu; durdurulup yenisi kuruluyor."; if (-not (Sunucuyu-Durdur $DepoKlasoru $portSayi)) { Write-Host "Port hâlâ dolu; durum: elle açık sunucu olabilir. Kapatıp yeniden deneyin." -ForegroundColor Red; exit 1 } }
+  $eylem = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ttps1`" _sunucu `"$nodeKlasor`"" -WorkingDirectory $DepoKlasoru
+  $tetik = New-ScheduledTaskTrigger -AtStartup; $tetik.Delay = "PT30S"
+  $yetkili = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+  $ayar = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
+  Register-ScheduledTask -TaskName $script:GorevAdi -Action $eylem -Trigger $tetik -Principal $yetkili -Settings $ayar -Description "TT Persis bordro sunucusu (HTTPS); Windows açılışında başlar." -Force | Out-Null
+
+  $sEylem = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ttps1`" _saglik -DepoKlasoru `"$DepoKlasoru`""
+  $sTetik = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 7300)
+  $sAyar = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+  Register-ScheduledTask -TaskName $script:SaglikGorevAdi -Action $sEylem -Trigger $sTetik -Principal $yetkili -Settings $sAyar -Description "TT Persis sunucusu sağlık kontrolü (5 dakikada bir)." -Force | Out-Null
+  Write-Host "Görevler kaydedildi." -ForegroundColor Green
+
+  Start-ScheduledTask -TaskName $script:GorevAdi
+  Write-Host "Sunucu başlatıldı; HTTPS sağlık denetimi bekleniyor (en çok 90 sn)..."
+  $s = Saglik-Bekle $DepoKlasoru 90
+  if ($s.ok) {
+    Write-Host "SONUÇ: Sunucu çalışıyor ve HTTPS sağlık denetimi başarılı. Bilgisayar yeniden başlayınca kendiliğinden açılacak." -ForegroundColor Green
+    Write-Host "Test: bilgisayarı yeniden başlatın, oturum AÇMADAN bir başka bilgisayardan https://$($env:COMPUTERNAME.ToLower()):$port/ adresini deneyin."
+    exit 0
+  }
+  Write-Host "SONUÇ: Görev kuruldu ama sunucu 90 sn içinde sağlıklı yanıt vermedi ($($s.mesaj))." -ForegroundColor Red
+  $log = Join-Path $DepoKlasoru "kayit\sunucu.log"
+  if (Test-Path $log) { Write-Host "Günlüğün son satırları ($log):"; Get-Content $log -Tail 15 -Encoding UTF8 | ForEach-Object { Write-Host "   $_" } }
+  Write-Host "Düzelmezse ttpersis.cmd > Kurulum > Kaldır ile kaldırıp elle 'npm run server' ile hatayı görebilirsiniz."
+  exit 1
+
+}
+
+function Saglik-Kontrol {
+  $ErrorActionPreference = "Continue"
+  # Zamanlanmış görev 5 dakikada bir çağırır (`_saglik`): sunucu HTTPS'te yanıt vermezse yeniden başlatır, olayı Windows olay günlüğüne yazar.
+  $DepoKlasoru = Arg-Deger "-DepoKlasoru" $script:Repo
+  $kaynak = "HRStudioSaglik"
+  if (-not [System.Diagnostics.EventLog]::SourceExists($kaynak)) { New-EventLog -LogName Application -Source $kaynak }
+  $g = Get-ScheduledTask -TaskName $script:GorevAdi -ErrorAction SilentlyContinue
+  if (-not $g) { exit 0 }
+  $bilgi = Get-ScheduledTaskInfo -TaskName $script:GorevAdi
+  if ($g.State -eq "Running" -and $bilgi.LastRunTime -gt (Get-Date).AddMinutes(-4)) { exit 0 }
+  $node = (Get-Command node -ErrorAction SilentlyContinue)
+  if (-not $node) { Write-EventLog -LogName Application -Source $kaynak -EventId 1002 -EntryType Warning -Message "Sağlık kontrolü: node bulunamadı."; exit 1 }
+  $c = (& $node.Source (Join-Path $DepoKlasoru "apps\server\scripts\saglik-https.mjs") 2>&1 | Out-String).Trim()
+  $ok = $false; try { $ok = [bool]($c | ConvertFrom-Json).ok } catch { }
+  if ($ok) {
+    # Python yardımcı programı (Excel/PDF/PDKS) eksikse günde bir kez olay günlüğüne uyarı yaz (sunucu yeniden BAŞLATILMAZ; çözüm: node apps\server\scripts\python-kur.mjs).
+    try {
+      $pk = (& $node.Source (Join-Path $DepoKlasoru "apps\server\scripts\python-kur.mjs") --kontrol 2>&1 | Out-String).Trim() | ConvertFrom-Json
+      $damga = Join-Path $DepoKlasoru "kayit\python-uyari.damga"
+      if (-not $pk.ok -and (-not (Test-Path $damga) -or (Get-Item $damga).LastWriteTime -lt (Get-Date).AddDays(-1))) {
+        New-Item -ItemType Directory -Force (Split-Path $damga) | Out-Null; Set-Content $damga (Get-Date -Format o)
+        Write-EventLog -LogName Application -Source $kaynak -EventId 1003 -EntryType Warning -Message "Excel/PDF/PDKS yardımcı programı (Python) kurulu değil; python-kur.mjs çalıştırılmalı."
+      }
+    } catch { }
+    exit 0
+  }
+  Write-EventLog -LogName Application -Source $kaynak -EventId 1001 -EntryType Warning -Message "Sağlık kontrolü başarısız ($c); sunucu yeniden başlatılıyor."
+  $port = 8443; $p = Env-Deger $DepoKlasoru "TT_SERVER_PORT"; if ($p) { [int]::TryParse($p, [ref]$port) | Out-Null }
+  Sunucuyu-Durdur $DepoKlasoru $port | Out-Null
+  Start-ScheduledTask -TaskName $script:GorevAdi
+  exit 1
+
+}
+
+function Otomatik-Baslatma-Kaldir {
+  $ErrorActionPreference = "Continue"
+  # Otomatik başlatma görevlerini durdurup kaldırır (veritabanına, yedeklere, güvenlik duvarına DOKUNMAZ).
+  $DepoKlasoru = Arg-Deger "-DepoKlasoru" $script:Repo
+  $Evet = Arg-Var "-Evet"
+  if (-not (Yonetici-Mi)) { Write-Host "Yönetici izni gerekiyor (yönetici olarak açın)." -ForegroundColor Red; exit 1 }
+  $g = Get-ScheduledTask -TaskName $script:GorevAdi -ErrorAction SilentlyContinue
+  $s = Get-ScheduledTask -TaskName $script:SaglikGorevAdi -ErrorAction SilentlyContinue
+  if (-not $g -and -not $s) { Write-Host "Kurulu TT Persis görevi yok; yapılacak bir şey yok."; exit 0 }
+  Write-Host "Kaldırılacak: '$($script:GorevAdi)' (sunucu otomatik başlatma) ve '$($script:SaglikGorevAdi)' (sağlık kontrolü). Çalışan sunucu durdurulur."
+  if (-not $Evet) { $c = Read-Host "Kaldırılsın mı? (E/H)"; if ($c -notmatch '^(e|evet|y|yes)$') { Write-Host "Vazgeçildi."; exit 0 } }
+  $port = 8443; $p = Env-Deger $DepoKlasoru "TT_SERVER_PORT"; if ($p) { [int]::TryParse($p, [ref]$port) | Out-Null }
+  if ($s) { Stop-ScheduledTask -TaskName $script:SaglikGorevAdi -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName $script:SaglikGorevAdi -Confirm:$false }
+  if ($g) { $bos = Sunucuyu-Durdur $DepoKlasoru $port; Unregister-ScheduledTask -TaskName $script:GorevAdi -Confirm:$false; if (-not $bos) { Write-Host "UYARI: Port $port hâlâ dolu; sunucu süreci elle kapatılmalı." -ForegroundColor Yellow } }
+  Write-Host "Kaldırıldı. Sunucu artık Windows açılışında başlamaz (elle 'npm run server' ile açabilirsiniz). Güvenlik duvarı kuralı için Kurulum > güvenlik duvarı kaldır." -ForegroundColor Green
+
 }
 
 # ---------------------------------------------------------------- Menü
@@ -411,6 +1022,11 @@ switch ($Komut.ToLowerInvariant()) {
   "ozel" { Ozel-Betikler ($Arg | Select-Object -First 1) }
   { $_ -in "yardim", "help", "-h", "/?" } { Yardim }
   "guncelle" { Guncelle }
+  "_guncelle" { Guncelle-Calistir }
+  "_kur" { Otomatik-Baslatma-Kur }
+  "_kaldir" { Otomatik-Baslatma-Kaldir }
+  "_saglik" { Saglik-Kontrol }
+  "_sunucu" { Sunucu-Calistir }
   "eve-al" { Eve-Alma }
   "kur" { Kurulum }
   default { Hata "Bilinmeyen komut: $Komut"; Yardim; exit 1 }
