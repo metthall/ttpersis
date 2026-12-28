@@ -1,0 +1,5 @@
+# Bu klasöre gerçek personel verisi konabilir: yer tutucular dışında hiçbir şey git'e girmez.
+*
+!.gitignore
+!*/
+!.gitkeep

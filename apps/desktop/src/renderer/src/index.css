@@ -1,0 +1,948 @@
+@import "tailwindcss";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Claude Editorial tasarım sistemi (tokens.json v1): sıcak zemin, tek mercan vurgu, sayılar ve etiketler için mono.
+ * Açık = paper/ivory/charcoal, koyu = charcoal/graphite/cream. Mercan açıkta yalnız dolgu; metin ve odak halkası pas (rust).
+ * Hazır tema paketi ya da renk teması seçilirse (lib/tema.ts) yalnız shadcn değişkenleri ezilir; --ed-* koruma değişkenleri kalır.
+ */
+:root {
+  --radius: 6px;
+  --background: #f4f1ea;
+  --foreground: #1b1917;
+  --card: #fbf9f5;
+  --card-foreground: #1b1917;
+  --popover: #fbf9f5;
+  --popover-foreground: #1b1917;
+  --primary: #a8381f;
+  --primary-foreground: #fbf9f5;
+  --secondary: #e8e3da;
+  --secondary-foreground: #1b1917;
+  --muted: #e8e3da;
+  --muted-foreground: #4d4a46;
+  --accent: #f1ede5;
+  --accent-foreground: #1b1917;
+  --destructive: #a8322b;
+  --border: #d9d3c8;
+  --input: #8a857d;
+  --ring: #a8381f;
+  --sidebar: #eeeae2;
+  --success: #42663a;
+  --warning: #7d5510;
+  --info: #355f80;
+  /* Editorial'a özgü */
+  --ed-accent: #f47d5c;
+  --ed-accent-hover: #ff9577;
+  --ed-accent-pressed: #d9684c;
+  --ed-inverse: #1b1917;
+  --ed-inset: #eeeae2;
+  --ed-subtle: #e6e1d7;
+  --ed-accent-subtle: rgba(168, 56, 31, 0.09);
+  --ed-accent-border: rgba(168, 56, 31, 0.35);
+  --ed-shadow-panel: 0 12px 32px rgba(27, 25, 23, 0.12);
+  --ed-shadow-floating: 0 20px 48px rgba(27, 25, 23, 0.18);
+}
+
+/* Renk temaları (lib/tema.ts): --ton, --ana-l, --ana-c, --kroma. Varsayılan (Editorial) renk teması değişken ezmez. */
+:root[data-renk]:not(.dark) {
+  --background: oklch(0.974 calc(0.007 * var(--kroma)) var(--ton));
+  --foreground: oklch(0.25 calc(0.035 * var(--kroma)) var(--ton));
+  --card: oklch(0.99 calc(0.004 * var(--kroma)) var(--ton));
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(var(--ana-l) var(--ana-c) var(--ton));
+  --secondary: oklch(0.946 calc(0.012 * var(--kroma)) var(--ton));
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.946 calc(0.012 * var(--kroma)) var(--ton));
+  --muted-foreground: oklch(0.51 calc(0.036 * var(--kroma)) var(--ton));
+  --accent: oklch(0.95 calc(var(--ana-c) * 0.25) var(--ton));
+  --accent-foreground: oklch(0.37 calc(var(--ana-c) * 0.8) var(--ton));
+  --border: oklch(0.905 calc(0.018 * var(--kroma)) var(--ton));
+  --input: oklch(0.882 calc(0.022 * var(--kroma)) var(--ton));
+  --ring: oklch(0.66 var(--ana-c) var(--ton));
+  --sidebar: oklch(0.945 calc(0.016 * var(--kroma)) var(--ton));
+  --ed-accent: var(--primary);
+  --ed-accent-hover: color-mix(in srgb, var(--primary) 88%, white);
+  --ed-accent-pressed: color-mix(in srgb, var(--primary) 85%, black);
+  --ed-inverse: var(--primary-foreground);
+  --ed-inset: var(--sidebar);
+}
+
+:root {
+  --ton: 222;
+  --ana-c: 0.095;
+  --kroma: 1;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --background: #1b1917;
+  --foreground: #f0ede8;
+  --card: #1f1f1f;
+  --card-foreground: #f0ede8;
+  --popover: #1f1f1f;
+  --popover-foreground: #f0ede8;
+  --primary: #f47d5c;
+  --primary-foreground: #1b1917;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #f0ede8;
+  --muted: #2a2a2a;
+  --muted-foreground: #a5a3a0;
+  --accent: #252525;
+  --accent-foreground: #f0ede8;
+  --destructive: #d76c64;
+  --border: #383532;
+  --input: #494949;
+  --ring: #f47d5c;
+  --sidebar: #0d0d0b;
+  --success: #91aa86;
+  --warning: #d9b477;
+  --info: #8fa4b7;
+  --ed-accent: #f47d5c;
+  --ed-accent-hover: #ff9577;
+  --ed-accent-pressed: #d9684c;
+  --ed-inverse: #1b1917;
+  --ed-inset: #0d0d0b;
+  --ed-subtle: #2d2a27;
+  --ed-accent-subtle: rgba(244, 125, 92, 0.12);
+  --ed-accent-border: rgba(244, 125, 92, 0.35);
+  --ed-shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.3);
+  --ed-shadow-floating: 0 20px 48px rgba(0, 0, 0, 0.4);
+}
+
+/* Renk teması koyu modda: yüzeyler tema tonundan türer */
+:root.dark[data-renk] {
+  --background: oklch(0.175 calc(0.014 * var(--kroma)) var(--ton));
+  --foreground: oklch(0.95 calc(0.008 * var(--kroma)) var(--ton));
+  --card: oklch(0.22 calc(0.018 * var(--kroma)) var(--ton));
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.235 calc(0.019 * var(--kroma)) var(--ton));
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.76 var(--ana-c) var(--ton));
+  --primary-foreground: oklch(0.18 calc(0.03 * var(--kroma)) var(--ton));
+  --secondary: oklch(0.285 calc(0.022 * var(--kroma)) var(--ton));
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.285 calc(0.022 * var(--kroma)) var(--ton));
+  --muted-foreground: oklch(0.72 calc(0.025 * var(--kroma)) var(--ton));
+  --accent: oklch(0.32 calc(var(--ana-c) * 0.45) var(--ton));
+  --accent-foreground: oklch(0.94 calc(var(--ana-c) * 0.25) var(--ton));
+  --destructive: oklch(0.68 0.19 25);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.64 var(--ana-c) var(--ton));
+  --sidebar: oklch(0.15 calc(0.016 * var(--kroma)) var(--ton));
+  --ed-accent: var(--primary);
+  --ed-inverse: var(--primary-foreground);
+  --ed-inset: var(--sidebar);
+}
+
+
+/* Editorial: renk paleti yalnız durum renkleri. Tailwind renk aileleri anlamlı karşılıklara eşlenir (başarı, uyarı, hata, bilgi, nötr).
+   Açık modda 50-300 açık zemin/kenar, 400-950 yazı; koyu modda 50-100 ve 700-950 zemin/kenar, 200-600 yazı. */
+:root {
+  --color-emerald-50: color-mix(in srgb, var(--success) 8%, var(--card));
+  --color-emerald-100: color-mix(in srgb, var(--success) 14%, var(--card));
+  --color-emerald-200: color-mix(in srgb, var(--success) 24%, var(--card));
+  --color-emerald-300: color-mix(in srgb, var(--success) 40%, var(--card));
+  --color-emerald-400: var(--success);
+  --color-emerald-500: var(--success);
+  --color-emerald-600: var(--success);
+  --color-emerald-700: var(--success);
+  --color-emerald-800: var(--success);
+  --color-emerald-900: var(--success);
+  --color-emerald-950: var(--success);
+  --color-green-50: color-mix(in srgb, var(--success) 8%, var(--card));
+  --color-green-100: color-mix(in srgb, var(--success) 14%, var(--card));
+  --color-green-200: color-mix(in srgb, var(--success) 24%, var(--card));
+  --color-green-300: color-mix(in srgb, var(--success) 40%, var(--card));
+  --color-green-400: var(--success);
+  --color-green-500: var(--success);
+  --color-green-600: var(--success);
+  --color-green-700: var(--success);
+  --color-green-800: var(--success);
+  --color-green-900: var(--success);
+  --color-green-950: var(--success);
+  --color-lime-50: color-mix(in srgb, var(--success) 8%, var(--card));
+  --color-lime-100: color-mix(in srgb, var(--success) 14%, var(--card));
+  --color-lime-200: color-mix(in srgb, var(--success) 24%, var(--card));
+  --color-lime-300: color-mix(in srgb, var(--success) 40%, var(--card));
+  --color-lime-400: var(--success);
+  --color-lime-500: var(--success);
+  --color-lime-600: var(--success);
+  --color-lime-700: var(--success);
+  --color-lime-800: var(--success);
+  --color-lime-900: var(--success);
+  --color-lime-950: var(--success);
+  --color-teal-50: color-mix(in srgb, var(--success) 8%, var(--card));
+  --color-teal-100: color-mix(in srgb, var(--success) 14%, var(--card));
+  --color-teal-200: color-mix(in srgb, var(--success) 24%, var(--card));
+  --color-teal-300: color-mix(in srgb, var(--success) 40%, var(--card));
+  --color-teal-400: var(--success);
+  --color-teal-500: var(--success);
+  --color-teal-600: var(--success);
+  --color-teal-700: var(--success);
+  --color-teal-800: var(--success);
+  --color-teal-900: var(--success);
+  --color-teal-950: var(--success);
+  --color-amber-50: color-mix(in srgb, var(--warning) 8%, var(--card));
+  --color-amber-100: color-mix(in srgb, var(--warning) 14%, var(--card));
+  --color-amber-200: color-mix(in srgb, var(--warning) 24%, var(--card));
+  --color-amber-300: color-mix(in srgb, var(--warning) 40%, var(--card));
+  --color-amber-400: var(--warning);
+  --color-amber-500: var(--warning);
+  --color-amber-600: var(--warning);
+  --color-amber-700: var(--warning);
+  --color-amber-800: var(--warning);
+  --color-amber-900: var(--warning);
+  --color-amber-950: var(--warning);
+  --color-yellow-50: color-mix(in srgb, var(--warning) 8%, var(--card));
+  --color-yellow-100: color-mix(in srgb, var(--warning) 14%, var(--card));
+  --color-yellow-200: color-mix(in srgb, var(--warning) 24%, var(--card));
+  --color-yellow-300: color-mix(in srgb, var(--warning) 40%, var(--card));
+  --color-yellow-400: var(--warning);
+  --color-yellow-500: var(--warning);
+  --color-yellow-600: var(--warning);
+  --color-yellow-700: var(--warning);
+  --color-yellow-800: var(--warning);
+  --color-yellow-900: var(--warning);
+  --color-yellow-950: var(--warning);
+  --color-orange-50: color-mix(in srgb, var(--warning) 8%, var(--card));
+  --color-orange-100: color-mix(in srgb, var(--warning) 14%, var(--card));
+  --color-orange-200: color-mix(in srgb, var(--warning) 24%, var(--card));
+  --color-orange-300: color-mix(in srgb, var(--warning) 40%, var(--card));
+  --color-orange-400: var(--warning);
+  --color-orange-500: var(--warning);
+  --color-orange-600: var(--warning);
+  --color-orange-700: var(--warning);
+  --color-orange-800: var(--warning);
+  --color-orange-900: var(--warning);
+  --color-orange-950: var(--warning);
+  --color-red-50: color-mix(in srgb, var(--destructive) 8%, var(--card));
+  --color-red-100: color-mix(in srgb, var(--destructive) 14%, var(--card));
+  --color-red-200: color-mix(in srgb, var(--destructive) 24%, var(--card));
+  --color-red-300: color-mix(in srgb, var(--destructive) 40%, var(--card));
+  --color-red-400: var(--destructive);
+  --color-red-500: var(--destructive);
+  --color-red-600: var(--destructive);
+  --color-red-700: var(--destructive);
+  --color-red-800: var(--destructive);
+  --color-red-900: var(--destructive);
+  --color-red-950: var(--destructive);
+  --color-rose-50: color-mix(in srgb, var(--destructive) 8%, var(--card));
+  --color-rose-100: color-mix(in srgb, var(--destructive) 14%, var(--card));
+  --color-rose-200: color-mix(in srgb, var(--destructive) 24%, var(--card));
+  --color-rose-300: color-mix(in srgb, var(--destructive) 40%, var(--card));
+  --color-rose-400: var(--destructive);
+  --color-rose-500: var(--destructive);
+  --color-rose-600: var(--destructive);
+  --color-rose-700: var(--destructive);
+  --color-rose-800: var(--destructive);
+  --color-rose-900: var(--destructive);
+  --color-rose-950: var(--destructive);
+  --color-sky-50: color-mix(in srgb, var(--info) 8%, var(--card));
+  --color-sky-100: color-mix(in srgb, var(--info) 14%, var(--card));
+  --color-sky-200: color-mix(in srgb, var(--info) 24%, var(--card));
+  --color-sky-300: color-mix(in srgb, var(--info) 40%, var(--card));
+  --color-sky-400: var(--info);
+  --color-sky-500: var(--info);
+  --color-sky-600: var(--info);
+  --color-sky-700: var(--info);
+  --color-sky-800: var(--info);
+  --color-sky-900: var(--info);
+  --color-sky-950: var(--info);
+  --color-blue-50: color-mix(in srgb, var(--info) 8%, var(--card));
+  --color-blue-100: color-mix(in srgb, var(--info) 14%, var(--card));
+  --color-blue-200: color-mix(in srgb, var(--info) 24%, var(--card));
+  --color-blue-300: color-mix(in srgb, var(--info) 40%, var(--card));
+  --color-blue-400: var(--info);
+  --color-blue-500: var(--info);
+  --color-blue-600: var(--info);
+  --color-blue-700: var(--info);
+  --color-blue-800: var(--info);
+  --color-blue-900: var(--info);
+  --color-blue-950: var(--info);
+  --color-cyan-50: color-mix(in srgb, var(--info) 8%, var(--card));
+  --color-cyan-100: color-mix(in srgb, var(--info) 14%, var(--card));
+  --color-cyan-200: color-mix(in srgb, var(--info) 24%, var(--card));
+  --color-cyan-300: color-mix(in srgb, var(--info) 40%, var(--card));
+  --color-cyan-400: var(--info);
+  --color-cyan-500: var(--info);
+  --color-cyan-600: var(--info);
+  --color-cyan-700: var(--info);
+  --color-cyan-800: var(--info);
+  --color-cyan-900: var(--info);
+  --color-cyan-950: var(--info);
+  --color-indigo-50: color-mix(in srgb, var(--info) 8%, var(--card));
+  --color-indigo-100: color-mix(in srgb, var(--info) 14%, var(--card));
+  --color-indigo-200: color-mix(in srgb, var(--info) 24%, var(--card));
+  --color-indigo-300: color-mix(in srgb, var(--info) 40%, var(--card));
+  --color-indigo-400: var(--info);
+  --color-indigo-500: var(--info);
+  --color-indigo-600: var(--info);
+  --color-indigo-700: var(--info);
+  --color-indigo-800: var(--info);
+  --color-indigo-900: var(--info);
+  --color-indigo-950: var(--info);
+  --color-violet-50: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+  --color-violet-100: color-mix(in srgb, var(--muted-foreground) 14%, var(--card));
+  --color-violet-200: color-mix(in srgb, var(--muted-foreground) 24%, var(--card));
+  --color-violet-300: color-mix(in srgb, var(--muted-foreground) 40%, var(--card));
+  --color-violet-400: var(--muted-foreground);
+  --color-violet-500: var(--muted-foreground);
+  --color-violet-600: var(--muted-foreground);
+  --color-violet-700: var(--muted-foreground);
+  --color-violet-800: var(--muted-foreground);
+  --color-violet-900: var(--muted-foreground);
+  --color-violet-950: var(--muted-foreground);
+  --color-purple-50: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+  --color-purple-100: color-mix(in srgb, var(--muted-foreground) 14%, var(--card));
+  --color-purple-200: color-mix(in srgb, var(--muted-foreground) 24%, var(--card));
+  --color-purple-300: color-mix(in srgb, var(--muted-foreground) 40%, var(--card));
+  --color-purple-400: var(--muted-foreground);
+  --color-purple-500: var(--muted-foreground);
+  --color-purple-600: var(--muted-foreground);
+  --color-purple-700: var(--muted-foreground);
+  --color-purple-800: var(--muted-foreground);
+  --color-purple-900: var(--muted-foreground);
+  --color-purple-950: var(--muted-foreground);
+  --color-fuchsia-50: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+  --color-fuchsia-100: color-mix(in srgb, var(--muted-foreground) 14%, var(--card));
+  --color-fuchsia-200: color-mix(in srgb, var(--muted-foreground) 24%, var(--card));
+  --color-fuchsia-300: color-mix(in srgb, var(--muted-foreground) 40%, var(--card));
+  --color-fuchsia-400: var(--muted-foreground);
+  --color-fuchsia-500: var(--muted-foreground);
+  --color-fuchsia-600: var(--muted-foreground);
+  --color-fuchsia-700: var(--muted-foreground);
+  --color-fuchsia-800: var(--muted-foreground);
+  --color-fuchsia-900: var(--muted-foreground);
+  --color-fuchsia-950: var(--muted-foreground);
+  --color-pink-50: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+  --color-pink-100: color-mix(in srgb, var(--muted-foreground) 14%, var(--card));
+  --color-pink-200: color-mix(in srgb, var(--muted-foreground) 24%, var(--card));
+  --color-pink-300: color-mix(in srgb, var(--muted-foreground) 40%, var(--card));
+  --color-pink-400: var(--muted-foreground);
+  --color-pink-500: var(--muted-foreground);
+  --color-pink-600: var(--muted-foreground);
+  --color-pink-700: var(--muted-foreground);
+  --color-pink-800: var(--muted-foreground);
+  --color-pink-900: var(--muted-foreground);
+  --color-pink-950: var(--muted-foreground);
+}
+
+:root.dark {
+  --color-emerald-50: color-mix(in srgb, var(--success) 8%, var(--card));
+  --color-emerald-100: color-mix(in srgb, var(--success) 14%, var(--card));
+  --color-emerald-200: var(--success);
+  --color-emerald-300: var(--success);
+  --color-emerald-400: var(--success);
+  --color-emerald-500: var(--success);
+  --color-emerald-600: var(--success);
+  --color-emerald-700: color-mix(in srgb, var(--success) 70%, var(--card));
+  --color-emerald-800: color-mix(in srgb, var(--success) 50%, var(--card));
+  --color-emerald-900: color-mix(in srgb, var(--success) 30%, var(--card));
+  --color-emerald-950: color-mix(in srgb, var(--success) 18%, var(--card));
+  --color-green-50: color-mix(in srgb, var(--success) 8%, var(--card));
+  --color-green-100: color-mix(in srgb, var(--success) 14%, var(--card));
+  --color-green-200: var(--success);
+  --color-green-300: var(--success);
+  --color-green-400: var(--success);
+  --color-green-500: var(--success);
+  --color-green-600: var(--success);
+  --color-green-700: color-mix(in srgb, var(--success) 70%, var(--card));
+  --color-green-800: color-mix(in srgb, var(--success) 50%, var(--card));
+  --color-green-900: color-mix(in srgb, var(--success) 30%, var(--card));
+  --color-green-950: color-mix(in srgb, var(--success) 18%, var(--card));
+  --color-lime-50: color-mix(in srgb, var(--success) 8%, var(--card));
+  --color-lime-100: color-mix(in srgb, var(--success) 14%, var(--card));
+  --color-lime-200: var(--success);
+  --color-lime-300: var(--success);
+  --color-lime-400: var(--success);
+  --color-lime-500: var(--success);
+  --color-lime-600: var(--success);
+  --color-lime-700: color-mix(in srgb, var(--success) 70%, var(--card));
+  --color-lime-800: color-mix(in srgb, var(--success) 50%, var(--card));
+  --color-lime-900: color-mix(in srgb, var(--success) 30%, var(--card));
+  --color-lime-950: color-mix(in srgb, var(--success) 18%, var(--card));
+  --color-teal-50: color-mix(in srgb, var(--success) 8%, var(--card));
+  --color-teal-100: color-mix(in srgb, var(--success) 14%, var(--card));
+  --color-teal-200: var(--success);
+  --color-teal-300: var(--success);
+  --color-teal-400: var(--success);
+  --color-teal-500: var(--success);
+  --color-teal-600: var(--success);
+  --color-teal-700: color-mix(in srgb, var(--success) 70%, var(--card));
+  --color-teal-800: color-mix(in srgb, var(--success) 50%, var(--card));
+  --color-teal-900: color-mix(in srgb, var(--success) 30%, var(--card));
+  --color-teal-950: color-mix(in srgb, var(--success) 18%, var(--card));
+  --color-amber-50: color-mix(in srgb, var(--warning) 8%, var(--card));
+  --color-amber-100: color-mix(in srgb, var(--warning) 14%, var(--card));
+  --color-amber-200: var(--warning);
+  --color-amber-300: var(--warning);
+  --color-amber-400: var(--warning);
+  --color-amber-500: var(--warning);
+  --color-amber-600: var(--warning);
+  --color-amber-700: color-mix(in srgb, var(--warning) 70%, var(--card));
+  --color-amber-800: color-mix(in srgb, var(--warning) 50%, var(--card));
+  --color-amber-900: color-mix(in srgb, var(--warning) 30%, var(--card));
+  --color-amber-950: color-mix(in srgb, var(--warning) 18%, var(--card));
+  --color-yellow-50: color-mix(in srgb, var(--warning) 8%, var(--card));
+  --color-yellow-100: color-mix(in srgb, var(--warning) 14%, var(--card));
+  --color-yellow-200: var(--warning);
+  --color-yellow-300: var(--warning);
+  --color-yellow-400: var(--warning);
+  --color-yellow-500: var(--warning);
+  --color-yellow-600: var(--warning);
+  --color-yellow-700: color-mix(in srgb, var(--warning) 70%, var(--card));
+  --color-yellow-800: color-mix(in srgb, var(--warning) 50%, var(--card));
+  --color-yellow-900: color-mix(in srgb, var(--warning) 30%, var(--card));
+  --color-yellow-950: color-mix(in srgb, var(--warning) 18%, var(--card));
+  --color-orange-50: color-mix(in srgb, var(--warning) 8%, var(--card));
+  --color-orange-100: color-mix(in srgb, var(--warning) 14%, var(--card));
+  --color-orange-200: var(--warning);
+  --color-orange-300: var(--warning);
+  --color-orange-400: var(--warning);
+  --color-orange-500: var(--warning);
+  --color-orange-600: var(--warning);
+  --color-orange-700: color-mix(in srgb, var(--warning) 70%, var(--card));
+  --color-orange-800: color-mix(in srgb, var(--warning) 50%, var(--card));
+  --color-orange-900: color-mix(in srgb, var(--warning) 30%, var(--card));
+  --color-orange-950: color-mix(in srgb, var(--warning) 18%, var(--card));
+  --color-red-50: color-mix(in srgb, var(--destructive) 8%, var(--card));
+  --color-red-100: color-mix(in srgb, var(--destructive) 14%, var(--card));
+  --color-red-200: var(--destructive);
+  --color-red-300: var(--destructive);
+  --color-red-400: var(--destructive);
+  --color-red-500: var(--destructive);
+  --color-red-600: var(--destructive);
+  --color-red-700: color-mix(in srgb, var(--destructive) 70%, var(--card));
+  --color-red-800: color-mix(in srgb, var(--destructive) 50%, var(--card));
+  --color-red-900: color-mix(in srgb, var(--destructive) 30%, var(--card));
+  --color-red-950: color-mix(in srgb, var(--destructive) 18%, var(--card));
+  --color-rose-50: color-mix(in srgb, var(--destructive) 8%, var(--card));
+  --color-rose-100: color-mix(in srgb, var(--destructive) 14%, var(--card));
+  --color-rose-200: var(--destructive);
+  --color-rose-300: var(--destructive);
+  --color-rose-400: var(--destructive);
+  --color-rose-500: var(--destructive);
+  --color-rose-600: var(--destructive);
+  --color-rose-700: color-mix(in srgb, var(--destructive) 70%, var(--card));
+  --color-rose-800: color-mix(in srgb, var(--destructive) 50%, var(--card));
+  --color-rose-900: color-mix(in srgb, var(--destructive) 30%, var(--card));
+  --color-rose-950: color-mix(in srgb, var(--destructive) 18%, var(--card));
+  --color-sky-50: color-mix(in srgb, var(--info) 8%, var(--card));
+  --color-sky-100: color-mix(in srgb, var(--info) 14%, var(--card));
+  --color-sky-200: var(--info);
+  --color-sky-300: var(--info);
+  --color-sky-400: var(--info);
+  --color-sky-500: var(--info);
+  --color-sky-600: var(--info);
+  --color-sky-700: color-mix(in srgb, var(--info) 70%, var(--card));
+  --color-sky-800: color-mix(in srgb, var(--info) 50%, var(--card));
+  --color-sky-900: color-mix(in srgb, var(--info) 30%, var(--card));
+  --color-sky-950: color-mix(in srgb, var(--info) 18%, var(--card));
+  --color-blue-50: color-mix(in srgb, var(--info) 8%, var(--card));
+  --color-blue-100: color-mix(in srgb, var(--info) 14%, var(--card));
+  --color-blue-200: var(--info);
+  --color-blue-300: var(--info);
+  --color-blue-400: var(--info);
+  --color-blue-500: var(--info);
+  --color-blue-600: var(--info);
+  --color-blue-700: color-mix(in srgb, var(--info) 70%, var(--card));
+  --color-blue-800: color-mix(in srgb, var(--info) 50%, var(--card));
+  --color-blue-900: color-mix(in srgb, var(--info) 30%, var(--card));
+  --color-blue-950: color-mix(in srgb, var(--info) 18%, var(--card));
+  --color-cyan-50: color-mix(in srgb, var(--info) 8%, var(--card));
+  --color-cyan-100: color-mix(in srgb, var(--info) 14%, var(--card));
+  --color-cyan-200: var(--info);
+  --color-cyan-300: var(--info);
+  --color-cyan-400: var(--info);
+  --color-cyan-500: var(--info);
+  --color-cyan-600: var(--info);
+  --color-cyan-700: color-mix(in srgb, var(--info) 70%, var(--card));
+  --color-cyan-800: color-mix(in srgb, var(--info) 50%, var(--card));
+  --color-cyan-900: color-mix(in srgb, var(--info) 30%, var(--card));
+  --color-cyan-950: color-mix(in srgb, var(--info) 18%, var(--card));
+  --color-indigo-50: color-mix(in srgb, var(--info) 8%, var(--card));
+  --color-indigo-100: color-mix(in srgb, var(--info) 14%, var(--card));
+  --color-indigo-200: var(--info);
+  --color-indigo-300: var(--info);
+  --color-indigo-400: var(--info);
+  --color-indigo-500: var(--info);
+  --color-indigo-600: var(--info);
+  --color-indigo-700: color-mix(in srgb, var(--info) 70%, var(--card));
+  --color-indigo-800: color-mix(in srgb, var(--info) 50%, var(--card));
+  --color-indigo-900: color-mix(in srgb, var(--info) 30%, var(--card));
+  --color-indigo-950: color-mix(in srgb, var(--info) 18%, var(--card));
+  --color-violet-50: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+  --color-violet-100: color-mix(in srgb, var(--muted-foreground) 14%, var(--card));
+  --color-violet-200: var(--muted-foreground);
+  --color-violet-300: var(--muted-foreground);
+  --color-violet-400: var(--muted-foreground);
+  --color-violet-500: var(--muted-foreground);
+  --color-violet-600: var(--muted-foreground);
+  --color-violet-700: color-mix(in srgb, var(--muted-foreground) 70%, var(--card));
+  --color-violet-800: color-mix(in srgb, var(--muted-foreground) 50%, var(--card));
+  --color-violet-900: color-mix(in srgb, var(--muted-foreground) 30%, var(--card));
+  --color-violet-950: color-mix(in srgb, var(--muted-foreground) 18%, var(--card));
+  --color-purple-50: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+  --color-purple-100: color-mix(in srgb, var(--muted-foreground) 14%, var(--card));
+  --color-purple-200: var(--muted-foreground);
+  --color-purple-300: var(--muted-foreground);
+  --color-purple-400: var(--muted-foreground);
+  --color-purple-500: var(--muted-foreground);
+  --color-purple-600: var(--muted-foreground);
+  --color-purple-700: color-mix(in srgb, var(--muted-foreground) 70%, var(--card));
+  --color-purple-800: color-mix(in srgb, var(--muted-foreground) 50%, var(--card));
+  --color-purple-900: color-mix(in srgb, var(--muted-foreground) 30%, var(--card));
+  --color-purple-950: color-mix(in srgb, var(--muted-foreground) 18%, var(--card));
+  --color-fuchsia-50: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+  --color-fuchsia-100: color-mix(in srgb, var(--muted-foreground) 14%, var(--card));
+  --color-fuchsia-200: var(--muted-foreground);
+  --color-fuchsia-300: var(--muted-foreground);
+  --color-fuchsia-400: var(--muted-foreground);
+  --color-fuchsia-500: var(--muted-foreground);
+  --color-fuchsia-600: var(--muted-foreground);
+  --color-fuchsia-700: color-mix(in srgb, var(--muted-foreground) 70%, var(--card));
+  --color-fuchsia-800: color-mix(in srgb, var(--muted-foreground) 50%, var(--card));
+  --color-fuchsia-900: color-mix(in srgb, var(--muted-foreground) 30%, var(--card));
+  --color-fuchsia-950: color-mix(in srgb, var(--muted-foreground) 18%, var(--card));
+  --color-pink-50: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+  --color-pink-100: color-mix(in srgb, var(--muted-foreground) 14%, var(--card));
+  --color-pink-200: var(--muted-foreground);
+  --color-pink-300: var(--muted-foreground);
+  --color-pink-400: var(--muted-foreground);
+  --color-pink-500: var(--muted-foreground);
+  --color-pink-600: var(--muted-foreground);
+  --color-pink-700: color-mix(in srgb, var(--muted-foreground) 70%, var(--card));
+  --color-pink-800: color-mix(in srgb, var(--muted-foreground) 50%, var(--card));
+  --color-pink-900: color-mix(in srgb, var(--muted-foreground) 30%, var(--card));
+  --color-pink-950: color-mix(in srgb, var(--muted-foreground) 18%, var(--card));
+}
+
+@theme inline {
+  --font-sans: "Inter", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "JetBrains Mono", Consolas, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) + 2px);
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: var(--ed-shadow-panel);
+  --shadow-lg: var(--ed-shadow-floating);
+  --shadow-xl: var(--ed-shadow-floating);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-ed-accent: var(--ed-accent);
+  --color-ed-inverse: var(--ed-inverse);
+  --color-ed-inset: var(--ed-inset);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  /* Arayüz ölçeği (varsayılan %90, üst çubuktan değişir): --olcek lib/olcek.ts tarafından atanır; rem tabanlı ölçüler buradan,
+     px ölçüler derlemede postcss-olcek.mjs ile calc(... * var(--olcek)) olur. */
+  html {
+    font-size: calc(100% * var(--olcek, 0.9));
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+  }
+  /* Editorial: etiketler, düğmeler, başlıklar ve sayılar mono */
+  button,
+  [role="tab"],
+  [role="menuitem"],
+  label,
+  th,
+  kbd,
+  code,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-mono);
+    letter-spacing: -0.01em;
+  }
+  input,
+  textarea,
+  select {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* AG Grid: dikey/yatay hizalama, görünüm, sabit sütunlar, süzgeç ve açılır menüler */
+.ag-cell {
+  display: flex !important;
+  align-items: center;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.ag-cell-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ag-cell-inline-editing .ag-cell-edit-wrapper {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+.ag-right-aligned-cell {
+  justify-content: flex-end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ag-right-aligned-cell .ag-cell-value {
+  margin-left: auto;
+  text-align: right;
+}
+.ag-center-aligned-cell {
+  justify-content: center;
+  text-align: center;
+}
+.ag-center-aligned-cell .ag-cell-value {
+  margin-inline: auto;
+  text-align: center;
+}
+.ag-right-aligned-header .ag-header-cell-label {
+  justify-content: flex-end;
+  text-align: right;
+}
+.ag-center-aligned-header .ag-header-cell-label {
+  justify-content: center;
+  text-align: center;
+}
+.ag-center-aligned-header .ag-header-cell-text {
+  text-align: center;
+}
+.ag-header-cell-label {
+  gap: 3px;
+  padding: 2px 0;
+}
+.ag-header-cell-text {
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+.ag-header-group-cell {
+  padding: 0;
+  background: var(--card);
+}
+.ag-header-group-cell:not(.ag-header-group-cell-no-group) {
+  border-right: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+.ag-header-group-cell-label {
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--muted-foreground);
+}
+
+/* Başlık içi ikonlar kompakt (onay kutuları etkilenmez) */
+.ag-header-icon,
+.ag-sort-indicator-icon {
+  --ag-icon-size: 11px;
+}
+.ag-sort-indicator-container {
+  gap: 2px;
+  color: var(--primary);
+}
+.ag-header-cell:not(.ag-right-aligned-header) .ag-sort-indicator-icon {
+  padding-left: 3px;
+  padding-right: 0;
+}
+.ag-header-cell.ag-right-aligned-header .ag-sort-indicator-icon {
+  padding-right: 3px;
+  padding-left: 0;
+}
+.ag-header-cell-sorted-asc .ag-header-cell-text,
+.ag-header-cell-sorted-desc .ag-header-cell-text {
+  color: var(--foreground);
+}
+
+/* Süzgeç düğmesi akıştan bağımsız: varsayılan gizli, hover ve aktif süzgeçte temiz hap */
+.ag-header-cell-filter-button:not(.ag-hidden) {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  z-index: 1;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+.ag-right-aligned-header .ag-header-cell-filter-button:not(.ag-hidden) {
+  left: 4px;
+  right: auto;
+}
+.ag-header-cell:hover .ag-header-cell-filter-button:not(.ag-hidden),
+.ag-header-cell.ag-header-active .ag-header-cell-filter-button:not(.ag-hidden),
+.ag-header-cell-filter-button.ag-has-menu-open:not(.ag-hidden) {
+  opacity: 0.92;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--accent) 88%, var(--card));
+  color: var(--foreground);
+}
+.ag-header-cell-filter-button:hover:not(.ag-hidden) {
+  opacity: 1;
+  background: color-mix(in srgb, var(--primary) 16%, var(--card));
+  color: var(--primary);
+}
+.ag-header-cell-filter-button.ag-filter-active:not(.ag-hidden) {
+  opacity: 1;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--primary) 16%, var(--card));
+  color: var(--primary);
+}
+.ag-header-cell-filter-button.ag-filter-active::after {
+  display: none;
+}
+.ag-header-cell.ag-header-cell-filtered:not(.ag-right-aligned-header) {
+  padding-right: 24px;
+}
+.ag-header-cell.ag-header-cell-filtered.ag-right-aligned-header {
+  padding-left: 24px;
+}
+
+/* Tema uyumlu bordro semantik hücre vurguları */
+.bordro-giris-hucre {
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+.bordro-giris-hucre:hover {
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+}
+.bordro-net-hucre {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+}
+.bordro-maliyet-hucre {
+  font-weight: 600;
+}
+
+/* Boyutlandırma tutamacı sadece hover sırasında görünür */
+.ag-header-cell-resize:hover::after {
+  background-color: var(--primary);
+  height: 68%;
+  top: 16%;
+}
+
+/* Sabitlenmiş sütun gölgeleri */
+.ag-pinned-left-cols-container,
+.ag-pinned-left-header {
+  box-shadow: 4px 0 10px -4px rgb(0 0 0 / 0.12);
+}
+.ag-pinned-right-cols-container,
+.ag-pinned-right-header {
+  box-shadow: -4px 0 10px -4px rgb(0 0 0 / 0.12);
+}
+
+/* Sabit alt toplam satırı */
+.ag-floating-bottom,
+.ag-row-pinned {
+  background: var(--card);
+  color: var(--primary);
+  font-weight: 600;
+}
+.ag-floating-bottom {
+  border-top: 1px solid var(--input);
+}
+
+/* AG Grid açılır menüleri (popupParent=document.body): genişletilmiş tablo (z-40) üstünde, Radix Dialog/Select (z-50) altında */
+.ag-popup {
+  z-index: 45 !important;
+}
+.ag-popup-child {
+  border-radius: 4px;
+  border: 1px solid var(--input);
+  box-shadow: var(--ed-shadow-floating);
+}
+
+/* Kayan süzgeç satırı kompakt görünüm */
+.ag-floating-filter {
+  padding-inline: 6px;
+}
+.ag-floating-filter-input input,
+.ag-floating-filter-full-body input {
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--input);
+  background: var(--ed-inset);
+  font-size: 12px;
+  padding-inline: 6px;
+}
+.ag-floating-filter-input input:focus,
+.ag-floating-filter-full-body input:focus {
+  border-color: var(--ring);
+  outline: none;
+}
+
+/* Düz tablolar: Editorial tablo (başlık 11px büyük harf mono, noktalı satır çizgisi, alt toplam vurgulu) */
+.tablo-kutu {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.tablo {
+  width: 100%;
+  table-layout: auto;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.tablo-sabit {
+  table-layout: fixed;
+}
+.tablo th,
+.tablo td {
+  height: 40px;
+  padding: 10px 16px;
+  overflow: hidden;
+  border-bottom: 1px dotted var(--border);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.tablo th {
+  height: 40px;
+  background: var(--card);
+  border-bottom: 1px solid var(--input);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+.tablo tbody tr:last-child td {
+  border-bottom: 0;
+}
+.tablo tbody tr {
+  transition: background-color 150ms ease;
+}
+.tablo tbody tr:hover {
+  background: var(--accent);
+}
+.tablo .sag,
+.tablo .text-right {
+  text-align: right;
+}
+.tablo .orta {
+  text-align: center;
+}
+.tablo .toplam,
+.tablo tfoot td {
+  background: var(--card);
+  border-top: 1px solid var(--input);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* Editorial genel: hareket ve odak */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation-duration: 0.01ms !important; }
+}
+
+/* Excel benzeri hücre aralığı seçimi (components/hucreAraligi.ts) */
+.ag-cell.hucre-aralik {
+  background-color: color-mix(in oklab, var(--primary) 16%, transparent) !important;
+}
+.ag-cell.hucre-aralik-ust { box-shadow: inset 0 2px 0 var(--primary); }
+.ag-cell.hucre-aralik-alt { box-shadow: inset 0 -2px 0 var(--primary); }
+.ag-cell.hucre-aralik-sol { box-shadow: inset 2px 0 0 var(--primary); }
+.ag-cell.hucre-aralik-sag { box-shadow: inset -2px 0 0 var(--primary); }
+.ag-cell.hucre-aralik-ust.hucre-aralik-sol { box-shadow: inset 0 2px 0 var(--primary), inset 2px 0 0 var(--primary); }
+.ag-cell.hucre-aralik-ust.hucre-aralik-sag { box-shadow: inset 0 2px 0 var(--primary), inset -2px 0 0 var(--primary); }
+.ag-cell.hucre-aralik-alt.hucre-aralik-sol { box-shadow: inset 0 -2px 0 var(--primary), inset 2px 0 0 var(--primary); }
+.ag-cell.hucre-aralik-alt.hucre-aralik-sag { box-shadow: inset 0 -2px 0 var(--primary), inset -2px 0 0 var(--primary); }
+.ag-cell.hucre-aralik-ust.hucre-aralik-alt { box-shadow: inset 0 2px 0 var(--primary), inset 0 -2px 0 var(--primary); }
+.ag-cell.hucre-aralik-sol.hucre-aralik-sag { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--primary); }
+.hucre-aralik-suruk, .hucre-aralik-suruk * { user-select: none !important; }
+
+/* Takvim (Bryntum): tamamlanan görev soluk görünür */
+.takvim .takvim-bitti { opacity: 0.55; text-decoration: line-through; }
+/* Takvim çubukları: tema düz metin verdiği için etkinlik rengiyle açık dolgu + sol çizgi */
+.takvim .b-cal-event-wrap.b-colorize .b-cal-event-body {
+  background: color-mix(in srgb, var(--b-primary) 16%, transparent);
+  border-left: 3px solid var(--b-primary);
+  border-radius: 3px;
+  padding-left: 4px;
+}
+/* Takvim ay görünümü: ızgara çizgileri ve gün numarasını etkinlikle aynı sola hizala */
+.takvim .b-calendar-cell {
+  box-shadow: inset -1px -1px 0 var(--border, #d9d3c8);
+}
+.takvim .b-cal-cell-header { justify-content: flex-start !important; padding-inline: 6px; }
+.takvim .b-cal-cell-header .b-day-num { margin: 0 !important; width: auto; min-width: 25px; justify-content: flex-start; }
+.takvim .b-cal-cell-header .b-week-num { margin: 0 6px 0 0 !important; flex: none; color: var(--muted-foreground, #8a8378); }
+.takvim .b-calendar-day-header { justify-content: flex-start !important; padding-inline: 6px; }
+.takvim .b-cal-event-wrap { margin-inline: 4px; }
+
+/* Takvim: olay gövdesi bütün çubuğa yayılsın (açık temada boya yalnız yazı kadardı); koyu temada yazı ve boya okunur olsun. */
+.takvim .b-cal-event-wrap.b-colorize { opacity: 1; }
+.takvim .b-cal-event-wrap .b-cal-event { width: 100%; }
+.takvim .b-cal-event-wrap .b-cal-event-body { flex: 1 1 auto; min-width: 0; }
+:root.dark .takvim .b-cal-event-wrap .b-cal-event,
+:root.dark .takvim .b-cal-event-wrap .b-cal-event-body,
+:root.dark .takvim .b-cal-event-wrap .b-cal-event-desc { color: var(--foreground); }

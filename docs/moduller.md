@@ -1,0 +1,47 @@
+# Modüller ve durum
+
+Durum etiketleri: **TAMAM** · **SÜRÜYOR** · **ÖNİZLEME** (yalnız ekran) · **PLANLI** · **ARŞİVDE** (kod `arsiv/` altında). Tarihler ve ayrıntı `yol-haritasi.md` ve `arsiv/faz-notlari.md` içindedir.
+
+## Sol menü
+| Grup | Ekranlar |
+|---|---|
+| Bordro | Aylık Bordro, Primler, Satış Geçmişi, Ücretlendirme |
+| Puantaj | Puantaj Tablosu, Mesai Hesabı, Eksik Gün Mutabakatı, Norm Kadro, PDKS İçe Aktar |
+| Personel | Personel Listesi, Kişi Kartları, Organizasyon, İş Analizi, Taşeron Personel, İzin & Avans, Tanımlar |
+| Yasal İşler | Beyannameler (e-Bildirge, MuhSGK), Hukuk İşleri |
+| Ödemeler | Finans, Maaş Listesi, Tahakkuk & Kesintiler, Konsolide Maliyet, Mağaza Reel Maliyet |
+| Yan Haklar | Multinet / Yemek, Yol & Yakıt, Özel Sağlık / TSS, Hediye & Destekler, Araç, GSM & Lojman, Maliyet & Mutabakat, Hak Kuralları |
+| Ofis Araçları | Takvim, Belge Stüdyosu, Otomasyon, Dokümanlar |
+| Raporlar | Rapor Merkezi, Veri Modeli, Belgeler |
+| Veri Aktarımı | Veri Kaynakları, SGK Raporlu Günler, Excel Aktarım, Zirve Aktarımı, Zirve Karşılaştırma |
+| Yönetim | Kullanıcılar, API, Parametreler, Database, Ayarlar, Yardım |
+
+Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
+
+## Durum özeti
+| Modül | Durum | Not |
+|---|---|---|
+| Aylık bordro, çift bordro, çıktılar, ikinci ödeme | TAMAM | Net→brüt motor, dönem kilidi, PDF/Excel çıktı |
+| Personel, Kişi Kartı, istihdam geçmişi | TAMAM | TC ile tekil Kişi Kartı; aynı kişi farklı SGK işyerinde eşzamanlı olabilir |
+| İzin, avans, BES, işten çıkış | TAMAM | Kıdem/ihbar varsayılanları AÇIK |
+| Puantaj, PDKS, istisna, kırpma onayı | TAMAM | PDKS Passgage Excel'inden; bordroya yazmaz |
+| Mesai Hesabı | SÜRÜYOR | Önerir; bordroya onayla yazar, geri alınır |
+| Beyannameler | SÜRÜYOR | e-Bildirge V2 XML, MuhSGK_22; Zirve karşılaştırması AÇIK |
+| Finans, Maaş Listesi, Muhasebe, Hukuk Takibi | TAMAM | Çift sayım korumalı ödeme planı |
+| Prim | SÜRÜYOR | Satış, kota, belge ortalaması, simülasyon; sonuç öneridir |
+| Satış Geçmişi | TAMAM | Milyonlarca satır; aylık özet tablolarıyla |
+| Yan Haklar | ÖNİZLEME (Multinet kısmı çalışır) | Diğerleri yalnız ekran |
+| Rapor Merkezi | TAMAM | 15+ rapor, çoklu firma, antetli PDF, kayıtlı şablon |
+| Veri Modeli, Takvim, Otomasyon | ARŞİVDE / PLANLI | Kod `arsiv/` altında, geri ekleme adımlarıyla |
+| Taşeron Personel Takibi | TAMAM | Taşeron personel bordromuzda yoktur; puantaj→fatura→SGK mutabakatı izlenir |
+| SGK Raporlu Günler | TAMAM | PDF/taramadan okur, izne yalnız onayla aktarır |
+| Dış API, MCP ucu | DENEME | Varsayılan kapalı; yalnız Yönetici açar |
+| Kullanıcı, rol, yetki | TAMAM | `yetki-modeli.md` |
+| AI asistanı, belge anlama, agent | PLANLI | Öner→onayla ilkesiyle |
+
+## Modül notları (bilinmesi gerekenler)
+- **Taşeron Personel:** hesap saf fonksiyonlarda (`taseron-hesap.ts`), TS'e özgüdür, Python referansı yoktur. AÇIK: hafta sonu/tatil çarpanı, gece vardiyası, taşeron değişiminde kişi devri, sözleşme PDF saklama, Finans bağlantısı.
+- **SGK Raporlu Günler:** artımlı okur (`okundu` boş dosyalar). Taranmış PDF için sunucuya `tesseract`, `pytesseract`, `pypdfium2`, `pillow` kurulu olmalı; yoksa dosya "OCR_YOK" ile işaretlenir. İzin aralığı: başlangıç = yatış varsa o, yoksa rapor başlangıcı; bitiş = raporda yazan tarih, işbaşı = bitişin ertesi günü.
+- **Prim:** satış, iade, mağaza cirosu ve belge ortalaması Satış Geçmişi'nden gelir. Mağaza kotası, kişisel kota ve online paket her ay ayrı listelerle alınır, her birinin şablonu vardır. Mağaza kotası kişisel toplamdan **türetilmez**; "SATIŞ - KOTA BAŞARI" özet satırı okunmaz (kota iki kat çıkıyordu).
+- **Satış yüklemesi:** geçmiş 3-4 milyon satır bir kerelik, sonra ayda ~100 bin. Aylık özet tabloları (`satis_ay_kisi`, `satis_ay_urun_grubu`) yükleme işleminde SQL ile yazılır ve dosyaya `ON DELETE CASCADE` bağlıdır (çift sayım olmaz). Excel okuyucu `python-calamine` kullanır. Çok aylı geçmiş dosyası kitaptaki her ayı ayrı yazar; aynı kitap (SHA-256) ikinci kez sayılmaz. Tek kitap ~1 milyon satıra yakınsa Python işçisi ~2 GB bellek kullanır.
+- **Dosya yükleme:** Excel/PDF gibi dosyalar tarayıcıdan yüklenir (CSRF'li, boyut sınırlı), sunucu geçici dosyaya yazar, Python işçisine yol verir, sonucu doğrular. Hedefe göre özel sınır olabilir (ör. haciz Excel'i 64 MB).

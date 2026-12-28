@@ -1,0 +1,279 @@
+/**
+ * HTTP(S) sunucusu: yönlendirme + kimlik/yetki ara katmanı + güvenlik başlıkları.
+ * Her istekte: oturum doğrulama → parola değişimi zorunluluğu → CSRF → rol izni → (işleyicide) firma yetkisi.
+ * Bilerek bağımlılıksız (node:http/https).
+ */
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer as httpSunucu, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer as httpsSunucu } from "node:https";
+import type { AddressInfo } from "node:net";
+import type { Havuz } from "@bordro/db-pg";
+import { API_KOKU, apiIstegi } from "./api/kapi.js";
+import { denetimYaz } from "./denetim.js";
+import { cerezOku, jsonGovde, jsonYanit } from "./http.js";
+import { firmaErisimi, HttpHatasi, izinVar, type Kimlik } from "./kimlik.js";
+import { WEB_CSP, webUygulamaYaniti } from "./web-uygulama.js";
+import { katalogEsitle } from "./yetki/katalog.js";
+import { oturumDogrula, VARSAYILAN_AYAR, type OturumAyari } from "./kimlik-servisi.js";
+import type { Log } from "./log.js";
+import { kimlikRotalari } from "./rotalar/kimlik.js";
+import { kilitRotalari } from "./rotalar/kilit.js";
+import { rpcRotasi } from "./rotalar/rpc.js";
+import { saglikRotasi } from "./rotalar/saglik.js";
+import { veriRotalari } from "./rotalar/veri.js";
+import { yonetimRotalari } from "./rotalar/yonetim.js";
+import { yetkiRotalari } from "./rotalar/yetki.js";
+import { CiktiKuyrugu } from "./cikti/kuyruk.js";
+import { IptalEdildi, PythonHatasi, PythonIsci, type Isci } from "./cikti/isci.js";
+import { ciktiRotalari } from "./rotalar/cikti.js";
+import { yuklemeRotalari } from "./rotalar/yukleme.js";
+import { veriKaynagiRotalari } from "./rpc/veri-kaynagi.js";
+import { googleRotalari } from "./rotalar/google.js";
+import { belgeRotalari } from "./rpc/belge.js";
+import { icraGecmisRotalari } from "./rpc/icra-gecmis.js";
+import { dokumanRotalari } from "./rpc/dokuman.js";
+import { parametreRotalari } from "./rotalar/parametre.js";
+import type { SunucuYapilandirmasi } from "./yapilandirma.js";
+
+export { jsonYanit } from "./http.js";
+
+export const CEREZ_ADI = "hr_oturum";
+
+/** Statik giriş sayfası (yalnız bu beyaz liste; yol gezintisi yok). */
+const STATIK: Record<string, { dosya: string; tur: string }> = {
+  "/": { dosya: "index.html", tur: "text/html; charset=utf-8" },
+  "/stil.css": { dosya: "stil.css", tur: "text/css; charset=utf-8" },
+  "/uygulama.js": { dosya: "uygulama.js", tur: "text/javascript; charset=utf-8" },
+  "/yetki.js": { dosya: "yetki.js", tur: "text/javascript; charset=utf-8" },
+  "/genel.js": { dosya: "genel.js", tur: "text/javascript; charset=utf-8" },
+  "/duzen.js": { dosya: "duzen.js", tur: "text/javascript; charset=utf-8" },
+  "/logo.svg": { dosya: "logo.svg", tur: "image/svg+xml" },
+  "/favicon.ico": { dosya: "favicon.ico", tur: "image/x-icon" },
+};
+const STATIK_KLASOR = new URL("../public/", import.meta.url);
+const STATIK_CSP = "default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+
+export interface SunucuBagimliliklari {
+  cfg: Pick<SunucuYapilandirmasi, "host" | "port" | "tls"> & { minIstemci?: string | null };
+  havuz: Havuz;
+  log: Log;
+  ayar?: Partial<OturumAyari>;
+  /** Python işçisi (test için sahte verilebilir); verilmezse gerçek işçi ihtiyaç anında başlar */
+  isci?: Isci;
+}
+
+/** "1.2.3" biçimli sürüm `en az` değerine eşit veya büyük mü? Geçersiz/eksik sürüm yetersizdir. */
+export function surumYeterli(surum: string, enAz: string): boolean {
+  const ayir = (v: string) => (/^\d+\.\d+\.\d+$/.test(v) ? v.split(".").map(Number) : null);
+  const a = ayir(surum.trim()), b = ayir(enAz);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) if (a[i]! !== b[i]!) return a[i]! > b[i]!;
+  return true;
+}
+
+export interface Ctx {
+  istek: IncomingMessage;
+  yanit: ServerResponse;
+  istekId: string;
+  sorgu: URLSearchParams;
+  params: Record<string, string>;
+  /** Oturum gerektirmeyen rotalarda null */
+  kimlik: Kimlik | null;
+  ip: string | null;
+  db: Havuz;
+  ayar: OturumAyari;
+  https: boolean;
+  log: Log;
+  kuyruk: CiktiKuyrugu;
+  isci: Isci;
+  govde<T = Record<string, unknown>>(): Promise<T>;
+  /** Firma yetkisi yoksa 403 (denetim izine yazılır) */
+  firmaKontrol(firmaId: number): void;
+  cerezAyarla(deger: string | null, maxAgeSn?: number): void;
+}
+
+export interface Rota {
+  yontem: "GET" | "POST" | "PUT" | "DELETE";
+  desen: string;
+  /** false: oturumsuz (giriş gibi). Varsayılan true */
+  oturum?: boolean;
+  izin?: string;
+  /** true: parola değiştirmesi beklenen kullanıcı da çağırabilir */
+  parolaGerekmez?: boolean;
+  yurut(c: Ctx): Promise<void>;
+}
+
+interface DerlenmisRota extends Rota { parcalar: string[] }
+
+function eslestir(rotalar: DerlenmisRota[], yontem: string, yol: string): { rota?: DerlenmisRota; params: Record<string, string>; yolVar: boolean } {
+  const p = yol.split("/");
+  let yolVar = false;
+  for (const r of rotalar) {
+    if (r.parcalar.length !== p.length) continue;
+    const params: Record<string, string> = {};
+    let uyar = true;
+    for (let i = 0; i < p.length; i++) {
+      const d = r.parcalar[i]!;
+      if (d.startsWith(":")) params[d.slice(1)] = decodeURIComponent(p[i]!);
+      else if (d !== p[i]) { uyar = false; break; }
+    }
+    if (!uyar) continue;
+    yolVar = true;
+    if (r.yontem === yontem) return { rota: r, params, yolVar };
+  }
+  return { params: {}, yolVar };
+}
+
+export function sunucuOlustur(bag: SunucuBagimliliklari) {
+  const { cfg, havuz, log } = bag;
+  const isci: Isci = bag.isci ?? new PythonIsci();
+  const kuyruk = new CiktiKuyrugu(havuz, isci, log);
+  const ayar: OturumAyari = { ...VARSAYILAN_AYAR, ...bag.ayar };
+  const https = cfg.tls !== null;
+  // Yetki kataloğu ilk istekte (süreç başına bir kez) veritabanına eşitlenir; başarısızsa sonraki istekte yeniden denenir.
+  let katalogSozu: Promise<unknown> | null = null;
+  const katalogHazir = (): Promise<unknown> => (katalogSozu ??= katalogEsitle(havuz).catch((e) => { katalogSozu = null; throw e; }));
+  const rotalar: DerlenmisRota[] = [
+    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari,
+  ].map((r) => ({ ...r, parcalar: r.desen.split("/") }));
+
+  async function yonlendir(istek: IncomingMessage, yanit: ServerResponse): Promise<void> {
+    const istekId = randomUUID();
+    const baslangic = Date.now();
+    const url = new URL(istek.url ?? "/", "http://x");
+    const yolAdi = url.pathname;
+    yanit.setHeader("x-istek-id", istekId);
+    yanit.setHeader("x-content-type-options", "nosniff");
+    yanit.setHeader("cache-control", "no-store");
+    yanit.setHeader("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+    yanit.setHeader("referrer-policy", "no-referrer");
+    if (https) yanit.setHeader("strict-transport-security", "max-age=31536000");
+    yanit.on("finish", () => log("bilgi", "istek", { istekId, yontem: istek.method, yol: yolAdi, durum: yanit.statusCode, ms: Date.now() - baslangic }));
+
+    let kimlik: Kimlik | null = null;
+    const ip = istek.socket.remoteAddress ?? null;
+    try {
+      const statik = istek.method === "GET" && Object.hasOwn(STATIK, yolAdi) ? STATIK[yolAdi]! : null;
+      if (statik) {
+        yanit.setHeader("content-security-policy", STATIK_CSP);
+        yanit.writeHead(200, { "content-type": statik.tur });
+        yanit.end(readFileSync(new URL(statik.dosya, STATIK_KLASOR)));
+        return;
+      }
+
+      // Tarayıcı sürümü (masaüstü arayüzünün web derlemesi): yalnız GET, yalnız güvenli yollar.
+      if (istek.method === "GET" && (yolAdi === "/uygulama" || yolAdi.startsWith("/uygulama/"))) {
+        const w = webUygulamaYaniti(yolAdi);
+        if (w && "yonlendir" in w) { yanit.writeHead(302, { location: w.yonlendir }); yanit.end(); return; }
+        if (w && "govde" in w) {
+          yanit.setHeader("content-security-policy", w.csp ?? WEB_CSP);
+          if (w.onbellek) yanit.setHeader("cache-control", w.onbellek);
+          else if (yolAdi.startsWith("/uygulama/assets/")) yanit.setHeader("cache-control", "public, max-age=31536000, immutable"); // adı içerik özetli
+          yanit.writeHead(200, { "content-type": w.tur });
+          yanit.end(w.govde);
+          return;
+        }
+        return jsonYanit(yanit, 404, { hata: "bulunamadi" });
+      }
+
+      // Dış API: kendi anahtarı ve günlüğü var, oturum kullanmaz (varsayılan kapalı).
+      if (yolAdi === API_KOKU || yolAdi.startsWith(`${API_KOKU}/`)) return await apiIstegi(istek, yanit, url, havuz, log, ip);
+
+      // AI ağ geçidi için ayrılmış yer: pilotta kapalı.
+      if (yolAdi === "/api/ai" || yolAdi.startsWith("/api/ai/")) return jsonYanit(yanit, 501, { hata: "AI ağ geçidi bu kurulumda kapalı" });
+
+      const { rota, params, yolVar } = eslestir(rotalar, istek.method ?? "", yolAdi);
+      if (!rota) {
+        if (yolVar) {
+          yanit.setHeader("allow", rotalar.filter((r) => r.desen === yolAdi).map((r) => r.yontem).join(", "));
+          return jsonYanit(yanit, 405, { hata: "yöntem desteklenmiyor" });
+        }
+        return jsonYanit(yanit, 404, { hata: "bulunamadi" });
+      }
+
+      // Asgari istemci sürümü: eski istemci iş kanallarına (RPC) giremez (426); sağlık ve giriş etkilenmez.
+      // (Sunucunun kendi web sayfası çerezle gelir ve her zaman günceldir; denetim Bearer ile gelen Electron/terminal istemcileri içindir.)
+      if (cfg.minIstemci && yolAdi.startsWith("/api/rpc/") && /^Bearer /.test(String(istek.headers.authorization ?? "")) && !surumYeterli(String(istek.headers["x-istemci-surum"] ?? ""), cfg.minIstemci)) {
+        throw new HttpHatasi(426, "istemci-eski", `İstemci sürümü eski; en az ${cfg.minIstemci} gerekli. Uygulamayı güncelleyin.`, { minIstemci: cfg.minIstemci });
+      }
+
+      let cerezle = false;
+      if (rota.oturum !== false) {
+        const bearer = /^Bearer (\S+)$/.exec(String(istek.headers.authorization ?? ""))?.[1];
+        const cerez = cerezOku(istek, CEREZ_ADI);
+        const belirtec = bearer ?? cerez;
+        cerezle = !bearer && Boolean(cerez);
+        if (belirtec) await katalogHazir();
+        kimlik = belirtec ? await oturumDogrula(havuz, belirtec, ayar) : null;
+        if (!kimlik) throw new HttpHatasi(401, "oturum-yok", "Oturum açın");
+        if (kimlik.parolaDegistirmeli && !rota.parolaGerekmez) throw new HttpHatasi(403, "parola-degistir", "Önce parolanızı değiştirin");
+      }
+      // CSRF: yalnız çerezle kimlik doğrulanan, durum değiştiren isteklerde (Bearer ortam kimlik bilgisi değildir)
+      if (kimlik && cerezle && istek.method !== "GET") {
+        const origin = istek.headers.origin;
+        if (origin && new URL(origin).host !== istek.headers.host) throw new HttpHatasi(403, "origin-hatali");
+        if (istek.headers["x-csrf-token"] !== kimlik.csrf) throw new HttpHatasi(403, "csrf-hatali", "CSRF belirteci eksik veya hatalı");
+      }
+      if (rota.izin && kimlik && !izinVar(kimlik, rota.izin)) throw new HttpHatasi(403, "izin-yok", `Bu işlem için izniniz yok (${rota.izin})`);
+
+      // İstemci bağlantıyı keserse (tarayıcıda İptal) bu isteğin işçi çağrıları bırakılır; yanıt yazılmış olarak kapanan bağlantı iptal sayılmaz.
+      const iptal = new AbortController();
+      yanit.once("close", () => { if (!yanit.writableFinished) iptal.abort(); });
+      const istekIsci: Isci = { cagir: (y, p, ms, s) => isci.cagir(y, p, ms, { signal: iptal.signal, ...s }), durdur: () => isci.durdur() };
+      const c: Ctx = {
+        istek, yanit, istekId, sorgu: url.searchParams, params, kimlik, ip, db: havuz, ayar, https, log, kuyruk, isci: istekIsci,
+        govde: <T>() => jsonGovde<T>(istek) as Promise<T>,
+        firmaKontrol(firmaId) {
+          if (!kimlik || !firmaErisimi(kimlik, firmaId)) throw new HttpHatasi(403, "firma-izni-yok", "Bu firmaya erişim izniniz yok", { firmaId });
+        },
+        cerezAyarla(deger, maxAgeSn) {
+          const ozellikler = ["Path=/", "HttpOnly", "SameSite=Strict", ...(https ? ["Secure"] : [])];
+          if (deger === null) ozellikler.push("Max-Age=0");
+          else if (maxAgeSn) ozellikler.push(`Max-Age=${maxAgeSn}`);
+          yanit.setHeader("set-cookie", `${CEREZ_ADI}=${deger === null ? "" : encodeURIComponent(deger)}; ${ozellikler.join("; ")}`);
+        },
+      };
+      await rota.yurut(c);
+    } catch (e) {
+      if (e instanceof HttpHatasi) {
+        if ((e.durum === 403 || e.ek.denetle === true) && kimlik) {
+          await denetimYaz(havuz, { kullanici: kimlik.kullaniciAdi, tablo: "erisim", olay: "IZIN_YOK", yeni: { yontem: istek.method, yol: yolAdi, neden: e.kod, ...e.ek }, ip }).catch(() => {});
+        }
+        if (!yanit.headersSent) jsonYanit(yanit, e.durum, e.ek.denetle === true ? { hata: e.kod, mesaj: e.message } : { hata: e.kod, mesaj: e.message, ...e.ek });
+        return;
+      }
+      // Okuyucunun bilinçli verdiği iletiler (ör. "puantaj sayfası tanınamadı") kullanıcıya gösterilir; diğer Python hataları gizli kalır.
+      if (e instanceof PythonHatasi && e.tur === "ValueError") {
+        if (!yanit.headersSent) jsonYanit(yanit, 422, { hata: "dosya-okunamadi", mesaj: e.message.slice("ValueError: ".length) });
+        return;
+      }
+      if (e instanceof IptalEdildi) { log("bilgi", "istek iptal edildi", { istekId, yol: yolAdi }); if (!yanit.headersSent && !yanit.destroyed) jsonYanit(yanit, 499, { hata: "iptal-edildi", mesaj: "İptal edildi" }); return; }
+      log("hata", "işlenmeyen hata", { istekId, hata: (e as Error).message });
+      if (!yanit.headersSent) jsonYanit(yanit, 500, { hata: "sunucu-hatasi", istekId });
+      else yanit.end();
+    }
+  }
+
+  const server: Server = cfg.tls
+    ? httpsSunucu({ cert: cfg.tls.cert, key: cfg.tls.key, minVersion: "TLSv1.2" }, yonlendir)
+    : httpSunucu(yonlendir);
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 10_000;
+
+  return {
+    server,
+    kuyruk,
+    baslat: () => new Promise<AddressInfo>((coz, red) => {
+      server.once("error", red);
+      // kuyruk temizliği başarısız olursa (örn. veritabanı yok) sunucu yine açılır; sağlık ucu durumu bildirir
+      kuyruk.baslat().catch(() => log("hata", "çıktı kuyruğu başlatılamadı")).then(() => server.listen(cfg.port, cfg.host, () => coz(server.address() as AddressInfo)), red);
+    }),
+    durdur: () => new Promise<void>((coz) => {
+      kuyruk.durdur();
+      server.close(() => coz());
+      server.closeIdleConnections();
+      setTimeout(() => server.closeAllConnections(), 5_000).unref();
+    }),
+  };
+}

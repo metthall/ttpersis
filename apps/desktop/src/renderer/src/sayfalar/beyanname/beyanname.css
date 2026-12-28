@@ -1,0 +1,142 @@
+/*
+ * Beyannameler ekranı: yüzey, metin, kenarlık ve vurgu renkleri programın etkin tema değişkenlerinden
+ * (--background, --card, --secondary, --muted, --border, --foreground, --primary) türetilir; seçilen her tema paketine uyar.
+ * Kapsam yalnız `.by-root` içidir; programın geri kalanını etkilemez.
+ */
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+.by-root {
+  --by-canvas: var(--background);
+  --by-surface: var(--card);
+  --by-elevated: var(--secondary);
+  --by-hover: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --by-subtle: var(--muted);
+  --by-border: color-mix(in srgb, var(--border) 75%, transparent);
+  --by-border-strong: var(--border);
+  --by-text: var(--foreground);
+  --by-text-2: color-mix(in srgb, var(--foreground) 76%, var(--muted-foreground));
+  --by-muted: var(--muted-foreground);
+  --by-accent: var(--primary);
+  --by-accent-fg: var(--primary-foreground);
+  --by-accent-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --by-code-bg: color-mix(in srgb, var(--secondary) 65%, var(--card));
+  --by-xml-tag: #0369A1; --by-xml-attr: #B45309; --by-xml-val: #047857; --by-xml-text: var(--foreground);
+  /* Tailwind varsayılan renk üçlüleri (tasarımda emerald/amber/rose/sky 400 ve 500 kullanılıyor) */
+  --by-em: 52 211 153; --by-em5: 16 185 129;
+  --by-am: 251 191 36; --by-am5: 245 158 11;
+  --by-ro: 251 113 133; --by-ro5: 244 63 94;
+  --by-sk: 56 189 248; --by-sk5: 14 165 233;
+
+  /* Programın yarıçap ve gölge ezmeleri yerine Tailwind varsayılanları */
+  --radius-sm: 0.125rem; --radius-md: 0.375rem; --radius-lg: 0.5rem; --radius-xl: 0.75rem; --radius-2xl: 1rem;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+
+  background-color: var(--by-canvas);
+  color: var(--by-text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+.dark .by-root {
+  --by-hover: color-mix(in srgb, var(--foreground) 7%, var(--card));
+  --by-border: color-mix(in srgb, var(--border) 65%, transparent);
+  --by-accent-soft: color-mix(in srgb, var(--primary) 16%, transparent);
+  --by-code-bg: color-mix(in srgb, var(--background) 80%, black);
+  --by-xml-tag: #7DD3FC; --by-xml-attr: #FCD34D; --by-xml-val: #6EE7B7; --by-xml-text: var(--foreground);
+}
+
+/* Programın genel (taban) yazı tipi ezmeleri bu alanda geçerli değil: tasarım Inter + JetBrains Mono kullanır */
+@layer base {
+  .by-root button, .by-root input, .by-root select, .by-root th, .by-root label, .by-root kbd,
+  .by-root h1, .by-root h2, .by-root h3, .by-root h4 { font-family: inherit; }
+  .by-root h1, .by-root h2, .by-root h3, .by-root h4 { letter-spacing: normal; }
+  .by-root pre, .by-root .by-mono, .by-root .num, .by-root kbd { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace; }
+  .by-root .num { font-variant-numeric: tabular-nums; }
+  .by-root input, .by-root select { font-size: inherit; }
+  .by-root button { cursor: pointer; }
+}
+
+@layer components {
+  .by-bg-canvas { background-color: var(--by-canvas); }
+  .by-bg-surface { background-color: var(--by-surface); }
+  .by-bg-surface-60 { background-color: color-mix(in srgb, var(--by-surface) 60%, transparent); }
+  .by-bg-elevated { background-color: var(--by-elevated); }
+  .by-bg-elevated-50 { background-color: color-mix(in srgb, var(--by-elevated) 50%, transparent); }
+  .by-bg-elevated-60 { background-color: color-mix(in srgb, var(--by-elevated) 60%, transparent); }
+  .by-bg-elevated-70 { background-color: color-mix(in srgb, var(--by-elevated) 70%, transparent); }
+  .by-hover-bg-elevated:hover { background-color: var(--by-elevated); }
+  .by-bg-subtle { background-color: var(--by-subtle); }
+  .by-hover-bg-subtle:hover { background-color: var(--by-subtle); }
+  .by-border { border-width: 1px; border-style: solid; border-color: var(--by-border); }
+  .by-border-b { border-bottom: 1px solid var(--by-border); }
+  .by-border-t { border-top: 1px solid var(--by-border); }
+  .by-border-l-strong { border-left: 1px solid var(--by-border-strong); }
+  .by-border-strong { border-width: 1px; border-style: solid; border-color: var(--by-border-strong); }
+  .by-border-t-strong { border-top: 1px solid var(--by-border-strong); }
+  .by-hover-border-strong:hover { border-color: var(--by-border-strong); }
+  .by-divide > * + * { border-top: 1px solid var(--by-border); }
+  .by-divide-tr tr + tr { border-top: 1px solid var(--by-border); }
+  .by-text { color: var(--by-text); }
+  .by-text-2 { color: var(--by-text-2); }
+  .by-text-muted { color: var(--by-muted); }
+  .by-hover-text:hover { color: var(--by-text); }
+  .by-accent { background-color: var(--by-accent); color: var(--by-accent-fg); }
+  .by-accent-soft { background-color: var(--by-accent-soft); }
+  .by-t-em { color: rgb(var(--by-em)); }
+  .by-t-am { color: rgb(var(--by-am)); }
+  .by-t-ro { color: rgb(var(--by-ro)); }
+  .by-t-sk { color: rgb(var(--by-sk)); }
+  .by-dot-em { background-color: rgb(var(--by-em)); }
+  .by-dot-am { background-color: rgb(var(--by-am)); }
+  .by-dot-ro { background-color: rgb(var(--by-ro)); }
+  .by-fade-1 { opacity: 0.4; }
+  /* Rozet/hap: renk, dolgu ve çerçeve (alfa değerleri tasarımdaki /10 /12 /15 /25 /30 karşılıkları) */
+  .by-pill-em { background-color: rgb(var(--by-em5) / 0.12); border: 1px solid rgb(var(--by-em5) / 0.25); color: rgb(var(--by-em)); }
+  .by-pill-em10 { background-color: rgb(var(--by-em5) / 0.10); border: 1px solid rgb(var(--by-em5) / 0.25); color: rgb(var(--by-em)); }
+  .by-pill-em10:hover { background-color: rgb(var(--by-em5) / 0.15); }
+  .by-pill-am { background-color: rgb(var(--by-am5) / 0.12); border: 1px solid rgb(var(--by-am5) / 0.25); color: rgb(var(--by-am)); }
+  .by-pill-am10 { background-color: rgb(var(--by-am5) / 0.10); border: 1px solid rgb(var(--by-am5) / 0.25); color: rgb(var(--by-am)); }
+  .by-pill-am15 { background-color: rgb(var(--by-am5) / 0.15); border: 1px solid rgb(var(--by-am5) / 0.30); color: rgb(var(--by-am)); }
+  .by-pill-ro { background-color: rgb(var(--by-ro5) / 0.12); border: 1px solid rgb(var(--by-ro5) / 0.25); color: rgb(var(--by-ro)); }
+  .by-pill-ro10 { background-color: rgb(var(--by-ro5) / 0.10); border: 1px solid rgb(var(--by-ro5) / 0.25); color: rgb(var(--by-ro)); }
+  .by-pill-sk { background-color: rgb(var(--by-sk5) / 0.15); border: 1px solid rgb(var(--by-sk5) / 0.25); color: rgb(var(--by-sk)); }
+  .by-icon-am { background-color: rgb(var(--by-am5) / 0.10); border: 1px solid rgb(var(--by-am5) / 0.20); color: rgb(var(--by-am)); }
+  .by-icon-em { background-color: rgb(var(--by-em5) / 0.10); border: 1px solid rgb(var(--by-em5) / 0.20); color: rgb(var(--by-em)); }
+  .by-row-em { background-color: rgb(var(--by-em5) / 0.05); }
+  .by-hover-border-am:hover { border-color: rgb(var(--by-am5) / 0.40); }
+  .by-bar-am { background-color: rgb(var(--by-am)); }
+  .by-bar-em { background-color: rgb(var(--by-em)); }
+  .by-xml-tag { color: var(--by-xml-tag); }
+  .by-xml-attr { color: var(--by-xml-attr); }
+  .by-xml-val { color: var(--by-xml-val); }
+  .by-xml-text { color: var(--by-xml-text); }
+  .by-code { background-color: var(--by-code-bg); }
+}
+
+/* İnce kaydırma çubuğu */
+.by-root ::-webkit-scrollbar, .by-root::-webkit-scrollbar { width: 6px; height: 6px; }
+.by-root ::-webkit-scrollbar-track { background: transparent; }
+.by-root ::-webkit-scrollbar-thumb { background: var(--by-border-strong); border-radius: 9999px; }
+.by-root ::-webkit-scrollbar-thumb:hover { background: var(--by-muted); }
+
+/* Sabit sütunlu tablo (sütunlar kaymaz) */
+.by-root table.sgk-grid { table-layout: fixed; border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1020px; }
+.by-root table.sgk-grid th, .by-root table.sgk-grid td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; }
+.by-root table.sgk-grid thead th { position: sticky; top: 0; z-index: 15; background-color: var(--by-elevated); border-bottom: 1px solid var(--by-border); }
+.by-root table.sgk-grid tbody tr { transition: background-color 120ms ease; }
+.by-root table.sgk-grid tbody tr:hover { background-color: var(--by-hover); }
+.by-root table.sgk-grid tbody td { border-bottom: 1px solid var(--by-border); }
+.by-root table.sgk-grid tfoot td { background-color: var(--by-elevated); border-top: 1px solid var(--by-border-strong); }
+.by-root table.by-plain { border-collapse: collapse; }
+.by-root table.by-plain th { text-align: inherit; font-weight: inherit; }
+
+.by-input::placeholder { color: var(--by-muted); }
+.by-input:focus { outline: none; border-color: var(--by-border-strong); }
+.by-drawer { transition: transform 200ms ease-out; }
+.by-drawer-closed { transform: translateX(100%); }
+.by-drawer-open { transform: translateX(0); }
+
+.by-root table.sgk-grid.sgk-auto { table-layout: auto; min-width: 0; width: max-content; }

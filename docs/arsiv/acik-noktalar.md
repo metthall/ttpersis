@@ -1,0 +1,38 @@
+# Açık noktalar
+
+Kapanınca üstünü çizin ve `kararlar.md`'ye tarihle ekleyin. Bordro kuralı belirsizlikleri `../bordro-kurallari.md` sonunda da özetlidir.
+
+## İş kuralı (Metin / mali müşavir kararı)
+1. Eşzamanlı iki şube tek satır mı çift satır mı (2 kişi, 24 kişi-ay).
+2. ÇIRAK / YÖNETİM / KAPICI grup oranları; 5746 teşviki; kısmi istisna Temmuz tutarları.
+3. Kıdem tavanı geçiş ayı (Kasım 2026'da 73.729,87); çıkış kodu varsayılan hakları (kıdem/ihbar).
+4. BES / icra / nafaka kesinti sırası.
+5. Yıllık izin: Cumartesi'nin iş günü sayılması; dini bayramlar 2027+.
+6. Belge şablonu metinlerinin ve icra/arabuluculuk şablonlarının hukuki kontrolü; İİK m.355 süresi.
+7. Kasa Tazminatı gibi ödemelerin firma bazlı SGK bayrağı.
+
+## Teknik
+1. Modül → bordro yazım sözleşmesi yazılı değil (mesai onayı, ödeme, istihdam, Zirve aktarımı doğrudan yazıyor); Prim büyümeden önce.
+2. Python/TS eşitlik fikstürünün yeniden üretilmesi (SGK devri ve 14857 ayrı yuvarlama sonrası); altın veri depoda yok.
+3. `bordro:yilKilidi` tek işlemde atomik değil.
+4. Hesapların iş parçacığına alınması (eşzamanlı yükte liste gecikmesi); çok faktörlü doğrulama; log dönüşümü.
+5. Gerçek sertifikayla HTTPS denenmedi; dar ekran/açık tema; birden çok bilgisayardan eşzamanlı kullanım; görüntüleme modunun gerçek ağ klasörüyle denemesi.
+6. Dış API/MCP: kendi imzalı sertifikayla Claude bağlantısı; hangi uçların açılacağı.
+7. Taşeron: hafta sonu/tatil çarpanı, gece vardiyası, kişi devri, sözleşme PDF saklama (web'de yok), Finans bağlantısı, genel silmenin puantajı da silmesi.
+8. SGK raporlu günlerde OCR için sunucuda `tesseract` + `pytesseract` + `pypdfium2` + `pillow` kurulumu.
+9. Beyanname: 013/015 ayrı satırları, A.Ü. damga istisnası, KAPICI 019.
+10. Ana Sayfa uyarı ve bildirim merkezi içerik listesi (puantaj, bordro, yaklaşan süre) onay bekliyor.
+11. KVKK: buluta kişisel veri aktarımı hukuki görüşü (md. 9, 7499 s. Kanun).
+12. Yan Haklar (Yol/Yakıt, Sağlık/TSS, Hediye, Araç/GSM/Lojman, Hak Kuralları) yalnız statik önizleme; veritabanı akışı yok.
+13. Paket imzalama ve üçüncü taraf lisansları (kurulum paketi, kapsam dahili).
+
+## Yeni sunucu düzeni
+1. **Yeni `ttpersis_main` verisinin kaynağı:** evdeki yedek mi, şirketteki eski `hrstudio` mu.
+2. Google Drive tam klasör yolu (`G:\Drive'ım\...` mı `G:\My Drive\...` mı) ve kota.
+3. Eski `HRStudioSaglik` görevinin kasıtlı devre dışı olup olmadığı.
+4. `Monitoring` adlı zamanlanmış görevin sahibi (bilinmiyor; dokunulmaz).
+5. Evden bağlanma yolu (AnyDesk / VPN / doğrudan) ve şirket bilgisayarına oturum açan başka kişiler (uyku/yeniden başlatma politikası).
+6. SSH/AnyDesk/eski PostgreSQL'in ağa açık olması: geçişten sonra güvenlik adımı.
+7. NAS yedeği (ayrı paylaşım, ayrı kullanıcı) ertelendi; uyarıların e-posta/Telegram'a taşınması.
+8. `HR_` anahtarlarını bir süre okuyup uyarı veren geçiş katmanı olsun mu.
+9. **Yeni repoda:** ilk taşıma dalı ve CI (geçmişsiz başlangıç onaylandı).

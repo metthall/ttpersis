@@ -1,0 +1,54 @@
+# Kişisel veri: repoya girmez
+data/
+zirve/
+Ext_Files/
+screenshots/*
+!screenshots/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Yerel ayarlar
+.claude/settings.local.json
+
+# Node
+node_modules/
+out/
+dist/
+*.tsbuildinfo
+
+# Gizli yerel ayarlar (parola burada durur, repoya girmez)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.pgtest/
+.sertifika/
+apps/server/public-app/
+
+# sunucu/güncelleme günlükleri
+kayit/
+apps/server/pyodide/
+
+# python-kur.cmd: uv + onun indirdiği Python (sunucu bilgisayarında)
+.araclar/
+
+# Veri Kaynakları varsayılan klasörü (kişisel veri içerebilir)
+veri-gelen/
+.kaynak-anahtari
+
+# db-gonder/db-al ayarı (klasör yolu, son taşıma)
+.db-tasi.json
+
+# Sunucu yapılandırması (yeni düzen): parola ve ortam ayarları git dışı
+config/secrets/
+config/server.env
+config/tls/
+backups/
+logs/
+runtime/
+tmp/

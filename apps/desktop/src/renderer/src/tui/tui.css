@@ -1,0 +1,116 @@
+/* Terminal arayüzü: tek yazı tipi, tek punto, 20px satır ızgarası. Renkler tema değişkenlerinden gelir. */
+@font-face { font-family: "TUI JetBrains"; src: url("./yazi/JetBrains.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "TUI Fira"; src: url("./yazi/Fira.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "TUI Cascadia"; src: url("./yazi/Cascadia.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "TUI Hack"; src: url("./yazi/Hack-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "TUI Hack"; src: url("./yazi/Hack-Bold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "TUI Meslo"; src: url("./yazi/Meslo-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "TUI Meslo"; src: url("./yazi/Meslo-Bold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+.tui { --s: 20px; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--background); color: var(--foreground); font: 13px/20px var(--tui-yazi); font-variant-ligatures: none; cursor: default; user-select: none; }
+.tui-kutu :is(h1, h2, b, i, em), .tui-ftus b { font: inherit; }
+.tui [data-renk="iyi"] { color: var(--success); }
+.tui [data-renk="uyari"] { color: var(--warning); }
+.tui [data-renk="hata"] { color: var(--destructive); }
+.tui [data-renk="vurgu"] { color: var(--primary); }
+.tui [data-renk="soluk"] { color: var(--muted-foreground); }
+
+.tui-ust { display: flex; height: 22px; line-height: 22px; flex: none; padding: 0 1ch; overflow: hidden; background: var(--card); white-space: pre; }
+.tui-ust > :is(span, b) { flex: none; }
+.tui-ust [role="button"] { cursor: pointer; }
+.tui-ust > time { margin-left: auto; padding-left: 2ch; color: var(--muted-foreground); }
+.tui-ust[data-ok] { padding: 0; }
+.tui-ust[data-ok] > time { padding-right: 1ch; }
+.tui-ust[data-ok] span { position: relative; padding: 0 1ch 0 calc(1ch + 11px); background: var(--c); color: var(--cm); }
+.tui-ust[data-ok] > span:first-child { padding-left: 1ch; }
+.tui-ust[data-ok] > span::after { content: ""; position: absolute; z-index: 1; right: -11px; top: 0; border-left: 11px solid var(--c); border-block: 11px solid transparent; }
+.tui-ust[data-ok] > div { display: flex; margin-left: auto; padding-left: 12px; }
+.tui-ust[data-ok] > div > span { padding: 0 calc(1ch + 11px) 0 1ch; }
+.tui-ust[data-ok] > div > span:last-child { padding-right: 1ch; }
+.tui-ust[data-ok] > div > span::before { content: ""; position: absolute; z-index: 1; left: -11px; top: 0; border-right: 11px solid var(--c); border-block: 11px solid transparent; }
+
+.tui-orta { display: flex; flex: 1; min-height: 0; gap: 1ch; padding: 10px 1ch 10px; }
+.tui-ekranlar { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.tui-pano { display: flex; flex: 1; min-width: 0; min-height: 0; gap: 1ch; }
+
+.tui-kutu { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px 1ch 12px; border: 1px solid var(--border); }
+.tui-pano > section { flex: 1; }
+.tui-kutu[data-odak="true"] { border-color: var(--primary); }
+.tui-baslik { position: absolute; top: -10px; left: 1ch; max-width: calc(100% - 3ch); padding: 0 1ch; overflow: hidden; text-overflow: ellipsis; white-space: pre; background: var(--background); color: var(--muted-foreground); }
+.tui-kutu[data-odak="true"] > .tui-baslik { color: var(--primary); font-weight: 600; }
+.tui-altbilgi { position: absolute; right: 1ch; bottom: -10px; display: flex; max-width: calc(100% - 3ch); overflow: hidden; white-space: pre; background: var(--background); color: var(--muted-foreground); }
+
+.tui-satir { flex: none; height: 20px; overflow: hidden; white-space: pre; text-overflow: ellipsis; }
+.tui-satir > span { display: inline-block; height: 20px; margin-right: 2ch; overflow: hidden; text-overflow: ellipsis; vertical-align: top; white-space: pre; }
+.tui-sekmeler { margin-bottom: 4px; }
+.tui-sekmeler > span { margin-right: 1ch; color: var(--muted-foreground); cursor: pointer; }
+.tui-sekmeler > span[aria-selected="true"] { background: var(--secondary); color: var(--foreground); font-weight: 600; }
+.tui-sekmeler[data-odak="true"] > span[aria-selected="true"] { background: var(--primary); color: var(--primary-foreground); }
+.tui-ozet { flex: none; margin-bottom: 4px; }
+.tui-ozet > span { display: inline-block; margin-right: 3ch; white-space: pre; }
+.tui-ozet i { color: var(--muted-foreground); }
+.tui-ozet b { font-weight: 600; }
+.tui-basliklar { color: var(--primary); box-shadow: inset 0 -1px var(--border); }
+.tui-basliklar > span { cursor: pointer; }
+.tui-basliklar > span[data-kol] { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.tui-basliklar > em { position: absolute; right: .5ch; }
+.tui-govde { flex: 1; min-height: 0; overflow: hidden; }
+.tui-veri { cursor: default; }
+.tui-veri[data-isaret] { color: var(--warning); }
+.tui-veri > span[data-duz] { box-shadow: inset 0 -1px var(--border); }
+.tui .tui-veri[data-imlec="0"] { background: var(--secondary); }
+.tui .tui-veri[data-imlec="1"], .tui .tui-veri[data-imlec="1"] > span { background: var(--primary); color: var(--primary-foreground); }
+.tui .tui-veri[data-imlec="1"] > span[data-kol] { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.tui .tui-veri[data-imlec="1"] > span[data-kol][data-duz] { background: var(--background); color: var(--primary); text-decoration: none; box-shadow: none; }
+.tui-toplam { color: var(--foreground); font-weight: 600; box-shadow: inset 0 1px var(--border); }
+.tui-bilgi { padding: 20px 2ch; white-space: pre-wrap; color: var(--muted-foreground); }
+.tui-kutu input, .tui-kutu textarea { appearance: none; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; caret-shape: block; caret-color: var(--warning); user-select: text; resize: none; }
+.tui .tui-giris { display: inline-block; height: 20px; margin-right: 2ch; vertical-align: top; background: var(--background); color: var(--warning); font-weight: 600; }
+
+.tui-kaydir { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.tui-ayrinti { flex: none; }
+.tui-bolum { margin-bottom: 20px; }
+.tui-ara { color: var(--primary); font-weight: 600; box-shadow: inset 0 -1px var(--border); margin-bottom: 2px; }
+.tui-cift { display: flex; gap: 2ch; }
+.tui-cift > span { flex: none; color: var(--muted-foreground); }
+.tui-cift > b { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.tui-bilgi-govde { max-height: calc(100vh - 160px); }
+.tui-bilgi-govde .tui-cift > span { width: 26ch; }
+.tui-bilgi-govde .tui-cift > b { text-align: left; }
+
+.tui-menu { flex: none; width: 27ch; padding-inline: 0; }
+.tui-menu .tui-grup { color: var(--muted-foreground); }
+.tui-menu [data-acik] { color: var(--primary); font-weight: 600; }
+.tui-menu .tui-veri { cursor: pointer; }
+
+.tui-perde { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--background) 55%, transparent); }
+.tui-pencere { max-height: calc(100vh - 60px); padding: 16px 1ch 16px; background: var(--background); box-shadow: 1ch 10px 0 rgb(0 0 0 / .45); }
+.tui-metin { padding: 0 1ch 6px; white-space: pre-wrap; }
+.tui-dugmeler { display: flex; justify-content: center; gap: 4ch; padding-top: 10px; }
+.tui-dugmeler > span { background: var(--secondary); cursor: pointer; white-space: pre; }
+.tui-dugmeler > span::before { content: "["; } .tui-dugmeler > span::after { content: "]"; }
+.tui-dugmeler > span[data-secili="true"] { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+.tui-form { max-height: calc(100vh - 200px); }
+.tui-alan { display: flex; gap: 1ch; padding: 0 1ch; white-space: pre; }
+.tui-alan > label { flex: none; color: var(--muted-foreground); overflow: hidden; }
+.tui-alan > label::after { content: " ............................................"; color: var(--border); }
+.tui-alan > :is(input, textarea) { flex: 1; background: var(--card); }
+.tui-alan > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tui-alan > i { flex: none; color: var(--muted-foreground); }
+.tui-alan[data-secili="true"] > label { color: var(--primary); font-weight: 600; }
+.tui-alan[data-secili="true"] > :is(input, textarea, b) { background: var(--secondary); color: var(--foreground); box-shadow: inset 0 -1px var(--primary); }
+.tui-alan[data-salt] > b { color: var(--muted-foreground); }
+.tui-donem { padding: 4px 1ch 8px; text-align: center; white-space: pre; }
+.tui-yil { margin-bottom: 8px; color: var(--primary); }
+.tui-yil b { font-weight: 600; }
+.tui-aylar { display: grid; grid-template-columns: repeat(3, 1fr); }
+.tui-donem [role="button"] { cursor: pointer; }
+.tui-aylar > [data-secili="true"] { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+
+.tui-ileti { flex: none; height: 22px; padding: 2px 2ch 0; overflow: hidden; white-space: pre; text-overflow: ellipsis; }
+.tui-ftus { display: flex; flex: none; height: 20px; overflow: hidden; background: var(--card); white-space: pre; }
+.tui-ftus > span { cursor: pointer; margin-right: 1ch; }
+.tui-ftus > span[data-kapali] { opacity: .45; }
+.tui-ftus b { padding: 0 .5ch; color: var(--warning); background: var(--background); }
+.tui-ftus span:hover { background: var(--secondary); }
+.tui-klasik { flex: 1; min-height: 0; overflow: auto; background: var(--background); font-family: var(--font-sans, sans-serif); user-select: auto; cursor: auto; }
+.tui-ust b, .tui-ileti b { font: inherit; font-weight: 600; }

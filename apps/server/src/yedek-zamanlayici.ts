@@ -1,0 +1,73 @@
+/**
+ * Sunucu içi yedek zamanlayıcı: sunucu AÇIKKEN her dakika kontrol eder; ayarlı saat geldiyse, saat kaçtıysa ya da
+ * son başarılı yedek eskiyse yedek betiğini (scripts/yedek.mjs) ayrı süreçte çalıştırır. Sunucu kapalıysa bir şey çalışmaz;
+ * açıldığında telafi eder (yedekKarari). Betik kendi kilidiyle eşzamanlı çalışmayı engeller.
+ * TT_YEDEK_ZAMANLAYICI=0 ile kapatılır (dış zamanlayıcı kullanılıyorsa).
+ */
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Log as LogFn } from "./log.js";
+import { mesaiCoz, saatleriCoz, yedekKarari, type YedekDurum } from "./yedek-plan.js";
+
+export function yedekDurumuOku(klasor: string): YedekDurum | null {
+  try { return JSON.parse(readFileSync(join(klasor, "yedek-durum.json"), "utf8")) as YedekDurum; } catch { return null; }
+}
+
+export interface Zamanlayici { durdur(): void; simdiKontrolEt(): void }
+
+export function yedekZamanlayiciBaslat(log: LogFn, env: NodeJS.ProcessEnv = process.env, calistir = betigiCalistir): Zamanlayici | null {
+  const klasor = env.TT_YEDEK_KLASOR?.trim();
+  if (env.TT_YEDEK_ZAMANLAYICI === "0" || !klasor || !env.TT_YEDEK_PAROLA) {
+    log("bilgi", "yedek zamanlayıcı kapalı", { neden: env.TT_YEDEK_ZAMANLAYICI === "0" ? "TT_YEDEK_ZAMANLAYICI=0" : "TT_YEDEK_KLASOR / TT_YEDEK_PAROLA tanımlı değil" });
+    return null;
+  }
+  const saatler = saatleriCoz(env.TT_YEDEK_SAATLER);
+  const eskiSaat = Number(env.TT_YEDEK_ESKI_SAAT || 12);
+  const mesai = mesaiCoz(env.TT_MESAI_GUNLERI, env.TT_MESAI_SAATLERI);
+  let calisiyor = false;
+  let sonDeneme = 0;
+  const kontrol = (): void => {
+    if (calisiyor) return;
+    const d = yedekDurumuOku(klasor);
+    const sonBasari = d?.sonBasari ? new Date(d.sonBasari) : d?.tamam && d.zaman ? new Date(d.zaman) : null;
+    const k = yedekKarari(new Date(), sonBasari, saatler, eskiSaat, mesai);
+    // Başarısız yedeği saniyede bir denemeyiz: en az 15 dakika ara.
+    if (!k.al || Date.now() - sonDeneme < 15 * 60_000) return;
+    calisiyor = true; sonDeneme = Date.now();
+    log("bilgi", "yedek başlatıldı", { neden: k.neden });
+    void calistir().then((kod) => log(kod === 0 ? "bilgi" : "hata", "yedek bitti", { cikisKodu: kod })).catch(() => log("hata", "yedek başlatılamadı")).finally(() => { calisiyor = false; });
+  };
+  const t = setInterval(kontrol, 60_000); t.unref();
+  setTimeout(kontrol, 5_000).unref(); // açılışta telafi
+  log("bilgi", "yedek zamanlayıcı açık", { saatler: saatler.map((s) => `${String(s.saat).padStart(2, "0")}:${String(s.dk).padStart(2, "0")}`), eskiSaat });
+  return { durdur: () => clearInterval(t), simdiKontrolEt: kontrol };
+}
+
+/** Yedek betiğini çalıştıran işlev; testlerde değiştirilebilir. */
+export const yedekIsleyici = { calistir: betigiCalistir as () => Promise<number> };
+
+export type OnayOncesiYedek = { durum: "alindi" } | { durum: "kapali"; neden: string };
+
+/**
+ * Geri dönüşü zor toplu işlemden (örn. mesaiyi bordroya onaylama) ÖNCE şifreli yedek alır ve bitmesini bekler (masaüstündeki "önce yedek" güvencesi).
+ * Yedek ayarlanmamışsa (TT_YEDEK_KLASOR / TT_YEDEK_PAROLA yok) işlem engellenmez, `kapali` döner ve çağıran uyarı verir.
+ * Yedek AYARLI ama alınamazsa hata fırlatır: işlem yapılmaz (503); başka bir yedek sürüyorsa (kod 4) 409.
+ */
+export async function onayOncesiYedekAl(log: LogFn, env: NodeJS.ProcessEnv = process.env): Promise<OnayOncesiYedek> {
+  if (!env.TT_YEDEK_KLASOR?.trim() || !env.TT_YEDEK_PAROLA) return { durum: "kapali", neden: "Yedek ayarlı değil (TT_YEDEK_KLASOR / TT_YEDEK_PAROLA)" };
+  log("bilgi", "işlem öncesi yedek başlatıldı");
+  const kod = await yedekIsleyici.calistir().catch(() => 1);
+  log(kod === 0 ? "bilgi" : "hata", "işlem öncesi yedek bitti", { cikisKodu: kod });
+  if (kod === 0) return { durum: "alindi" };
+  throw Object.assign(new Error(kod === 4 ? "Başka bir yedek sürüyor; bitince tekrar deneyin" : "İşlem öncesi yedek alınamadı; işlem yapılmadı"), { yedekKodu: kod });
+}
+
+function betigiCalistir(): Promise<number> {
+  const betik = fileURLToPath(new URL("../scripts/yedek.mjs", import.meta.url));
+  return new Promise((coz) => {
+    const p = spawn(process.execPath, [betik], { stdio: ["ignore", "ignore", "ignore"] });
+    p.on("exit", (kod) => coz(kod ?? 1)); p.on("error", () => coz(1));
+  });
+}

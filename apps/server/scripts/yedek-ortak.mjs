@@ -1,0 +1,102 @@
+// Yedek betikleri için ortak işlevler: ortam okuma, şifreleme (AES-256-GCM, anahtar scrypt ile paroladan türetilir).
+import { execFileSync } from "node:child_process";
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync, createHash } from "node:crypto";
+import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+export const BASLIK = Buffer.from("HRYEDEK1");
+
+/** .env.local (varsa) ve ortam değişkenlerinden okur. Parolalar KONSOLA/LOGA YAZILMAZ. */
+export function ortam(kok) {
+  const env = { ...process.env };
+  if (env.TT_IZOLE_DENEME === "1") return env;
+  const dosya = join(kok, ".env.local");
+  if (existsSync(dosya)) {
+    for (const s of readFileSync(dosya, "utf8").split(/\r?\n/)) {
+      const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(s);
+      if (m && env[m[1]] === undefined) env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+    }
+  }
+  return env;
+}
+
+/** `reg query` çıktısındaki PostgreSQL kurulum klasörleri. */
+export function kayitliKurulumlar(cikti) {
+  return [...String(cikti).matchAll(/^\s*Base Directory\s+REG_\w+\s+(.+?)\s*$/gm)].map((m) => m[1]);
+}
+
+/** Aday kurulum klasörlerinden içinde araç bulunan en yeni sürümün bin klasörü (sürüm = klasör adındaki son sayı); yoksa null. */
+export function enYeniPgBin(kurulumlar, dosya, varMi = existsSync) {
+  const surum = (k) => Number(/(\d+)(?:\.\d+)?[\\/]*$/.exec(k)?.[1] ?? 0);
+  return [...new Set(kurulumlar)].sort((a, b) => surum(b) - surum(a)).map((k) => join(k, "bin")).find((b) => varMi(join(b, dosya))) ?? null;
+}
+
+let windowsKurulumlari = null;
+/** Windows'ta kurulu PostgreSQL klasörleri: kurulumun kayıt defteri izi + olağan yerler. */
+function pgKurulumlari() {
+  if (windowsKurulumlari) return windowsKurulumlari;
+  let kayit = "";
+  try { kayit = execFileSync("reg", ["query", "HKLM\\SOFTWARE\\PostgreSQL\\Installations", "/s", "/v", "Base Directory"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { /* kayıt yok */ }
+  const alt = [process.env.ProgramFiles && join(process.env.ProgramFiles, "PostgreSQL"), "C:\\PostgreSQL", "D:\\PostgreSQL"].filter(Boolean)
+    .flatMap((u) => { try { return readdirSync(u).map((x) => join(u, x)); } catch { return []; } });
+  return (windowsKurulumlari = [...kayitliKurulumlar(kayit), ...alt]);
+}
+
+/** PostgreSQL aracının yolu: TT_PG_BIN → PATH → (Windows) kurulu en yeni PostgreSQL. Bulunamazsa yalın ad döner. */
+export function pgBin(env, ad) {
+  const klasor = env.TT_PG_BIN?.trim();
+  if (process.platform !== "win32") return klasor ? join(klasor, ad) : ad;
+  const dosya = `${ad}.exe`;
+  if (klasor) return join(klasor, dosya);
+  const yollar = (process.env.PATH ?? "").split(";").map((y) => y.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  if (yollar.some((y) => existsSync(join(y, dosya)))) return ad;
+  const bin = enYeniPgBin(pgKurulumlari(), dosya);
+  return bin ? join(bin, dosya) : ad;
+}
+
+export function pgOrtami(env, veritabani) {
+  return {
+    ...process.env,
+    PGHOST: env.TT_PG_HOST || "127.0.0.1", PGPORT: env.TT_PG_PORT || "5432",
+    PGUSER: env.TT_PG_USER, PGPASSWORD: env.TT_PG_PASSWORD, PGDATABASE: veritabani ?? env.TT_PG_DATABASE,
+  };
+}
+
+export function anahtarTuret(parola, tuz) {
+  if (!parola || parola.length < 16) throw new Error("TT_YEDEK_PAROLA en az 16 karakter olmalı (yedek şifreleme parolası)");
+  return scryptSync(parola, tuz, 32);
+}
+
+/** düz dosya → şifreli dosya. Biçim: BASLIK | tuz(16) | iv(12) | şifreli veri | etiket(16). */
+export function sifrele(girisYol, cikisYol, parola) {
+  return new Promise((coz, red) => {
+    const tuz = randomBytes(16), iv = randomBytes(12);
+    const c = createCipheriv("aes-256-gcm", anahtarTuret(parola, tuz), iv);
+    const cikis = createWriteStream(cikisYol, { mode: 0o600 });
+    cikis.write(Buffer.concat([BASLIK, tuz, iv]));
+    const hash = createHash("sha256");
+    const giris = createReadStream(girisYol);
+    giris.on("data", (b) => hash.update(b));
+    giris.on("error", red); cikis.on("error", red);
+    c.on("error", red);
+    giris.pipe(c).pipe(cikis, { end: false });
+    c.on("end", () => { cikis.end(c.getAuthTag(), () => coz(hash.digest("hex"))); });
+  });
+}
+
+/** şifreli dosya → düz dosya; etiket doğrulanamazsa (yanlış parola/bozuk dosya) hata. */
+export function coz(girisYol, cikisYol, parola) {
+  return new Promise((ok, red) => {
+    const tum = readFileSync(girisYol);
+    if (tum.length < BASLIK.length + 16 + 12 + 16 || !tum.subarray(0, BASLIK.length).equals(BASLIK)) return red(new Error("Yedek dosyası biçimi tanınmadı"));
+    const tuz = tum.subarray(8, 24), iv = tum.subarray(24, 36), etiket = tum.subarray(tum.length - 16);
+    const d = createDecipheriv("aes-256-gcm", anahtarTuret(parola, tuz), iv);
+    d.setAuthTag(etiket);
+    const cikis = createWriteStream(cikisYol, { mode: 0o600 });
+    d.on("error", () => red(new Error("Çözülemedi: parola yanlış ya da yedek bozuk")));
+    cikis.on("error", red);
+    cikis.on("finish", () => ok());
+    d.pipe(cikis);
+    d.end(tum.subarray(36, tum.length - 16));
+  });
+}

@@ -1,0 +1,23 @@
+{
+  "name": "bordro-modulu",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "deneme": "node apps/server/scripts/yerel-deneme.mjs baslat",
+    "deneme:kapat": "node apps/server/scripts/yerel-deneme.mjs durdur",
+    "deneme:durum": "node apps/server/scripts/yerel-deneme.mjs durum",
+    "dev": "npm run dev -w @bordro/desktop",
+    "build": "npm run build -w @bordro/desktop",
+    "test": "npm test -w @bordro/motor && npm test -w @bordro/db && npm test -w @bordro/db-pg && npm test -w @bordro/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:pg": "npm run test:pg -w @bordro/db-pg && npm run test:pg -w @bordro/server",
+    "server": "npm run dev -w @bordro/server",
+    "ev": "node apps/server/scripts/ev-paket-kur.mjs && npm run web:build && node apps/server/scripts/evde-baslat.mjs",
+    "web:build": "npm run web:build -w @bordro/desktop",
+    "db:migrate": "npm run migrate -w @bordro/db-pg",
+    "db:durum": "npm run durum -w @bordro/db-pg"
+  }
+}

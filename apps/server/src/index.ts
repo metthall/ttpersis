@@ -1,0 +1,57 @@
+/** Sunucu girişi: `npm run dev -w @bordro/server` */
+import { fileURLToPath } from "node:url";
+import { envYukle, havuzOlustur, migrasyonDosyalari, migrasyonUygula, pgOzet, pgYapilandirmasi, uygulananlar } from "@bordro/db-pg";
+import { hesapIsitmaBaslat } from "./bordro/isitma.js";
+import { kaynakZamanlayiciBaslat } from "./kaynak/motor.js";
+import { konsolLog as log } from "./log.js";
+import { sunucuOlustur } from "./sunucu.js";
+import { yedekZamanlayiciBaslat } from "./yedek-zamanlayici.js";
+import { sunucuYapilandirmasi } from "./yapilandirma.js";
+
+const yuklenen = envYukle(fileURLToPath(new URL("../../..", import.meta.url)));
+if (yuklenen.length) log("bilgi", "ortam dosyası yüklendi", { dosyalar: yuklenen });
+
+const pgCfg = pgYapilandirmasi();
+const cfg = sunucuYapilandirmasi();
+const havuz = havuzOlustur(pgCfg);
+
+try {
+  await havuz.query("SELECT 1");
+} catch (e) {
+  log("hata", "PostgreSQL'e bağlanılamadı", { hedef: pgOzet(pgCfg), hata: (e as Error).message });
+  process.exit(1);
+}
+
+if (cfg.otoMigrasyon) {
+  const yeni = await migrasyonUygula(havuz);
+  if (yeni.length) log("bilgi", "migration uygulandı", { surumler: yeni });
+} else {
+  const beklenen = migrasyonDosyalari().length;
+  const mevcut = (await uygulananlar(havuz)).length;
+  if (mevcut < beklenen) {
+    log("hata", "şema geride; önce `npm run migrate -w @bordro/db-pg` çalıştırın (ya da TT_OTO_MIGRASYON=1)", { mevcut, beklenen });
+    process.exit(1);
+  }
+}
+
+const sunucu = sunucuOlustur({ cfg, havuz, log });
+const adres = await sunucu.baslat();
+log("bilgi", "sunucu dinliyor", { adres: `${cfg.tls ? "https" : "http"}://${adres.address}:${adres.port}`, veritabani: pgOzet(pgCfg) });
+
+const yedekZ = yedekZamanlayiciBaslat(log);
+const kaynakZ = kaynakZamanlayiciBaslat(havuz, log);
+const isitma = hesapIsitmaBaslat(havuz, log);
+let kapaniyor = false;
+async function kapat(sinyal: string): Promise<void> {
+  if (kapaniyor) return;
+  kapaniyor = true;
+  log("bilgi", "kapanıyor", { sinyal });
+  yedekZ?.durdur();
+  kaynakZ?.durdur();
+  isitma.durdur();
+  await sunucu.durdur();
+  await havuz.end();
+  process.exit(0);
+}
+process.on("SIGINT", () => void kapat("SIGINT"));
+process.on("SIGTERM", () => void kapat("SIGTERM"));

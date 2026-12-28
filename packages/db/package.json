@@ -1,0 +1,50 @@
+{
+  "name": "@bordro/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tipler": "./src/tipler.ts",
+    "./sql": "./src/sql.ts",
+    "./ice-alanlar": "./src/ice-alanlar.ts",
+    "./zirve-alanlar": "./src/zirve-alanlar.ts",
+    "./pdks-alanlar": "./src/pdks-alanlar.ts",
+    "./puantaj-hesap": "./src/puantaj-hesap.ts",
+    "./sgk-devir": "./src/sgk-devir.ts",
+    "./bordro-saf": "./src/bordro-saf.ts",
+    "./izin": "./src/izin.ts",
+    "./para": "./src/para.ts",
+    "./beyanname-saf": "./src/beyanname-saf.ts",
+    "./aphb-xml": "./src/aphb-xml.ts",
+    "./cikti-ortak": "./src/cikti-ortak.ts",
+    "./cikti-sablon": "./src/cikti-sablon.ts",
+    "./cikti-cikis": "./src/cikti-cikis.ts",
+    "./tatil": "./src/tatil.ts",
+    "./izin-bul": "./src/izin-bul.ts",
+    "./belge-saf": "./src/belge-saf.ts",
+    "./otomasyon-hesap": "./src/otomasyon-hesap.ts",
+    "./karsilastirma-saf": "./src/karsilastirma-saf.ts",
+    "./aktarim-saf": "./src/aktarim-saf.ts",
+    "./finans-rapor": "./src/finans-rapor.ts",
+    "./hukuk-saf": "./src/hukuk-saf.ts",
+    "./icra-gecmis-saf": "./src/icra-gecmis-saf.ts",
+    "./taseron-hesap": "./src/taseron-hesap.ts",
+    "./veri-modeli": "./src/veri-modeli.ts",
+    "./olcu-dili": "./src/olcu-dili.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@bordro/motor": "^0.1.0"
+  }
+}

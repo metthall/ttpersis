@@ -1,0 +1,76 @@
+/** Aranabilir personel seçici: ad, soyad, sicil veya TC ile süzer (yüzlerce personelde Select yetersiz). */
+import { useMemo, useRef, useState } from "react";
+import type { Personel } from "../../../shared/api";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  personeller: Personel[];
+  deger: number | null;
+  degisti: (id: number | null) => void;
+  devreDisi?: boolean;
+  /** Verilirse etikette firma kodu da görünür (Tüm firmalar). */
+  firmaKodlari?: ReadonlyMap<number, string>;
+}
+
+const kucult = (s: string) => s.toLocaleLowerCase("tr");
+
+export function PersonelSecici({ personeller, deger, degisti, devreDisi, firmaKodlari }: Props) {
+  const etiket = (p: Personel) => `${p.ad} ${p.soyad} · ${p.id}${firmaKodlari ? ` · ${firmaKodlari.get(p.firma_id) ?? ""}` : ""}${p.isten_cikis ? " (çıkmış)" : ""}`;
+  const secili = personeller.find((p) => p.id === deger) ?? null;
+  const [ara, setAra] = useState<string | null>(null);
+  const [vurgu, setVurgu] = useState(0);
+  const kutu = useRef<HTMLDivElement>(null);
+  const acik = ara !== null;
+
+  const sonuc = useMemo(() => {
+    if (ara === null) return [];
+    const k = kucult(ara.trim());
+    const liste = k
+      ? personeller.filter((p) => kucult(`${p.ad} ${p.soyad} ${p.ad} ${p.soyad} ${p.id} ${p.tc_kimlik_no ?? ""}`).includes(k))
+      : personeller.filter((p) => !p.isten_cikis);
+    return liste.slice(0, 50);
+  }, [ara, personeller]);
+
+  const sec = (p: Personel) => {
+    degisti(p.id);
+    setAra(null);
+  };
+
+  return (
+    <div className="relative" ref={kutu}>
+      <Input
+        className="h-8"
+        disabled={devreDisi}
+        placeholder="Ad, soyad, sicil veya TC yazın…"
+        value={acik ? ara : secili ? etiket(secili) : ""}
+        onFocus={() => { setAra(""); setVurgu(0); }}
+        onBlur={(e) => { if (!kutu.current?.contains(e.relatedTarget as Node)) setAra(null); }}
+        onChange={(e) => { setAra(e.target.value); setVurgu(0); }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setVurgu((v) => Math.min(v + 1, sonuc.length - 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setVurgu((v) => Math.max(v - 1, 0)); }
+          else if (e.key === "Enter" && sonuc[vurgu]) { e.preventDefault(); sec(sonuc[vurgu]!); }
+          else if (e.key === "Escape" && acik) { e.preventDefault(); e.stopPropagation(); setAra(null); }
+        }}
+      />
+      {acik && (
+        <div className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-popover py-1 text-sm shadow-md" tabIndex={-1}>
+          {sonuc.length === 0 && <div className="px-3 py-2 text-muted-foreground">Bulunamadı</div>}
+          {sonuc.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              tabIndex={-1}
+              className={cn("block w-full px-3 py-1.5 text-left", i === vurgu && "bg-accent", p.isten_cikis && "text-muted-foreground")}
+              onMouseDown={(e) => { e.preventDefault(); sec(p); }}
+              onMouseEnter={() => setVurgu(i)}
+            >
+              {etiket(p)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

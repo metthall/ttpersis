@@ -1,0 +1,31 @@
+[project]
+name = "bordro-python"
+version = "0.1.0"
+description = "Bordro Modülü: referans hesap motoru + Python işçisi (Excel/PDF/Word)"
+requires-python = ">=3.12"
+dependencies = [
+    "black>=26.12.0",
+    "docxtpl>=0.20.2",
+    "matplotlib>=3.11.2",
+    "openpyxl>=3.1",
+    "pandas>=2.2",
+    "psycopg[binary]>=3.2",
+    "pymysql>=1.1",
+    "pyodbc>=5.1 ; sys_platform == 'win32'",
+    "pypdf>=7.2.0",
+    "python-calamine>=0.11.0",
+    "pywin32>=312 ; sys_platform == 'win32'",
+    "reportlab>=5.1.3",
+    "xmlschema>=4.3.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["golden: Zirve Excel altın kümesine karşı oran testleri (data/TZ2026.xlsx yoksa atlanır)"]

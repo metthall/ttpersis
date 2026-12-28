@@ -1,0 +1,38 @@
+{
+  "name": "@bordro/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "start": "tsx src/index.ts",
+    "ilk-yonetici": "tsx src/ilk-yonetici.ts",
+    "parola-sifirla": "tsx src/parola-sifirla.ts",
+    "test": "vitest run --exclude \"test/**/*.pg.test.ts\"",
+    "test:pg": "vitest run .pg.test.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "veri-tasi": "tsx src/veri-tasi.ts",
+    "yedek": "node scripts/yedek.mjs",
+    "geri-yukleme-denemesi": "node scripts/geri-yukleme-denemesi.mjs",
+    "yuk-testi": "node scripts/yuk-testi.mjs",
+    "guncelle-yardimci": "node scripts/guncelle-yardimci.mjs",
+    "db-rol-kur": "node scripts/db-rol-kur.mjs",
+    "pyodide-kur": "node scripts/pyodide-kur.mjs"
+  },
+  "dependencies": {
+    "@bordro/db": "^0.1.0",
+    "@bordro/db-pg": "^0.1.0",
+    "@bordro/motor": "^0.1.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "decimal.js": "^10.6.0",
+    "exceljs": "^4.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,71 @@
+# Bordro hesap kuralları
+
+Bu belge motorun **bugünkü** kurallarını anlatır. Kural değişikliği yalnız kullanıcı isteğiyle yapılır. Sıra: önce Python referansı (`python/bordro`) ve `test_golden`, sonra TS (`packages/motor`), sonra eşitlik fikstürünü yeniden üret, eşitlik testi geçmeli. Her yeni kuralda önce `python/tools/geri_test.py` ile Excel'e karşı oran ölçülür ve `test_golden.py`'ye eşik eklenir.
+Zirve Müşavir yalnız **hesap davranışı** için referanstır. Hesap dışındaki Zirve ekranları kopyalanmaz.
+
+## Temel
+- **Net → brüt:** Zirve gibi çalışır. Tüm tahakkuklar NET girilir; brüt, aylık toplam net fonksiyonunun tersi (bisection) ile bulunur.
+- Net = brüt toplam − işçi SGK − işsizlik − gelir vergisi + asgari GV istisnası − damga − sair kesintiler.
+- **GV matrahı** = brüt − SGK − işsizlik − vergi indirimi. GV **kümülatif** matrah üzerinden **dilim geçişli** hesaplanır.
+- Para tam sayı kuruş; `decimal.js`, `ROUND_HALF_UP`, 0,01. Float yok.
+- **Damga** kalem bazında değil, toplamdan yuvarlanır.
+
+## 2026 parametreleri
+| | |
+|---|---|
+| GV dilimleri | 190.000 (%15), 400.000 (%20), 1.500.000 (%27), 5.300.000 (%35), üstü %40 |
+| Asgari brüt | 33.030 |
+| Asgari net matrah | 28.075,50 |
+| SGK tavanı | 297.270 (günlük = /30 × prim günü) |
+| Damga | 0,00759 |
+| İşçi SGK / işsizlik | %14 / %1 (EMEKLİ işçi %7,5, işsizlik yok) |
+| İşveren SGK | %21,75 (EMEKLİ %24,75; 2025'te %20,75) + işveren işsizlik %2 |
+| İşveren SGK istisnası | şube bazlı (2026: %2 veya %5) |
+
+2025 dilimleri: 158.000 / 330.000 / 1.200.000 / 4.300.000 (329 Seri No.lu GVGT). Ocak 2027 parametreleri açıklanınca yeni set eklenir (önce Python, sonra TS, eşitlik testi).
+
+## Kurallar
+- **Asgari GV istisnası** = min(vergi(A.Ü. devir matrahı, 28.075,50), GV). Ayrı kümülatif A.Ü. matrahı tutulur.
+- **SGK matrahı** = min(SGK'lı brüt, 297.270 × prim günü / 30).
+- **Eksik gün:** Aylık brüt = solve_brut(Ücret × PrimGünü / 30). "Tam brüt × gün/30" yanlıştır.
+- **Fazla mesai (net):** Ücret/225 × saat × 1,5 (1. mesai) ve × 1,0 (2. mesai). 225 = 30 × 7,5.
+- **Çok kalemli brütleştirme sırası:** maaş → F.Mesai1 → F.Mesai2 → diğer ödemeler **sütun sırasıyla**. Her kalem ay toplamı üzerinden brütleştirilir; ters sıra ~%80 hata verir. Kalem sırası `ODEME_SIRASI` içindedir (FAZLA MESAİ, EK ÖDEME'den sonra).
+- **Engelli:** brütleştirmede vergi indirimi yok sayılır, yalnız GV matrahında uygulanır.
+- **Ödeme bayrakları:** ödeme tanımında SGK'lı, GV'li, damgalı, net/brüt bayrakları vardır; motor ay toplamını X (toplam), S (SGK'lı), Gh (GV dışı), Dh (damga dışı) olarak izler. Kesinti tanımı SGK/GV/damga matrahından düşebilir (`*_matrah_indirimi`).
+- **Kasa Tazminatı** varsayılan SGK'sız; Huzur Hakkı SGK'sız varsayımı 9/10 tuttu (SGK'lı 4/10).
+- **Devir:** sonraki ay GV devri = devir + GV matrahı; A.Ü. devri = A.Ü. devri + asgari GV matrahı; Ocak'ta 0. Aynı yıl önceki satır yoksa kart/aktarım devri kullanılır. İkinci satır (ay içi çıkış-giriş) devri dönemin işe giriş devridir.
+- **SGK tavan aşımı devri:** kaynak dönemli bakiye; GV devri değildir; son iki ayın bakiyesi toplanmaz.
+- **İşveren SGK istisnası (teşvik):** kanun no 14857 = asgari brüt × gün/30 × işveren oranı + aşan matraha şube oranı; 06111/04447 tamamı; 05746 yarısı (AÇIK); grup S/Ç istisnasız. 14857 tahakkuk kontrolünde SGK fişindeki 5510 ve 4857 indirimleri **ayrı yuvarlanır**.
+- **Gruplar:** NORMAL; EMEKLİ (işçi %7,5, işveren %24,75); KAPICI (GV/damga yok); ÇIRAK (matrah asgari×%50, işveren 0,04, GV yok); YÖNETİM (SGK yok). KAPICI/ÇIRAK/YÖNETİM oranları AÇIK.
+- **Kısmi istisna:** yemek/yol/çocuk/aile/sağlık limitleri BRÜT üzerinden, `istisna_limiti`; iş günü varsayılanı, `puantaj.istisnaGunu`.
+- **BES:** `floor(SGK matrahı × oran/100)` tam TL, oran ≥ %3; TUTAR modunda max(tutar, %3). Zorunlu: emekli değil ve 45 yaş altı.
+- **İcra/nafaka:** nafaka önce, haciz sıralı 1/4 tam TL, kalan borç girdiden.
+- **Prim günü:** tam ay 30; ay içi giriş/çıkışta fiilî gün; eksik gün varsa min(30, fiilî gün − eksik).
+- **İşten çıkış:** kıdem (tavan çıkış tarihinden, yalnız damga, bordro dışı), ihbar (14/28/42/56 gün; brüt/30 × gün; SGK'sız, GV+damga), kullanılmayan izin (aylık/30 × gün). Çıkış kodu varsayılanları ve Zirve karşılaştırması AÇIK.
+- **Yıllık izin:** Pazar ve bayram hariç, Cumartesi dahil (AÇIK); dini bayramlar yalnız 2025–2026 tanımlı.
+
+## Doğrulama durumu (altın küme: Zirve 2026, 7.126 satır)
+| Ölçüt | Oran |
+|---|---|
+| Net kimliği, GV matrahı, GV, işçi SGK, işveren hissesi, işveren SGK istisnası | %100 |
+| Asgari istisna / damga / SGK matrahı | %99,86 / %99,96 / %98,68 |
+| Net→brüt tam ay / kısmi gün / engelli / günlük | %97,67 / %98,65 / %97,7 / %93,7 |
+| FM net (1. / 2.) | %98,3 / %98,7 |
+| Çok kalemli (6.391 satır), tüm kalemler ±1 TL | %96,9; uçtan uca net ±1 TL %98,0 |
+| Tam yıl kişi-ay (7.157/7.157 eşleşti), ±1 TL | net %98,9, brüt %95,8, GV matrahı %96,1, GV %96,8 |
+
+- Eşikler `python/tests/test_golden.py` içindedir. TS motoru Python ile 14.252 vakada kuruşu kuruşuna eşittir. Bu değişiklikten (SGK devri, 14857 ayrı yuvarlama) sonra eşitlik fikstürü **yeniden üretilmelidir**; eski fikstürle 1 kuruş sapma görünür.
+- Kalan sapmaların büyük kısmı Excel `Ücret` sütununun bayat olmasından (geçmiş ayda kişinin güncel ücreti görünür); motor o ayın ücretini net kimliğinden çözer.
+- Kasım–Aralık 2025 verisi tutarsızdır (firma bazlı ayar), altın küme dışıdır.
+- Altın veri (`data/TZ2026.xlsx`) ve fikstürler depoda yoktur; gerçek makinede çalıştırılır.
+
+## AÇIK noktalar
+1. ÇIRAK/YÖNETİM/KAPICI grup oranları, 5746 teşviki, kısmi istisna Temmuz tutarları.
+2. Ödeme ayarlarının firma bazlı yapısı; 2025 engelli tutarları (9.900/5.700/2.400) sınanmadı.
+3. Kıdem tavanı geçiş ayı (Kasım 2026 ayar ekranında 73.729,87); çıkış kodu varsayılanları; Zirve çıkış bordrosuyla karşılaştırma.
+4. İşveren hesap kodu D/S/Ç anlamı (NORMAL/KAPICI=D, EMEKLİ=S, ÇIRAK/YÖNETİM=Ç).
+5. BES / icra / nafaka kesinti sırası.
+6. 1 kuruşluk yuvarlama farkları (ör. 4.844,90 vs 4.844,89); brüt tahakkukta FM brüt ücretten mi (veri yok).
+7. Günlük ücretli ve EMEKLİ kısmi gün asgari istisna sapmaları.
+8. **Eşzamanlı iki şube tek satır** (2 kişi, 24 kişi-ay): kullanıcı kararı bekliyor, değişmedi.
+9. Beyanname: 013/015 ayrı satırları, A.Ü. damga istisnası, KAPICI 019.

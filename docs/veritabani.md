@@ -1,0 +1,41 @@
+# Veritabanı
+
+Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) eski masaüstü sürümünün katmanıdır; kodu korunur ve SQLite→PostgreSQL taşıma aracı ona dayanır.
+
+## Göç (migration) kuralları
+- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0073_icra_kesinti_gecmisi.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v47). Numara atlanmaz, yeniden kullanılmaz.
+- **Yayımlanmış göç değiştirilmez.** Yorum ve boşluk dahil tek karakter bile değişse dosyanın sağlaması (sha256) bozulur ve o göçün uygulandığı her veritabanı "uygulandıktan sonra değiştirilmiş" hatasıyla açılmaz. Toplu "ad değiştir" işlemlerinde `migrations/` hariç tutulur.
+- **Yalnız ekleme:** yeni tablo/sütun/indeks, `IF NOT EXISTS`. Sütun/tablo silme, yeniden adlandırma, veri değiştirme/silme yok; gerekirse önce ekle, sonra ayrı sürümde (Metin onayıyla) temizle.
+- Gerçek veride çalışacak göç, **dolu bir veritabanında** (uydurma veriyle) denenmeden birleşmez; geri dönüş yolu (yedek) PR açıklamasına yazılır. Eski sürüm yeni sütunu yok sayabilmelidir.
+- Şema değişince tip dosyaları (`apps/desktop/src/shared/tablolar.ts`, `packages/db/src/tipler.ts`) ve testler birlikte güncellenir.
+- `packages/db-pg/migrations/ESLEME.md` SQLite tablolarının PostgreSQL karşılığını anlatır.
+- **Zaman damgaları:** SQLite→PG taşımada saat dilimsiz damgalar `Europe/Istanbul` kabul edilir (SQLite `localtime` varsayılanı); açık `Z`/ofset korunur. Geceyarısı ve ay sınırı `apps/server/test/tasima.pg.test.ts` ile doğrulanır; mevcut kayıtlar geriye dönük değiştirilmez.
+
+## Veritabanı ve uygulama sınırı (yeni kod)
+Ölçek: tek firma grubu, az kullanıcı. Kurallar yeni kod içindir; çalışan eski kodu bu gerekçeyle toptan değiştirme.
+- **Veritabanında:** biçim, aralık, tekillik, ilişki (`CHECK`, `NOT NULL`, `UNIQUE`, `FOREIGN KEY`). Zod/uygulama doğrulaması bunun yerine geçmez, tamamlar. Türkçe sıralama için `COLLATE "tr-TR-x-icu"`. Tarih aralığı `DATE`/`TIMESTAMPTZ` ile süzülür, metne çevrilip karşılaştırılmaz.
+- **Uygulamada:** iş mantığı, hesap, onay akışı, durum geçişi, yetki, dosya üretimi (PDF/Excel), dış API/e-posta, kuyruk. İşlem (transaction) bu işlerle bloklanmaz.
+- **Yasak:** trigger'a yeni iş kuralı (trigger yalnız sürüm/`updated_at` ve değiştirilemez denetim koruması içindir); yüzlerce satırlık PL/pgSQL; döngüde tek tek sorgu (N+1: `JOIN`/`CTE`/`= ANY($1)` kullan); filtre/sıralama/sayfalama/toplamı ham veriyi çekip uygulamada yapmak.
+- **Bordro hesabı SQL'e taşınmaz.** SQL yalnız veri hazırlar. Ağır raporu SQL'e yeniden yazmak ancak motorla kuruşu kuruşuna eşitlik kanıtıyla yapılır.
+- **Mevcut trigger'lar** (sicil yayma, izin form no, hizmet tarihi varsayılanı, sürüm, denetim koruması) çalışır; "çağrısı yok" diye silinmez. Denetim izini uygulama aynı işlemde yazar.
+- **Şimdilik yok, ölçmeden ekleme:** `PROCEDURE`, tam metin arama, `DOMAIN`/`ENUM`, bölümleme, RLS, okuma kopyası. Ekran yavaşlarsa önce ölçüm, sonra gerekçeli öneri.
+- **İstisna: satış verisi (milyonlarca satır).** Toplama ve süzme veritabanında yapılır. Sık okunan raporlar için yükleme sırasında güncellenen özet tablo kullanılır (yenilenme kapsamı belirtilir, tekrar yüklemede çift sayım olmaz). İndeks kararı aynı büyüklükte yapay veriyle ölçülerek verilir.
+- **Para toplamı:** PostgreSQL `SUM(bigint)` numeric döndürür; sürücü numeric'i Number'a çevirir. Yeni para toplamları metin/Decimal veya açık güvenli tamsayı sözleşmesiyle işlenir.
+
+## Tablo notları
+- `bordro_satiri`: `surum` (iyimser kilit, tetikleyici), `motor_surumu`, `parametre_ozeti` (yeniden üretilebilirlik), `hesap_zamani`, `istihdam_id` (çift bordro), `sgk_devir`.
+- `kisi`: TC ile tekil kalıcı kart; aynı firmada aynı TC/kişi için en fazla 1 aktif personel kaydı. Aktif tekillik indeksi `sube_id` içerir (eşzamanlı işyeri).
+- `istihdam_gecmisi`: dönemin şube/grup/ücret/işe giriş devri.
+- `satis_ay_kisi`, `satis_ay_urun_grubu`: satış yüklemesinde aynı işlemde yazılan aylık özetler.
+- Dosyalar şimdilik veritabanında (BYTEA). Yeni sunucuda dosya depolama ayarı `db` / `disk` iki yönlü geçişlidir (`sunucu/config.md`).
+- Denetim izinde dosya içeriği ve parola yoktur.
+
+## Veritabanı adları
+- Yeni düzende her ortamda veritabanı adı `ttpersis_main`. Betikler adı yalnız ayardan okur; sabit yazılı canlı ad yoktur.
+- Örnek verili yerel deneme kendi kümesini kullanır (`.araclar/yerel-deneme/`) ve gerçek ortama bağlanmaz.
+
+## Database ekranı (salt okunur SQL)
+Yalnız `sql.calistir` + tüm firmalar + tüm `alan.*` izni olan kullanıcıya (varsayılan Yönetici) ve **ayrı salt okunur PostgreSQL rolü** kuruluysa açılır. Parola/oturum/yetki/sır tabloları rolden dışlıdır; her sorgu denetim izine yazılır; tek ifade, en çok 5.000 satır.
+
+## Ölçek ve ileri okuma
+Büyüme riskleri, rapor mimarisi (veri tanesi, özet tablo, geçersizleştirme), indeks ve JSONB kararları, ölçüm planı ayrıntılı olarak eski `postgresql-olceklenme-referans-kilavuzu.md` içindedir (eski depoda; `arsiv/eski-belgeler.md`). Ölçülmemiş öneri uygulanmış sayılmaz.

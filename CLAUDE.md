@@ -1,0 +1,67 @@
+# CLAUDE.md — TT Persis
+
+Bu dosya projeye giren her yapay zekâ oturumunun ilk okuyacağı yerdir. Kısa tutulur: **bugünün kuralları ve nereye bakılacağı.** Tarihçe, faz notları ve eski kararlar `docs/arsiv/` altındadır; ihtiyaç olunca oradan okunur.
+
+## Proje nedir
+TT Persis, bir **ayakkabı perakende firmasının** (çok firmalı, ~100 lokasyon) insan kaynakları ve bordro programıdır. Mali müşavirlik ofisi için değildir. Zirve Müşavir yalnız **bordro hesabı için referanstır**; arayüzü kopyalanmaz.
+Çalışan yapı: **web arayüzü + Node.js sunucusu + PostgreSQL.** Kullanıcı: Metin Halaç. Kullanıcıya her zaman **Türkçe**, kısa ve sade yaz; ham döküm yapıştırma. Saat dilimi `Europe/Istanbul`. Ekran metinleri Türkçe; yeni sunucu katmanında dosya/klasör/ayar adları İngilizce.
+
+## Önce bunları bil
+1. **`main` kararlıdır.** Doğrudan `main`'e push yok. Her iş ayrı dalda yapılır, `main`'e yalnız PR ile ve Metin'in onayıyla girer.
+2. **Gerçek kişisel veri depoya girmez** (ad, TC, IBAN, gerçek ücret, telefon, e-posta). Örnekler uydurma ("Personel A"). `ttpersis_files/`, `.env*`, `config/secrets/`, yedekler ve veritabanı dosyaları git dışıdır.
+3. **Bordro hesap kuralları izinsiz değişmez** (oran, tavan, dilim, yuvarlama, sıra). Ayrıntı: `docs/bordro-kurallari.md`.
+4. **Yayımlanmış veritabanı göçü değiştirilmez**, yeni göç eklenir. Numaralar sıralıdır. Ayrıntı: `docs/veritabani.md`.
+5. **Şirket sunucusuna ve gerçek veritabanına Metin'in onayı olmadan dokunulmaz.** Komutları çalıştırmak yerine Metin'e verirsin; yalnız okuma komutları örnek verilebilir.
+6. Emin olmadığın yasal/mali noktada tahmin yürütme; koda ve belgeye **AÇIK** notu yaz.
+
+## Mimari (kısa)
+```
+Tarayıcı (React)  ──HTTPS──▶  Node sunucusu  ──▶  PostgreSQL
+apps/desktop/src/renderer      apps/server        packages/db-pg
+                                   │
+                                   ├─ packages/motor   TS bordro motoru (hesabı yalnız o yapar)
+                                   ├─ packages/db      iki sürümün ortak iş kuralları
+                                   └─ python/          referans motor + Excel/Word/PDF/PDKS işçisi
+```
+- **Bordro çekirdektir.** Prim, Mesai, Yan Haklar gibi modüller bordroya doğrudan yazmaz; sonuçları **öneridir**, yalnız onayla işlenir.
+- Para veritabanında tam sayı **kuruş**tur. Hesap `decimal.js`, `ROUND_HALF_UP`, 0,01.
+- TS motoru ile Python referans motoru kuruşu kuruşuna aynı sonucu vermek zorundadır.
+- Her veri değişikliği eski/yeni değeriyle **denetim izine** yazılır. Kilitli bordro ayına dokunan değişiklik reddedilir.
+- Yetki sunucuda zorlanır; kapısı olmayan kanal kapalıdır (`docs/yetki-modeli.md`).
+- Ayrıntı: `docs/mimari.md`. Modül listesi ve durumlar: `docs/moduller.md`.
+
+## Varsayılanlar
+- **Her açılışta "Tüm firmalar" seçilidir.** Firma seçimi kalıcı değildir. Firma isteyen ekran firma seçtirmez: ya birleşik liste + firma sütunu, ya firma başına bölüm gösterir, ya da tek firmaya yazan işlem firmayı işlemin içinde sorar. Resmî çıktılar (APHB, MUHSGK) firma ve işyeri başına **ayrı dosya** üretir; iki firmanın verisi hiçbir dosyada birleşmez.
+- Sol menü gruplarının listesi `docs/moduller.md` içindedir; yeni modül `apps/desktop/src/renderer/src/moduller.ts` kaydına eklenir.
+
+## Komutlar
+```powershell
+npm ci                        # bağımlılıklar
+npm run typecheck             # tip kontrolü
+npm test                      # motor + db + db-pg + server
+npm run test:pg               # PostgreSQL gerektiren testler (yalnız geçici test kümesiyle)
+npm run web:build             # arayüz derlemesi
+npm run db:migrate            # göçleri uygula
+npm run deneme                # örnek verili yerel deneme (deneme:durum, deneme:kapat)
+cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not golden")
+```
+- Yerel deneme gerçek ortamdan bağımsızdır: kendi PostgreSQL kümesi, uydurma veri, `http://127.0.0.1:8444/uygulama/`, kullanıcı `deneme.yonetici`. `.env.local` okunmaz.
+- Başarısız test yeşil gösterilmez; çalıştırılamayan test PR'da açıkça yazılır.
+- Motor kuralı değişirse sıra: Python referansı + `test_golden` → TS → fikstürü yeniden üret → eşitlik testi.
+
+## Yeni sunucu katmanı (planlanan)
+Sunucu işletimi baştan düzenleniyor: `TT_` önekli ayarlar (`config/server.env`), `config/secrets/`, Windows hizmeti (WinSW), `/admin` yönetim sayfası + monitoring, tek menü `ttpersis.cmd`, 20:00 yedeği ve Google Drive kopyası. Tasarım ve kararlar: `docs/sunucu/`. Bunlar henüz kod değilse belgede "planlı" yazar; planlı olanı mevcut gibi anlatma.
+
+## Belgeler
+| Konu | Dosya |
+|---|---|
+| Belge dizini | `docs/README.md` |
+| Mimari | `docs/mimari.md` |
+| Modüller ve durum | `docs/moduller.md`, `docs/yol-haritasi.md` |
+| Bordro hesap kuralları | `docs/bordro-kurallari.md` |
+| Veritabanı ve göçler | `docs/veritabani.md` |
+| Yetki | `docs/yetki-modeli.md` |
+| Sunucu (mimari, ayarlar, yedek, bağlantılar) | `docs/sunucu/` |
+| Tarihçe, faz notları, eski kararlar, açık noktalar | `docs/arsiv/` |
+
+Bir modülü değiştirdiğinde ilgili belgeyi aynı PR'da güncelle.
