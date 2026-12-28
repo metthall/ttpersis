@@ -50,7 +50,7 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 - Motor kuralı değişirse sıra: Python referansı + `test_golden` → TS → fikstürü yeniden üret → eşitlik testi.
 
 ## Betikler ve klasör sınırı
-- **Sunucu işletimi `ops/` altındadır** (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
+- **Sunucu işletimi `ops/` altındadır** (iskelet çalışır: durum, log, ayar, özel betikler; gerisi planlı) (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
 - `apps/server/scripts/` uygulamanın iç Node araçlarıdır; yeni betik ekleme, kullanıcı orada çalışmaz.
 - **Eklentiler `plugins/` altındadır** (manifest zorunlu, bordroya yazmaz; ayrıntı `plugins/README.md`).
 - Yer tutucu klasörler (planlı): `tests/smoke/`, `templates/`, `seeds/`, `hooks/`, `i18n/`, `docs/runbooks/`; her birinin README'si amacını söyler.

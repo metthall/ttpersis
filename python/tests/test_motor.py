@@ -9,7 +9,7 @@ P26 = parametre(2026, 1)
 
 
 def vaka1(**degisiklik):
-    """Vaka 1 (docs/test-vakalari.md): Kasım 2026, NET 28.076 + net Kasa Tazminatı 3.500 (SGK'sız)."""
+    """Vaka 1 (docs/bordro-kurallari.md): Kasım 2026, NET 28.076 + net Kasa Tazminatı 3.500 (SGK'sız)."""
     alanlar = dict(
         yil=2026, ay=11, ucret=D(28076), devir_matrah=D("468777.79"), au_devir_matrah=D("280755.00"),
         odemeler=(Odeme("KASA TAZMİNATI", D(3500), sgk_li=False),), isveren_istisna_orani=D("0.02"),

@@ -49,7 +49,7 @@ if (-not (Sistem-Erisimi $DepoKlasoru $true)) { Sorun "SYSTEM hesabı depo klas�
 if ((Test-Path $envDosya) -and -not (Sistem-Erisimi $envDosya $false)) { Sorun "SYSTEM hesabı .env.local dosyasını okuyamıyor." }
 if ($key -and (Test-Path $key)) { if (Sistem-Erisimi $key $false) { Tamam "SYSTEM sertifika anahtarını okuyabiliyor." } else { Sorun "SYSTEM hesabı sertifika anahtarını okuyamıyor ($key). icacls ile SYSTEM'e okuma izni verin ya da sertifika-uret.cmd'yi yeniden çalıştırın." } }
 $yedek = Env-Oku $DepoKlasoru "TT_YEDEK_KLASOR"
-if (-not $yedek) { Dikkat "TT_YEDEK_KLASOR tanımlı değil: sunucu yedek ALMAYACAK (güncelleme aracı da yedeksiz durur). .env.local'a ekleyin (docs/sunucu-isletme.md §3)." }
+if (-not $yedek) { Dikkat "TT_YEDEK_KLASOR tanımlı değil: sunucu yedek ALMAYACAK (güncelleme aracı da yedeksiz durur). .env.local'a ekleyin (docs/sunucu/yedek-guncelleme.md §3)." }
 elseif (-not (Test-Path $yedek)) { Dikkat "Yedek klasörü yok ($yedek); ilk yedekte oluşturulur, üst klasöre SYSTEM'in yazabildiğinden emin olun." }
 elseif (-not (Sistem-Erisimi $yedek $true)) { Sorun "SYSTEM hesabı yedek klasörüne yazamıyor ($yedek)." } else { Tamam "SYSTEM yedek klasörüne yazabiliyor." }
 $kopya = Env-Oku $DepoKlasoru "TT_YEDEK_KOPYA_KLASOR"
@@ -60,9 +60,9 @@ if ($kopya) {
     try {
       $sur = [System.IO.DriveInfo]::new($kopya.Substring(0, 1))
       if ($sur.DriveType -eq "Network") { Dikkat "İkinci yedek kopyası eşlenmiş ağ sürücüsünde ($kopya). Sürücü eşlemeleri oturuma özeldir, SYSTEM göremez: UNC yolunu (\\sunucu\paylaşım) kullanın."; $kopyaSorunlu = $true }
-      elseif ($sur.IsReady -and $sur.VolumeLabel -like "*Google*") { Dikkat "İkinci yedek kopyası Google Drive sürücüsünde ($kopya). Bu sürücü yalnız oturum açmış kullanıcının programında vardır; SYSTEM erişemez. Çözüm: kopya klasörünü yerel bir klasör yapın (ör. D:\HRStudioKopya) ve Google Drive'a o klasörü eşitleyin (docs/sunucu-isletme.md §5b)."; $kopyaSorunlu = $true }
+      elseif ($sur.IsReady -and $sur.VolumeLabel -like "*Google*") { Dikkat "İkinci yedek kopyası Google Drive sürücüsünde ($kopya). Bu sürücü yalnız oturum açmış kullanıcının programında vardır; SYSTEM erişemez. Çözüm: kopya klasörünü yerel bir klasör yapın (ör. D:\HRStudioKopya) ve Google Drive'a o klasörü eşitleyin (docs/sunucu/yedek-guncelleme.md §5b)."; $kopyaSorunlu = $true }
     } catch { }
-    if (-not $kopyaSorunlu -and $kopya -like "*\Google Drive*") { Dikkat "İkinci yedek kopyası Google Drive klasöründe görünüyor ($kopya); SYSTEM erişemeyebilir. Yerel klasör + Drive eşitleme önerilir (docs/sunucu-isletme.md §5b)." }
+    if (-not $kopyaSorunlu -and $kopya -like "*\Google Drive*") { Dikkat "İkinci yedek kopyası Google Drive klasöründe görünüyor ($kopya); SYSTEM erişemeyebilir. Yerel klasör + Drive eşitleme önerilir (docs/sunucu/yedek-guncelleme.md §5b)." }
     if (-not $kopyaSorunlu -and (Test-Path $kopya) -and -not (Sistem-Erisimi $kopya $true)) { Dikkat "SYSTEM hesabı ikinci kopya klasörüne yazamıyor ($kopya)." }
   }
 }

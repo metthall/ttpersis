@@ -98,7 +98,7 @@ export default function Ayarlar() {
   const gorunenGunluk = (gunluk?.satirlar ?? []).filter((x) => !yalnizHata || /\[(error|warn)\]/.test(x)).reverse();
 
   // Web (sunucu) sürümünde yedek, görüntüleyici kopyası, günlük klasörü, Python işçisi gibi bilgisayara özel ayarlar yoktur
-  // (yedek sunucuda `npm run yedek`/otomatik yedek; ayrıntı docs/sunucu-kabul-listesi.md). Yalnız görünüm ve sürüm bilgisi gösterilir.
+  // (yedek sunucuda `npm run yedek`/otomatik yedek; ayrıntı docs/yol-haritasi.md). Yalnız görünüm ve sürüm bilgisi gösterilir.
   if (kullaniciIzinleri()) {
     return (
       <AyarKabugu aciklama="Görünüm bu tarayıcıya özeldir. Yedek, kullanıcı ve yetkiler sunucuda yönetilir." bolumler={[
@@ -340,7 +340,7 @@ function WebYedekKarti() {
         </div>
         <p className="rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
           Geri yükleme tarayıcıdan YAPILMAZ (yanlışlıkla bütün şirket verisini geri almamak için). Sunucu bilgisayarında, <b>geri-koy.cmd</b> aracı
-          önce şirkette değişiklik olup olmadığına bakar, tam yedek alır ve eski veriyi saklayarak değiştirir. Ayrıntı: docs/sunucu-isletme.md bölüm 5f.
+          önce şirkette değişiklik olup olmadığına bakar, tam yedek alır ve eski veriyi saklayarak değiştirir. Ayrıntı: docs/sunucu/yedek-guncelleme.md bölüm 5f.
         </p>
       </CardContent>
     </Card>

@@ -246,7 +246,7 @@ function YedektenDonusAdimlari {
   Write-Host "  4) 'GERİ YÜKLEME PROVASI BAŞARILI' yazarsa .env.local içinde TT_PG_DATABASE değerini hrstudio_geri yapın."
   Write-Host "  5) Eski kod sürümüne dönmek için: git reset --hard $($eski.Substring(0,7)) ; npm ci ; npm run web:build ; sunucuyu başlatın."
   if ($script:saglikKapatildi) { Write-Host "  6) Sağlık görevi kapalı bırakıldı; sunucu düzelince açın: Enable-ScheduledTask -TaskName $script:SaglikGorevAdi" }
-  Write-Host "  Ayrıntı: docs/sunucu-isletme.md > 'Güncelleme' bölümü. Eski veritabanı silinmez, yanında kalır."
+  Write-Host "  Ayrıntı: docs/sunucu/yedek-guncelleme.md > 'Güncelleme' bölümü. Eski veritabanı silinmez, yanında kalır."
 }
 
 # ---------------------------------------------------------------- 3) KOD

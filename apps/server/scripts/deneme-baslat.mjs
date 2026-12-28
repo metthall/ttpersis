@@ -26,7 +26,7 @@ function onKosullar() {
   const sorunlar = [];
   const major = Number(process.versions.node.split(".")[0]);
   if (major < 22) sorunlar.push(`Node.js sürümü eski (${process.versions.node}); 22 ya da üstü gerekir. nodejs.org adresinden "LTS" sürümünü kurun.`);
-  if (process.env.TT_IZOLE_DENEME !== "1" && !existsSync(join(KOK, ".env.local"))) sorunlar.push("Ayar dosyası (.env.local) yok. Proje klasöründeki .env.example dosyasını .env.local adıyla kopyalayıp PostgreSQL bilgilerinizi yazın (adım adım: docs\\sirket-bilgisayari-kurulum.md).");
+  if (process.env.TT_IZOLE_DENEME !== "1" && !existsSync(join(KOK, ".env.local"))) sorunlar.push("Ayar dosyası (.env.local) yok. Proje klasöründeki .env.example dosyasını .env.local adıyla kopyalayıp PostgreSQL bilgilerinizi yazın (adım adım: docs/sunucu/mimari.md).");
   const git = spawnSync("git", ["--version"], { stdio: "ignore", shell: win });
   const uv = spawnSync(win ? "where" : "which", ["uv"], { stdio: "ignore" });
   if (uv.status !== 0 && !existsSync(join(KOK, "python", ".venv"))) yaz("  Uyarı: Python aracı (uv) kurulu görünmüyor. Deneme programı açılır ama Excel/PDF/PDKS aktarımı çalışmaz; gerekirse hizmet klasöründeki python-kur.cmd dosyasını çalıştırın.");
@@ -68,7 +68,7 @@ async function calis() {
   try { await sorgu(uygulamaCfg(env, db), "SELECT 1"); var_ = true; }
   catch (e) {
     if (e.code !== "3D000") {
-      throw new Hata(`PostgreSQL'e bağlanılamadı (${e.code || e.message}). PostgreSQL hizmetinin çalıştığından (Başlat → Hizmetler → postgresql) ve .env.local'daki TT_PG_HOST / TT_PG_PORT / TT_PG_USER / TT_PG_PASSWORD bilgilerinin doğru olduğundan emin olun. PostgreSQL kurulu değilse docs\\sirket-bilgisayari-kurulum.md dosyasındaki 2. adımı izleyin.`, 2);
+      throw new Hata(`PostgreSQL'e bağlanılamadı (${e.code || e.message}). PostgreSQL hizmetinin çalıştığından (Başlat → Hizmetler → postgresql) ve .env.local'daki TT_PG_HOST / TT_PG_PORT / TT_PG_USER / TT_PG_PASSWORD bilgilerinin doğru olduğundan emin olun. PostgreSQL kurulu değilse docs/sunucu/mimari.md dosyasındaki 2. adımı izleyin.`, 2);
     }
   }
   if (sifirla && var_) {

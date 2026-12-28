@@ -270,7 +270,7 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
     let islenen = 0;
     for (const p of ps) {
       // Hesap tek iş parçacığında koşar: her 25 satırda olay döngüsüne nefes aldırılır ki ağır bir bordro okuması
-      // sırasında hafif istekler (giriş, özet, liste) saniyelerce beklemesin (ölçüm: docs/yuk-olcumu.md)
+      // sırasında hafif istekler (giriş, özet, liste) saniyelerce beklemesin (ölçüm: docs/arsiv/faz-notlari.md)
       if (++islenen % 25 === 0) await new Promise<void>((coz) => setImmediate(coz));
       const ayniKisiFarkliKayit = p.kisi_id != null && onceki?.kisiId === p.kisi_id && onceki.id !== p.id && onceki.subeId === p.sube_id;
       const ayIci = (p.ay_ici_onceki && onceki?.id === p.id) || ayniKisiFarkliKayit ? onceki!.ayIci : null;
