@@ -61,7 +61,7 @@ async function calis() {
 
   // Zaten açık bir deneme sunucusu varsa yenisini açma
   const port0 = Number(env.TT_DENEME_PORT || 8444);
-  if (!sifirla && await denemeSunucusuMu(port0)) { yaz(`\n  Deneme programı zaten açık: http://127.0.0.1:${port0}/uygulama/ (tarayıcı açılıyor).`); tarayiciAc(`http://127.0.0.1:${port0}/uygulama/`); return; }
+  if (!sifirla && await denemeSunucusuMu(port0)) { yaz(`\n  Deneme programı zaten açık: http://127.0.0.1:${port0}/ (tarayıcı açılıyor).`); tarayiciAc(`http://127.0.0.1:${port0}/`); return; }
 
   // 1) veritabanı
   let var_ = false, admin = null;
@@ -109,7 +109,7 @@ async function calis() {
   });
   arayuz.stdout.on("data", (d) => { if (/built in/.test(String(d))) yaz("  [arayüz yenilendi — tarayıcıda F5]"); });
 
-  const url = `http://127.0.0.1:${port}/uygulama/`;
+  const url = `http://127.0.0.1:${port}/`;
   yaz(`\n  Adres: ${url}   (yalnız bu bilgisayardan erişilir)`);
   yaz("  Üstte KIRMIZI \"DENEME VERİTABANI\" şeridini görmelisiniz; buradaki her şey uydurmadır.");
   yaz(`  Giriş: kullanıcı adı  deneme.yonetici  (diğer roller: deneme.muhasebe, deneme.goruntuleyici, deneme.hukuk, deneme.bordro-sorumlusu, deneme.firma-goruntuleyici)`);

@@ -390,7 +390,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("giriş sayfası", () => {
   afterAll(async () => { await durdur?.(); await havuz?.end(); await yonetim?.query(`DROP SCHEMA ${sema} CASCADE`); await yonetim?.end(); });
 
   it("sayfa dosyaları sunulur, CSP satır içi script'e izin vermez, veri içermez", async () => {
-    for (const [yol, tur] of [["/", "text/html"], ["/stil.css", "text/css"], ["/uygulama.js", "text/javascript"]] as const) {
+    for (const [yol, tur] of [["/admin/", "text/html"], ["/stil.css", "text/css"], ["/uygulama.js", "text/javascript"]] as const) {
       const r = await fetch(`${taban}${yol}`);
       expect(r.status, yol).toBe(200);
       expect(r.headers.get("content-type")).toContain(tur);
@@ -398,7 +398,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("giriş sayfası", () => {
       expect(r.headers.get("content-security-policy")).not.toContain("unsafe-inline");
       expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     }
-    const html = await (await fetch(`${taban}/`)).text();
+    const html = await (await fetch(`${taban}/admin/`)).text();
     expect(html).toContain("Giriş");
     expect(html).not.toMatch(/<script>[^<]/); // satır içi script yok
     expect(html).not.toMatch(/\son[a-z]+=/); // satır içi olay işleyicisi yok

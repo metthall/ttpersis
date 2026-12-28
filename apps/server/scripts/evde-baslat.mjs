@@ -51,7 +51,7 @@ async function calistir() {
   }
 
   // 4) sunucuyu yalnız ev veritabanıyla başlat
-  const url = `https://localhost:${port}/uygulama/`;
+  const url = `https://localhost:${port}/`;
   yaz(`\n  Adres: ${url}`);
   yaz("  Tarayıcı ilk açılışta \"Bağlantınız gizli değil\" uyarısı gösterirse: Gelişmiş → localhost'a ilerle deyin (yalnız bu bilgisayarda, evdeki kopya için).");
   yaz("  Giriş bilgileri şirketteki ile aynıdır.");

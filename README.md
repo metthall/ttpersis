@@ -25,7 +25,7 @@ npm ci
 Push-Location python; uv sync --locked; Pop-Location
 npm run deneme            # başlat  (npm run deneme:durum, npm run deneme:kapat)
 ```
-- Adres `http://127.0.0.1:8444/uygulama/` (doluysa sıradaki boş port). Kullanıcı `deneme.yonetici`, yalnız örnek veri için parola `Deneme-Parola-26`.
+- Adres `http://127.0.0.1:8444/` (doluysa sıradaki boş port). Kullanıcı `deneme.yonetici`, yalnız örnek veri için parola `Deneme-Parola-26`.
 - Üstte **DENEME VERİTABANI** şeridi görünür. 3 örnek firma, 60 uydurma personel, bağımsız PostgreSQL kümesi (`.araclar/yerel-deneme/`). Gerçek ortama bağlanmaz, `.env.local` okunmaz.
 
 ## Gerçek sunucu

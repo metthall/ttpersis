@@ -45,7 +45,7 @@ npm run db:migrate            # göçleri uygula
 npm run deneme                # örnek verili yerel deneme (deneme:durum, deneme:kapat)
 cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not golden")
 ```
-- Yerel deneme gerçek ortamdan bağımsızdır: kendi PostgreSQL kümesi, uydurma veri, `http://127.0.0.1:8444/uygulama/`, kullanıcı `deneme.yonetici`. `.env.local` okunmaz.
+- Yerel deneme gerçek ortamdan bağımsızdır: kendi PostgreSQL kümesi, uydurma veri, `http://127.0.0.1:8444/`, kullanıcı `deneme.yonetici`. `.env.local` okunmaz.
 - Başarısız test yeşil gösterilmez; çalıştırılamayan test PR'da açıkça yazılır.
 - Motor kuralı değişirse sıra: Python referansı + `test_golden` → TS → fikstürü yeniden üret → eşitlik testi.
 

@@ -17,7 +17,7 @@ export const WEB_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 
 /**
  * Tarayıcı içi Python (Pyodide) işçisi: kullanıcı betiği burada çalışır. Bu işçiye verilen kural AĞ BAĞLANTISINI TAMAMEN KAPATIR
  * (connect-src 'none': fetch / XHR / WebSocket yok → API'ye, oturuma, dışarıya erişemez); yalnız kendi sunucusundan betik (script) ve WebAssembly yüklenebilir.
- * Dosyalar işçiye ana sayfa üzerinden, yalnız /uygulama/pyodide/ altından verilir (bkz. betik-pyodide.ts).
+ * Dosyalar işçiye ana sayfa üzerinden, yalnız /pyodide/ altından verilir (bkz. betik-pyodide.ts).
  */
 export const BETIK_ISCI_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; frame-ancestors 'none'";
 export const PYODIDE_KLASOR = new URL("../pyodide/", import.meta.url);
@@ -27,9 +27,8 @@ const PYODIDE_TURLER: Record<string, string> = { ".wasm": "application/wasm", ".
 export type WebYanit = { govde: Buffer; tur: string; csp?: string; onbellek?: string } | { yonlendir: string } | { yok: true } | null;
 
 export function webUygulamaYaniti(yolAdi: string): WebYanit {
-  if (yolAdi === "/uygulama") return { yonlendir: "/uygulama/" };
-  if (yolAdi !== "/uygulama/" && !yolAdi.startsWith("/uygulama/")) return null;
-  const py = /^\/uygulama\/pyodide\/([^/]+)$/.exec(yolAdi);
+  if (yolAdi.startsWith("/pyodide/") && !/^\/pyodide\/[^/]+$/.test(yolAdi)) return { yok: true };
+  const py = /^\/pyodide\/([^/]+)$/.exec(yolAdi);
   if (py) {
     const ad = py[1]!;
     const url = new URL(ad, PYODIDE_KLASOR);
@@ -37,10 +36,10 @@ export function webUygulamaYaniti(yolAdi: string): WebYanit {
     return { govde: readFileSync(url), tur: PYODIDE_TURLER[extname(ad)] ?? "application/octet-stream", csp: BETIK_ISCI_CSP, onbellek: "public, max-age=86400" };
   }
   let dosya: string;
-  if (yolAdi === "/uygulama/" || yolAdi === "/uygulama/web.html") dosya = "web.html";
-  else if (WEB_SIMGELERI.has(yolAdi.slice("/uygulama/".length))) dosya = yolAdi.slice("/uygulama/".length);
-  else if (/^\/uygulama\/assets\/[A-Za-z0-9._-]+$/.test(yolAdi) && !yolAdi.includes("..")) dosya = yolAdi.slice("/uygulama/".length);
-  else return { yok: true };
+  if (yolAdi === "/" || yolAdi === "/web.html") dosya = "web.html";
+  else if (WEB_SIMGELERI.has(yolAdi.slice(1))) dosya = yolAdi.slice(1);
+  else if (/^\/assets\/[A-Za-z0-9._-]+$/.test(yolAdi) && !yolAdi.includes("..")) dosya = yolAdi.slice(1);
+  else return null;
   const url = new URL(dosya, KLASOR);
   if (!existsSync(url)) {
     if (dosya === "web.html") return { govde: Buffer.from(DERLENMEDI, "utf8"), tur: TURLER[".html"]! };

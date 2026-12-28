@@ -115,7 +115,7 @@ async function baslat() {
   const eski = ayarOku();
   if (eski && surecVar(eski)) {
     const port = await saglik(eski);
-    if (port) { console.log(`Deneme zaten açık: http://127.0.0.1:${port}/uygulama/`); return; }
+    if (port) { console.log(`Deneme zaten açık: http://127.0.0.1:${port}/`); return; }
     throw new Error('Deneme süreci zaten çalışıyor; hazır değilse önce deneme-kapat.cmd ile kapatın.');
   }
   const c = await hazirla();
@@ -129,7 +129,7 @@ async function baslat() {
     const port = await saglik(c);
     if (port && surecVar(c)) {
       c.webPort = port; kaydet(c);
-      console.log(`Hazır: http://127.0.0.1:${port}/uygulama/\nKullanıcı: deneme.yonetici\nDeneme şifresi: Deneme-Parola-26\nKapatmak için deneme-kapat.cmd dosyasını açın.`);
+      console.log(`Hazır: http://127.0.0.1:${port}/\nKullanıcı: deneme.yonetici\nDeneme şifresi: Deneme-Parola-26\nKapatmak için deneme-kapat.cmd dosyasını açın.`);
       return;
     }
     if (i % 10 === 0 && !surecVar(c)) throw new Error('Deneme başlatılamadı. Günlük: .araclar/yerel-deneme/uygulama.log');
@@ -153,7 +153,7 @@ export async function calis(islem) {
   if (islem === 'durdur') return durdur();
   if (islem === 'durum') {
     const c = ayarOku();
-    console.log(c && surecVar(c) ? `Deneme çalışıyor${c.webPort ? `: http://127.0.0.1:${c.webPort}/uygulama/` : ''}` : 'Deneme kapalı.');
+    console.log(c && surecVar(c) ? `Deneme çalışıyor${c.webPort ? `: http://127.0.0.1:${c.webPort}/` : ''}` : 'Deneme kapalı.');
     return;
   }
   throw new Error('İşlem baslat, durdur veya durum olmalı.');

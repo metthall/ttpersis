@@ -1,6 +1,6 @@
 # @bordro/server — TT Persis sunucusu (PostgreSQL)
 
-Güncel web sunucusu: kimlik/yetki, uygulama API'si ve `/uygulama/` altındaki ortak React arayüzünü sunar. Başlangıç ve örnek verili bağımsız deneme için [ana README](../../README.md) dosyasını kullanın.
+Güncel web sunucusu: kimlik/yetki, uygulama API'si ve `/` altındaki ortak React arayüzünü sunar. Başlangıç ve örnek verili bağımsız deneme için [ana README](../../README.md) dosyasını kullanın.
 
 ## Kurulum (geliştirme)
 1. PostgreSQL'de `hrstudio_dev` veritabanı ve `hrstudio_dev` rolü var (süper kullanıcı `postgres` uygulamada KULLANILMAZ).
@@ -8,7 +8,7 @@ Güncel web sunucusu: kimlik/yetki, uygulama API'si ve `/uygulama/` altındaki o
 3. `npm ci`, Python klasöründe `uv sync --locked`, ardından kökte `npm run web:build`.
 4. Şemayı kurun: `npm run db:migrate`. Sürüm numarası mevcut göç dosyalarıyla belirlenir.
 5. Sertifika (isteğe bağlı): `node apps/server/scripts/dev-sertifika.mjs`, sonra `.env.local`'de `TT_TLS_CERT`/`TT_TLS_KEY` verin ve `TT_DEV_HTTP`'yi kaldırın.
-6. Başlatın: `npm run server`. `/api/saglik` yanıtında `durum=ok` ve `sema=beklenen` olmalıdır; arayüz `/uygulama/` adresindedir.
+6. Başlatın: `npm run server`. `/api/saglik` yanıtında `durum=ok` ve `sema=beklenen` olmalıdır; arayüz kök `/` adresindedir.
 
 ## Kurallar
 - Ayarlar yalnız ortam değişkeni/`.env.local`; koda adres/parola yok. Loglara parola basılmaz.
@@ -25,4 +25,4 @@ Güncel web sunucusu: kimlik/yetki, uygulama API'si ve `/uygulama/` altındaki o
 - İzinsiz erişim 403 + `denetim_izi` (olay `IZIN_YOK`); kimlik olayları da yalnız-ekleme denetim izinde.
 
 ## Giriş sayfası
-`npm run server` açıkken tarayıcıda `http://127.0.0.1:8443/uygulama/` (yalnız yerel geliştirmede `TT_DEV_HTTP=1`). Ana uygulama `public-app/` web derlemesidir. Kök `/` adresindeki `public/` sayfası giriş ve kullanıcı/yetki yönetimi için korunur. Port/TLS `.env.local` ile değişebilir.
+`npm run server` açıkken tarayıcıda `http://127.0.0.1:8443/` (yalnız yerel geliştirmede `TT_DEV_HTTP=1`). Ana uygulama `public-app/` web derlemesidir. Kök `/` adresindeki `public/` sayfası giriş ve kullanıcı/yetki yönetimi için korunur. Port/TLS `.env.local` ile değişebilir.

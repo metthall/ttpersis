@@ -1,15 +1,15 @@
 /**
  * Python betiği işçisi (Pyodide, tarayıcı içi). Sunucu bu dosyayı AĞSIZ bir güvenlik kuralıyla servis eder (connect-src 'none'):
  * burada fetch / XHR / WebSocket çalışmaz; uygulama API'sine, oturuma ve dışarıya erişilemez. Pyodide dosyaları (wasm, standart kütüphane, paketler)
- * ana sayfadan, yalnız /uygulama/pyodide/ altından, mesajla gelir. Ana sayfa bu işçiyi zaman sınırı aşılınca öldürür.
+ * ana sayfadan, yalnız /pyodide/ altından, mesajla gelir. Ana sayfa bu işçiyi zaman sınırı aşılınca öldürür.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const KOK = "/uygulama/pyodide/";
+const KOK = "/pyodide/";
 const bekleyen = new Map<number, { ok: (b: ArrayBuffer) => void; hata: (e: Error) => void }>();
 let sayac = 0;
 const gonder = (m: unknown, aktarim?: Transferable[]) => (self as unknown as Worker).postMessage(m, aktarim ?? []);
 
-/** Pyodide'in fetch'i buraya gelir: ana sayfaya sorulur (yalnız /uygulama/pyodide/ altı kabul edilir). */
+/** Pyodide'in fetch'i buraya gelir: ana sayfaya sorulur (yalnız /pyodide/ altı kabul edilir). */
 function getir(yol: string): Promise<ArrayBuffer> {
   return new Promise((ok, hata) => { const id = ++sayac; bekleyen.set(id, { ok, hata }); gonder({ tur: "getir", id, yol }); });
 }

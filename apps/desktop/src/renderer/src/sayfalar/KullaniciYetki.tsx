@@ -12,7 +12,7 @@ export default function KullaniciYetki() {
       <p className="text-sm text-muted-foreground">
         Kullanıcı ekleme, rol ve yetki ayarı, firma yetkisi, denetim izi ve parametre onayı yönetim sayfasında yapılır. Sayfa yeni sekmede açılır.
       </p>
-      <Button onClick={() => window.open("/#kullanicilar", "_blank", "noopener")}>Yönetim sayfasını aç</Button>
+      <Button onClick={() => window.open("/admin/#kullanicilar", "_blank", "noopener")}>Yönetim sayfasını aç</Button>
     </div>
   );
 }

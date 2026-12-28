@@ -4,11 +4,11 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import arayuzOlcegi from "./postcss-olcek.mjs";
 
-// Tarayıcı sürümü: masaüstündeki aynı React arayüzü, sunucunun /uygulama/ adresinden servis edilir.
+// Tarayıcı sürümü: masaüstündeki aynı React arayüzü, sunucunun köküne (/)  servis edilir.
 // Çıktı apps/server/public-app (git'e girmez): `npm run web:build` ile üretilir. Masaüstü derlemesini (electron.vite.config.ts) etkilemez.
 export default defineConfig({
   root: resolve(__dirname, "src/renderer"),
-  base: "/uygulama/",
+  base: "/",
   resolve: { alias: { "@": resolve(__dirname, "src/renderer/src") } },
   plugins: [react(), tailwindcss()],
   css: { postcss: { plugins: [arayuzOlcegi()] } },

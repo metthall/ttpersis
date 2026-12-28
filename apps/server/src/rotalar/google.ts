@@ -36,7 +36,7 @@ export const googleRotalari: Rota[] = [
   <div class="k">
     <h1>${htmlKacis(baslik)}</h1>
     <p>${htmlKacis(sonuc.mesaj)}</p>
-    <a href="/uygulama/">Uygulamaya dön</a>
+    <a href="/">Uygulamaya dön</a>
   </div>
   <script>
     (function(){

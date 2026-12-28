@@ -37,7 +37,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("Web istemci katmanı (window.api) 
     belirtec = (await oturum(PAROLA)).belirtec;
     // Tarayıcı ortamı: göreli yol + oturum (Bearer) ile aynı sunucu
     (globalThis as any).window = globalThis;
-    (globalThis as any).location = { origin: taban, pathname: "/uygulama/" };
+    (globalThis as any).location = { origin: taban, pathname: "/" };
     (globalThis as any).fetch = (u: any, o: any = {}) => eskiFetch(typeof u === "string" && u.startsWith("/") ? taban + u : u, { ...o, headers: { ...(o.headers ?? {}), authorization: `Bearer ${belirtec}` } });
     const { apiKur } = await import("../../desktop/src/renderer/src/web/api-istemci.js");
     apiKur(() => null);

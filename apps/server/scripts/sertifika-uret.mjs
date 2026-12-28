@@ -73,7 +73,7 @@ try {
   mkdirSync(ekip, { recursive: true });
   for (const f of readdirSync(ekip)) rmSync(join(ekip, f), { force: true });
   writeFileSync(join(ekip, "HRStudio-Kok.crt"), kokPem);
-  const adres = `https://${pcAdi}${port === 443 ? "" : `:${port}`}/uygulama/`;
+  const adres = `https://${pcAdi}${port === 443 ? "" : `:${port}`}/`;
   yaz(join(ekip, "kok-sertifikayi-yukle.cmd"), `@echo off
 chcp 65001 >nul
 setlocal

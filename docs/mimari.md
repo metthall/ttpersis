@@ -11,7 +11,7 @@ Node sunucusu (apps/server)
    └─ Python işçisi (stdio JSON-RPC): Excel, Word, PDF, PDKS, OCR
 PostgreSQL (packages/db-pg)  ← tek veri kaynağı
 ```
-- Sunucu web arayüzünü de servis eder (derlenmiş statik dosyalar, `/uygulama/`). Ayrı bir web sitesi yoktur.
+- Sunucu web arayüzünü de servis eder (derlenmiş statik dosyalar, kök `/` adresinde; yönetim sayfası `/admin/`, sunucu işleri `/api/`). Ayrı bir web sitesi yoktur.
 - Python işçisi ağ portu açmaz; sunucuyla stdio üzerinden konuşur, **veritabanına yazmaz**, sonuç döndürür, sunucu doğrular ve kaydeder.
 - Masaüstü (Electron + SQLite) kodu korunur ama güncel çalışma düzeni değildir. Ortak iş kuralları `packages/db` içindedir.
 

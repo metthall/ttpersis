@@ -42,7 +42,7 @@ export const CEREZ_ADI = "hr_oturum";
 
 /** Statik giriş sayfası (yalnız bu beyaz liste; yol gezintisi yok). */
 const STATIK: Record<string, { dosya: string; tur: string }> = {
-  "/": { dosya: "index.html", tur: "text/html; charset=utf-8" },
+  "/admin/": { dosya: "index.html", tur: "text/html; charset=utf-8" },
   "/stil.css": { dosya: "stil.css", tur: "text/css; charset=utf-8" },
   "/uygulama.js": { dosya: "uygulama.js", tur: "text/javascript; charset=utf-8" },
   "/yetki.js": { dosya: "yetki.js", tur: "text/javascript; charset=utf-8" },
@@ -163,18 +163,23 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
       }
 
       // Tarayıcı sürümü (masaüstü arayüzünün web derlemesi): yalnız GET, yalnız güvenli yollar.
-      if (istek.method === "GET" && (yolAdi === "/uygulama" || yolAdi.startsWith("/uygulama/"))) {
+      // Eski adresler: /uygulama/... → /...; /admin → /admin/ (kullanıcı ve yetki yönetimi sayfası).
+      if (istek.method === "GET" && (yolAdi === "/uygulama" || yolAdi.startsWith("/uygulama/") || yolAdi === "/admin")) {
+        const hedef = yolAdi === "/admin" ? "/admin/" : yolAdi.slice("/uygulama".length) || "/";
+        yanit.writeHead(302, { location: `${hedef}${url.search}` }); yanit.end(); return;
+      }
+      // Tarayıcı sürümü artık kökte: /, /assets/..., /pyodide/... (API ve yönetim yolları aşağıda/yukarıda kendi işleyicilerinde).
+      if (istek.method === "GET") {
         const w = webUygulamaYaniti(yolAdi);
-        if (w && "yonlendir" in w) { yanit.writeHead(302, { location: w.yonlendir }); yanit.end(); return; }
         if (w && "govde" in w) {
           yanit.setHeader("content-security-policy", w.csp ?? WEB_CSP);
           if (w.onbellek) yanit.setHeader("cache-control", w.onbellek);
-          else if (yolAdi.startsWith("/uygulama/assets/")) yanit.setHeader("cache-control", "public, max-age=31536000, immutable"); // adı içerik özetli
+          else if (yolAdi.startsWith("/assets/")) yanit.setHeader("cache-control", "public, max-age=31536000, immutable"); // adı içerik özetli
           yanit.writeHead(200, { "content-type": w.tur });
           yanit.end(w.govde);
           return;
         }
-        return jsonYanit(yanit, 404, { hata: "bulunamadi" });
+        if (w && "yok" in w) return jsonYanit(yanit, 404, { hata: "bulunamadi" });
       }
 
       // Dış API: kendi anahtarı ve günlüğü var, oturum kullanmaz (varsayılan kapalı).

@@ -1,11 +1,11 @@
 /**
  * Tarayıcıda Python betiği (Pyodide): betik sunucuda DEĞİL, bu sekmede ayrı bir işçide (betik-isci.ts) çalışır.
- * Güvenlik: işçinin servis kuralı ağı tamamen kapatır (connect-src 'none'); dosyaları yalnız bu ana sayfa /uygulama/pyodide/ altından getirir;
+ * Güvenlik: işçinin servis kuralı ağı tamamen kapatır (connect-src 'none'); dosyaları yalnız bu ana sayfa /pyodide/ altından getirir;
  * çalışma süresi sınırlıdır (aşılırsa işçi sonlandırılır); API'ye / oturuma erişemez. Pyodide dosyaları sunucuda `pyodide-kur.cmd` ile bir kez kurulur.
  */
 import type { BetikKaynak, BetikSonuc } from "../../../shared/api";
 
-const KOK = "/uygulama/pyodide/";
+const KOK = "/pyodide/";
 export const BETIK_ZAMAN_SINIRI_MS = 90_000;      // ilk çalıştırmada paket yükleme dahil
 let isci: Worker | null = null;
 let bekleyen: { id: number; ok: (s: BetikSonuc) => void; hata: (e: Error) => void } | null = null;
@@ -26,7 +26,7 @@ function isciAc(): Worker {
     const m = e.data;
     if (m.tur === "durum") { durumDinleyici?.(String(m.metin)); return; }
     if (m.tur === "getir") {
-      // Yalnız /uygulama/pyodide/<ad> ve kimlik bilgisi (çerez) OLMADAN.
+      // Yalnız /pyodide/<ad> ve kimlik bilgisi (çerez) OLMADAN.
       const yol = String(m.yol);
       if (!/^\/uygulama\/pyodide\/[A-Za-z0-9][A-Za-z0-9._+-]{0,150}$/.test(yol)) { w.postMessage({ tur: "dosya", id: m.id, hata: "izin verilmeyen yol" }); return; }
       try {

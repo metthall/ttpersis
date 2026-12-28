@@ -128,7 +128,7 @@ Write-Host "Sunucu başlatıldı; HTTPS sağlık denetimi bekleniyor (en çok 90
 $s = Saglik-Bekle $DepoKlasoru 90
 if ($s.ok) {
   Write-Host "SONUÇ: Sunucu çalışıyor ve HTTPS sağlık denetimi başarılı. Bilgisayar yeniden başlayınca kendiliğinden açılacak." -ForegroundColor Green
-  Write-Host "Test: bilgisayarı yeniden başlatın, oturum AÇMADAN bir başka bilgisayardan https://$($env:COMPUTERNAME.ToLower()):$port/uygulama/ adresini deneyin."
+  Write-Host "Test: bilgisayarı yeniden başlatın, oturum AÇMADAN bir başka bilgisayardan https://$($env:COMPUTERNAME.ToLower()):$port/ adresini deneyin."
   exit 0
 }
 Write-Host "SONUÇ: Görev kuruldu ama sunucu 90 sn içinde sağlıklı yanıt vermedi ($($s.mesaj))." -ForegroundColor Red
