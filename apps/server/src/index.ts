@@ -1,6 +1,7 @@
 /** Sunucu girişi: `npm run dev -w @bordro/server` */
 import { fileURLToPath } from "node:url";
 import { envYukle, havuzOlustur, migrasyonDosyalari, migrasyonUygula, pgOzet, uygulananlar } from "@bordro/db-pg";
+import { bekciBaslat } from "./bekci.mjs";
 import { hesapIsitmaBaslat } from "./bordro/isitma.js";
 import { kaynakZamanlayiciBaslat } from "./kaynak/motor.js";
 import { konsolLog as log } from "./log.js";
@@ -43,6 +44,8 @@ if (cfg.otoMigrasyon) {
 const sunucu = sunucuOlustur({ cfg, havuz, log });
 const adres = await sunucu.baslat();
 log("bilgi", "sunucu dinliyor", { adres: `${cfg.tls ? "https" : "http"}://${adres.address}:${adres.port}`, veritabani: pgOzet(pgCfg) });
+
+if (process.env.TT_BEKCI === "1") bekciBaslat({ https: cfg.tls !== null, host: cfg.host, port: adres.port }); // yalnız TTPersis hizmetinde
 
 const yedekZ = yedekZamanlayiciBaslat(log);
 const kaynakZ = kaynakZamanlayiciBaslat(havuz, log);

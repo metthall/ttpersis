@@ -1,6 +1,6 @@
 # Sunucu mimarisi
 
-**Durum (29 Aralık 2026):** ayar düzeni ve `TTPersisDb` kurulumu yazıldı; `TTPersis` hizmeti, `/admin`, monitoring ve 20:00 yedeği planlı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
+**Durum (29 Aralık 2026):** ayar düzeni, `TTPersisDb` ve `TTPersis` hizmet kurulumları yazıldı; `/admin`, monitoring ve 20:00 yedeği planlı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
 
 ## Üç ortam
 | Ortam | Yer | Veritabanı |
@@ -53,14 +53,14 @@ C:\Servers\TTPersis_Server\
 ## Depo klasörleri (kod tarafı)
 `ops/` (işletim betikleri), `plugins/` (eklentiler), `tests/smoke/` (duman testi), `templates/` (şablonlar), `seeds/` (örnek ve ilk kurulum verisi), `hooks/` (olay betikleri), `i18n/`, `docs/runbooks/`. Hepsi şimdilik yer tutucudur; her klasörün README'si durumunu söyler.
 
-## Windows hizmetleri (`TTPersisDb` yazıldı, `TTPersis` planlı)
+## Windows hizmetleri
 | Hizmet | Ne | Not |
 |---|---|---|
-| `TTPersis` | Node sunucusu, WinSW ile gerçek Windows hizmeti | Hesap `svc_ttpersis`; zamanlanmış görev **değil** |
+| `TTPersis` | Node sunucusu, WinSW ile gerçek Windows hizmeti | Hesap `NT SERVICE\TTPersis`; zamanlanmış görev **değil** |
 | `TTPersisDb` | Yeni PostgreSQL 19 hizmeti, port **5433**, yalnız `127.0.0.1` | Eski `postgresql-x64-19` (5432) **dokunulmaz** |
 
 ### `TTPersisDb` kurulumu
-Menü: `ttpersis.cmd` → 9) Kurulum → 7) denetim, 8) kur, 9) kaldır. **Hizmet kaydı adımı gerçek bir bilgisayarda henüz denenmedi**; geri kalanı geçici klasörde hizmetsiz denendi (29 Aralık 2026).
+Menü: `ttpersis.cmd` → 9) Kurulum → 7) denetim, 8) kur, 9) kaldır. Server makinede kuruldu ve çalışıyor (29 Aralık 2026).
 - **Program dosyaları ortaktır, veri ayrıdır:** kurulu PostgreSQL 19'un `bin` klasörü kullanılır (`TT_PG_BIN`, `runtime\postgres`, Windows kurulumları sırasıyla aranır). O PostgreSQL kaldırılırsa `TTPersisDb` de çalışmaz.
 - Veri `data\postgres`, günlük `logs\database` altındadır. Hizmet kendi sanal hesabıyla (`NT SERVICE\TTPersisDb`) çalışır; bu iki klasöre yalnız o hesap, SYSTEM ve yöneticiler erişir.
 - Yönetici rolü `ttpersis_admin`; parolası kurulumda **bir kez ekranda** gösterilir, dosyaya yazılmaz. Uygulama rolü `ttpersis_app`, parolası `config\secrets\db-password`.
@@ -68,11 +68,21 @@ Menü: `ttpersis.cmd` → 9) Kurulum → 7) denetim, 8) kur, 9) kaldır. **Hizme
 - Kurulum hata verirse kendi oluşturduğu kayıt ve yarım veriyi geri alır. Yarıda kesilirse aynı madde yeniden çalıştırılınca baştan yapar.
 - Kaldırma yalnız hizmet kaydını siler; veri kalır ve yeniden kurulumda aynı veriyle açılır.
 
+### `TTPersis` kurulumu
+Menü: `ttpersis.cmd` → 9) Kurulum → 1) denetim, 2) kur / onar, 6) kaldır. Şirketteki geliştirme bilgisayarında geçici adla (`TTPersisDeneme`) kurulup denendi ve silindi (29 Aralık 2026); server makinede henüz kurulmadı.
+- **Ön koşullar (denetim söyler):** `TTPersisDb` çalışıyor, tablolar güncel, web arayüzü derlenmiş, HTTPS sertifikası üretilmiş (9 > 3), port boş.
+- **WinSW 2.15.0** (`WinSW.NET462.exe`) resmî GitHub sayfasından indirilir; SHA-256 değeri betikte sabittir, uymazsa kullanılmaz. Dosyalar `runtime\service\` altındadır; bu klasörü yalnız yöneticiler değiştirebilir. `TTPersis.xml` dosyasını kurulum yazar, elle değiştirilmez.
+- **Hesap `NT SERVICE\TTPersis`:** Windows'un yalnız bu hizmete verdiği parolasız hesap (karar: Metin, 29 Aralık 2026; önceki `svc_ttpersis` kararının yerine). Programı, ayarları ve parolaları okur; `logs\server`, `tmp\server` ve yedek klasörüne yazar. Kurulum mevcut klasör izinlerini daraltmaz: `app\` klasörüne bu bilgisayarda oturum açabilen herkes yazabiliyorsa öyle kalır (AÇIK, güvenlik adımında ele alınacak).
+- Node doğrudan çalışır (npm yok); durdurmada sunucu düzgün kapanır. `TTPersisDb` kurulu ise ondan sonra başlar. Hizmette `TT_ENV=production` geçerlidir.
+- **Yeniden başlatma:** sunucu çökerse 10, 30, sonra 60 saniye arayla yeniden başlar. Takılırsa (yaklaşık 3 dakikadan uzun süre hiç yanıt vermezse) hizmetin içindeki bekçi (`apps/server/src/bekci.mjs`) süreci sonlandırır ve hizmet yeniden başlar. Veritabanı kapalıyken bekçi karışmaz.
+- Günlük: `logs\server\TTPersis.out.log` (sunucu), `.err.log` (hatalar), `.wrapper.log` (WinSW); 10 MB'ta döner.
+- Kurulum hata verirse kendi oluşturduğu hizmet kaydını, izinleri ve dosyaları geri alır, günlükleri bırakır. Kaldırma yalnız hizmeti siler; veri, ayar ve günlük kalır.
+
 ### Eski sistemle yan yana çalışma
-Menü eski sistemin görevlerine (`HRStudioSunucu`, `HRStudioSaglik`), `HR Studio` güvenlik duvarı kurallarına ve başka klasördeki sunucu süreçlerine dokunmaz. Yeni görevlerin adı `TTPersisSunucu` ve `TTPersisSaglik`'tır.
+Menü eski sistemin görevlerine (`HRStudioSunucu`, `HRStudioSaglik`), `HR Studio` güvenlik duvarı kurallarına ve başka klasördeki sunucu süreçlerine dokunmaz. Yeni sistem zamanlanmış görev kurmaz; önceki `TTPersisSunucu`/`TTPersisSaglik` görev kodu kaldırıldı.
 
 - Sunucu geçici olarak **8444**'te açılır, geçişin son günü **8443**'e alınır.
-- Eski `HRStudioSunucu` görevi silinmez, **devre dışı** bırakılır. Sağlık kontrolü (hizmeti yeniden başlatma) hizmetin içine yazılır; eski `HRStudioSaglik` görevi gerekmez.
+- Eski `HRStudioSunucu` görevi silinmez, **devre dışı** bırakılır. Sağlık kontrolü hizmetin içindedir (bekçi); eski `HRStudioSaglik` görevi gerekmez.
 - **Şirket bilgisayarında dokunulmayacaklar:** eski PostgreSQL (5432; bir ekip arkadaşı ağdan kullanıyor), `TamerTanca\IK-Yonetim`, `SunucuListesi`, `TalnexaRecruit` uygulamaları, `Monitoring` adlı zamanlanmış görev (sahibi bilinmiyor), SSH ve AnyDesk. SSH/AnyDesk/eski PostgreSQL'in ağa açık olması geçişten sonra ayrı bir güvenlik adımında ele alınacak.
 - Kullanılan portlar: 22 (ssh), 3034/3057/3060, 3443, 7070 (AnyDesk), 11434 (ollama), 445/139 (SMB). Yeni sistem yalnız 8444→8443 ve 5433'ü kullanır.
 
@@ -83,7 +93,7 @@ Yönetim sayfası `/admin` (yalnız `kullanici.yonet`). Ekranlar: **Durum, Ayarl
 - Ayarlar ekranı DB `settings` tablosunu yönetir: yedek saati (20:00), çalışma saatleri, bildirimler, özellik bayrakları.
 
 ## Tek giriş: `ttpersis.cmd` menüsü (yazıldı; Windows'ta yalnız salt okunur maddeler denendi)
-Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, kurulum, sağlık kontrolü ve güvenlik duvarı da aynı dosyadadır; eve alma `apps\server\scripts\` araçlarını çağırır; veritabanı hizmeti kurulum maddesindedir, `TTPersis` (WinSW) hizmeti planlıdır. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).
+Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, kurulum ve güvenlik duvarı da aynı dosyadadır; eve alma `apps\server\scripts\` araçlarını çağırır; iki hizmetin kurulumu da kurulum maddesindedir. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).
 | # | Madde |
 |---|---|
 | 1 | Durum |

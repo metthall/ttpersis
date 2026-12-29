@@ -279,36 +279,36 @@ export async function pgUyumunuDenetle(env, kimlik, hedefCfg) {
   return { restoreSurum, hedefMajor };
 }
 
-// ---------------------------------------------------------------------------------------------------- sunucu görevi (Windows Görev Zamanlayıcı)
-export const GOREV = "TTPersisSunucu"; // ops/ttpersis.ps1 GorevAdi ile aynı; eski sistemin HRStudioSunucu görevine dokunulmaz
+// ---------------------------------------------------------------------------------------------------- sunucu hizmeti (Windows)
+export const HIZMET = "TTPersis"; // ops/ttpersis.ps1 SunucuHizmet ile aynı; eski sistemin HRStudioSunucu görevine dokunulmaz
 const portAcik = (port) => new Promise((ok) => { const s = net.connect({ host: "127.0.0.1", port }); s.once("connect", () => { s.destroy(); ok(true); }); s.once("error", () => ok(false)); s.setTimeout(2000, () => { s.destroy(); ok(false); }); });
-export const gorevVarMi = () => process.platform === "win32" && spawnSync("schtasks", ["/query", "/tn", GOREV], { stdio: "ignore" }).status === 0;
+export const hizmetVarMi = () => process.platform === "win32" && spawnSync("sc.exe", ["query", HIZMET], { stdio: "ignore" }).status === 0;
 export async function sunucuDurdur(env, b) {
-  if (b.sunucuYok) { yaz("  (deneme: sunucu görevi atlandı)"); return false; }
+  if (b.sunucuYok) { yaz("  (deneme: sunucu hizmeti atlandı)"); return false; }
   const port = Number(env.TT_PORT || 8443);
-  if (gorevVarMi()) {
-    spawnSync("schtasks", ["/end", "/tn", GOREV], { stdio: "ignore" });
+  if (hizmetVarMi()) {
+    spawnSync("sc.exe", ["stop", HIZMET], { stdio: "ignore" });
   } else if (await portAcik(port)) {
     yaz(`  Sunucu bu bilgisayarda elle çalışıyor görünüyor (port ${port}). Sunucu penceresini KAPATIN.`);
     await sor("  Kapattıktan sonra Enter'a basın: ");
   }
   for (let i = 0; i < 30 && (await portAcik(port)); i++) await new Promise((r) => setTimeout(r, 1000));
-  if (await portAcik(port)) throw new Hata(`Sunucu durmadı (port ${port} hâlâ açık). Görev Zamanlayıcı'dan ${GOREV} görevini ya da sunucu penceresini kapatıp yeniden deneyin. Hiçbir veri değiştirilmedi.`, 4);
+  if (await portAcik(port)) throw new Hata(`Sunucu durmadı (port ${port} hâlâ açık). ttpersis.cmd'yi yönetici olarak açıp ${HIZMET} hizmetini durdurun (2) ya da sunucu penceresini kapatıp yeniden deneyin. Hiçbir veri değiştirilmedi.`, 4);
   return true;
 }
 export async function sunucuBaslat(env, b) {
   if (b.sunucuYok) return;
-  if (gorevVarMi()) spawnSync("schtasks", ["/run", "/tn", GOREV], { stdio: "ignore" });
-  else yaz("  Sunucuyu elle başlatın (npm run server) — otomatik başlatma görevi kurulu değil.");
+  if (!hizmetVarMi()) { yaz("  Sunucuyu elle başlatın (npm run server); sunucu hizmeti kurulu değil."); return; }
+  if (spawnSync("sc.exe", ["start", HIZMET], { stdio: "ignore" }).status !== 0) yaz(`  ${HIZMET} hizmeti başlatılamadı; ttpersis.cmd'yi yönetici olarak açıp başlatın (2).`);
 }
-/** Sağlık: görev varsa HTTPS sağlık denetimi; deneme modunda yalnız veritabanına bağlanıp şema tablosunu okur. TT_EVE_KES=saglik hatayı taklit eder. */
+/** Sağlık: hizmet varsa HTTPS sağlık denetimi; deneme modunda yalnız veritabanına bağlanıp şema tablosunu okur. TT_EVE_KES=saglik hatayı taklit eder. */
 let saglikCagri = 0;
 export async function saglikBekle(env, b, db) {
   if (process.env.TT_EVE_KES === "saglik" && saglikCagri++ === 0) return { ok: false, mesaj: "(deneme) sağlık hatası taklidi" };
   if (b.sunucuYok) {
     try { await sorgu(uygulamaCfg(env, db), "SELECT 1 FROM sema_surumu LIMIT 1"); return { ok: true, mesaj: "veritabanı yanıt veriyor (deneme)" }; } catch (e) { return { ok: false, mesaj: e.message }; }
   }
-  if (!gorevVarMi()) return { ok: true, mesaj: "görev yok; sunucuyu elle başlatıp tarayıcıdan kontrol edin" };
+  if (!hizmetVarMi()) return { ok: true, mesaj: "hizmet yok; sunucuyu elle başlatıp tarayıcıdan kontrol edin" };
   let son = "";
   for (let i = 0; i < 30; i++) {
     const r = spawnSync(process.execPath, [join(KOK, "apps", "server", "scripts", "saglik-https.mjs"), String(env.TT_PORT || 8443)], { encoding: "utf8" });

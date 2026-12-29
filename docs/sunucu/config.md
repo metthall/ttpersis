@@ -45,6 +45,7 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `TT_AUTO_MIGRATE` | Açılışta göçleri uygula | `false` (güncelleme betiği çalıştırır) |
 | `TT_MIN_CLIENT` | En düşük istemci sürümü; eskisi 426 alır | `0.2.0` |
 | `TT_PYTHON` | Python işçisi yolu (boşsa otomatik bulunur) | — |
+| `TT_BEKCI` | `1`: takılan sunucuyu sonlandıran bekçiyi açar; yalnız hizmet tanımında (`TTPersis.xml`) verilir | `1` |
 | `TT_DEV_HTTP` | Yalnız geliştirme: düz HTTP; yalnız `127.0.0.1` için çalışır | `1` |
 
 ## Gizli dosyalar (`config\secrets\`)
@@ -56,7 +57,7 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `integrations\google-client-secret` | Google bağlantısının gizli anahtarı |
 | `session-secret` (planlı) | Oturum imzası |
 
-Gizli dosyalar düz dosyadır (kullanıcı kararı), yalnız `svc_ttpersis` ve yöneticiler okuyabilir (bu klasör izni hizmet kurulumunda verilecek, planlı). Yedek parolası ve anahtarlar **yedek klasörüne ve Drive'a asla yazılmaz.**
+Gizli dosyalar düz dosyadır (kullanıcı kararı), yalnız sunucu hizmetinin hesabı (`NT SERVICE\TTPersis`) ve yöneticiler okuyabilir (izni kurulum maddeleri verir). Yedek parolası ve anahtarlar **yedek klasörüne ve Drive'a asla yazılmaz.**
 
 ## DB çalışma ayarları (`/admin`) — planlı
 Bugün bunların yerini `server.env` içindeki `TT_YEDEK_SAATLER`, `TT_YEDEK_ESKI_SAAT`, `TT_YEDEK_SAKLA`, `TT_YEDEK_KOPYA_KLASOR`, `TT_MESAI_GUNLERI`, `TT_MESAI_SAATLERI` tutar.

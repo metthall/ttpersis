@@ -6,7 +6,7 @@
 - **Ne zaman:** her gün **20:00**. Yedek geceye ya da mesai saatine bağlı değildir. Sunucu kapalıyken kaçan yedek açılışta telafi edilir (`backup.catchup_hours`, bkz. `config.md`).
 - **Ne içerir:** veritabanı dökümü (`pg_dump`) + `files\` + `config` birlikte, tek paket. Paket `backup-password` ile **şifrelenir**. Parola ve anahtarlar pakete ve Drive'a yazılmaz.
 - **Nerede:** önce yerel `backups\` (7 gün saklanır). İkinci kopya Google Drive (`G:\Drive'ım\TTPersis-Yedek`; 14 günlük + 8 haftalık saklanır).
-- **Drive kopyası ayrı görev:** `G:` yalnız `IK GENEL` oturumunda bağlı olduğu için `TTPersis-DriveCopy` zamanlanmış görevi o kullanıcıyla çalışır ve yerel yedeği Drive klasörüne taşır. Hizmet (SYSTEM/`svc_ttpersis`) Drive'a yazmaz.
+- **Drive kopyası ayrı görev:** `G:` yalnız `IK GENEL` oturumunda bağlı olduğu için `TTPersis-DriveCopy` zamanlanmış görevi o kullanıcıyla çalışır ve yerel yedeği Drive klasörüne taşır. Hizmet (`NT SERVICE\TTPersis`) Drive'a yazmaz.
 - NAS kopyası ertelendi. Yedek, NAS'taki İK/işe alım paylaşımlarına **konmaz**; ayrı paylaşım ve ayrı yedek kullanıcısı gerekirse sonra açılır.
 - Uyarı: son yedek çok eskiyse uyarı **yalnız ekranda** (Durum / Monitoring) görünür; e-posta/Telegram sonra (`baglantilar.md`).
 

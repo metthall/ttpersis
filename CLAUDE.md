@@ -50,14 +50,14 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 - Motor kuralı değişirse sıra: Python referansı + `test_golden` → TS → fikstürü yeniden üret → eşitlik testi.
 
 ## Betikler ve klasör sınırı
-- **Sunucu işletimi `ops/` altındadır** (menünün tüm maddeleri yazıldı; hepsi tek dosyada (`ops/ttpersis.ps1`); eve alma `apps/server/scripts/` araçlarını çağırır, `TTPersis` WinSW hizmeti planlı) (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
+- **Sunucu işletimi `ops/` altındadır** (menünün tüm maddeleri yazıldı; hepsi tek dosyada (`ops/ttpersis.ps1`); eve alma `apps/server/scripts/` araçlarını çağırır, sunucu hizmeti `TTPersis`, WinSW) (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
 - `apps/server/scripts/` uygulamanın iç Node araçlarıdır; yeni betik ekleme, kullanıcı orada çalışmaz.
 - **Eklentiler `plugins/` altındadır** (manifest zorunlu, bordroya yazmaz; ayrıntı `plugins/README.md`).
 - Yer tutucu klasörler (planlı): `tests/smoke/`, `templates/`, `seeds/`, `hooks/`, `i18n/`, `docs/runbooks/`; her birinin README'si amacını söyler.
 - Eski `apps/server/hizmet/` klasörü kaldırıldı; işleri `ops/ttpersis.ps1` içine taşındı. `ops/` altına ayrı betik dosyası ekleme.
 
 ## Yeni sunucu katmanı (planlanan)
-**Ayar düzeni yazıldı:** `TT_` anahtarları `config/server.env`'de, parolalar `config/secrets/` altında; tek okuyucu `packages/db-pg/src/ayar-dosyasi.mjs` (menünün karşılığı `ops/ttpersis.ps1` `Env-Oku`), yeni anahtar `docs/sunucu/config.md`'ye de yazılır. **`TTPersisDb` kurulumu yazıldı** (menü 9 > 8; hizmet kaydı gerçek bilgisayarda henüz denenmedi). Menü eski sistemin `HRStudio*` görevlerine dokunmaz. Kalanlar planlı: `TTPersis` Windows hizmeti (WinSW), `/admin` yönetim sayfası + monitoring, tek menü `ttpersis.cmd`, 20:00 yedeği ve Google Drive kopyası. Tasarım ve kararlar: `docs/sunucu/`. Bunlar henüz kod değilse belgede "planlı" yazar; planlı olanı mevcut gibi anlatma.
+**Ayar düzeni yazıldı:** `TT_` anahtarları `config/server.env`'de, parolalar `config/secrets/` altında; tek okuyucu `packages/db-pg/src/ayar-dosyasi.mjs` (menünün karşılığı `ops/ttpersis.ps1` `Env-Oku`), yeni anahtar `docs/sunucu/config.md`'ye de yazılır. **`TTPersisDb` kurulumu yazıldı** (menü 9 > 8; server makinede çalışıyor). **`TTPersis` sunucu hizmeti yazıldı** (WinSW, menü 9 > 1 denetim, 2 kur/onar, 6 kaldır; server makineye henüz kurulmadı). Menü eski sistemin `HRStudio*` görevlerine dokunmaz. Kalanlar planlı: `/admin` yönetim sayfası + monitoring, tek menü `ttpersis.cmd`, 20:00 yedeği ve Google Drive kopyası. Tasarım ve kararlar: `docs/sunucu/`. Bunlar henüz kod değilse belgede "planlı" yazar; planlı olanı mevcut gibi anlatma.
 
 ## Belgeler
 | Konu | Dosya |

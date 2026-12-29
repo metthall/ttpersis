@@ -16,7 +16,7 @@
 | 10 | Yapay zekâ ve MCP | PLANLI |
 
 ## Bugünkü öncelikler
-1. **Yeni sunucu düzeni:** `TT_` ayarları ve `config/` (yazıldı), `TTPersisDb` kurulumu (yazıldı, gerçek bilgisayarda denenecek); sırada `TTPersis` WinSW hizmeti, `/admin` + monitoring, tek menü, 20:00 yedeği (`sunucu/`).
+1. **Yeni sunucu düzeni:** `TT_` ayarları ve `config/` (yazıldı), `TTPersisDb` (server makinede çalışıyor), `TTPersis` WinSW hizmeti (yazıldı, server makineye kurulacak); sırada `/admin` + monitoring, tek menü, 20:00 yedeği (`sunucu/`).
 2. **Pilot (gerçek veri) öncesi kalanlar** (çoğu Metin'in yapacağı iş): gerçek PostgreSQL + ilk yönetici, HTTPS sertifikası, Windows hizmeti ve güvenlik duvarı, ilk gerçek yedek + geri yükleme provası, ikinci yönetici hesabı, izin matrisinin gözden geçirilmesi, SQLite→PG gerçek veri taşıması + Zirve karşılaştırması, bir tam ay kullanıcı kabul denemesi.
 3. **Açık iş kuralları** (Metin / mali müşavir kararı): eşzamanlı iki şube tek satır, çırak/yönetim/kapıcı grup oranları, 5746 teşviki, kıdem tavanı geçiş ayı, BES/icra/nafaka kesinti sırası, belge şablonlarının hukuki kontrolü.
 4. **Yıl geçişi (Ocak 2027):** yeni parametre seti (önce Python, sonra TS, eşitlik testi), devir sıfırlama.

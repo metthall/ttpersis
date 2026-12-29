@@ -1,5 +1,5 @@
 // Şirket içi HTTPS sertifikası: yerel kök sertifika + bu sunucu için sunucu sertifikası üretir (dış program gerekmez; Git ile gelen openssl bulunur).
-// Çalıştırma: hizmet\sertifika-uret.cmd'ye çift tıklayın (server PC'de). Seçenekler (isteğe bağlı, cmd'ye yazılır):
+// Çalıştırma: ttpersis.cmd > 9 > 3 (server PC'de; TT_PORT değerini --port olarak verir). Seçenekler (isteğe bağlı, cmd'ye yazılır):
 //   --ad sunucum.sirket.local   ek DNS adı (birden çok kez verilebilir)      --ip 192.168.1.50   ek IP adresi
 //   --port 8443                 sunucu portu                                  --evet              soru sormadan ayar dosyasını güncelle
 //   --cikti <klasör>            çıktı klasörü (varsayılan: <depo>\.sertifika)   --env <dosya>       güncellenecek ayar dosyası (varsayılan: kullanılan ayar dosyası, yoksa <kök>\config\server.env)
@@ -126,6 +126,9 @@ Bu klasorde ozel anahtar YOKTUR; yalniz herkese acik kok sertifika bulunur.
     execFileSync("icacls", [join(cikti, "sunucu.key"), "/inheritance:r", "/grant:r", "*S-1-5-32-544:(F)", "*S-1-5-18:(R)", `${kullanici}:(R)`], { stdio: "ignore" });
   } catch { dur("Anahtar dosyasının erişim izinleri ayarlanamadı (icacls). Anahtar güvenli bırakılamadığından işlem durduruldu."); }
 
+  // Sunucu Windows hizmeti kuruluysa anahtarı o hesap da okumalı (kurulu değilse hesap yoktur; izni hizmet kurulumu verir).
+  try { execFileSync("icacls", [join(cikti, "sunucu.key"), "/grant", "NT SERVICE\\TTPersis:(R)"], { stdio: "ignore" }); } catch { /* hizmet kurulu değil */ }
+
   // ── ayar dosyası ───────────────────────────────────────────────────────────
   const degerler = { TT_TLS_CERT: join(cikti, "sunucu-zincir.crt"), TT_TLS_KEY: join(cikti, "sunucu.key"), TT_HOST: "0.0.0.0", TT_PORT: String(port) };
   console.log(`\nSertifika hazır.\n  Adlar : ${san}\n  Adres : ${adres}\n  Kök parmak izi (SHA-256): ${parmak}\n  Sunucu sertifikası bitişi: ${bitis}`);
@@ -158,9 +161,9 @@ Bu klasorde ozel anahtar YOKTUR; yalniz herkese acik kok sertifika bulunur.
   }
   console.log(`
 Sırada:
- 1) Sunucuyu yeniden başlatın (açık pencereyi kapatıp npm run server; hizmet kuruluysa hizmeti yeniden başlatın).
+ 1) Sunucu hizmeti kuruluysa yeniden başlatın (ttpersis.cmd > 2 > 3); kurulu değilse kurun (ttpersis.cmd > 9 > 1, sonra 2).
     Pencerede "set TT_DEV_HTTP=1" yazdıysanız o pencereyi kapatıp YENİ pencere açın.
- 2) Başka bilgisayarlar bağlanacaksa: hizmet\\guvenlik-duvari-ac.cmd (açıkça onay ister; yalnız yerel ağ).
+ 2) Başka bilgisayarlar bağlanacaksa: ttpersis.cmd > 9 > 4 (açıkça onay ister; yalnız yerel ağ).
  3) Ekip bilgisayarlarına ekip-kurulum klasörünü verin; her bilgisayarda kok-sertifikayi-yukle.cmd çalıştırılır.
  4) Server PC'ye sabit IP verin: IP değişirse sertifika adreslerle uyuşmaz (bu dosyayı yeniden çalıştırmak gerekir).`);
 } finally {

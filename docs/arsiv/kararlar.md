@@ -33,7 +33,7 @@ Tarih · karar veren · karar. Güncel kurallar `CLAUDE.md` ve ilgili belgededir
 | Dosyalar | Önce veritabanında; `db`/`disk` ayarı iki yönlü; disk sonra |
 | Uyarılar | Şimdilik yalnız ekranda |
 | Yedek ikinci kopyası | Google Drive (`G:\Drive'ım`); NAS ertelendi |
-| Sunucu hizmeti | WinSW, hizmet adı `TTPersis`, hesap `svc_ttpersis` (zamanlanmış görev değil) |
+| Sunucu hizmeti | WinSW, hizmet adı `TTPersis`, hesap `NT SERVICE\TTPersis` (parolasız; 29 Aralık 2026'da `svc_ttpersis` yerine; zamanlanmış görev değil) |
 | Veritabanı hizmeti | Ayrı `TTPersisDb`, port 5433, yalnız `127.0.0.1`; eski PostgreSQL'e dokunulmaz |
 | Port | Geçici 8444, son gün 8443 |
 | Eski hizmet | `HRStudioSunucu` devre dışı bırakılır, silinmez |
