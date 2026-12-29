@@ -3,7 +3,7 @@
  * böylece modül sayısı artsa da açılış hızı değişmez.
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { Files, FolderKanban, Shapes, Gauge, Network, ShieldCheck, Banknote, BarChart3, BookOpen, BookOpenCheck, Car, ChartLine, Database, Building2, Calculator, CalendarDays, Contact, FileSignature, FileWarning, FileSpreadsheet, Fuel, Gift, Handshake, Import, GitCompareArrows, FolderInput, FileText, HeartPulse, LayoutDashboard, CalendarClock, FileClock, ListChecks, PieChart, Plug, Scale, Settings, SlidersHorizontal, Store, Timer, TrendingUp, Trophy, Users, Utensils, Wallet, Workflow, type LucideIcon } from "lucide-react";
+import { Files, FolderKanban, Shapes, Gauge, Network, ShieldCheck, Banknote, BarChart3, BookOpen, BookOpenCheck, Car, ChartLine, Database, Building2, Calculator, CalendarDays, Contact, Cpu, FileSignature, FileWarning, FileSpreadsheet, Fuel, Gift, Handshake, Import, GitCompareArrows, FolderInput, FileText, HeartPulse, LayoutDashboard, CalendarClock, FileClock, ListChecks, PieChart, Plug, Scale, Settings, SlidersHorizontal, Sparkles, Store, Timer, TrendingUp, Trophy, Users, Utensils, Wallet, Workflow, type LucideIcon } from "lucide-react";
 
 export interface Modul {
   id: string;
@@ -67,6 +67,7 @@ export const MODULLER: readonly Modul[] = [
   { id: "ofisTakvim", baslik: "Takvim", ikon: CalendarDays, sayfa: lazy(() => import("./sayfalar/OfisTakvimi")) },
   { id: "belgeStudyosu", baslik: "Belge Stüdyosu", ikon: FileSignature, sayfa: lazy(() => import("./sayfalar/BelgeStudyosu")) },
   { id: "otomasyon", baslik: "Otomasyon", ikon: Workflow, sayfa: lazy(() => import("./sayfalar/Otomasyon")) },
+  { id: "aiModeller", baslik: "Modeller", ikon: Cpu, sayfa: lazy(() => import("./sayfalar/ai/Modeller")) },
   { id: "dokuman", baslik: "Dokümanlar", ikon: Files, sayfa: lazy(() => import("./sayfalar/Dokumanlar")) },
   { id: "ayarlar", baslik: "Ayarlar", ikon: Settings, sayfa: lazy(() => import("./sayfalar/Ayarlar")) },
 ];
@@ -99,7 +100,8 @@ export const MENU: readonly MenuGrubu[] = [
   { baslik: "Yasal İşler", ikon: Scale, moduller: ["beyanname", "hukuk"] },
   { baslik: "Ödemeler", ikon: Wallet, moduller: ["finans", "maasListesi", "tahakkuk", "konsolide", "reelMaliyet"] },
   { baslik: "Yan Haklar", ikon: Gift, moduller: ["yhMultinet", "yhYolYakit", "yhSaglik", "yhHediye", "yhAracGsm", "yhOzet", "yhKurallar"] },
-  { baslik: "Ofis Araçları", ikon: Files, moduller: ["ofisTakvim", "belgeStudyosu", "otomasyon", "dokuman"] },
+  { baslik: "Ofis Araçları", ikon: Files, moduller: ["ofisTakvim", "belgeStudyosu", "dokuman"] },
+  { baslik: "AI", ikon: Sparkles, moduller: ["otomasyon", "aiModeller"] },
   { baslik: "Raporlar", ikon: BarChart3, moduller: ["rapor", "veriModeli", "belge"] },
   { baslik: "Veri Aktarımı", ikon: Import, moduller: ["veriKaynaklari", "sgkRapor", "iceaktar", "aktarim", "karsilastirma"] },
   { baslik: "Yönetim", ikon: Settings, moduller: ["kullaniciYetki", "disApi", "parametreler", DB, "ayarlar", "yardim"] },
@@ -113,7 +115,7 @@ const MODUL_IZNI: Record<string, string> = {
   calismaAlanlari: "calisma.oku", dokuman: "dokuman.oku", ofisTakvim: "takvim.oku", belgeStudyosu: "personel.oku", otomasyon: "otomasyon.oku", veriModeli: "model.oku", firmalar: "firma.oku", organizasyon: "org.oku", veriKaynaklari: "kaynak.oku", sgkRapor: "sgkrapor.oku", isAnalizi: "isa.oku", personel: "personel.oku", kisiler: "kisi.oku", puantaj: "puantaj.oku", normKadro: "puantaj.oku", eksikGun: "puantaj.oku",
   mesai: "mesai.oku", pdks: "puantaj.yaz", bordro: "bordro.oku", prim: "prim.oku", satisGecmisi: "prim.oku", izin: "izin.oku", ucretlendirme: "bordro.oku",
   taseron: "taseron.oku", yhMultinet: "multinet.oku", beyanname: "beyanname.oku", hukuk: "hukuk.oku", finans: "finans.oku", maasListesi: "finans.oku",
-  tahakkuk: "muhasebe.oku", konsolide: "muhasebe.oku", reelMaliyet: "muhasebe.oku", rapor: "rapor.oku", iceaktar: "personel.yaz", kullaniciYetki: "kullanici.yonet", disApi: "api.yonet",
+  tahakkuk: "muhasebe.oku", konsolide: "muhasebe.oku", reelMaliyet: "muhasebe.oku", rapor: "rapor.oku", iceaktar: "personel.yaz", kullaniciYetki: "kullanici.yonet", disApi: "api.yonet", aiModeller: "ai.yonet",
 };
 /** Modül, ana okuma kanalları için ek izinler de ister (yoksa ekran açılışta 403 alıp boş kalırdı): menüde görünmez. */
 const MODUL_EK_IZIN: Record<string, string[]> = {
@@ -123,7 +125,7 @@ export const kullaniciIzinleri = (): readonly string[] | null => (window as unkn
 /** Sunucu sürümünde (PostgreSQL) karşılığı henüz olmayan modüller: web'de menüde gösterilmez (masaüstünde hepsi açık). Şu an yok. */
 const SUNUCUDA_YOK = new Set<string>();
 /** Yalnız sunucu/web sürümünde olan modüller: masaüstünde (izin listesi yok) menüde gösterilmez. */
-const SADECE_WEB = new Set<string>(["organizasyon", "isAnalizi", "veriKaynaklari", "sgkRapor", "calismaAlanlari", "veriModeli", "dokuman", "ofisTakvim", "belgeStudyosu", "otomasyon"]);
+const SADECE_WEB = new Set<string>(["organizasyon", "isAnalizi", "veriKaynaklari", "sgkRapor", "calismaAlanlari", "veriModeli", "dokuman", "ofisTakvim", "belgeStudyosu", "otomasyon", "aiModeller"]);
 /** Database ekranı: `sql.calistir` + tüm hassas alan izinleri (sunucu ayrıca tüm firmalar ve salt okunur rol kurulumunu ister). */
 const DB_ALAN_IZINLERI = ["alan.ucret", "alan.iban", "alan.tc", "alan.saglik", "alan.iletisim", "alan.notlar", "alan.dogum", "alan.aile", "alan.bes", "alan.icra"];
 export function modulGorunur(id: string, izinler: readonly string[] | null = kullaniciIzinleri()): boolean {

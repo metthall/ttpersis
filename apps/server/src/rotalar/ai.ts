@@ -1,14 +1,16 @@
 /**
  * Yapay zekâ asistanı: sohbet uçları. Model bağlantısı `packages/ai`, araçlar `ai/araclar.ts`.
- * İki çalışma biçimi vardır: "hizli" (turCalistir) ve uzun işler için "ajan" (Claude Agent); araçlar, yetki ve süzgeç ortaktır.
+ * Model her soruda kullanıcının seçtiğidir (ai/modeller.ts). İki çalışma biçimi vardır: "hizli" (turCalistir) ve "ajan" (uzun işler için
+ * Claude Agent, üyelikle ChatGPT); araçlar, yetki ve süzgeç ortaktır.
  * Kullanıcının yazdığı ileti de TC ve IBAN'dan arındırılıp öyle saklanır ve gönderilir.
  * Yanıt satır satır JSON akar: {t:"sohbet"|"metin"|"arac"|"gorsel"|"altGorev"|"bitti"|"hata", ...}. İstemci bağlantıyı kapatırsa model isteği de kesilir.
  */
-import { claudeAjani, claudeSaglayici, dusunceleriAt, metinSuz, SaglayiciHatasi, skilleriOku, turCalistir, VARSAYILAN_MODEL, type AracCagrisi, type Ajan, type Blok, type Kullanim, type Mesaj, type Saglayici, type Skill } from "@bordro/ai";
+import { dusunceleriAt, metinSuz, SaglayiciHatasi, skilleriOku, turCalistir, type AracCagrisi, type Ajan, type Blok, type Kullanim, type Mesaj, type Skill } from "@bordro/ai";
 import { islem } from "@bordro/db-pg";
 import { z } from "zod";
 import { AJAN_ARACLARI, ARAC_TANIMLARI, ARACLAR, aracGorseli, aracYurut, istanbulGunu, type Gorsel } from "../ai/araclar.js";
 import { EN_COK_GORUNTU, GORUNTU_SINIRI, goruntuAl, goruntuBeklet, goruntuBirak, goruntuSuz } from "../ai/goruntu.js";
+import { kisininModelleri } from "../ai/modeller.js";
 import { yonerge } from "../ai/yonerge.js";
 import { denetimYaz } from "../denetim.js";
 import { jsonYanit, sayiParam } from "../http.js";
@@ -16,22 +18,6 @@ import { HttpHatasi } from "../kimlik.js";
 import { govdeOku } from "./yukleme.js";
 import { sorguSema } from "../rpc/model.js";
 import type { Ctx, Rota } from "../sunucu.js";
-
-/** Anahtar yoksa null; program asistansız çalışır. */
-export function ortamSaglayicisi(env = process.env): Saglayici | null {
-  const anahtar = env.TT_ANTHROPIC_API_KEY?.trim(), model = env.TT_AI_MODEL?.trim() || undefined;
-  const belirtec = env.TT_CLAUDE_OAUTH_TOKEN?.trim();
-  const uyelik = belirtec ? { kullanici: env.TT_AI_UYELIK_KULLANICI?.trim() || "admin", ajan: claudeAjani({ kimlik: { uyelik: belirtec }, model: model ?? VARSAYILAN_MODEL }) } : undefined;
-  if (anahtar) return { ...claudeSaglayici({ anahtar, model }), uyelik };
-  return uyelik ? { model: model ?? VARSAYILAN_MODEL, uyelik, yalnizUyelik: true, uret: () => Promise.reject(new SaglayiciHatasi("anahtar", "Bu biçim için API anahtarı gerekir.")) } : null;
-}
-
-/** Bu kullanıcının asistanı: üyelik sahibinin uzun işleri üyelikle, herkesin geri kalanı API anahtarıyla. */
-function kisininAi(c: Ctx): { ai: Saglayici | null; hizli: boolean; ajan: Ajan | undefined; uyelikle: boolean } {
-  const ai = c.ai, uyelikle = ai?.uyelik !== undefined && ai.uyelik.kullanici.toLowerCase() === c.kimlik!.kullaniciAdi.toLowerCase();
-  const hizli = ai !== null && !ai.yalnizUyelik, ajan = uyelikle ? ai!.uyelik!.ajan : hizli ? ai.ajan : undefined;
-  return { ai: hizli || ajan ? ai : null, hizli, ajan, uyelikle };
-}
 
 let skillBellegi: Skill[] | null = null;
 const skiller = (): Skill[] => (skillBellegi ??= skilleriOku());
@@ -60,6 +46,8 @@ function ekranOzeti(e: z.infer<typeof ekranSema>): object {
 const istekSema = z.object({
   sohbetId: z.number().int().positive().nullish(),
   metin: z.string().trim().min(1).max(20_000),
+  /** Seçilen model (durum yanıtındaki `modeller[].id`); yoksa ilk model */
+  model: z.string().max(300).nullish(),
   bicim: z.enum(["hizli", "ajan"]).default("hizli"),
   sayfa: z.string().max(60).nullish(),
   firmaId: z.number().int().positive().nullish(),
@@ -98,11 +86,13 @@ async function iletiMetni(c: Ctx, g: z.infer<typeof istekSema>, metin: string): 
 async function sohbet(c: Ctx): Promise<void> {
   const r = istekSema.safeParse(await c.govde());
   if (!r.success) throw new HttpHatasi(422, "gecersiz-girdi", "İleti boş ya da çok uzun");
-  const { ai, hizli, ajan: kisiAjani } = kisininAi(c), g = r.data, k = c.kimlik!;
-  if (!ai) throw new HttpHatasi(503, "ai-kapali", "Asistan bu hesap için açık değil");
-  if (!hizli) g.bicim = "ajan";
-  const ajan = g.bicim === "ajan" ? kisiAjani : undefined;
-  if (g.bicim === "ajan" && !ajan) throw new HttpHatasi(503, "ajan-yok", "Uzun iş biçimi bu sunucuda yok");
+  const g = r.data, k = c.kimlik!, modeller = await kisininModelleri(c, k.kullaniciAdi);
+  if (!modeller.length) throw new HttpHatasi(503, "ai-kapali", "Asistan bu hesap için açık değil");
+  const secilen = g.model ? modeller.find((m) => m.id === g.model) : modeller[0];
+  if (!secilen) throw new HttpHatasi(422, "model-yok", "Seçtiğiniz model artık kullanılamıyor. Başka bir model seçin.");
+  if (!secilen.hizli) g.bicim = "ajan";
+  const ajan = g.bicim === "ajan" ? secilen.ajan : undefined;
+  if (g.bicim === "ajan" && !ajan) throw new HttpHatasi(503, "ajan-yok", "Uzun iş biçimi bu modelde yok");
   if (ajan && calisanAjan >= EN_COK_AJAN) throw new HttpHatasi(429, "ajan-dolu", "Şu an başka uzun işler sürüyor. Biri bitince yeniden deneyin.");
   const metin = metinSuz(g.metin), bloklar = await iletiMetni(c, g, metin);
 
@@ -113,7 +103,7 @@ async function sohbet(c: Ctx): Promise<void> {
   if (ajan) calisanAjan++;
 
   const iptal = new AbortController(), baslangic = Date.now(), kullanim = { girdi: 0, cikti: 0, onbellek: 0 }, kullanilan: string[] = [];
-  let model = ai.model, durum = "hata", ilk = 0;
+  let model = secilen.model, durum = "hata", ilk = 0;
   const yaz = (o: object): void => { if (!c.yanit.destroyed) c.yanit.write(`${JSON.stringify(o)}\n`); };
   c.yanit.once("close", () => { if (!c.yanit.writableFinished) iptal.abort(); });
   try {
@@ -153,7 +143,7 @@ async function sohbet(c: Ctx): Promise<void> {
       return s;
     };
     const sonuc = ajan ? await uzunIs(ajan) : await turCalistir({
-      ...ortak, saglayici: ai, araclar: ARAC_TANIMLARI, gecmis: [...gecmis, { role: "user", content: bloklar }], kaydet,
+      ...ortak, saglayici: secilen.hizli!(), araclar: ARAC_TANIMLARI, gecmis: [...gecmis, { role: "user", content: bloklar }], kaydet,
       async dusunceAtildi() {
         const s = (await c.db.query<{ id: number; icerik: Blok[] }>("SELECT id, icerik FROM ai_mesaj WHERE sohbet_id = $1 AND rol = 'assistant' AND icerik IS NOT NULL", [id])).rows;
         for (const m of s) {
@@ -193,7 +183,10 @@ async function sohbet(c: Ctx): Promise<void> {
 export const aiRotalari: Rota[] = [
   {
     yontem: "GET", desen: "/api/ai/durum", izin,
-    async yurut(c) { const { ai, hizli, ajan, uyelikle } = kisininAi(c); jsonYanit(c.yanit, 200, { hazir: ai !== null, ajan: ajan !== undefined, yalnizAjan: ai !== null && !hizli, uyelikle, model: ai?.model ?? null, komutlar: skiller().filter((s) => s.komut).map((s) => ({ komut: s.komut, baslik: s.baslik, aciklama: s.aciklama.split(/(?<=\.)\s/)[0] })) }); },
+    async yurut(c) {
+      const l = (await kisininModelleri(c, c.kimlik!.kullaniciAdi)).map((m) => ({ id: m.id, ad: m.ad, servis: m.servis, ajan: m.ajan !== undefined, yalnizAjan: !m.hizli, uyelikle: m.uyelikle })), ilk = l[0];
+      jsonYanit(c.yanit, 200, { hazir: ilk !== undefined, ajan: ilk?.ajan ?? false, yalnizAjan: ilk?.yalnizAjan ?? false, uyelikle: ilk?.uyelikle ?? false, model: ilk?.ad ?? null, modeller: l, komutlar: skiller().filter((s) => s.komut).map((s) => ({ komut: s.komut, baslik: s.baslik, aciklama: s.aciklama.split(/(?<=\.)\s/)[0] })) });
+    },
   },
   {
     yontem: "GET", desen: "/api/ai/sohbetler", izin,
@@ -230,7 +223,7 @@ export const aiRotalari: Rota[] = [
     // Gövde PNG'nin kendisidir. Yanıttaki görüntü karartılmıştır; modele yalnız o gider.
     yontem: "POST", desen: "/api/ai/goruntu", izin,
     async yurut(c) {
-      if (!kisininAi(c).ai) throw new HttpHatasi(503, "ai-kapali", "Asistan bu hesap için açık değil");
+      if (!(await kisininModelleri(c, c.kimlik!.kullaniciAdi)).length) throw new HttpHatasi(503, "ai-kapali", "Asistan bu hesap için açık değil");
       const { jpeg, gizlenen } = await goruntuSuz(await govdeOku(c, GORUNTU_SINIRI));
       jsonYanit(c.yanit, 200, { id: goruntuBeklet(c.kimlik!.kullaniciId, jpeg), veri: jpeg.toString("base64"), gizlenen });
     },

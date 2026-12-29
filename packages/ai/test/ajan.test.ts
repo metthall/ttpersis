@@ -40,7 +40,7 @@ beforeEach(() => { istekler = []; });
 const klasorler = () => readdirSync(tmpdir()).filter((d) => d.startsWith("ttpersis-ajan-"));
 const calistir = (ek: Partial<AjanIstegi> = {}, kimlik: AjanKimligi = { anahtar: "sahte-anahtar" }) => claudeAjani({ kimlik, model: "claude-opus-5-6", ortam: { ANTHROPIC_BASE_URL: taban, NO_PROXY: "127.0.0.1" } }).calistir({
   sistem: "YÖNERGE", onceki: [], ileti: [{ type: "text", text: "soru" }], sinyal: new AbortController().signal, metin() {}, altGorev() {},
-  araclar: [{ ad: "ay_ozeti", aciklama: "Ayın özeti", sekil: { ay: z.number().int() } }],
+  araclar: [{ ad: "ay_ozeti", aciklama: "Ayın özeti", sekil: { ay: z.number().int() }, girdi: {} }],
   aracYurut: async (c) => ({ metin: `sonuc ${JSON.stringify(c.girdi)}`, hata: false }), ...ek,
 });
 const sonIcerik = (g: any): string => JSON.stringify(g.messages.filter((m: any) => m.role === "user").at(-1).content);

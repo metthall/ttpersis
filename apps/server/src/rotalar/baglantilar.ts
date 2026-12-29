@@ -4,6 +4,7 @@
  */
 import { apiAyari } from "../api/kapi.js";
 import { servisleriNormallestir, type GoogleEtkinServisler } from "../google/oauth.js";
+import { baglantilar as aiBaglantilari, uyelikSahibi } from "../ai/modeller.js";
 import { jsonYanit } from "../http.js";
 import { izinVar } from "../kimlik.js";
 import type { Rota } from "../sunucu.js";
@@ -62,11 +63,12 @@ export const baglantilarRotasi: Rota = {
       `SELECT (SELECT max(zaman) FROM ai_kayit WHERE durum = 'bitti') AS son, (SELECT count(*)::int FROM ai_kayit WHERE zaman > now() - interval '24 hours') AS soru,
               (SELECT durum FROM ai_kayit WHERE durum <> 'durduruldu' ORDER BY id DESC LIMIT 1) AS son_durum`)).rows[0]!;
     const aiHata = { anahtar: "Anahtar kabul edilmedi ya da hesapta bakiye yok", baglanti: "Servise ulaşılamıyor", model: "Seçili model bulunamadı", yogun: "Servis yoğun ya da kullanım sınırına ulaşıldı", hata: "Son yanıt hatayla bitti" }[ai.son_durum ?? ""] ?? null;
+    const ekranda = (await aiBaglantilari(c.db)).filter((b) => b.etkin), aiVar = c.ai !== null || c.chatgpt.girisVar || ekranda.length > 0;
     liste.push({
-      kod: "ai", ad: "Claude (yapay zekâ asistanı)", neIcin: "Program içinde soru yanıtlama",
-      durum: !c.ai ? "kapali" : aiHata ? "hata" : "bagli",
-      ayrintilar: c.ai ? [`Model: ${c.ai.model}`, ...(c.ai.yalnizUyelik ? [] : ["API anahtarı var"]), ...(c.ai.uyelik ? [`Claude üyeliği: yalnız ${c.ai.uyelik.kullanici}`] : []), `Son 24 saatte ${ai.soru} soru`] : [], son: ai.son, hata: c.ai ? aiHata : null,
-      nereden: "Sunucuda config\\secrets\\integrations\\anthropic-api-key ya da claude-oauth-token dosyası",
+      kod: "ai", ad: "Yapay zekâ asistanı", neIcin: "Program içinde soru yanıtlama",
+      durum: !aiVar ? "kapali" : aiHata ? "hata" : "bagli",
+      ayrintilar: aiVar ? [...(c.ai ? [`Dosyadaki model: ${c.ai.model}`, ...(c.ai.yalnizUyelik ? [] : ["API anahtarı var"]), ...(c.ai.uyelik ? [`Claude üyeliği: yalnız ${c.ai.uyelik.kullanici}`] : [])] : []), ...(c.chatgpt.girisVar ? [`ChatGPT üyeliği: yalnız ${uyelikSahibi()}`] : []), ...ekranda.map((b) => `${b.ad}: ${b.modeller.length} model`), `Son 24 saatte ${ai.soru} soru`] : [], son: ai.son, hata: aiVar ? aiHata : null,
+      nereden: "Programda AI > Modeller; Claude için ayrıca sunucuda config\\secrets\\integrations\\anthropic-api-key ya da claude-oauth-token dosyası",
     });
 
     const kaynaklar = await kaynakDurumlari(c.db, k);

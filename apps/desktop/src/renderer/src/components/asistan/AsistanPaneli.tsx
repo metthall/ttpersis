@@ -1,6 +1,7 @@
 /** Asistan: sağda açılan sohbet paneli. Yalnız sunucu sürümünde, `ai.kullan` izniyle (sunucudaki karşılığı rotalar/ai.ts). */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { History, ImagePlus, Loader2, Maximize2, Minimize2, Plus, SendHorizontal, Sparkles, Square, SquareArrowOutUpRight, Trash2, X } from "lucide-react";
+import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { hataMesaji } from "@/lib/bicim";
@@ -21,8 +22,13 @@ const EN_COK_GORUNTU = 4;
 
 interface Kaynak { etiket: string; sayfa: string | null }
 interface Ileti { rol: "user" | "assistant"; metin: string; araclar: Kaynak[]; altGorevler?: string[]; gorseller?: Gorsel[]; goruntuler?: string[]; hata?: string }
-interface Durum { hazir: boolean; ajan: boolean; yalnizAjan: boolean; uyelikle: boolean; model: string | null; komutlar: Array<{ komut: string; baslik: string; aciklama: string }> }
+interface Model { id: string; ad: string; servis: string; ajan: boolean; yalnizAjan: boolean; uyelikle: boolean }
+interface Durum { hazir: boolean; modeller: Model[]; komutlar: Array<{ komut: string; baslik: string; aciklama: string }> }
 interface SohbetOzeti { id: number; baslik: string; son: string }
+
+/** Son seçilen model bu tarayıcıda hatırlanır. */
+const MODEL_KAYDI = "asistan-model";
+const sonModel = (): string | null => { try { return localStorage.getItem(MODEL_KAYDI); } catch { return null; } };
 
 const tekil = (l: Kaynak[]): Kaynak[] => [...new Map(l.map((k) => [k.etiket, k])).values()];
 const zaman = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -47,6 +53,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
   const [gecmis, setGecmis] = useState<SohbetOzeti[] | null>(null);
   const [metin, setMetin] = useState("");
   const [suruyor, setSuruyor] = useState(false);
+  const [modelId, setModelId] = useState(sonModel);
   const [uzunIs, setUzunIs] = useState(false);
   const [genis, setGenis] = useState(false);
   const [ekler, setEkler] = useState<EklenenGoruntu[]>([]);
@@ -58,7 +65,14 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
   const iptal = useRef<AbortController | null>(null);
   const kaydirma = useRef<HTMLDivElement>(null), yazi = useRef<HTMLTextAreaElement>(null), altta = useRef(true);
 
-  useEffect(() => { istek<Durum>("GET", "/api/ai/durum").then(setDurum, (e) => setHata(hataMesaji(e))); return () => iptal.current?.abort(); }, []);
+  useEffect(() => {
+    const oku = () => { istek<Durum>("GET", "/api/ai/durum").then(setDurum, (e) => setHata(hataMesaji(e))); };
+    oku(); window.addEventListener("ai-modeller", oku);
+    return () => { window.removeEventListener("ai-modeller", oku); iptal.current?.abort(); };
+  }, []);
+  const model = durum?.modeller.find((m) => m.id === modelId) ?? durum?.modeller[0] ?? null;
+  const uzun = uzunIs && !!model?.ajan && !model.yalnizAjan;
+  const modelSec = (id: string | null) => { setModelId(id); try { if (id) localStorage.setItem(MODEL_KAYDI, id); } catch { /* tarayıcı saklamıyor */ } };
   useEffect(() => { if (acik) yazi.current?.focus(); }, [acik, durum]);
   // Kullanıcı yukarı kaydırdıysa yanıt gelirken yerinden oynatılmaz.
   useEffect(() => { const k = kaydirma.current; if (k && altta.current) k.scrollTop = k.scrollHeight; }, [iletiler, acik]);
@@ -86,7 +100,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
     setIletiler((l) => [...l, { rol: "user", metin: soru, araclar: [], goruntuler: gidenler.map((g) => g.veri) }, { rol: "assistant", metin: "", araclar: [] }]);
     let bitti = false, aracSonrasi = false;
     try {
-      await akisIstegi("/api/ai/sohbet", { sohbetId, metin: soru, bicim: uzunIs ? "ajan" : "hizli", sayfa, firmaId: firma?.id ?? null, ekran: ekranBilgisi(sayfa), goruntuler: gidenler.map((g) => g.id) }, (o) => {
+      await akisIstegi("/api/ai/sohbet", { sohbetId, metin: soru, model: model?.id, bicim: uzun ? "ajan" : "hizli", sayfa, firmaId: firma?.id ?? null, ekran: ekranBilgisi(sayfa), goruntuler: gidenler.map((g) => g.id) }, (o) => {
         if (o.t === "sohbet") setSohbetId(o.id as number);
         else if (o.t === "metin") { const ek = aracSonrasi ? "\n\n" : ""; aracSonrasi = false; sonIleti((m) => ({ ...m, metin: m.metin + (m.metin ? ek : "") + String(o.p) })); }
         else if (o.t === "arac") { aracSonrasi = true; sonIleti((m) => ({ ...m, araclar: [...m.araclar, { etiket: String(o.etiket), sayfa: o.sayfa as string | null }] })); }
@@ -137,7 +151,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
             {!gecmis.length && <p className="py-6 text-center text-muted-foreground">Henüz sohbet yok.</p>}
           </div>
         ) : durum && !durum.hazir ? (
-          <p className="rounded-lg border border-dashed p-3 text-muted-foreground">Asistan bu hesap için henüz açılmadı. Yönetici sunucuya yapay zekâ bağlantısını ekleyip hizmeti yeniden başlatınca açılır.</p>
+          <p className="rounded-lg border border-dashed p-3 text-muted-foreground">Asistan bu hesap için henüz açılmadı. {modulGorunur("aiModeller") ? <button className="text-left underline underline-offset-2" onClick={() => git("aiModeller")}>AI &gt; Modeller ekranından bir model ekleyin.</button> : "Yönetici AI > Modeller ekranından bir model ekleyince açılır."}</p>
         ) : !iletiler.length && durum ? (
           <div className="space-y-3">
             <p className="text-muted-foreground">Bordro, izin, personel ve raporlar hakkında soru sorun. Yalnız sizin görebildiğiniz verileri okur, hiçbir kaydı değiştirmez.</p>
@@ -211,12 +225,18 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
             ? <Button size="icon" variant="outline" title="Durdur" aria-label="Durdur" onClick={() => iptal.current?.abort()}><Square /></Button>
             : <Button size="icon" title="Gönder (Enter)" aria-label="Gönder" disabled={(!metin.trim() && !ekler.length) || hazirlanan > 0 || !durum?.hazir} onClick={() => void gonder(metin)}><SendHorizontal /></Button>}
         </div>
-        {durum?.ajan && !durum.yalnizAjan && (
+        {model && (
+          <div className="mt-1.5 flex items-center gap-2 text-xs">
+            <label htmlFor="asistan-model" className="shrink-0 text-muted-foreground">Model</label>
+            <Secim id="asistan-model" className="h-7 min-w-0 flex-1 text-xs" deger={model.id} devreDisi={suruyor} secenekler={durum!.modeller.map((m) => ({ deger: m.id, etiket: `${m.ad} · ${m.servis}` }))} degisti={modelSec} />
+          </div>
+        )}
+        {model?.ajan && !model.yalnizAjan && (
           <label className="mt-1.5 flex w-fit cursor-pointer items-center gap-1.5 text-xs" title="Çok adımlı işler için: işi parçalara böler, birkaç dakika sürebilir. Bu sırada paneli gizleyebilirsiniz, sayfayı kapatmayın.">
             <input type="checkbox" className="accent-primary" checked={uzunIs} disabled={suruyor} onChange={(e) => setUzunIs(e.target.checked)} />Uzun iş (Claude Agent)
           </label>
         )}
-        <p className="mt-1.5 text-[11px] text-muted-foreground">{firma ? firma.unvan : "Tüm firmalar"}{aktif === "veriModeli" ? " · ekrandaki sorgu iletilir" : ""} · TC ve IBAN yapay zekâya gönderilmez{durum?.uyelikle && (durum.yalnizAjan || uzunIs) ? " · Claude üyeliği" : ""}</p>
+        <p className="mt-1.5 text-[11px] text-muted-foreground">{firma ? firma.unvan : "Tüm firmalar"}{aktif === "veriModeli" ? " · ekrandaki sorgu iletilir" : ""} · TC ve IBAN yapay zekâya gönderilmez{model?.uyelikle && (model.yalnizAjan || uzun) ? ` · ${model.yalnizAjan ? model.servis : "Claude üyeliği"}` : ""}</p>
       </div>
       {buyuk && (
         <Dialog open onOpenChange={(a) => !a && setBuyuk(null)}>

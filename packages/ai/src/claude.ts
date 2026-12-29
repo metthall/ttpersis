@@ -1,7 +1,8 @@
 /** Claude sağlayıcısı (resmî @anthropic-ai/sdk). */
 import Anthropic, { APIConnectionError, APIError } from "@anthropic-ai/sdk";
 import { claudeAjani } from "./ajan.js";
-import { SaglayiciHatasi, type Blok, type Durma, type ModelIstegi, type ModelYaniti, type Saglayici } from "./saglayici.js";
+import { MUHAKEME } from "./openai.js";
+import { SaglayiciHatasi, type Blok, type Durma, type Mesaj, type ModelIstegi, type ModelYaniti, type Saglayici } from "./saglayici.js";
 
 export const VARSAYILAN_MODEL = "claude-opus-5-6";
 type Beta = Anthropic.Beta.Messages.BetaMessage;
@@ -17,12 +18,15 @@ export function gecmisBloklari(icerik: readonly Blok[]): Blok[] {
   return icerik.filter((b, i) => i >= sinir || b.type === "text" || b.type === "fallback");
 }
 
+/** Başka servisin modelinden kalan muhakeme blokları Claude'a gitmez. */
+const claudeGecmisi = (l: readonly Mesaj[]): Mesaj[] => l.map((m) => (m.content.some((b) => b.type === MUHAKEME) ? { ...m, content: m.content.filter((b) => b.type !== MUHAKEME) } : m)).filter((m) => m.content.length > 0);
+
 export function hataCevir(e: unknown): unknown {
   if (e instanceof APIConnectionError) return new SaglayiciHatasi("baglanti", "Yapay zekâ servisine ulaşılamadı. Sunucunun internet bağlantısını denetleyin.");
   if (!(e instanceof APIError)) return e;
   const s = e.status;
   if (s === 401 || s === 403) return new SaglayiciHatasi("anahtar", "Yapay zekâ servisi anahtarı kabul etmedi. Anahtarın doğru ve geçerli olduğunu denetleyin.");
-  if (s === 404) return new SaglayiciHatasi("model", "Seçili model bulunamadı. Sunucudaki TT_AI_MODEL ayarını denetleyin.");
+  if (s === 404) return new SaglayiciHatasi("model", "Seçili model bulunamadı. AI > Modeller ekranını ya da sunucudaki TT_AI_MODEL ayarını denetleyin.");
   if (s === 429 || s === 529) return new SaglayiciHatasi("yogun", "Yapay zekâ servisi şu an yoğun ya da kullanım sınırına ulaşıldı. Biraz sonra yeniden deneyin.");
   if (s === 400 && /signature|bound to a different conversation/i.test(e.message)) return new SaglayiciHatasi("gecmis", "Sohbet geçmişi yenilenmeli.");
   if (s === 400 && /credit balance/i.test(e.message)) return new SaglayiciHatasi("anahtar", "Yapay zekâ hesabında bakiye kalmamış.");
@@ -48,7 +52,7 @@ export function claudeSaglayici(ayar: { anahtar: string; model?: string; istemci
           cache_control: { type: "ephemeral" },
           system: i.sistem,
           tools: i.araclar.map((a) => ({ name: a.ad, description: a.aciklama, input_schema: a.girdi as Anthropic.Beta.Messages.BetaTool.InputSchema })),
-          messages: i.mesajlar as unknown as Anthropic.Beta.Messages.BetaMessageParam[],
+          messages: claudeGecmisi(i.mesajlar) as unknown as Anthropic.Beta.Messages.BetaMessageParam[],
         }, { signal: i.sinyal });
         akis.on("text", (p) => i.metin(p));
         m = await akis.finalMessage();
@@ -63,4 +67,12 @@ export function claudeSaglayici(ayar: { anahtar: string; model?: string; istemci
       };
     },
   };
+}
+
+export async function claudeModelleri(anahtar: string): Promise<string[]> {
+  try {
+    const l: string[] = [];
+    for await (const m of new Anthropic({ apiKey: anahtar }).models.list({}, { timeout: 15_000 })) l.push(m.id);
+    return l;
+  } catch (e) { throw hataCevir(e); }
 }
