@@ -30,8 +30,8 @@ async function degisiklikDenetle(cfg, k0) {
 }
 
 async function kurtar() {
-  const canli = env.TT_PG_DATABASE;
-  if (!canli) throw new Hata("TT_PG_DATABASE tanımlı değil.", 2);
+  const canli = env.TT_DB_NAME;
+  if (!canli) throw new Hata("TT_DB_NAME tanımlı değil.", 2);
   const admin = await yoneticiCfg(env);
   const eskiler = (await dbListele(admin, `${canli}\\_eski\\_%`)).sort();
   const geciciler = await dbListele(admin, `${canli}\\_gecici\\_%`);
@@ -54,9 +54,9 @@ async function kurtar() {
 }
 
 async function geriKoy() {
-  const canli = env.TT_PG_DATABASE;
-  if (!canli) throw new Hata("TT_PG_DATABASE tanımlı değil (.env.local).", 2);
-  if (/_ev$/.test(canli)) throw new Hata(`Bu araç şirkette çalıştırılır; TT_PG_DATABASE=${canli} bir ev veritabanı görünüyor. Durduruldu.`, 2);
+  const canli = env.TT_DB_NAME;
+  if (!canli) throw new Hata("TT_DB_NAME tanımlı değil (config/server.env).", 2);
+  if (/_ev$/.test(canli)) throw new Hata(`Bu araç şirkette çalıştırılır; TT_DB_NAME=${canli} bir ev veritabanı görünüyor. Durduruldu.`, 2);
   if (canli.length > 40) throw new Hata("Veritabanı adı çok uzun.", 2);
   const T = TOPLAM;
 
@@ -86,7 +86,7 @@ async function geriKoy() {
   const t = damga();
   const gecici = `${canli}_gecici_${t}`;
   const eski = `${canli}_eski_${t}`;
-  await dbOlustur(admin, gecici, env.TT_PG_USER);
+  await dbOlustur(admin, gecici, env.TT_DB_USER);
   try {
     await paketiYukle(env, paket, parola, gecici);
     await yuklemeyiDogrula(env, gecici, k);
@@ -107,7 +107,7 @@ async function geriKoy() {
     kesmeNoktasi("sunucu-durdu");
 
     adim(7, T, "Şirket verisinin TAM yedeği alınıyor");
-    const yk = env.TT_YEDEK_KLASOR?.trim() || resolve(paket.klasor, "..");
+    const yk = env.TT_BACKUP_DIR?.trim() || resolve(paket.klasor, "..");
     const yedekKlasor = join(yk, `geri-koy-oncesi-${t}`);
     mkdirSync(yedekKlasor, { recursive: true });
     await paketYaz(env, { db: canli, klasor: yedekKlasor, parola });

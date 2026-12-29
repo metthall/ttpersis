@@ -19,7 +19,7 @@ const shaB = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const LOGO = new Uint8Array([137, 80, 78, 71, 1, 2, 3, 250, 251, 252]);
 const BELGE = new Uint8Array(Array.from({ length: 300 }, (_, i) => (i * 7) % 256));
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Taşıma — tam envanter (uydurma veri)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Taşıma — tam envanter (uydurma veri)", () => {
   let yonetim: Havuz; const havuzlar: Havuz[] = []; const semalar: string[] = [];
   let klasor = "", yol = "";
   async function yeniHedef(): Promise<Havuz> {

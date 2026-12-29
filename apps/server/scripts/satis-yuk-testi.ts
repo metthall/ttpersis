@@ -1,6 +1,6 @@
 /**
  * Büyük satış yüklemesi ölçümü (UYDURMA veri; gerçek dosya gerekmez).
- *   TT_PG_PASSWORD=... npx tsx scripts/satis-yuk-testi.ts [ay=40] [aylıkSatır=100000] [birDosyadaAy=1] [gecmis]
+ *   TT_DB_PASSWORD=... npx tsx scripts/satis-yuk-testi.ts [ay=40] [aylıkSatır=100000] [birDosyadaAy=1] [gecmis]
  * Geçici bir şema açar, ay ay "satış dökümü" yükler (BEKLİYOR → onay), süre ve bellek yazar, sonra raporları okutup ölçer; şemayı siler.
  * Okunan ekranlar: performans, ürünler, kişi ayları, prim geçmişi (oncekiAylar) ve prim için ay okuması (gecmistenOku).
  */

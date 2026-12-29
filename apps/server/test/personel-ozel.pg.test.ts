@@ -23,7 +23,7 @@ function tcUret(n: number): string {
   return d.join("");
 }
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Personel işe giriş / nakil / geçmiş — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Personel işe giriş / nakil / geçmiş — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_prs_${Date.now().toString(36)}`;
   let fX = 0, fY = 0, sX = 0, sY = 0;

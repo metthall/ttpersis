@@ -27,12 +27,12 @@ export function ayarDogrula(c, kok = KOK) {
 export function denemeOrtami(c, eski = process.env) {
   // Kaynak bağlantıları, yedekler ve gerçek veriye ait bütün TT/PG ayarları yalıtılır.
   const env = Object.fromEntries(Object.entries(eski).filter(([k]) => !/^(TT_|PG)/i.test(k)));
-  return { ...env, TT_IZOLE_DENEME: '1', TT_PG_HOST: '127.0.0.1', TT_PG_PORT: String(c.port),
-    TT_PG_USER: 'tt_deneme_app', TT_PG_PASSWORD: c.parola, TT_PG_DATABASE: 'tt_deneme_kontrol',
-    TT_PG_YONETICI_USER: 'tt_deneme_admin', TT_PG_YONETICI_PASSWORD: c.parola,
-    TT_PG_OKUMA_USER: 'tt_deneme_okuma', TT_PG_OKUMA_PASSWORD: c.parola,
-    TT_PG_BIN: c.bin, TT_PG_SSL: '0', TT_DENEME_DB: 'hrstudio_deneme', TT_DENEME_PORT: String(c.webPort || 8444),
-    TT_YEDEK_ZAMANLAYICI: '0', TT_KAYNAK_ZAMANLAYICI: '0', TT_YEDEK_KLASOR: '', TT_YEDEK_PAROLA: '',
+  return { ...env, TT_IZOLE_DENEME: '1', TT_DB_HOST: '127.0.0.1', TT_DB_PORT: String(c.port),
+    TT_DB_USER: 'tt_deneme_app', TT_DB_PASSWORD: c.parola, TT_DB_NAME: 'tt_deneme_kontrol',
+    TT_DB_ADMIN_USER: 'tt_deneme_admin', TT_DB_ADMIN_PASSWORD: c.parola,
+    TT_DB_READONLY_USER: 'tt_deneme_okuma', TT_DB_READONLY_PASSWORD: c.parola,
+    TT_PG_BIN: c.bin, TT_DB_SSL: '0', TT_DENEME_DB: 'hrstudio_deneme', TT_DENEME_PORT: String(c.webPort || 8444),
+    TT_YEDEK_ZAMANLAYICI: '0', TT_KAYNAK_ZAMANLAYICI: '0', TT_BACKUP_DIR: '', TT_BACKUP_PASSWORD: '',
     TT_YEDEK_KOPYA_KLASOR: '', TT_EV_KOPYASI: '', TT_TLS_CERT: '', TT_TLS_KEY: '',
     TT_PYTHON: join(KOK, 'python/.venv', win ? 'Scripts/python.exe' : 'bin/python') };
 }

@@ -35,7 +35,7 @@ c.save()`;
   const t = new Date(Date.now() - 60_000); utimesSync(yol, t, t);   // durulma süresi geçmiş
 }
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("SGK raporlu günler", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("SGK raporlu günler", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", okur = "", baska = "", izinsiz = "", kok = "", dis = "";
   const sema = `t_sgk_${Date.now().toString(36)}`, eskiKok = process.env.TT_VERI_KLASOR;
   let fA = 0, fB = 0, kid = 0;

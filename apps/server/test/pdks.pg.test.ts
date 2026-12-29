@@ -8,7 +8,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("PDKS içe aktarma — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("PDKS içe aktarma — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "";
   const kayit = (sicil: string, ad: string, tarih: string, giris: string | null, cikis: string | null, lokKod = "KT10") => ({ sicil, ad, gorev: null, lokasyon: null, lokasyonKod: lokKod, tarih, giris, cikis, kod: null });
   let veri: unknown = { dosya: "dosya.xlsx", sayfalar: [{ ad: "Ekim", bicim: "LISTE" }], sayfa: "Ekim", bicim: "LISTE", uyarilar: [], kayitlar: [] };

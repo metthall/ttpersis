@@ -9,7 +9,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Mesai Excel + bordroya onay — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Mesai Excel + bordroya onay — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "";
   const kaynak = { dosya: "uydurma.xlsx", sayfalar: ["Sayfa1"], sayfa: "Sayfa1", baslikSatiri: 1, basliklar: ["Sicil No", "Fazla Mesai Saati", "Resmi Tatil"],
     satirlar: [{ no: 2, h: ["S1", 10, 2] }, { no: 3, h: ["YOK", 1, 0] }] };
@@ -120,7 +120,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("Mesai Excel + bordroya onay — ge
   });
 
   it("ONAYLA öncesi YEDEK: ayarlıysa işlemden önce alınır; alınamazsa işlem yapılmaz (503), başka yedek sürüyorsa 409; ayarlı değilse uyarıyla devam", async () => {
-    const eskiK = process.env.TT_YEDEK_KLASOR, eskiP = process.env.TT_YEDEK_PAROLA, eskiC = yedekIsleyici.calistir;
+    const eskiK = process.env.TT_BACKUP_DIR, eskiP = process.env.TT_BACKUP_PASSWORD, eskiC = yedekIsleyici.calistir;
     let cagri = 0; let kod = 0;
     yedekIsleyici.calistir = async () => { cagri++; return kod; };
     const onayliMi = async () => Number((await sql("SELECT count(*)::int n FROM mesai_onay"))[0].n);
@@ -128,7 +128,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("Mesai Excel + bordroya onay — ge
       expect((await rpc(admin, "mesai:onayla", fA, 2026, 10, [pA])).json.sonuc.yedek).toMatch(/ayarlı olmadığı/);   // ayarsız: devam, uyarı
       await rpc(admin, "mesai:onayGeriAl", fA, 2026, 10, [pA]);
       expect(cagri).toBe(0);
-      process.env.TT_YEDEK_KLASOR = "C:/sahte-yedek"; process.env.TT_YEDEK_PAROLA = "sadece-test-parolasi-123";
+      process.env.TT_BACKUP_DIR = "C:/sahte-yedek"; process.env.TT_BACKUP_PASSWORD = "sadece-test-parolasi-123";
       kod = 1;
       const r1 = await rpc(admin, "mesai:onayla", fA, 2026, 10, [pA]);
       expect(r1.durum).toBe(503); expect(r1.json.hata).toBe("yedek-alinamadi");
@@ -145,8 +145,8 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("Mesai Excel + bordroya onay — ge
       await rpc(admin, "mesai:onayGeriAl", fA, 2026, 10, [pA]);
     } finally {
       yedekIsleyici.calistir = eskiC;
-      if (eskiK === undefined) delete process.env.TT_YEDEK_KLASOR; else process.env.TT_YEDEK_KLASOR = eskiK;
-      if (eskiP === undefined) delete process.env.TT_YEDEK_PAROLA; else process.env.TT_YEDEK_PAROLA = eskiP;
+      if (eskiK === undefined) delete process.env.TT_BACKUP_DIR; else process.env.TT_BACKUP_DIR = eskiK;
+      if (eskiP === undefined) delete process.env.TT_BACKUP_PASSWORD; else process.env.TT_BACKUP_PASSWORD = eskiP;
     }
   });
 

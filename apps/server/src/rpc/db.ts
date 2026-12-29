@@ -2,7 +2,7 @@
  * Database ekranı (`db:sema`, `db:sorgu`) ve kayıtlı sorgu şablonları (`kayit:*` "sorgu_sablonu").
  * Güvenlik katmanları (hepsi birlikte; biri eksikse ekran kapalıdır):
  *  1) izin `sql.calistir` (varsayılan yalnız Yönetici) + TÜM firmalara yetki + TÜM `alan.*` izinleri (ekran firma/alan maskesi uygulayamaz)
- *  2) ayrı SALT OKUNUR PostgreSQL rolü (TT_PG_OKUMA_USER/PASSWORD; uygulama rolünden farklı): yalnız SELECT, korunan tablolara yetki YOK
+ *  2) ayrı SALT OKUNUR PostgreSQL rolü (TT_DB_READONLY_USER/PASSWORD; uygulama rolünden farklı): yalnız SELECT, korunan tablolara yetki YOK
  *  3) uygulamada: tek ifade, yalnız SELECT/WITH/VALUES/TABLE, tehlikeli işlev engeli, BEGIN READ ONLY, zaman aşımı, en çok 5.000 satır
  *  4) her sorgu (reddedilenler dahil) denetim izine yazılır
  * Rol kurulu değilse (ya da uygulama rolüyle aynıysa) ekran 503 "db-kapali" verir.
@@ -23,7 +23,7 @@ const okumaHavuzlari = new WeakMap<Havuz, Havuz>();
 export function okumaHavuzu(db: Havuz): Havuz | null {
   const var_ = okumaHavuzlari.get(db);
   if (var_) return var_;
-  const user = process.env.TT_PG_OKUMA_USER?.trim(), password = process.env.TT_PG_OKUMA_PASSWORD ?? "";
+  const user = process.env.TT_DB_READONLY_USER?.trim(), password = process.env.TT_DB_READONLY_PASSWORD ?? "";
   let h: Havuz | null = null;
   if (user && password) {
     const cfg = pgYapilandirmasi();

@@ -8,7 +8,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 1000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Firma geçişi — izin devri, geçiş bilgisi, çift firma uyarıları (PostgreSQL)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Firma geçişi — izin devri, geçiş bilgisi, çift firma uyarıları (PostgreSQL)", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_gec_${Date.now().toString(36)}`;
   let fX = 0, fY = 0, pEski = 0, pYeni = 0, kisi = 0;

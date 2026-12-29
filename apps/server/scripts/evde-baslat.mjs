@@ -1,5 +1,5 @@
 // Evde çalışma kopyasını başlatır: programı YALNIZ adı "_ev" ile biten veritabanıyla (varsayılan hrstudio_ev) açar.
-// .env.local DEĞİŞTİRİLMEZ: veritabanı/TLS/sunucu ayarları yalnız bu sürecin ortam değişkenleriyle verilir (ortam, .env.local'dan üstündür).
+// Ayar dosyası DEĞİŞTİRİLMEZ: veritabanı/TLS/sunucu ayarları yalnız bu sürecin ortam değişkenleriyle verilir (ortam, dosyadan üstündür).
 // Sunucu yalnız bu bilgisayardan (127.0.0.1) erişilir; HTTPS (evde üretilen yerel sertifika) kullanılır. Tarayıcı ilk açılışta sertifika uyarısı gösterir.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -14,7 +14,7 @@ const port = env.TT_EV_PORT || "8443";
 async function calistir() {
   if (!adGecerli(db) || !/_ev$/.test(db)) throw new Hata(`Güvenlik: ev veritabanının adı "_ev" ile bitmeli (şu an: ${db}).`, 2);
   yaz("EV KOPYASI başlatılıyor");
-  yaz(`  Veritabanı: ${db}   (şirket ve geliştirme veritabanlarına dokunulmaz, .env.local değişmez)`);
+  yaz(`  Veritabanı: ${db}   (şirket ve geliştirme veritabanlarına dokunulmaz, ayar dosyası değişmez)`);
   try { yaz(`  Bu bilgisayardaki PostgreSQL araçları: ${aracSurumu(env, "psql")} sürümü`); } catch { /* bilgi amaçlı */ }
 
   // 1) veritabanı var mı?
@@ -25,7 +25,7 @@ async function calistir() {
     if (e.code === "3D000" || e.code === "42P01") {
       throw new Hata(`Evde kullanılacak veritabanı (${db}) henüz hazır değil.\n  Önce eve-al.cmd'yi çalıştırıp [2] "Evde: hazırlanmış paketi aç" seçeneğiyle şirketten getirdiğiniz paketi açın.`, 2);
     }
-    throw new Hata(`PostgreSQL'e bağlanılamadı (${e.code || e.message}). PostgreSQL hizmetinin çalıştığından ve .env.local'daki TT_PG_USER / TT_PG_PASSWORD bilgilerinin doğru olduğundan emin olun.`, 2);
+    throw new Hata(`PostgreSQL'e bağlanılamadı (${e.code || e.message}). PostgreSQL hizmetinin çalıştığından ve ayar dosyasındaki (config/server.env) TT_DB_USER / TT_DB_PASSWORD bilgilerinin doğru olduğundan emin olun.`, 2);
   }
 
   // 2) web arayüzü derlenmiş mi?
@@ -59,8 +59,8 @@ async function calistir() {
   const alt = spawn(process.execPath, ["--import", "tsx", join(KOK, "apps", "server", "src", "index.ts")], {
     cwd: KOK, stdio: "inherit",
     env: {
-      ...process.env, TT_PG_DATABASE: db, TT_SERVER_HOST: "127.0.0.1", TT_SERVER_PORT: port, TT_TLS_CERT: cert, TT_TLS_KEY: key,
-      TT_OTO_MIGRASYON: "1", TT_EV_KOPYASI: "1", TT_DEV_HTTP: "", TT_YEDEK_KOPYA_KLASOR: "",
+      ...process.env, TT_DB_NAME: db, TT_HOST: "127.0.0.1", TT_PORT: port, TT_TLS_CERT: cert, TT_TLS_KEY: key,
+      TT_AUTO_MIGRATE: "1", TT_EV_KOPYASI: "1", TT_DEV_HTTP: "", TT_YEDEK_KOPYA_KLASOR: "",
     },
   });
   setTimeout(() => {

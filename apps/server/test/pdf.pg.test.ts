@@ -15,7 +15,7 @@ const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PYTHON = fileURLToPath(new URL("../../../python", import.meta.url));
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("PDF araçları (birleştir / böl) — gerçek PostgreSQL + gerçek Python işçisi", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("PDF araçları (birleştir / böl) — gerçek PostgreSQL + gerçek Python işçisi", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "";
   const isci = new PythonIsci();
   const sema = `t_pdf_${Date.now().toString(36)}`;

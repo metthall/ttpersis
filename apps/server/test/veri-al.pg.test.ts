@@ -12,11 +12,11 @@ import { uydurmaTc } from "../src/tasima/tasima.js";
 const KAYIT = fileURLToPath(new URL("../../../kayit", import.meta.url));
 
 envYukle(fileURLToPath(new URL("../../..", import.meta.url)));
-const YONETICI = process.env.TT_PG_YONETICI_USER;
+const YONETICI = process.env.TT_DB_ADMIN_USER;
 const BETIK = fileURLToPath(new URL("../scripts/veri-al.mjs", import.meta.url));
 const sha = (y: string) => createHash("sha256").update(readFileSync(y)).digest("hex");
 
-describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("veri-al — geçici uydurma veritabanları", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD || !YONETICI)("veri-al — geçici uydurma veritabanları", () => {
   const kok = mkdtempSync(join(tmpdir(), "bordro-va-"));
   const son = Date.now().toString(36);
   const canli = `vat_canli_${son}`, yeni = `vat_${son}_gercek`, yeni2 = `vat_${son}_ikinci`, mevcut = `vat_${son}_mevcut`, yeni3 = `vat_${son}_son`;
@@ -27,16 +27,16 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("veri-al — geçici u
   const baglan = (db: string) => havuzOlustur({ ...cfg(), database: db, max: 2 });
   const sorgu = async (db: string, sql: string) => { const h = baglan(db); try { return (await h.query(sql)).rows; } finally { await h.end(); } };
   const ortam = (ek: Record<string, string> = {}) => ({
-    ...process.env, TT_PG_DATABASE: canli, TT_PG_BIN: process.env.TT_PG_BIN ?? "", TT_PG_YONETICI_USER: YONETICI!, TT_PG_YONETICI_PASSWORD: process.env.TT_PG_YONETICI_PASSWORD ?? "",
-    TT_YEDEK_PAROLA: "uydurma-yedek-parolasi-001", TT_YEDEK_KLASOR: join(kok, "yedek"), TT_ENV_YOLU: envDosya, TT_YUKSELTME_YOK: "1", ...ek,
+    ...process.env, TT_DB_NAME: canli, TT_PG_BIN: process.env.TT_PG_BIN ?? "", TT_DB_ADMIN_USER: YONETICI!, TT_DB_ADMIN_PASSWORD: process.env.TT_DB_ADMIN_PASSWORD ?? "",
+    TT_BACKUP_PASSWORD: "uydurma-yedek-parolasi-001", TT_BACKUP_DIR: join(kok, "yedek"), TT_ENV_YOLU: envDosya, TT_YUKSELTME_YOK: "1", ...ek,
   });
   const calistir = (args: string[], ek: Record<string, string> = {}) => spawnSync(process.execPath, [BETIK, ...args], { env: ortam(ek), encoding: "utf8", timeout: 240_000 });
   const cikti = (r: { stdout: string; stderr: string }) => `${r.stdout}\n${r.stderr}`;
 
   beforeAll(async () => {
-    yonetim = havuzOlustur({ ...cfg(), user: YONETICI!, password: process.env.TT_PG_YONETICI_PASSWORD ?? "", database: "postgres", max: 1 });
+    yonetim = havuzOlustur({ ...cfg(), user: YONETICI!, password: process.env.TT_DB_ADMIN_PASSWORD ?? "", database: "postgres", max: 1 });
     await yonetim.query(`CREATE DATABASE "${canli}" OWNER "${cfg().user}"`);
-    writeFileSync(envDosya, `TT_PG_DATABASE=${canli}\nTT_DIGER=korunmali\n`);
+    writeFileSync(envDosya, `TT_DB_NAME=${canli}\nTT_DIGER=korunmali\n`);
     const vt = new Veritabani(kaynak, { kullanici: "yonetici" });
     vt.migrasyonUygula();
     const f = sqliteEkle(vt, "firma", { kod: "VA", unvan: "Uydurma Ticaret Ltd" });
@@ -79,7 +79,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("veri-al — geçici u
     expect((await sorgu(yeni, "SELECT (SELECT count(*)::int FROM firma) f, (SELECT count(*)::int FROM personel) p, (SELECT count(*)::int FROM bordro_satiri) b"))[0]).toEqual({ f: 1, p: 2, b: 2 });
     expect((await sorgu(yeni, "SELECT count(*)::int n FROM kullanici"))[0].n).toBe(1);   // yalnız ilk yönetici
     expect((await sorgu(canli, "SELECT count(*)::int n FROM information_schema.tables WHERE table_schema='public'"))[0].n).toBe(0);   // canlı (boş) değişmedi
-    expect(readFileSync(envDosya, "utf8")).toContain(`TT_PG_DATABASE=${canli}`);
+    expect(readFileSync(envDosya, "utf8")).toContain(`TT_DB_NAME=${canli}`);
     expect(readdirSync(join(kok)).some((f) => f.includes("veri-al"))).toBe(false);
   }, 240_000);
 
@@ -136,23 +136,23 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("veri-al — geçici u
     expect((await yonetim.query("SELECT 1 FROM pg_database WHERE datname = $1", [yeni2])).rows).toEqual([]);
   }, 240_000);
 
-  it("GEÇİŞ: yedek + geri yükleme provası başarılıysa .env.local yalnız TT_PG_DATABASE satırında değişir, kopyası saklanır; geri-al eski haline döndürür", async () => {
+  it("GEÇİŞ: yedek + geri yükleme provası başarılıysa .env.local yalnız TT_DB_NAME satırında değişir, kopyası saklanır; geri-al eski haline döndürür", async () => {
     const g = calistir(["gecis", `--db=${yeni}`, "--evet", "--sunucu-yok"]);
     expect(g.status, cikti(g)).toBe(0);
     expect(cikti(g)).toMatch(/GERİ YÜKLEME PROVASI BAŞARILI/);
-    expect(readFileSync(envDosya, "utf8")).toBe(`TT_PG_DATABASE=${yeni}\nTT_DIGER=korunmali\n`);
+    expect(readFileSync(envDosya, "utf8")).toBe(`TT_DB_NAME=${yeni}\nTT_DIGER=korunmali\n`);
     const kopya = readdirSync(kok).find((f) => f.startsWith("env.local.veri-al-"))!;
-    expect(readFileSync(join(kok, kopya), "utf8")).toBe(`TT_PG_DATABASE=${canli}\nTT_DIGER=korunmali\n`);
+    expect(readFileSync(join(kok, kopya), "utf8")).toBe(`TT_DB_NAME=${canli}\nTT_DIGER=korunmali\n`);
     expect(existsSync(join(kok, "yedek"))).toBe(true);
     expect((await yonetim.query("SELECT 1 FROM pg_database WHERE datname = $1", [`${yeni}_prova`])).rows).toEqual([]);   // geçici prova veritabanı kalmadı
-    const a = calistir(["geri-al", "--evet", "--sunucu-yok"], { TT_PG_DATABASE: yeni });
+    const a = calistir(["geri-al", "--evet", "--sunucu-yok"], { TT_DB_NAME: yeni });
     expect(a.status, cikti(a)).toBe(0);
-    expect(readFileSync(envDosya, "utf8")).toBe(`TT_PG_DATABASE=${canli}\nTT_DIGER=korunmali\n`);
+    expect(readFileSync(envDosya, "utf8")).toBe(`TT_DB_NAME=${canli}\nTT_DIGER=korunmali\n`);
   }, 240_000);
 
   it("GEÇİŞ yedek ayarı yoksa bağlamaz", () => {
-    const g = calistir(["gecis", `--db=${yeni}`, "--evet", "--sunucu-yok"], { TT_YEDEK_PAROLA: "", TT_YEDEK_KLASOR: "" });
+    const g = calistir(["gecis", `--db=${yeni}`, "--evet", "--sunucu-yok"], { TT_BACKUP_PASSWORD: "", TT_BACKUP_DIR: "" });
     expect(g.status).not.toBe(0); expect(cikti(g)).toMatch(/şifreli yedek alınamadan/);
-    expect(readFileSync(envDosya, "utf8")).toContain(`TT_PG_DATABASE=${canli}`);
+    expect(readFileSync(envDosya, "utf8")).toContain(`TT_DB_NAME=${canli}`);
   }, 60_000);
 });

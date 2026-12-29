@@ -23,7 +23,6 @@ dist/
 # Gizli yerel ayarlar (parola burada durur, repoya girmez)
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 .pgtest/
@@ -46,7 +45,8 @@ veri-gelen/
 
 # Sunucu yapılandırması (yeni düzen): parola ve ortam ayarları git dışı
 config/secrets/
-config/server.env
+config/server.env*
+!config/server.env.example
 config/tls/
 backups/
 logs/

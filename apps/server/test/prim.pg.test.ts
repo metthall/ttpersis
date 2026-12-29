@@ -45,7 +45,7 @@ describe("ayGorevleriniCoz", () => {
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("prim (uçtan uca)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("prim (uçtan uca)", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", tekFirma = "";
   const sema = `t_prm_${Date.now().toString(36)}`;
   let firma = 0;

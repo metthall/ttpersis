@@ -1,18 +1,24 @@
 /** Sunucu girişi: `npm run dev -w @bordro/server` */
 import { fileURLToPath } from "node:url";
-import { envYukle, havuzOlustur, migrasyonDosyalari, migrasyonUygula, pgOzet, pgYapilandirmasi, uygulananlar } from "@bordro/db-pg";
+import { envYukle, havuzOlustur, migrasyonDosyalari, migrasyonUygula, pgOzet, uygulananlar } from "@bordro/db-pg";
 import { hesapIsitmaBaslat } from "./bordro/isitma.js";
 import { kaynakZamanlayiciBaslat } from "./kaynak/motor.js";
 import { konsolLog as log } from "./log.js";
 import { sunucuOlustur } from "./sunucu.js";
 import { yedekZamanlayiciBaslat } from "./yedek-zamanlayici.js";
-import { sunucuYapilandirmasi } from "./yapilandirma.js";
+import { acilisAyarlari } from "./yapilandirma.js";
 
-const yuklenen = envYukle(fileURLToPath(new URL("../../..", import.meta.url)));
-if (yuklenen.length) log("bilgi", "ortam dosyası yüklendi", { dosyalar: yuklenen });
-
-const pgCfg = pgYapilandirmasi();
-const cfg = sunucuYapilandirmasi();
+function ayarlariOku(): ReturnType<typeof acilisAyarlari> {
+  try {
+    const yuklenen = envYukle(fileURLToPath(new URL("../../..", import.meta.url)));
+    if (yuklenen.length) log("bilgi", "ayar dosyaları okundu", { dosyalar: yuklenen.join(", ") });
+    return acilisAyarlari();
+  } catch (e) {
+    log("hata", "sunucu açılmadı: ayarlar hatalı", { sorun: (e as Error).message });
+    process.exit(1);
+  }
+}
+const { pg: pgCfg, sunucu: cfg } = ayarlariOku();
 const havuz = havuzOlustur(pgCfg);
 
 try {
@@ -29,7 +35,7 @@ if (cfg.otoMigrasyon) {
   const beklenen = migrasyonDosyalari().length;
   const mevcut = (await uygulananlar(havuz)).length;
   if (mevcut < beklenen) {
-    log("hata", "şema geride; önce `npm run migrate -w @bordro/db-pg` çalıştırın (ya da TT_OTO_MIGRASYON=1)", { mevcut, beklenen });
+    log("hata", "şema geride; önce `npm run migrate -w @bordro/db-pg` çalıştırın (ya da TT_AUTO_MIGRATE=1)", { mevcut, beklenen });
     process.exit(1);
   }
 }

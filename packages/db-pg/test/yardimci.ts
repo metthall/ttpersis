@@ -4,7 +4,7 @@ import { envYukle, havuzOlustur, pgYapilandirmasi, type Havuz } from "../src/ind
 
 export function pgVarMi(): boolean {
   envYukle(fileURLToPath(new URL("../../..", import.meta.url)));
-  return Boolean(process.env.TT_PG_PASSWORD);
+  return Boolean(process.env.TT_DB_PASSWORD);
 }
 
 /** Her test dosyasına izole bir PostgreSQL şeması verir; bitince düşürür. */

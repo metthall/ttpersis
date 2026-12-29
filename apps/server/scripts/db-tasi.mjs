@@ -2,7 +2,7 @@
 // ve "al" (şirkette, o dosyayı mevcut veritabanının yerine koyar). Kullanım: node scripts/db-tasi.mjs gonder|al [--evet] [--sunucu-yok] [--klasor=<yol>] [--db=<ad>]
 // Klasör ve veritabanı adı ilk çalışmada sorulur, depo kökündeki .db-tasi.json dosyasına yazılır (git'e girmez; parola içermez).
 // "al": dosya GEÇİCİ veritabanına yüklenip doğrulanır, sunucu durur, mevcut veritabanı "<ad>_eski_<tarih>" adıyla SAKLANIR (silinmez), geçici olan yerine konur, sunucu başlar.
-// Ortam: TT_PG_* (.env.local), TT_PG_BIN, TT_PG_YONETICI_USER/PASSWORD (yalnız "al").
+// Ortam: TT_DB_* (config/server.env), TT_PG_BIN, TT_DB_ADMIN_USER/PASSWORD (yalnız "al").
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
@@ -39,7 +39,7 @@ async function ayarlariAl() {
     } catch { throw new Hata("Kısayol (.lnk) çözülemedi; klasörün gerçek yolunu (ör. G:\\.shortcut-targets-by-id\\...) ya da Drive'ım altındaki kısayol klasörünü yazın.", 2); }
   }
   if (!existsSync(klasor)) throw new Hata(`Klasör bulunamadı: ${klasor}\n  Google Drive uygulamasının açık ve klasörün bu bilgisayarda göründüğünden emin olun (ya da .db-tasi.json dosyasını silip yolu yeniden girin).`, 2);
-  let db = (b.ayar.db || kayit.db || env.TT_PG_DATABASE || "").trim();
+  let db = (b.ayar.db || kayit.db || env.TT_DB_NAME || "").trim();
   if (!db) db = (await sor("Veritabanı adı [ttpersis_main]: ")) || "ttpersis_main";
   if (!adGecerli(db)) throw new Hata(`Geçersiz veritabanı adı: ${db}`, 2);
   writeFileSync(AYAR, JSON.stringify({ ...kayit, klasor, db }, null, 2));
@@ -161,7 +161,7 @@ async function al() {
   if (!(await evetMi(b, "  Devam edeyim mi?"))) throw new Hata("Vazgeçildi; hiçbir şey değiştirilmedi.", 5);
 
   if (varMi) {
-    const yk = join(env.TT_YEDEK_KLASOR?.trim() || join(KOK, "kayit"), "db-tasi-oncesi");
+    const yk = join(env.TT_BACKUP_DIR?.trim() || join(KOK, "kayit"), "db-tasi-oncesi");
     mkdirSync(yk, { recursive: true });
     const yedek = join(yk, `${db}-${damga()}.dump`);
     execFileSync(pgBin(env, "pg_dump"), ["--format=custom", "--no-owner", "--no-privileges", "--file", yedek], { env: pgOrtami(env, db), stdio: ["ignore", "ignore", "inherit"] });
@@ -172,7 +172,7 @@ async function al() {
   adim(4, T, "Dosya GEÇİCİ veritabanına yükleniyor ve doğrulanıyor (mevcut veriye dokunulmaz)");
   const t = damga(), gecici = `${db}_gecici_${t}`, eski = `${db}_eski_${t}`;
   if (gecici.length > 62) throw new Hata("Veritabanı adı çok uzun.", 2);
-  await dbOlustur(admin, gecici, env.TT_PG_USER);
+  await dbOlustur(admin, gecici, env.TT_DB_USER);
   try {
     try {
       execFileSync(pgBin(env, "pg_restore"), ["--clean", "--if-exists", "--no-owner", "--no-privileges", "--exit-on-error", "--dbname", gecici, dosya], { env: pgOrtami(env, gecici), stdio: ["ignore", "ignore", "inherit"] });

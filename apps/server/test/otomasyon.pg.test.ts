@@ -9,7 +9,7 @@ import { sunucuOlustur } from "../src/sunucu.js";
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Otomasyon — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Otomasyon — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "", sorumluA = "", sorumluB = "";
   const sema = `t_oto_${Date.now().toString(36)}`;
   const isci = new PythonIsci();

@@ -29,7 +29,7 @@ npm run deneme            # başlat  (npm run deneme:durum, npm run deneme:kapat
 - Üstte **DENEME VERİTABANI** şeridi görünür. 3 örnek firma, 60 uydurma personel, bağımsız PostgreSQL kümesi (`.araclar/yerel-deneme/`). Gerçek ortama bağlanmaz, `.env.local` okunmaz.
 
 ## Gerçek sunucu
-Kurulum ve işletim: `docs/sunucu/`. Kısaca: `.env.example`'dan ayar dosyası, `npm run db:migrate`, `npm run web:build`, `npm run ilk-yonetici -w @bordro/server`, `npm run server`. Yeni düzende (planlı) bunlar tek menüden (`ttpersis.cmd`) yapılır.
+Kurulum ve işletim: `docs/sunucu/`. Kısaca: `config/server.env.example`'dan `config/server.env`, parola `config/secrets/db-password` dosyasına, `npm run db:migrate`, `npm run web:build`, `npm run ilk-yonetici -w @bordro/server`, `npm run server`. Yeni düzende (planlı) bunlar tek menüden (`ttpersis.cmd`) yapılır.
 
 ## Test
 ```powershell

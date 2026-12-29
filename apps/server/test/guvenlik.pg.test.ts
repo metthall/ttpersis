@@ -14,7 +14,7 @@ envYukle(KOK);
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Güvenlik testleri — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Güvenlik testleri — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const gunluk: string[] = [];
   const sema = `t_gvn_${Date.now().toString(36)}`;
@@ -188,7 +188,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("Güvenlik testleri — gerçek Pos
       if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(m)) sizan.push(`${f}: özel anahtar`);
       if (/postgres(ql)?:\/\/[^\s:@/]+:[^\s@/]{3,}@/.test(m)) sizan.push(`${f}: bağlantı adresinde parola`);
       for (const s of m.split(/\r?\n/)) {
-        const e = /^\s*(?:export\s+)?(TT_PG_PASSWORD|TT_YEDEK_PAROLA)\s*=\s*["']?([^"'\s]+)/.exec(s);
+        const e = /^\s*(?:export\s+)?(TT_DB_PASSWORD|TT_BACKUP_PASSWORD)\s*=\s*["']?([^"'\s]+)/.exec(s);
         if (e && !/^(<|\$|%|\.\.\.|xxx|değer|parola|gizli|BURAYA|dolduru)/i.test(e[2]!) && e[2]!.length > 3 && f !== ".env.example") sizan.push(`${f}: ${e[1]} değeri gömülü`);
       }
     }
@@ -197,9 +197,9 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("Güvenlik testleri — gerçek Pos
 
   it("DÜZ HTTP YALNIZ YEREL: ağ adresinde TLS'siz sunucu yapılandırılamaz", () => {
     expect(() => sunucuYapilandirmasi({})).toThrow();                                            // TLS da dev bayrağı da yok
-    expect(() => sunucuYapilandirmasi({ TT_DEV_HTTP: "1", TT_SERVER_HOST: "0.0.0.0" })).toThrow(/loopback/);
-    expect(() => sunucuYapilandirmasi({ TT_DEV_HTTP: "1", TT_SERVER_HOST: "10.0.0.5" })).toThrow(/loopback/);
-    expect(() => sunucuYapilandirmasi({ TT_DEV_HTTP: "1", TT_SERVER_HOST: "ornek.firma.local" })).toThrow(/loopback/);
-    expect(sunucuYapilandirmasi({ TT_DEV_HTTP: "1", TT_SERVER_HOST: "::1" }).tls).toBeNull();
+    expect(() => sunucuYapilandirmasi({ TT_DEV_HTTP: "1", TT_HOST: "0.0.0.0" })).toThrow(/loopback/);
+    expect(() => sunucuYapilandirmasi({ TT_DEV_HTTP: "1", TT_HOST: "10.0.0.5" })).toThrow(/loopback/);
+    expect(() => sunucuYapilandirmasi({ TT_DEV_HTTP: "1", TT_HOST: "ornek.firma.local" })).toThrow(/loopback/);
+    expect(sunucuYapilandirmasi({ TT_DEV_HTTP: "1", TT_HOST: "::1" }).tls).toBeNull();
   });
 });

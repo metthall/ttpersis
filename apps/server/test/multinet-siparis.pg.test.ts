@@ -31,7 +31,7 @@ describe("yol hesabı", () => {
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Multinet ek yükleme, sipariş, bakiye raporu, tarife", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Multinet ek yükleme, sipariş, bakiye raporu, tarife", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", muhasebe = "", goruntule = "", baskaFirma = "";
   let excel: IceKaynak = { dosya: "x.xlsx", sayfalar: ["S"], sayfa: "S", baslikSatiri: 1, basliklar: [], satirlar: [] };
   const isci = { cagir: async () => excel, durdur: () => undefined } as never;

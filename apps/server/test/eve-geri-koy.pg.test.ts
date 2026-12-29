@@ -1,4 +1,4 @@
-// "Eve al / Geri koy" araçları: yalnız UYDURMA geçici veritabanlarıyla (gerçek PostgreSQL gerekir; yönetici yetkisi: TT_PG_YONETICI_USER).
+// "Eve al / Geri koy" araçları: yalnız UYDURMA geçici veritabanlarıyla (gerçek PostgreSQL gerekir; yönetici yetkisi: TT_DB_ADMIN_USER).
 // Sunucu görevi/Görev Zamanlayıcı bu testte KULLANILMAZ (--sunucu-yok); sağlık denetimi deneme kipinde veritabanı sorgusuyla yapılır.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -9,12 +9,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
 
 envYukle(fileURLToPath(new URL("../../..", import.meta.url)));
-const YONETICI = process.env.TT_PG_YONETICI_USER;
+const YONETICI = process.env.TT_DB_ADMIN_USER;
 const AL = fileURLToPath(new URL("../scripts/eve-al.mjs", import.meta.url));
 const KOY = fileURLToPath(new URL("../scripts/geri-koy.mjs", import.meta.url));
 const PAROLA = "uydurma-paket-parolasi-001";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("eve-al / geri-koy — geçici uydurma veritabanları", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD || !YONETICI)("eve-al / geri-koy — geçici uydurma veritabanları", () => {
   const kok = mkdtempSync(join(tmpdir(), "bordro-eve-"));
   const son = Date.now().toString(36);
   const canli = `evt_canli_${son}`, ev = `evt_${son}_ev`;
@@ -24,8 +24,8 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("eve-al / geri-koy —
   const hepsi = new Set<string>([canli, ev]);
 
   const ortam = (ek: Record<string, string> = {}) => ({
-    ...process.env, TT_PG_DATABASE: canli, TT_PG_BIN: process.env.TT_PG_BIN ?? "", TT_PG_YONETICI_USER: YONETICI!, TT_PG_YONETICI_PASSWORD: process.env.TT_PG_YONETICI_PASSWORD ?? "",
-    TT_YEDEK_PAROLA: PAROLA, TT_YEDEK_KLASOR: join(kok, "yedek"), ...ek,
+    ...process.env, TT_DB_NAME: canli, TT_PG_BIN: process.env.TT_PG_BIN ?? "", TT_DB_ADMIN_USER: YONETICI!, TT_DB_ADMIN_PASSWORD: process.env.TT_DB_ADMIN_PASSWORD ?? "",
+    TT_BACKUP_PASSWORD: PAROLA, TT_BACKUP_DIR: join(kok, "yedek"), ...ek,
   });
   const calistir = (betik: string, args: string[], ek: Record<string, string> = {}) => spawnSync(process.execPath, [betik, ...args], { env: ortam(ek), encoding: "utf8" });
   const cikti = (r: { stdout: string; stderr: string }) => `${r.stdout}\n${r.stderr}`;
@@ -35,14 +35,14 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("eve-al / geri-koy —
   const paketAl = (db: string, ad: string) => {
     const taban = join(kok, ad);
     const evMi = db.endsWith("_ev");
-    const r = calistir(AL, [evMi ? "paket-ev" : "paket", `--klasor=${taban}`, "--evet"], evMi ? { TT_EV_DB: db } : { TT_PG_DATABASE: db });
+    const r = calistir(AL, [evMi ? "paket-ev" : "paket", `--klasor=${taban}`, "--evet"], evMi ? { TT_EV_DB: db } : { TT_DB_NAME: db });
     expect(r.status, cikti(r)).toBe(0);
     return paketKlasoru(taban);
   };
   const koy = (paket: string, ek: Record<string, string> = {}, ekArg: string[] = []) => calistir(KOY, [paket, "--evet", "--sunucu-yok", ...ekArg], ek);
 
   beforeAll(async () => {
-    yonetim = havuzOlustur({ ...cfg(), user: YONETICI!, password: process.env.TT_PG_YONETICI_PASSWORD ?? "", database: "postgres", max: 1 });
+    yonetim = havuzOlustur({ ...cfg(), user: YONETICI!, password: process.env.TT_DB_ADMIN_PASSWORD ?? "", database: "postgres", max: 1 });
     await yonetim.query(`CREATE DATABASE "${canli}" OWNER "${cfg().user}"`);
     const h = baglan(canli);
     await migrasyonUygula(h);
@@ -141,7 +141,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("eve-al / geri-koy —
   it("yanlış parola ya da bozuk dosya: geçici veritabanı kalmaz, şirket verisi değişmez", async () => {
     const p = paketAl(canli, "p6");
     const once = await dbler();
-    let r = koy(p, { TT_YEDEK_PAROLA: "yanlis-paket-parolasi-999" });
+    let r = koy(p, { TT_BACKUP_PASSWORD: "yanlis-paket-parolasi-999" });
     expect(r.status, cikti(r)).toBe(2);
     expect(cikti(r)).toContain("Parola yanlış");
     expect(await dbler()).toEqual(once);
@@ -154,7 +154,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("eve-al / geri-koy —
     expect(await dbler()).toEqual(once);
     // veritabanı yönetici parolası yanlış
     const p7 = paketAl(canli, "p7");
-    r = koy(p7, { TT_PG_YONETICI_USER: "olmayan_yonetici" });
+    r = koy(p7, { TT_DB_ADMIN_USER: "olmayan_yonetici" });
     expect(r.status, cikti(r)).not.toBe(0);
     expect(await dbler()).toEqual(once);
   }, 150_000);
@@ -168,9 +168,9 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("eve-al / geri-koy —
     }
     expect((await dbler()).includes(canli)).toBe(true);
     // paketleme yönü: şirkette ev/geliştirme kopyası, evde şirket verisi paketlenmez
-    let r = calistir(AL, ["paket", `--klasor=${join(kok, "x1")}`, "--evet"], { TT_PG_DATABASE: ev });
+    let r = calistir(AL, ["paket", `--klasor=${join(kok, "x1")}`, "--evet"], { TT_DB_NAME: ev });
     expect(r.status, cikti(r)).toBe(2);
-    r = calistir(AL, ["paket", `--klasor=${join(kok, "x2")}`, "--evet"], { TT_PG_DATABASE: "hrstudio_dev" });
+    r = calistir(AL, ["paket", `--klasor=${join(kok, "x2")}`, "--evet"], { TT_DB_NAME: "hrstudio_dev" });
     expect(r.status, cikti(r)).toBe(2);
     r = calistir(AL, ["paket-ev", `--klasor=${join(kok, "x3")}`, "--evet"], { TT_EV_DB: canli });
     expect(r.status, cikti(r)).toBe(2);

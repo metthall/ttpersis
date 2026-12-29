@@ -15,7 +15,7 @@ const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PYTHON = fileURLToPath(new URL("../../../python", import.meta.url));
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Belgeler (şablon, belge üretme, özlük) — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Belgeler (şablon, belge üretme, özlük) — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "", sorumluA = "", sorumluB = "";
   const sema = `t_blg_${Date.now().toString(36)}`;
   // gerçek Python işçisi; pdfBozuk iken PDF çevirmesi başarısız sayılır (sunucuda Word/LibreOffice yok durumu)

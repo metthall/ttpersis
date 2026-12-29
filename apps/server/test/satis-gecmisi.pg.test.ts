@@ -13,7 +13,7 @@ describe("addanDonem", () => {
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("satış geçmişi", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("satış geçmişi", () => {
   let yonetim: Havuz, havuz: Havuz;
   const sema = `t_sts_${Date.now().toString(36)}`;
   const g = (gun: string, sicil: string, ad: string, mag: string, net: number, iade = 0): GunlukSatis => [gun, sicil, ad, mag, 2, 1, tl(net + iade), tl(iade), tl(net)];

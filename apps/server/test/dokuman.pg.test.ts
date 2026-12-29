@@ -11,7 +11,7 @@ const PAROLA = "Sifre-Deneme-4471";
 const DOCX = (s: string) => Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), Buffer.from(s)]);
 const PDF = Buffer.from("%PDF-1.4 deneme");
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Ofis Araçları > Dokümanlar (sürümlü saklama) — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Ofis Araçları > Dokümanlar (sürümlü saklama) — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_dokuman_${Date.now().toString(36)}`;
   let fA = 0, fB = 0;

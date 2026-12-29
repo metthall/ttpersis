@@ -26,7 +26,7 @@ const pt = (o: Partial<PuantajGirdi> = {}): PuantajGirdi => ({ primGunu: 30, fm1
 /** Karşılaştırmada yalnız zaman damgaları yok sayılır (iki veritabanı aynı anda yazmaz). */
 const temiz = (v: unknown): unknown => JSON.parse(JSON.stringify(v), (k, x) => (/^(olusturma|guncelleme|olusturmaZamani|guncellemeZamani|kilitZamani|zaman)$/.test(k) ? undefined : x));
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Rapor, muhasebe, finans eşitliği: SQLite (masaüstü) ↔ PostgreSQL (sunucu)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Rapor, muhasebe, finans eşitliği: SQLite (masaüstü) ↔ PostgreSQL (sunucu)", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_esm_${Date.now().toString(36)}`;
   let klasor = "", vt: Veritabani;

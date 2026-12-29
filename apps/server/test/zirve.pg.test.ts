@@ -25,7 +25,7 @@ const PAROLA = "Sifre-Deneme-4471";
 const pt = (o: Partial<PuantajGirdi> = {}): PuantajGirdi => ({ primGunu: 30, fm1Saat: "0", fm2Saat: "0", odemeler: {}, kesintiler: {}, ...o });
 const ALANLAR = ["brutToplam", "sgkMatrahi", "gvMatrahi", "gelirVergisi", "asgariIstisna", "damga", "netOdenecek", "isverenSgk", "isverenIstisna"];
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Zirve karşılaştırma/aktarım önizlemesi eşitliği: SQLite (masaüstü) ↔ PostgreSQL (sunucu)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Zirve karşılaştırma/aktarım önizlemesi eşitliği: SQLite (masaüstü) ↔ PostgreSQL (sunucu)", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_zrv_${Date.now().toString(36)}`;
   let klasor = "", vt: Veritabani, f1 = 0, f2 = 0;

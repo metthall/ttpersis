@@ -31,7 +31,7 @@ describe("hakEdilmeyenHesapla / uzlastir (saf)", () => {
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Multinet ayrılış uzlaştırma (uçtan uca)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Multinet ayrılış uzlaştırma (uçtan uca)", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntule = "";
   const sema = `t_mna_${Date.now().toString(36)}`;
   let fA = 0;

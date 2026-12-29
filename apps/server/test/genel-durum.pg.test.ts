@@ -8,7 +8,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Genel durum ekranı — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Genel durum ekranı — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "";
   const sema = `t_gnl_${Date.now().toString(36)}`;
   let fA = 0, fB = 0, pA = 0, pB = 0;
@@ -66,7 +66,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("Genel durum ekranı — gerçek Po
     expect(r.json.bekleyenTalepler).toHaveLength(1);
     expect(r.json.sonIslemler.length).toBeGreaterThan(0);
     const metin = JSON.stringify(r.json);
-    expect(metin).not.toContain(process.env.TT_PG_PASSWORD!);
+    expect(metin).not.toContain(process.env.TT_DB_PASSWORD!);
     expect(metin).not.toMatch(/belirtec|csrf|scrypt/i);
   });
   it("yetkisiz kullanıcı göremez", async () => {

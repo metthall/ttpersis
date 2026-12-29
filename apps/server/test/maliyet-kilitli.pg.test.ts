@@ -12,7 +12,7 @@ const PAROLA = "Sifre-Deneme-4471";
 const N = Number(process.env.TT_MALIYET_KISI ?? 400);
 
 /** Kilitli aylarda maliyet raporunun hızlı yolu, bordroGetir'in kilitli sonucuyla aynı alanları vermeli (uydurma veri). */
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Maliyet raporu: kilitli ay hızlı yolu = bordroGetir", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Maliyet raporu: kilitli ay hızlı yolu = bordroGetir", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", fA = 0;
   const sema = `t_mlk_${Date.now().toString(36)}`;
   async function http(yontem: string, yol: string, bearer?: string, govde?: unknown) {

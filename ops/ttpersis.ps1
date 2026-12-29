@@ -15,35 +15,44 @@ $script:Repo = Split-Path -Parent $PSScriptRoot
 
 # ---------------------------------------------------------------- Yardımcılar
 
-function Sunucu-Kok {
+function Sunucu-Kok([string]$depo = $script:Repo) {
   # Sunucuda uygulama <kök>\app içindedir; depo klasörü "app" ise kök bir üst klasördür.
   if ($env:TT_ROOT) { return $env:TT_ROOT }
-  if ((Split-Path -Leaf $script:Repo) -ieq "app") { return (Split-Path -Parent $script:Repo) }
-  return $script:Repo
+  if ((Split-Path -Leaf $depo) -ieq "app") { return (Split-Path -Parent $depo) }
+  return $depo
 }
 
-function Env-Dosyasi {
-  $yeni = Join-Path (Sunucu-Kok) "config\server.env"
+function Env-Dosyasi([string]$depo = $script:Repo) {
+  $yeni = Join-Path (Sunucu-Kok $depo) "config\server.env"
   if (Test-Path $yeni) { return $yeni }
-  $eski = Join-Path $script:Repo ".env.local"
+  $eski = Join-Path $depo ".env.local"
   if (Test-Path $eski) { return $eski }
   return $null
 }
 
-function Env-Oku {
-  # KEY=değer satırlarını okur; yorum (#) ve boş satırları atlar. Ortam değişkeni dosyadan önceliklidir.
+# config\secrets altındaki dosya -> ayar adı (Node tarafındaki karşılığı: packages\db-pg\src\ayar-dosyasi.mjs)
+$script:GizliDosyalar = @{ "db-password" = "TT_DB_PASSWORD"; "db-readonly-password" = "TT_DB_READONLY_PASSWORD"; "backup-password" = "TT_BACKUP_PASSWORD"; "integrations\google-client-secret" = "TT_GOOGLE_CLIENT_SECRET" }
+
+function Env-Oku([string]$depo = $script:Repo) {
+  # KEY=değer satırlarını ve config\secrets dosyalarını okur; yorum (#) ve boş satırları atlar. Ortam değişkeni dosyadan önceliklidir.
   $d = @{}
-  $dosya = Env-Dosyasi
+  $kok = Sunucu-Kok $depo
+  $dosya = Env-Dosyasi $depo
   if ($dosya) {
     foreach ($s in (Get-Content -LiteralPath $dosya -Encoding UTF8)) {
       $t = $s.Trim()
       if ($t -eq "" -or $t.StartsWith("#")) { continue }
       $i = $t.IndexOf("=")
       if ($i -lt 1) { continue }
-      $d[$t.Substring(0, $i).Trim()] = $t.Substring($i + 1).Trim().Trim('"')
+      $d[$t.Substring(0, $i).Trim()] = ($t.Substring($i + 1).Trim() -replace '^(["''])(.*)\1$', '$2')
     }
   }
-  foreach ($k in @($d.Keys)) { $v = [Environment]::GetEnvironmentVariable($k); if ($v) { $d[$k] = $v } }
+  foreach ($g in $script:GizliDosyalar.Keys) {
+    $y = Join-Path $kok "config\secrets\$g"
+    if (Test-Path -LiteralPath $y) { $d[$script:GizliDosyalar[$g]] = ([IO.File]::ReadAllText($y)).TrimEnd("`r", "`n") }
+  }
+  foreach ($k in "TT_TLS_CERT", "TT_TLS_KEY", "TT_BACKUP_DIR", "TT_LOG_DIR") { if ($d[$k] -and -not [IO.Path]::IsPathRooted($d[$k])) { $d[$k] = Join-Path $kok $d[$k] } }
+  foreach ($o in (Get-ChildItem Env:TT_*)) { if ($o.Value) { $d[$o.Name] = $o.Value } }
   return $d
 }
 
@@ -61,7 +70,7 @@ function Hata($metin) { Write-Host "  [HATA] $metin" -ForegroundColor Red }
 function Planli($ad) { Write-Host ""; Write-Host "  $ad henüz yazılmadı (planlı). Tasarım: docs\sunucu\yedek-guncelleme.md" -ForegroundColor Yellow }
 
 function Port-Bul($e) {
-  foreach ($k in "TT_PORT", "TT_SERVER_PORT") { if ($e[$k]) { return [int]$e[$k] } }
+  if ($e["TT_PORT"]) { return [int]$e["TT_PORT"] }
   return 8443
 }
 
@@ -99,9 +108,9 @@ function Goster-Durum {
   } finally { [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $null }
 
   Baslik "Yedek"
-  $yedekKlasor = if ($e["TT_YEDEK_KLASOR"]) { $e["TT_YEDEK_KLASOR"] } else { Join-Path $kok "backups" }
+  $yedekKlasor = if ($e["TT_BACKUP_DIR"]) { $e["TT_BACKUP_DIR"] } else { Join-Path $kok "backups" }
   if (Test-Path -LiteralPath $yedekKlasor) {
-    $son = Get-ChildItem -LiteralPath $yedekKlasor -Recurse -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $son = Get-ChildItem -LiteralPath $yedekKlasor -Recurse -File -Filter *.hryedek -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($son) {
       $yas = [int]((Get-Date) - $son.LastWriteTime).TotalHours
       $metin = "Son yedek: $($son.Name) ($($son.LastWriteTime.ToString('dd.MM.yyyy HH:mm')), $yas saat önce)"
@@ -171,14 +180,14 @@ function Yedek-Al {
   $e = Env-Oku
   Baslik "Yedek al"
   $eksik = @()
-  if (-not $e["TT_YEDEK_KLASOR"]) { $eksik += "TT_YEDEK_KLASOR" }
-  if (-not $e["TT_YEDEK_PAROLA"] -or $e["TT_YEDEK_PAROLA"].Length -lt 16) { $eksik += "TT_YEDEK_PAROLA (en az 16 karakter)" }
-  if (-not $e["TT_PG_USER"] -or -not $e["TT_PG_PASSWORD"]) { $eksik += "TT_PG_USER / TT_PG_PASSWORD" }
+  if (-not $e["TT_BACKUP_DIR"]) { $eksik += "TT_BACKUP_DIR" }
+  if (-not $e["TT_BACKUP_PASSWORD"] -or $e["TT_BACKUP_PASSWORD"].Length -lt 16) { $eksik += "TT_BACKUP_PASSWORD (en az 16 karakter)" }
+  if (-not $e["TT_DB_USER"] -or -not $e["TT_DB_PASSWORD"]) { $eksik += "TT_DB_USER / TT_DB_PASSWORD" }
   if ($eksik.Count -gt 0) { Hata "Ayar eksik: $($eksik -join ', '). Ayar dosyası: $(Env-Dosyasi)"; return }
   $node = Get-Command node -ErrorAction SilentlyContinue
   if (-not $node) { Hata "Node.js bulunamadı (PATH)."; return }
   if (-not $e["TT_YEDEK_KOPYA_KLASOR"]) { Uyari "TT_YEDEK_KOPYA_KLASOR tanımlı değil: yedek yalnız bu bilgisayarda kalacak (ikinci kopya yok)." }
-  Write-Host "  Yedek klasörü: $($e['TT_YEDEK_KLASOR'])"
+  Write-Host "  Yedek klasörü: $($e['TT_BACKUP_DIR'])"
   Write-Host "  Yedek alınıyor, bekleyin..."
   Push-Location $script:Repo
   try {
@@ -197,12 +206,12 @@ function Geri-Yukle {
   # Canlı veritabanına dokunmaz. Canlıya geri koyma bilerek yok (tasarım: docs\sunucu\yedek-guncelleme.md).
   $e = Env-Oku
   Baslik "Geri yükle (prova: yedek deneme veritabanına açılır)"
-  $klasor = $e["TT_YEDEK_KLASOR"]
-  if (-not $klasor -or -not (Test-Path -LiteralPath $klasor)) { Hata "Yedek klasörü yok ya da TT_YEDEK_KLASOR tanımsız."; return }
-  if (-not $e["TT_YEDEK_PAROLA"]) { Hata "TT_YEDEK_PAROLA tanımlı değil (yedeği çözmek için gerekir)."; return }
-  $deneme = $e["TT_PG_DENEME_DB"]
-  if (-not $deneme) { Hata "TT_PG_DENEME_DB tanımlı değil. Önce BOŞ bir deneme veritabanı açıp adını bu ayara yazın."; return }
-  if ($deneme -eq $e["TT_PG_DATABASE"]) { Hata "Deneme veritabanı canlı veritabanıyla aynı olamaz. Durduruldu."; return }
+  $klasor = $e["TT_BACKUP_DIR"]
+  if (-not $klasor -or -not (Test-Path -LiteralPath $klasor)) { Hata "Yedek klasörü yok ya da TT_BACKUP_DIR tanımsız."; return }
+  if (-not $e["TT_BACKUP_PASSWORD"]) { Hata "TT_BACKUP_PASSWORD tanımlı değil (yedeği çözmek için gerekir)."; return }
+  $deneme = $e["TT_DB_DENEME_NAME"]
+  if (-not $deneme) { Hata "TT_DB_DENEME_NAME tanımlı değil. Önce BOŞ bir deneme veritabanı açıp adını bu ayara yazın."; return }
+  if ($deneme -eq $e["TT_DB_NAME"]) { Hata "Deneme veritabanı canlı veritabanıyla aynı olamaz. Durduruldu."; return }
   $node = Get-Command node -ErrorAction SilentlyContinue
   if (-not $node) { Hata "Node.js bulunamadı (PATH)."; return }
   $liste = @(Get-ChildItem -LiteralPath $klasor -Filter *.hryedek -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 10)
@@ -216,7 +225,7 @@ function Geri-Yukle {
   if (-not [int]::TryParse($s, [ref]$n) -or $n -lt 1 -or $n -gt $liste.Count) { Hata "Geçersiz seçim."; return }
   $yedek = $liste[$n - 1].FullName
   Write-Host "  Seçilen: $($liste[$n - 1].Name)"
-  Write-Host "  Hedef (deneme) veritabanı: $deneme   [canlı: $($e['TT_PG_DATABASE']) - dokunulmaz]" -ForegroundColor Yellow
+  Write-Host "  Hedef (deneme) veritabanı: $deneme   [canlı: $($e['TT_DB_NAME']) - dokunulmaz]" -ForegroundColor Yellow
   Write-Host "  Deneme veritabanındaki mevcut tablolar SİLİNİP yedekle değiştirilir."
   $o = Read-Host "  Devam edilsin mi? (e/H)"
   if ($o -ne "e") { Write-Host "  Vazgeçildi."; return }
@@ -343,15 +352,7 @@ $script:GorevAdi = "HRStudioSunucu"   # AÇIK: görev adları TTPersis olarak ye
 $script:SaglikGorevAdi = "HRStudioSaglik"
 
 function Env-Deger([string]$depo, [string]$ad) {
-  $v = [Environment]::GetEnvironmentVariable($ad)
-  if ($v) { return $v.Trim() }
-  $d = Join-Path $depo ".env.local"
-  if (Test-Path $d) {
-    foreach ($s in Get-Content $d -Encoding UTF8) {
-      if ($s -match "^\s*$([regex]::Escape($ad))\s*=\s*(.*?)\s*$") { return $Matches[1].Trim('"', "'") }
-    }
-  }
-  return ""
+  return ([string](Env-Oku $depo)[$ad]).Trim()
 }
 
 # SYSTEM hesabı bu yola okuyabilir/yazabilir mi? (SYSTEM; SYSTEM, Yöneticiler, Kullanıcılar, Kimliği Doğrulanmış Kullanıcılar veya Herkes izinlerinden birini taşır)
@@ -431,7 +432,7 @@ function Sunucu-Calistir {
 function Guvenlik-Duvari($islem) {
   Baslik "Güvenlik duvarı: $islem"
   if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir (ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır')."; return }
-  $port = Port-Bul
+  $port = Port-Bul (Env-Oku)
   if ($islem -eq "ac") {
     Write-Host "  Eklenecek kural: gelen TCP, port $port; YALNIZ Etki alanı/Özel ağ profilleri ve YALNIZ yerel alt ağdan gelenler. İnternete AÇILMAZ."
     $o = Read-Host "  Kural eklensin mi? (e/H)"
@@ -491,18 +492,8 @@ function Guncelle-Calistir {
     $c = Read-Host "   $soru (E/H)"
     return ($c -match '^(e|evet|y|yes)$')
   }
-  # .env.local (varsa) ve ortam değişkenlerinden tek değer okur; DEĞER EKRANA YAZILMAZ.
-  function EnvOku([string]$ad) {
-    $v = [Environment]::GetEnvironmentVariable($ad)
-    if ($v) { return $v.Trim() }
-    $d = Join-Path $DepoKlasoru ".env.local"
-    if (Test-Path $d) {
-      foreach ($s in Get-Content $d -Encoding UTF8) {
-        if ($s -match "^\s*$([regex]::Escape($ad))\s*=\s*(.*?)\s*$") { return $Matches[1].Trim('"', "'") }
-      }
-    }
-    return ""
-  }
+  # Tek ayar okur; DEĞER EKRANA YAZILMAZ.
+  function EnvOku([string]$ad) { return (Env-Deger $DepoKlasoru $ad) }
   function Npm { & npm.cmd @args 2>&1 | Out-Host; return [int]$LASTEXITCODE }
   function Saglik([int]$saniye, [string]$adres, [int]$beklenenSema) {
     # Denetim NODE ile yapılır (saglik-https.mjs): yalnız 127.0.0.1, HTTPS'te GERÇEK sertifika doğrulamasıyla (şirket kökü varsa ona güvenir).
@@ -563,7 +554,7 @@ function Guncelle-Calistir {
   $kacDegisiklik = (& git rev-list --count "$eski..$yeni" | Out-String).Trim()
   Tamam "Bu sürüm: $($eski.Substring(0,7))  ->  yeni sürüm: $($yeni.Substring(0,7))  ($kacDegisiklik değişiklik)"
 
-  $port = EnvOku "TT_SERVER_PORT"; if (-not $port) { $port = "8443" }
+  $port = EnvOku "TT_PORT"; if (-not $port) { $port = "8443" }
   $dev = EnvOku "TT_DEV_HTTP"; $tls = EnvOku "TT_TLS_CERT"
   $adres = $(if ($tls -and $dev -ne "1") { "https" } else { "http" }) + "://127.0.0.1:$port/api/saglik"
   $yonetici = Yonetici-Mi
@@ -593,15 +584,15 @@ function Guncelle-Calistir {
   }
   # Yedek ayarları: eksikse ne yazılacağını açıkça söyle (hiçbir şey değişmeden dur)
   $eksikAyar = @()
-  $ykl = EnvOku "TT_YEDEK_KLASOR"; $ypr = EnvOku "TT_YEDEK_PAROLA"; $pgb = EnvOku "TT_PG_BIN"
-  if (-not $ykl) { $eksikAyar += "TT_YEDEK_KLASOR=D:\HRStudioYedek    (yedeklerin yazılacağı klasör; mümkünse ayrı bir disk)" }
-  if (-not $ypr -or $ypr.Length -lt 16) { $eksikAyar += "TT_YEDEK_PAROLA=...    (en az 16 karakterlik uzun bir parola; yedekleri şifreler, kaybederseniz yedekler açılamaz, güvenli bir yere not edin)" }
+  $ykl = EnvOku "TT_BACKUP_DIR"; $ypr = EnvOku "TT_BACKUP_PASSWORD"; $pgb = EnvOku "TT_PG_BIN"
+  if (-not $ykl) { $eksikAyar += "TT_BACKUP_DIR=D:\HRStudioYedek    (yedeklerin yazılacağı klasör; mümkünse ayrı bir disk)" }
+  if (-not $ypr -or $ypr.Length -lt 16) { $eksikAyar += "config\secrets\backup-password dosyası    (tek satır: en az 16 karakterlik uzun bir parola; yedekleri şifreler, kaybederseniz yedekler açılamaz, güvenli bir yere not edin)" }
   $pgDump = $null
   if ($pgb) { $pgDump = Join-Path $pgb "pg_dump.exe"; if (-not (Test-Path $pgDump)) { $eksikAyar += "TT_PG_BIN=C:\Program Files\PostgreSQL\17\bin    (şu an yazılan klasörde pg_dump.exe yok: $pgb)" } }
   elseif (-not (Get-Command pg_dump -ErrorAction SilentlyContinue)) { $eksikAyar += "TT_PG_BIN=C:\Program Files\PostgreSQL\17\bin    (PostgreSQL'in bin klasörü, içinde pg_dump.exe olan; sürüm numarasını kendi kurulumunuza göre yazın)" }
   if ($eksikAyar.Count -gt 0) {
     Write-Host ""
-    Write-Host "Yedek almadan güncelleme yapmam. $DepoKlasoru\.env.local dosyasını Not Defteri ile açıp şu satır(lar)ı ekleyin:" -ForegroundColor Yellow
+    Write-Host "Yedek almadan güncelleme yapmam. Ayar dosyasını ($(Join-Path (Sunucu-Kok $DepoKlasoru) 'config\server.env')) Not Defteri ile açıp şunları tamamlayın:" -ForegroundColor Yellow
     foreach ($e in $eksikAyar) { Write-Host "   $e" -ForegroundColor Yellow }
     Dur "Yedek ayarları eksik. Dosyayı kaydedip bu aracı yeniden çalıştırın. Hiçbir şey değiştirilmedi."
   }
@@ -612,8 +603,8 @@ function Guncelle-Calistir {
 
   # ---------------------------------------------------------------- 2) YEDEK
   Baslik "2/8 Şifreli yedek alınıyor ve doğrulanıyor"
-  $yedekKlasoru = EnvOku "TT_YEDEK_KLASOR"
-  if (-not $yedekKlasoru) { Dur "TT_YEDEK_KLASOR tanımlı değil; yedek almadan güncelleme yapmam. Hiçbir şey değiştirilmedi." }
+  $yedekKlasoru = EnvOku "TT_BACKUP_DIR"
+  if (-not $yedekKlasoru) { Dur "TT_BACKUP_DIR tanımlı değil; yedek almadan güncelleme yapmam. Hiçbir şey değiştirilmedi." }
   $yedekBasla = Get-Date
   $null = Npm run yedek -w "@bordro/server"
   $yedekKod = $LASTEXITCODE
@@ -679,8 +670,8 @@ function Guncelle-Calistir {
     Write-Host "  Güncelleme öncesi yedek: $($yedekDosya.FullName)"
     Write-Host "  1) Sunucuyu durdurun (otomatik başlatma görevi varsa: Stop-ScheduledTask -TaskName $HizmetAdi)."
     Write-Host "  2) PostgreSQL'de BOŞ yeni bir veritabanı açın (ör. hrstudio_geri; sahibi uygulama rolü)."
-    Write-Host "  3) Depo klasöründe şunu çalıştırın (PowerShell): `$env:TT_PG_DENEME_DB='hrstudio_geri'; npm run geri-yukleme-denemesi -w @bordro/server -- '$($yedekDosya.FullName)'"
-    Write-Host "  4) 'GERİ YÜKLEME PROVASI BAŞARILI' yazarsa .env.local içinde TT_PG_DATABASE değerini hrstudio_geri yapın."
+    Write-Host "  3) Depo klasöründe şunu çalıştırın (PowerShell): `$env:TT_DB_DENEME_NAME='hrstudio_geri'; npm run geri-yukleme-denemesi -w @bordro/server -- '$($yedekDosya.FullName)'"
+    Write-Host "  4) 'GERİ YÜKLEME PROVASI BAŞARILI' yazarsa ayar dosyasında (config\server.env) TT_DB_NAME değerini hrstudio_geri yapın."
     Write-Host "  5) Eski kod sürümüne dönmek için: git reset --hard $($eski.Substring(0,7)) ; npm ci ; npm run web:build ; sunucuyu başlatın."
     if ($script:saglikKapatildi) { Write-Host "  6) Sağlık görevi kapalı bırakıldı; sunucu düzelince açın: Enable-ScheduledTask -TaskName $script:SaglikGorevAdi" }
     Write-Host "  Ayrıntı: docs/sunucu/yedek-guncelleme.md > 'Güncelleme' bölümü. Eski veritabanı silinmez, yanında kalır."
@@ -779,16 +770,16 @@ function Otomatik-Baslatma-Kur {
 
   Write-Host ""; Write-Host "== Denetimler (hiçbir şey değişmez)" -ForegroundColor Cyan
   # 1) ayar dosyası ve HTTPS
-  $envDosya = Join-Path $DepoKlasoru ".env.local"
-  if (-not (Test-Path $envDosya)) { Sorun ".env.local yok: veritabanı ve sertifika ayarları orada olmalı ($envDosya)." } else { Tamam ".env.local var." }
+  $envDosya = Env-Dosyasi $DepoKlasoru
+  if (-not $envDosya) { Sorun "Ayar dosyası yok: config\server.env.example dosyasını $(Join-Path (Sunucu-Kok $DepoKlasoru) 'config\server.env') adıyla kopyalayıp doldurun." } else { Tamam "Ayar dosyası var: $envDosya" }
   $dev = Env-Deger $DepoKlasoru "TT_DEV_HTTP"; $cert = Env-Deger $DepoKlasoru "TT_TLS_CERT"; $key = Env-Deger $DepoKlasoru "TT_TLS_KEY"
   if ($dev -eq "1") { Sorun "TT_DEV_HTTP=1 açık (şifresiz deneme modu). Önce ttpersis.cmd > Kurulum > sertifika ile HTTPS'i kurun; otomatik başlatma yalnız HTTPS ile kurulur." }
   elseif (-not $cert -or -not $key) { Sorun "HTTPS ayarlı değil (TT_TLS_CERT / TT_TLS_KEY yok). Önce ttpersis.cmd > Kurulum > sertifika üretin." }
   elseif (-not (Test-Path $cert) -or -not (Test-Path $key)) { Sorun "TT_TLS_CERT / TT_TLS_KEY dosyaları bulunamadı (yol yanlış ya da silinmiş). Kurulum > sertifika üretimini yeniden çalıştırın." }
   else { Tamam "HTTPS ayarlı ve sertifika dosyaları var." }
-  $port = Env-Deger $DepoKlasoru "TT_SERVER_PORT"; if (-not $port) { $port = "8443" }
-  $portSayi = 0; if (-not [int]::TryParse($port, [ref]$portSayi)) { Sorun "TT_SERVER_PORT sayı olmalı." }
-  foreach ($ad in @("TT_PG_PASSWORD")) { if (-not (Env-Deger $DepoKlasoru $ad)) { Sorun ".env.local içinde $ad yok." } }
+  $port = Env-Deger $DepoKlasoru "TT_PORT"; if (-not $port) { $port = "8443" }
+  $portSayi = 0; if (-not [int]::TryParse($port, [ref]$portSayi)) { Sorun "TT_PORT sayı olmalı." }
+  foreach ($ad in @("TT_DB_PASSWORD")) { if (-not (Env-Deger $DepoKlasoru $ad)) { Sorun "$ad yok (config\secrets\db-password dosyasına yazın)." } }
 
   # 2) Node, paketler
   $nodeKomut = Get-Command node -ErrorAction SilentlyContinue
@@ -805,10 +796,11 @@ function Otomatik-Baslatma-Kur {
 
   # 3) SYSTEM erişimi: depo, ayar, anahtar, yedek
   if (-not (Sistem-Erisimi $DepoKlasoru $true)) { Sorun "SYSTEM hesabı depo klasörüne yazamıyor (kayit\ günlükleri için gerekli): $DepoKlasoru" } else { Tamam "SYSTEM depo klasörüne erişebiliyor." }
-  if ((Test-Path $envDosya) -and -not (Sistem-Erisimi $envDosya $false)) { Sorun "SYSTEM hesabı .env.local dosyasını okuyamıyor." }
+  if ($envDosya -and -not (Sistem-Erisimi $envDosya $false)) { Sorun "SYSTEM hesabı ayar dosyasını okuyamıyor ($envDosya)." }
+  foreach ($g in $script:GizliDosyalar.Keys) { $y = Join-Path (Sunucu-Kok $DepoKlasoru) "config\secrets\$g"; if ((Test-Path $y) -and -not (Sistem-Erisimi $y $false)) { Sorun "SYSTEM hesabı config\secrets\$g dosyasını okuyamıyor." } }
   if ($key -and (Test-Path $key)) { if (Sistem-Erisimi $key $false) { Tamam "SYSTEM sertifika anahtarını okuyabiliyor." } else { Sorun "SYSTEM hesabı sertifika anahtarını okuyamıyor ($key). icacls ile SYSTEM'e okuma izni verin ya da Kurulum > sertifika üretimini yeniden çalıştırın." } }
-  $yedek = Env-Deger $DepoKlasoru "TT_YEDEK_KLASOR"
-  if (-not $yedek) { Dikkat "TT_YEDEK_KLASOR tanımlı değil: sunucu yedek ALMAYACAK (güncelleme aracı da yedeksiz durur). .env.local'a ekleyin (docs/sunucu/yedek-guncelleme.md §3)." }
+  $yedek = Env-Deger $DepoKlasoru "TT_BACKUP_DIR"
+  if (-not $yedek) { Dikkat "TT_BACKUP_DIR tanımlı değil: sunucu yedek ALMAYACAK (güncelleme aracı da yedeksiz durur). Ayar dosyasına ekleyin (docs/sunucu/yedek-guncelleme.md §3)." }
   elseif (-not (Test-Path $yedek)) { Dikkat "Yedek klasörü yok ($yedek); ilk yedekte oluşturulur, üst klasöre SYSTEM'in yazabildiğinden emin olun." }
   elseif (-not (Sistem-Erisimi $yedek $true)) { Sorun "SYSTEM hesabı yedek klasörüne yazamıyor ($yedek)." } else { Tamam "SYSTEM yedek klasörüne yazabiliyor." }
   $kopya = Env-Deger $DepoKlasoru "TT_YEDEK_KOPYA_KLASOR"
@@ -827,7 +819,7 @@ function Otomatik-Baslatma-Kur {
   }
 
   # 4) PostgreSQL hizmeti
-  $pgHost = Env-Deger $DepoKlasoru "TT_PG_HOST"; if (-not $pgHost) { $pgHost = "127.0.0.1" }
+  $pgHost = Env-Deger $DepoKlasoru "TT_DB_HOST"; if (-not $pgHost) { $pgHost = "127.0.0.1" }
   $pgHizmetleri = @(Get-Service | Where-Object { $_.Name -like "postgresql*" })
   if ($pgHost -in @("127.0.0.1", "localhost", "::1")) {
     if ($pgHizmetleri.Count -eq 0) { Dikkat "Bu bilgisayarda postgresql* adlı Windows hizmeti bulunamadı; veritabanı başka bir yolla açılıyor olabilir. Sunucu görevi, açılışta PostgreSQL'e bağlanabilene kadar bekler/yeniden dener." }
@@ -924,7 +916,7 @@ function Saglik-Kontrol {
     exit 0
   }
   Write-EventLog -LogName Application -Source $kaynak -EventId 1001 -EntryType Warning -Message "Sağlık kontrolü başarısız ($c); sunucu yeniden başlatılıyor."
-  $port = 8443; $p = Env-Deger $DepoKlasoru "TT_SERVER_PORT"; if ($p) { [int]::TryParse($p, [ref]$port) | Out-Null }
+  $port = 8443; $p = Env-Deger $DepoKlasoru "TT_PORT"; if ($p) { [int]::TryParse($p, [ref]$port) | Out-Null }
   Sunucuyu-Durdur $DepoKlasoru $port | Out-Null
   Start-ScheduledTask -TaskName $script:GorevAdi
   exit 1
@@ -942,7 +934,7 @@ function Otomatik-Baslatma-Kaldir {
   if (-not $g -and -not $s) { Write-Host "Kurulu TT Persis görevi yok; yapılacak bir şey yok."; exit 0 }
   Write-Host "Kaldırılacak: '$($script:GorevAdi)' (sunucu otomatik başlatma) ve '$($script:SaglikGorevAdi)' (sağlık kontrolü). Çalışan sunucu durdurulur."
   if (-not $Evet) { $c = Read-Host "Kaldırılsın mı? (E/H)"; if ($c -notmatch '^(e|evet|y|yes)$') { Write-Host "Vazgeçildi."; exit 0 } }
-  $port = 8443; $p = Env-Deger $DepoKlasoru "TT_SERVER_PORT"; if ($p) { [int]::TryParse($p, [ref]$port) | Out-Null }
+  $port = 8443; $p = Env-Deger $DepoKlasoru "TT_PORT"; if ($p) { [int]::TryParse($p, [ref]$port) | Out-Null }
   if ($s) { Stop-ScheduledTask -TaskName $script:SaglikGorevAdi -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName $script:SaglikGorevAdi -Confirm:$false }
   if ($g) { $bos = Sunucuyu-Durdur $DepoKlasoru $port; Unregister-ScheduledTask -TaskName $script:GorevAdi -Confirm:$false; if (-not $bos) { Write-Host "UYARI: Port $port hâlâ dolu; sunucu süreci elle kapatılmalı." -ForegroundColor Yellow } }
   Write-Host "Kaldırıldı. Sunucu artık Windows açılışında başlamaz (elle 'npm run server' ile açabilirsiniz). Güvenlik duvarı kuralı için Kurulum > güvenlik duvarı kaldır." -ForegroundColor Green

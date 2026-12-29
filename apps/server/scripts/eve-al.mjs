@@ -3,7 +3,7 @@
 //            node scripts/eve-al.mjs paket-ev [--klasor=<hedef>]   (evde, ev kopyasından)
 //            node scripts/eve-al.mjs ac <paket klasörü> [--db=hrstudio_ev]   (evde)
 // Ev tarafı yalnız adı "_ev" ile biten veritabanına yazar; "hrstudio_dev" ve canlı veritabanına ASLA dokunmaz.
-// Ortam: TT_PG_* (uygulama rolü), TT_PG_BIN, TT_YEDEK_PAROLA (≥16; yoksa sorulur), TT_PG_YONETICI_USER/PASSWORD (yalnız "ac": veritabanı oluşturma).
+// Ortam: TT_DB_* (uygulama rolü), TT_PG_BIN, TT_BACKUP_PASSWORD (≥16; yoksa sorulur), TT_DB_ADMIN_USER/PASSWORD (yalnız "ac": veritabanı oluşturma).
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
@@ -17,9 +17,9 @@ const env = ortamAl();
 async function paketHazirla(evden) {
   const T = 3;
   adim(1, T + 1, "Hangi veritabanı paketlenecek?");
-  // Evde: yalnız ev kopyası (_ev); şirkette: .env.local'daki canlı veritabanı. Yanlış yönde paketlemeyi engeller; .env.local'a dokunulmaz.
-  const db = evden ? (env.TT_EV_DB || "hrstudio_ev").trim() : env.TT_PG_DATABASE;
-  if (!db) throw new Hata("TT_PG_DATABASE tanımlı değil (.env.local).", 2);
+  // Evde: yalnız ev kopyası (_ev); şirkette: ayar dosyasındaki canlı veritabanı. Yanlış yönde paketlemeyi engeller; ayar dosyasına dokunulmaz.
+  const db = evden ? (env.TT_EV_DB || "hrstudio_ev").trim() : env.TT_DB_NAME;
+  if (!db) throw new Hata("TT_DB_NAME tanımlı değil (config/server.env).", 2);
   if (evden && !/_ev$/.test(db)) throw new Hata(`Evde yalnız "_ev" ile biten kopya paketlenir (verilen: ${db}).`, 2);
   if (!evden && /_ev$/.test(db)) throw new Hata(`Bu seçenek ŞİRKETTE kullanılır, ama veritabanı "${db}" bir ev kopyası görünüyor. Evdeyseniz [3]'ü seçin.`, 2);
   if (!evden && /_dev$/.test(db)) throw new Hata(`"${db}" bir geliştirme veritabanı görünüyor; şirket verisi paketlenmez. Şirketteki sunucu bilgisayarında çalıştırın.`, 2);
@@ -79,8 +79,8 @@ async function evdeAc() {
   const parola = await paketParolasi(env);
 
   adim(3, T, "Hedef veritabanı");
-  const uyg = env.TT_PG_USER;
-  if (!uyg) throw new Hata("TT_PG_USER tanımlı değil (.env.local).", 2);
+  const uyg = env.TT_DB_USER;
+  if (!uyg) throw new Hata("TT_DB_USER tanımlı değil (config/server.env).", 2);
   const geciciAd = `${hedef}_gecici`;
   if (!/_ev$/.test(hedef) || geciciAd.length > 62) throw new Hata("Veritabanı adı çok uzun.", 2);
   if (await dbVarMi(admin, hedef)) {
@@ -119,7 +119,7 @@ async function evdeAc() {
   yaz("\nEVDE AÇILDI.");
   yaz(`  Veritabanı: ${hedef}  (şema ${yeni.migrasyonNo}, denetim izi son kayıt ${yeni.denetimSonId})`);
   yaz("\nSıradaki adımlar (evdeki bilgisayarda):");
-  yaz("  1) hizmet klasöründeki evde-baslat.cmd'ye çift tıklayın (.env.local'a dokunmanız gerekmez).");
+  yaz("  1) hizmet klasöründeki evde-baslat.cmd'ye çift tıklayın (ayar dosyasına dokunmanız gerekmez).");
   yaz("  3) Çalışmanız bitince eve-al.cmd → [3] ile paket hazırlayıp şirkette geri-koy.cmd ile geri koyun.");
   return hedef;
 }

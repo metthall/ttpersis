@@ -64,7 +64,7 @@ describe("bağlayıcı kuralları", () => {
   it("hata metninde parola görünmez", () => expect(hataMetni(new Error("giriş: gizli123 olmadı"), "gizli123")).toBe("giriş: ••• olmadı"));
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("veri kaynakları", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("veri kaynakları", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", okur = "", isler = "", baska = "", yetkisiz = "", kok = "", dis = "";
   const sema = `t_vk_${Date.now().toString(36)}`, eskiKok = process.env.TT_VERI_KLASOR;
   let fA = 0, fB = 0, api: Server | undefined;
@@ -283,10 +283,10 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("veri kaynakları", () => {
     const r = await istek("GET", `/api/veri-kaynagi/veri/${id}`, admin), wb = new ExcelJS.Workbook(); await wb.xlsx.load(await r.arrayBuffer());
     expect([wb.worksheets[0]!.getRow(1).getCell(1).value, wb.worksheets[0]!.getRow(2).getCell(1).value, wb.worksheets[0]!.getRow(2).getCell(2).value]).toEqual(["kod", "007", 5]);
   });
-  it.skipIf(!process.env.TT_PG_PASSWORD)("veritabanı: PostgreSQL'e parolayla bağlanılır, salt okunurdur", async () => {
+  it.skipIf(!process.env.TT_DB_PASSWORD)("veritabanı: PostgreSQL'e parolayla bağlanılır, salt okunurdur", async () => {
     const c = pgYapilandirmasi() as { host: string; port: number; user: string; database: string };
     const ayar = (sorgu: string) => ({ motor: "POSTGRESQL", sunucu: c.host, port: c.port, veritabani: c.database, kullanici: c.user, sorgu });
-    const dene = async (sorgu: string, gizli = process.env.TT_PG_PASSWORD) => (await rpc(admin, "vk:test", { ...uzak("HARICI_SQL", ayar(sorgu), { ad: "PG" }), gizli })).json.sonuc;
+    const dene = async (sorgu: string, gizli = process.env.TT_DB_PASSWORD) => (await rpc(admin, "vk:test", { ...uzak("HARICI_SQL", ayar(sorgu), { ad: "PG" }), gizli })).json.sonuc;
     expect(await dene("SELECT '0012' AS sicil, 12.50::numeric AS net, DATE '2026-11-02' AS gun")).toMatchObject({ tamam: true, sutunlar: ["sicil", "net", "gun"], satir: 1 });
     expect((await dene("SELECT nextval('pg_temp.yok')")).tamam).toBe(false);
   });

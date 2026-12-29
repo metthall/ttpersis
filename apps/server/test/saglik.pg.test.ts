@@ -4,7 +4,7 @@ import { sessizLog } from "../src/log.js";
 import { sunucuOlustur } from "../src/sunucu.js";
 
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
-describe.skipIf(!process.env.TT_PG_PASSWORD)("sağlık ucu — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("sağlık ucu — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string;
   const sema = `t_srv_${Date.now().toString(36)}`;
   beforeAll(async () => {

@@ -22,7 +22,7 @@ function tcUret(n: number): string {
   return d.join("");
 }
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("İzin & avans özel kanalları — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("İzin & avans özel kanalları — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_izn_${Date.now().toString(36)}`;
   let fX = 0, fY = 0, sX = 0, sY = 0;

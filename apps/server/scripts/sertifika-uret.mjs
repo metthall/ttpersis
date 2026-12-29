@@ -2,7 +2,7 @@
 // Çalıştırma: hizmet\sertifika-uret.cmd'ye çift tıklayın (server PC'de). Seçenekler (isteğe bağlı, cmd'ye yazılır):
 //   --ad sunucum.sirket.local   ek DNS adı (birden çok kez verilebilir)      --ip 192.168.1.50   ek IP adresi
 //   --port 8443                 sunucu portu                                  --evet              soru sormadan ayar dosyasını güncelle
-//   --cikti <klasör>            çıktı klasörü (varsayılan: <depo>\.sertifika)   --env <dosya>       güncellenecek ayar dosyası (varsayılan <depo>\.env.local)
+//   --cikti <klasör>            çıktı klasörü (varsayılan: <depo>\.sertifika)   --env <dosya>       güncellenecek ayar dosyası (varsayılan: kullanılan ayar dosyası, yoksa <kök>\config\server.env)
 // Üretilenler (<çıktı>): sunucu.crt / sunucu-zincir.crt / sunucu.key (sunucu), ekip-kurulum\ (ekibe verilecek klasör: YALNIZ kök .crt, anahtar yok).
 // Kök sertifikanın ÖZEL ANAHTARI imzadan hemen sonra SİLİNİR (saklanmaz). Yenilemek için bu betik yeniden çalıştırılır; yeni kök üretilir ve
 // ekip bilgisayarlarında ekip-kurulum\kok-sertifikayi-yukle.cmd yeniden çalıştırılır. Sunucu anahtarı yalnız Yöneticiler + SYSTEM + bu kullanıcı okur.
@@ -12,6 +12,7 @@ import { hostname, networkInterfaces, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
+import { ayarDosyasi, sunucuKok } from "../../../packages/db-pg/src/ayar-dosyasi.mjs";
 import { opensslBul } from "./openssl-bul.mjs";
 
 const depo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -22,7 +23,7 @@ const arg = (ad, coklu = false) => {
 };
 const bayrak = (ad) => process.argv.includes(`--${ad}`);
 const cikti = resolve(arg("cikti") ?? join(depo, ".sertifika"));
-const envDosya = resolve(arg("env") ?? join(depo, ".env.local"));
+const envDosya = resolve(arg("env") ?? ayarDosyasi(depo)?.yol ?? join(sunucuKok(depo), "config", "server.env"));
 const port = Number(arg("port") ?? 8443);
 const dur = (m) => { console.error(`\nDURDU: ${m}`); process.exit(1); };
 if (!Number.isInteger(port) || port < 1 || port > 65535) dur("Port geçersiz.");
@@ -126,13 +127,13 @@ Bu klasorde ozel anahtar YOKTUR; yalniz herkese acik kok sertifika bulunur.
   } catch { dur("Anahtar dosyasının erişim izinleri ayarlanamadı (icacls). Anahtar güvenli bırakılamadığından işlem durduruldu."); }
 
   // ── ayar dosyası ───────────────────────────────────────────────────────────
-  const degerler = { TT_TLS_CERT: join(cikti, "sunucu-zincir.crt"), TT_TLS_KEY: join(cikti, "sunucu.key"), TT_SERVER_HOST: "0.0.0.0", TT_SERVER_PORT: String(port) };
+  const degerler = { TT_TLS_CERT: join(cikti, "sunucu-zincir.crt"), TT_TLS_KEY: join(cikti, "sunucu.key"), TT_HOST: "0.0.0.0", TT_PORT: String(port) };
   console.log(`\nSertifika hazır.\n  Adlar : ${san}\n  Adres : ${adres}\n  Kök parmak izi (SHA-256): ${parmak}\n  Sunucu sertifikası bitişi: ${bitis}`);
   console.log(`  Ekibe verilecek klasör: ${ekip}`);
   let onay = bayrak("evet");
   if (!onay) {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
-    onay = /^(e|evet|y|yes)$/i.test((await rl.question(`\n${envDosya} dosyasında TT_TLS_CERT, TT_TLS_KEY, TT_SERVER_HOST, TT_SERVER_PORT ayarlanıp TT_DEV_HTTP satırı kaldırılsın mı? Önce yedeği alınır. (E/H): `)).trim());
+    onay = /^(e|evet|y|yes)$/i.test((await rl.question(`\n${envDosya} dosyasında TT_TLS_CERT, TT_TLS_KEY, TT_HOST, TT_PORT ayarlanıp TT_DEV_HTTP satırı kaldırılsın mı? Önce yedeği alınır. (E/H): `)).trim());
     rl.close();
   }
   if (!onay) {
@@ -151,6 +152,7 @@ Bu klasorde ozel anahtar YOKTUR; yalniz herkese acik kok sertifika bulunur.
       const ix = satirlar.findIndex((s) => new RegExp(`^\\s*${k}\\s*=`).test(s));
       if (ix >= 0) satirlar[ix] = `${k}=${v}`; else satirlar.push(`${k}=${v}`);
     }
+    mkdirSync(dirname(envDosya), { recursive: true });
     writeFileSync(envDosya, `${satirlar.join("\r\n")}\r\n`, "utf8");
     console.log(`  ${envDosya} güncellendi (TT_DEV_HTTP kaldırıldı; parola satırlarına dokunulmadı).`);
   }

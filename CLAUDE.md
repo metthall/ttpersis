@@ -8,7 +8,7 @@ TT Persis, bir **ayakkabı perakende firmasının** (çok firmalı, ~100 lokasyo
 
 ## Önce bunları bil
 1. **Şimdilik doğrudan `main`'de çalışılır** (Metin, 29 Aralık 2026: proje henüz başlamadı). Sistem oturunca işler ayrı dallara ve PR'a geçer; geçiş kararını Metin verir. Commit/push için Metin'in onayı beklenir.
-2. **Gerçek kişisel veri depoya girmez** (ad, TC, IBAN, gerçek ücret, telefon, e-posta). Örnekler uydurma ("Personel A"). `ttpersis_files/`, `.env*`, `config/secrets/`, yedekler ve veritabanı dosyaları git dışıdır.
+2. **Gerçek kişisel veri depoya girmez** (ad, TC, IBAN, gerçek ücret, telefon, e-posta). Örnekler uydurma ("Personel A"). `ttpersis_files/`, `config/server.env`, `config/secrets/`, `.env*`, yedekler ve veritabanı dosyaları git dışıdır.
 3. **Bordro hesap kuralları izinsiz değişmez** (oran, tavan, dilim, yuvarlama, sıra). Ayrıntı: `docs/bordro-kurallari.md`.
 4. **Yayımlanmış veritabanı göçü değiştirilmez**, yeni göç eklenir. Numaralar sıralıdır. Ayrıntı: `docs/veritabani.md`.
 5. **Şirket sunucusuna ve gerçek veritabanına Metin'in onayı olmadan dokunulmaz.** Komutları çalıştırmak yerine Metin'e verirsin; yalnız okuma komutları örnek verilebilir.
@@ -57,7 +57,7 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 - Eski `apps/server/hizmet/` klasörü kaldırıldı; işleri `ops/ttpersis.ps1` içine taşındı. `ops/` altına ayrı betik dosyası ekleme.
 
 ## Yeni sunucu katmanı (planlanan)
-Sunucu işletimi baştan düzenleniyor: `TT_` önekli ayarlar (`config/server.env`), `config/secrets/`, Windows hizmeti (WinSW), `/admin` yönetim sayfası + monitoring, tek menü `ttpersis.cmd`, 20:00 yedeği ve Google Drive kopyası. Tasarım ve kararlar: `docs/sunucu/`. Bunlar henüz kod değilse belgede "planlı" yazar; planlı olanı mevcut gibi anlatma.
+**Ayar düzeni yazıldı:** `TT_` anahtarları `config/server.env`'de, parolalar `config/secrets/` altında; tek okuyucu `packages/db-pg/src/ayar-dosyasi.mjs` (menünün karşılığı `ops/ttpersis.ps1` `Env-Oku`), yeni anahtar `docs/sunucu/config.md`'ye de yazılır. Kalanlar planlı: Windows hizmeti (WinSW), `/admin` yönetim sayfası + monitoring, tek menü `ttpersis.cmd`, 20:00 yedeği ve Google Drive kopyası. Tasarım ve kararlar: `docs/sunucu/`. Bunlar henüz kod değilse belgede "planlı" yazar; planlı olanı mevcut gibi anlatma.
 
 ## Belgeler
 | Konu | Dosya |

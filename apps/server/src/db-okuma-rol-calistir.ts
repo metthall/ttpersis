@@ -5,7 +5,7 @@ import { okumaRoluKur } from "./db-okuma-rol.js";
 
 envYukle(fileURLToPath(new URL("../../..", import.meta.url))); // boşluklu/Türkçe klasör adında da çalışır
 const cfg = pgYapilandirmasi();
-const havuz = havuzOlustur({ ...cfg, user: process.env.TT_PG_YONETICI_USER ?? "", password: process.env.TT_PG_YONETICI_PASSWORD ?? "", max: 1 });
+const havuz = havuzOlustur({ ...cfg, user: process.env.TT_DB_ADMIN_USER ?? "", password: process.env.TT_DB_ADMIN_PASSWORD ?? "", max: 1 });
 try {
   const s = await okumaRoluKur(havuz, process.env.TT_OKUMA_ROL ?? "", process.env.TT_OKUMA_PAROLA ?? "");
   console.log(`Rol ${s.rol}: ${s.verilen.length} tablo/görünüm okunabilir, ${s.dislanan.length} korunan tabloya yetki YOK (${s.dislanan.join(", ")}).`);

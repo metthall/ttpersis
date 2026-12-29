@@ -16,7 +16,7 @@ const KAYNAK = { type: "doc", content: [
   { type: "paragraph", content: [metin("Sayın "), alan("personel.ad_soyad"), metin(" — "), alan("firma.unvan")] },
 ] };
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Belge Stüdyosu — gerçek PostgreSQL ve Python işçisi", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Belge Stüdyosu — gerçek PostgreSQL ve Python işçisi", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "", sorumluA = "", sorumluB = "";
   const sema = `t_stu_${Date.now().toString(36)}`;
   const isci = new PythonIsci();

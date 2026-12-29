@@ -9,7 +9,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Excel içe aktarma (ice:*) — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Excel içe aktarma (ice:*) — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "";
   let kaynak: any = null;
   const isci = { cagir: async () => kaynak, durdur: () => undefined } as never;

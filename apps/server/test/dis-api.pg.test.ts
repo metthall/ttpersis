@@ -21,9 +21,9 @@ it("yönetim kanalları api.yonet ister; anahtar ve günlük tabloları Database
   expect([...ekran.matchAll(/\{ tur: "(\w+)", etiket:/g)].map((m) => m[1])).toEqual(RAPOR_KODLARI);
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("dış API", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("dış API", () => {
   let yonetim: Havuz, havuz: Havuz, kok = "", s: ReturnType<typeof sunucuOlustur>, f1 = 0, f2 = 0, p1 = 0, p2 = 0;
-  const eskiEnv = { d: process.env.TT_DENEME_VERITABANI, u: process.env.TT_PG_OKUMA_USER };
+  const eskiEnv = { d: process.env.TT_DENEME_VERITABANI, u: process.env.TT_DB_READONLY_USER };
   const sema = `t_api_${Date.now().toString(36)}`;
   const ctx = (tum = true): Ctx => ({ db: havuz, ip: null, https: false, kimlik: { kullaniciAdi: "test", tumFirmalar: tum } } as unknown as Ctx);
   const girdi = (o: object = {}) => ({ ad: "Deneme", firmalar: [f1], gruplar: ["firma", "parametre", "izin", "rapor"], dakikaSiniri: 100, bitis: gunSonra(30), ...o });
@@ -32,7 +32,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("dış API", () => {
     return { kod: r.status, g: JSON.parse((await r.text()).replace(/^event: message\r?\ndata: /m, "") || "null") };
   };
   beforeAll(async () => {
-    process.env.TT_DENEME_VERITABANI = "1"; delete process.env.TT_PG_OKUMA_USER;
+    process.env.TT_DENEME_VERITABANI = "1"; delete process.env.TT_DB_READONLY_USER;
     const cfg = pgYapilandirmasi();
     yonetim = havuzOlustur(cfg);
     await yonetim.query(`CREATE SCHEMA ${sema}`);
@@ -50,7 +50,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("dış API", () => {
   }, 60_000);
   afterAll(async () => {
     if (eskiEnv.d === undefined) delete process.env.TT_DENEME_VERITABANI; else process.env.TT_DENEME_VERITABANI = eskiEnv.d;
-    if (eskiEnv.u !== undefined) process.env.TT_PG_OKUMA_USER = eskiEnv.u;
+    if (eskiEnv.u !== undefined) process.env.TT_DB_READONLY_USER = eskiEnv.u;
     await s?.durdur(); await havuz?.end(); await yonetim?.query(`DROP SCHEMA ${sema} CASCADE`); await yonetim?.end();
   });
 

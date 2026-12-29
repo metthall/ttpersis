@@ -10,7 +10,7 @@ const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 const ALANLAR = ["alan.saglik", "alan.iletisim", "alan.notlar", "alan.dogum", "alan.aile", "alan.bes", "alan.icra"];
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Alan düzeyi yetki (görme / değiştirme) — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Alan düzeyi yetki (görme / değiştirme) — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_alan_${Date.now().toString(36)}`;
   let fA = 0, pA = 0;

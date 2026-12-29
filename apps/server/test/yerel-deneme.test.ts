@@ -17,11 +17,11 @@ describe("bağımsız yerel deneme", () => {
     }
   });
   it("gerçek HR/PG ayarları devralınmaz; yalnız loopback ve deneme kullanılır", () => {
-    const env = denemeOrtami(ayar, { PATH: "ornek-path", TT_PG_HOST: "uzak.invalid", TT_PG_DATABASE: "ornek_canli", TT_PG_PASSWORD: "ornek-parola", TT_PG_OKUMA_PASSWORD: "ornek", TT_VERI_KLASOR: "ornek-klasor", PGHOST: "uzak.invalid", TT_YEDEK_KLASOR: "ornek-yedek" });
-    expect(env).toMatchObject({ PATH: "ornek-path", TT_IZOLE_DENEME: "1", TT_PG_HOST: "127.0.0.1", TT_PG_USER: "tt_deneme_app", TT_DENEME_DB: "hrstudio_deneme", TT_YEDEK_ZAMANLAYICI: "0", TT_KAYNAK_ZAMANLAYICI: "0", TT_YEDEK_KLASOR: "" });
-    expect(env.TT_PG_DATABASE).not.toBe("ornek_canli");
-    expect(env.TT_PG_OKUMA_USER).toBe("tt_deneme_okuma");
-    expect(env.TT_PG_OKUMA_PASSWORD).toBe(ayar.parola);
+    const env = denemeOrtami(ayar, { PATH: "ornek-path", TT_DB_HOST: "uzak.invalid", TT_DB_NAME: "ornek_canli", TT_DB_PASSWORD: "ornek-parola", TT_DB_READONLY_PASSWORD: "ornek", TT_VERI_KLASOR: "ornek-klasor", PGHOST: "uzak.invalid", TT_BACKUP_DIR: "ornek-yedek" });
+    expect(env).toMatchObject({ PATH: "ornek-path", TT_IZOLE_DENEME: "1", TT_DB_HOST: "127.0.0.1", TT_DB_USER: "tt_deneme_app", TT_DENEME_DB: "hrstudio_deneme", TT_YEDEK_ZAMANLAYICI: "0", TT_KAYNAK_ZAMANLAYICI: "0", TT_BACKUP_DIR: "" });
+    expect(env.TT_DB_NAME).not.toBe("ornek_canli");
+    expect(env.TT_DB_READONLY_USER).toBe("tt_deneme_okuma");
+    expect(env.TT_DB_READONLY_PASSWORD).toBe(ayar.parola);
     for (const ad of ["PGHOST", "TT_VERI_KLASOR"]) expect(env).not.toHaveProperty(ad);
   });
   it("kapatmada yalnız tam deneme betiğinin süreç komutu eşleşir", () => {

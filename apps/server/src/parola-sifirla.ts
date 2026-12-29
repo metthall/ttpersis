@@ -1,6 +1,6 @@
 /**
  * `npm run parola-sifirla -w @bordro/server -- <kullanici_adi>` (varsayılan: yonetici)
- * YALNIZ sunucu bilgisayarında, .env.local'daki veritabanı bağlantısıyla çalışır; ağdan çağrılabilen bir uç YOKTUR.
+ * YALNIZ sunucu bilgisayarında, ayar dosyasındaki veritabanı bağlantısıyla çalışır; ağdan çağrılabilen bir uç YOKTUR.
  * Geçici parola ekrana BİR KEZ yazılır; dosyaya/günlüğe yazılmaz. İlk girişte değiştirme zorunlu olur.
  * Seçenek: --evet (soru sormadan), parola sorusu yoktur.
  */
@@ -40,7 +40,7 @@ try {
     }
   }
 } catch (e) {
-  console.error(`\nHATA: ${e instanceof HttpHatasi ? e.message : "Sıfırlama yapılamadı (veritabanına bağlanılamadı olabilir). .env.local ayarlarını ve PostgreSQL'in çalıştığını kontrol edin."}`);
+  console.error(`\nHATA: ${e instanceof HttpHatasi ? e.message : "Sıfırlama yapılamadı (veritabanına bağlanılamadı olabilir). Ayar dosyasını (config/server.env) ve PostgreSQL'in çalıştığını kontrol edin."}`);
   cikis = 1;
 } finally {
   await havuz.end();

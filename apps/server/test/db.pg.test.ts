@@ -1,6 +1,6 @@
 /**
  * Database ekranı (`db:*`): izin matrisi, ayrı salt okunur rol, korunan tablolar, tek ifade/yalnız SELECT, yasak işlev, satır sınırı,
- * zaman aşımı, parametre, denetim izi, şablonlar. Yönetici (CREATEROLE) bağlantısı gerekir: TT_PG_YONETICI_USER (+ _PASSWORD); yoksa atlanır.
+ * zaman aşımı, parametre, denetim izi, şablonlar. Yönetici (CREATEROLE) bağlantısı gerekir: TT_DB_ADMIN_USER (+ _PASSWORD); yoksa atlanır.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
@@ -13,7 +13,7 @@ import { dbOkumaHavuzunuKapat, sqlTara } from "../src/rpc/db.js";
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
-const YONETICI = process.env.TT_PG_YONETICI_USER;
+const YONETICI = process.env.TT_DB_ADMIN_USER;
 
 describe("sqlTara (saf)", () => {
   it("parametre, tek ifade, yorum/metin içindeki ; ve yasak işlev", () => {
@@ -32,7 +32,7 @@ describe("sqlTara (saf)", () => {
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("Database ekranı — ayrı salt okunur rol, izin ve güvenlik", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD || !YONETICI)("Database ekranı — ayrı salt okunur rol, izin ve güvenlik", () => {
   let yonetim: Havuz, havuz: Havuz, yoneticiHavuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", sorumlu = "", sadeceSql = "";
   const isci = { cagir: async () => null, durdur: () => undefined } as never;
   const sema = `t_db_${Date.now().toString(36)}`;
@@ -64,7 +64,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("Database ekranı — 
     await yonetim.query(`CREATE SCHEMA ${sema}`);
     havuz = havuzOlustur(cfg, { sema });
     await migrasyonUygula(havuz);
-    yoneticiHavuz = havuzOlustur({ ...cfg, user: YONETICI!, password: process.env.TT_PG_YONETICI_PASSWORD ?? "", max: 1 }, { sema });
+    yoneticiHavuz = havuzOlustur({ ...cfg, user: YONETICI!, password: process.env.TT_DB_ADMIN_PASSWORD ?? "", max: 1 }, { sema });
     const s = sunucuOlustur({ cfg: { host: "127.0.0.1", port: 0, tls: null }, havuz, log: sessizLog, ayar: AYAR, isci });
     durdur = async () => { await s.durdur(); };
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
@@ -93,7 +93,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("Database ekranı — 
   });
 
   it("rol kurulu değilken ekran kapalı (503 db-kapali); yetkisiz ve eksik izinli kullanıcılar reddedilir", async () => {
-    delete process.env.TT_PG_OKUMA_USER; delete process.env.TT_PG_OKUMA_PASSWORD;
+    delete process.env.TT_DB_READONLY_USER; delete process.env.TT_DB_READONLY_PASSWORD;
     const k = await sorgu(admin, "SELECT 1");
     expect(k.durum).toBe(503);
     expect(k.json.hata).toBe("db-kapali");
@@ -112,7 +112,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD || !YONETICI)("Database ekranı — 
     expect(kurulum.dislanan).toEqual(expect.arrayContaining(["kullanici", "oturum", "ayar", "maas_calisma"]));
     expect(kurulum.verilen).toEqual(expect.arrayContaining(["personel", "v_personel", "denetim_izi"]));
     expect(kurulum.verilen).not.toContain("kullanici");
-    process.env.TT_PG_OKUMA_USER = rol; process.env.TT_PG_OKUMA_PASSWORD = rolParola;
+    process.env.TT_DB_READONLY_USER = rol; process.env.TT_DB_READONLY_PASSWORD = rolParola;
     process.env.TT_DB_SORGU_ZAMAN_ASIMI_MS = "1500";
     // 1) çalışır + kimlik sütun adları + sınır
     const r = await sorgu(admin, "SELECT firma_kod, COUNT(*) AS n FROM v_personel GROUP BY firma_kod");

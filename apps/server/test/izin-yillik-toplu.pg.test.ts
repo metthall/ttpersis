@@ -5,7 +5,7 @@ import { DUSEN_YILLIK_SQL, DUSEN_YILLIK_TOPLU_SQL } from "../src/rpc/izin-avans.
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 
 /** Toplu yıllık izin düşümü, kişi başına eski sorguyla aynı sonucu vermeli (uydurma veri). */
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Yıllık izin düşümü: toplu sorgu = kişi başına sorgu", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Yıllık izin düşümü: toplu sorgu = kişi başına sorgu", () => {
   let yonetim: Havuz, havuz: Havuz;
   const sema = `t_izt_${Date.now().toString(36)}`;
   const N = 600;

@@ -68,7 +68,7 @@ function dosyaMetni(b: Buffer, ad: string): string {
   void ad; return b.toString("latin1") + "\n" + b.toString("utf8");
 }
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Rapor ve çıktı dosyası sızıntısı — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Rapor ve çıktı dosyası sızıntısı — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_dsz_${Date.now().toString(36)}`;
   const isci = new PythonIsci();

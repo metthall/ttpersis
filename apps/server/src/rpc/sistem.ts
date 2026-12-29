@@ -117,7 +117,7 @@ async function sonSatirlar(yol: string, adet: number): Promise<string[]> {
 // ── Yedekler ───────────────────────────────────────────────────────────
 const YEDEK_AD = /^hrstudio-\d{8}-\d{6}\.hryedek$/;
 async function yedekListesi(): Promise<Array<{ dosya: string; zaman: string; boyut: number }>> {
-  const klasor = process.env.TT_YEDEK_KLASOR?.trim();
+  const klasor = process.env.TT_BACKUP_DIR?.trim();
   if (!klasor) return [];
   let adlar: string[] = [];
   try { adlar = (await readdir(klasor)).filter((a) => YEDEK_AD.test(a)); } catch { return []; }
@@ -162,7 +162,7 @@ export const sistemKanallari = {
   },
   async yedekler(): Promise<Array<{ dosya: string; zaman: string; boyut: number }>> { return yedekListesi(); },
   async yedekAl(c: Ctx): Promise<{ dosya: string; zaman: string; boyut: number }> {
-    if (!process.env.TT_YEDEK_KLASOR?.trim() || !process.env.TT_YEDEK_PAROLA) throw new HttpHatasi(503, "yedek-kapali", "Yedek ayarlı değil (TT_YEDEK_KLASOR / TT_YEDEK_PAROLA)");
+    if (!process.env.TT_BACKUP_DIR?.trim() || !process.env.TT_BACKUP_PASSWORD) throw new HttpHatasi(503, "yedek-kapali", "Yedek ayarlı değil (TT_BACKUP_DIR / TT_BACKUP_PASSWORD)");
     const onceki = (await yedekListesi())[0]?.dosya;
     const kod = await yedekIsleyici.calistir().catch(() => 1);
     await denetimYaz(c.db, { kullanici: c.kimlik!.kullaniciAdi, tablo: "sistem", olay: kod === 0 ? "YEDEK_ALINDI" : "YEDEK_BASARISIZ", yeni: { kod }, ip: c.ip });

@@ -4,14 +4,14 @@ Güncel web sunucusu: kimlik/yetki, uygulama API'si ve `/` altındaki ortak Reac
 
 ## Kurulum (geliştirme)
 1. PostgreSQL'de `hrstudio_dev` veritabanı ve `hrstudio_dev` rolü var (süper kullanıcı `postgres` uygulamada KULLANILMAZ).
-2. Kökte `.env.example` → `.env.local` kopyalayın, `TT_PG_PASSWORD` değerini yazın (dosya git'e girmez).
+2. `config/server.env.example` → `config/server.env` kopyalayıp doldurun; veritabanı parolasını `config/secrets/db-password` dosyasına yazın (ikisi de git'e girmez). Ayrıntı: `docs/sunucu/config.md`.
 3. `npm ci`, Python klasöründe `uv sync --locked`, ardından kökte `npm run web:build`.
 4. Şemayı kurun: `npm run db:migrate`. Sürüm numarası mevcut göç dosyalarıyla belirlenir.
-5. Sertifika (isteğe bağlı): `node apps/server/scripts/dev-sertifika.mjs`, sonra `.env.local`'de `TT_TLS_CERT`/`TT_TLS_KEY` verin ve `TT_DEV_HTTP`'yi kaldırın.
+5. Sertifika (isteğe bağlı): `node apps/server/scripts/dev-sertifika.mjs`, sonra `config/server.env`'de `TT_TLS_CERT`/`TT_TLS_KEY` verin ve `TT_DEV_HTTP`'yi kaldırın.
 6. Başlatın: `npm run server`. `/api/saglik` yanıtında `durum=ok` ve `sema=beklenen` olmalıdır; arayüz kök `/` adresindedir.
 
 ## Kurallar
-- Ayarlar yalnız ortam değişkeni/`.env.local`; koda adres/parola yok. Loglara parola basılmaz.
+- Ayarlar `config/server.env` + `config/secrets/` (ortam değişkeni üstündür); koda adres/parola yok. Hatalı ayarda sunucu açılmaz, bütün sorunları birden yazar. Loglara parola basılmaz.
 - HTTP yalnız loopback + `TT_DEV_HTTP=1`; loopback dışında TLS zorunlu.
 - Şema yalnız `packages/db-pg/migrations/*.sql` ile kurulur; uygulanmış dosya değiştirilemez (sağlama toplamı).
 - Testler: `npm test` (PostgreSQL gerekmez), `npm run test:pg` (ortam değişkenleri tanımlıysa gerçek PostgreSQL; her test kendi şemasında çalışır).

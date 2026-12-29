@@ -3,20 +3,21 @@
 //  • Kaynak dosyaya DOKUNULMAZ: geçici bir kopyadan salt okunur açılır (WAL dahil); asıl dosya, çalışan masaüstü uygulaması ve mevcut veritabanları (hrstudio_dev vb.) değişmez.
 //  • Hedef YENİ bir veritabanıdır (ad zaten varsa durur, üzerine yazmaz). Her şey tek işlemdedir: önce DENEME (hiçbir şey yazılmaz) + rapor, sonra E/H.
 //  • Yöneticinin (postgres) parolası yalnız sorulur, ekrana/günlüğe/dosyaya yazılmaz. Raporda yalnız tablo adı ve sayılar vardır (ad, TC, IBAN, tutar yok).
-//  • Programı yeni veritabanına bağlamak AYRI bir adımdır ve yalnız şifreli yedek + geri yükleme provası başarılıysa önerilir; .env.local'in kopyası saklanır, `geri-al` ile eski haline döner.
+//  • Programı yeni veritabanına bağlamak AYRI bir adımdır ve yalnız şifreli yedek + geri yükleme provası başarılıysa önerilir; ayar dosyasının kopyası saklanır, `geri-al` ile eski haline döner.
 // Kullanım: node scripts/veri-al.mjs [bordro.db] [--db=ad] [--anonim] [--evet]      (taşıma)
 //           node scripts/veri-al.mjs gecis --db=ad [--evet]                         (programı o veritabanına bağlama; yedek + prova ister)
-//           node scripts/veri-al.mjs geri-al                                       (.env.local'i bağlamadan önceki haline döndürür)
+//           node scripts/veri-al.mjs geri-al                                       (ayar dosyasını bağlamadan önceki haline döndürür)
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import {
   Hata, KOK, adim, adGecerli, bayrakAl, damga, dbListele, dbOlustur, dbSil, dbVarMi, evetMi, girdiKapat, ortamAl, saglikBekle, sonHata, sor, sorgu, sunucuBaslat, sunucuDurdur, uygulamaCfg, yaz, yoneticiCfg,
 } from "./eve-ortak.mjs";
+import { ayarDosyasi, satirYaz } from "../../../packages/db-pg/src/ayar-dosyasi.mjs";
 import { kaynakKullaniciSayisi, yetkiTasi } from "./yetki-tasi.mjs";
 
 const SUNUCU = join(KOK, "apps", "server");
-const ENV_YOL = process.env.TT_ENV_YOLU || join(KOK, ".env.local");   // TT_ENV_YOLU yalnız deneme içindir
+const ENV_YOL = process.env.TT_ENV_YOLU || ayarDosyasi(KOK)?.yol || "";   // TT_ENV_YOLU yalnız deneme içindir
 const cmdTirnak = (a) => (process.platform === "win32" && /[\s&()^%!]/.test(a) ? `"${a}"` : a);   // npm.cmd kabuk üzerinden çalışır: boşluklu yollar tırnaklanmalı
 const npmCalistir = (args, env, girdi) => spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", args.map(cmdTirnak), { cwd: KOK, env: { ...process.env, ...env }, encoding: "utf8", shell: process.platform === "win32", input: girdi, maxBuffer: 64 * 1024 * 1024 });
 const betik = (ad, env) => spawnSync(process.execPath, [join(SUNUCU, "scripts", ad)], { cwd: KOK, env: { ...process.env, ...env }, encoding: "utf8" });
@@ -55,7 +56,7 @@ async function tasi(b) {
   const yol = await kaynakSec(b);
 
   adim(2, TOPLAM, "Yeni veritabanı");
-  const canli = env.TT_PG_DATABASE;
+  const canli = env.TT_DB_NAME;
   const admin0 = await yoneticiCfg(env);
   let oneri = "hrstudio";
   for (let i = 2; await dbVarMi(admin0, oneri) && i < 50; i++) oneri = `hrstudio_${i}`;   // ilk taşıma varsa ikincisi için sıradaki boş ad
@@ -71,7 +72,7 @@ async function tasi(b) {
   await dbOlustur(admin, ad, uyg.user);
   yaz(`  "${ad}" oluşturuldu.`);
 
-  const hedefEnv = { TT_PG_DATABASE: ad };
+  const hedefEnv = { TT_DB_NAME: ad };
   const temizle = async (neden) => { try { await dbSil(admin, ad); yaz(`  ${neden} "${ad}" kaldırıldı; hiçbir veri kalmadı.`); } catch (e) { yaz(`  UYARI: "${ad}" kaldırılamadı (${e.message}); elle silin.`); } };
   try {
     adim(3, TOPLAM, "Şema kuruluyor");
@@ -125,14 +126,9 @@ async function tasi(b) {
   }
 }
 
-/** .env.local içinde TT_PG_DATABASE satırını değiştirir (yoksa ekler); başka hiçbir satıra dokunmaz. */
+/** Ayar dosyasında TT_DB_NAME satırını değiştirir (yoksa ekler); başka hiçbir satıra dokunmaz. */
 function envDegistir(yeni) {
-  const metin = readFileSync(ENV_YOL, "utf8");
-  const satirlar = metin.split(/\r?\n/);
-  let bulundu = false;
-  const cikis = satirlar.map((s) => { if (/^\s*TT_PG_DATABASE\s*=/.test(s)) { bulundu = true; return `TT_PG_DATABASE=${yeni}`; } return s; });
-  if (!bulundu) cikis.push(`TT_PG_DATABASE=${yeni}`);
-  writeFileSync(ENV_YOL, cikis.join("\n"), "utf8");
+  writeFileSync(ENV_YOL, satirYaz(readFileSync(ENV_YOL, "utf8"), { TT_DB_NAME: yeni }), "utf8");
 }
 
 async function gecis(b) {
@@ -140,20 +136,20 @@ async function gecis(b) {
   const env = ortamAl();
   let ad = b.ayar.db;
   if (!ad) {
-    const adaylar = (await dbListele(await yoneticiCfg(env), "hrstudio%")).filter((x) => x !== env.TT_PG_DATABASE && !/(_dev|_ev|_prova)$/.test(x));
+    const adaylar = (await dbListele(await yoneticiCfg(env), "hrstudio%")).filter((x) => x !== env.TT_DB_NAME && !/(_dev|_ev|_prova)$/.test(x));
     if (adaylar.length) yaz(`  Bağlanabilecek taşınmış veritabanları: ${adaylar.join(", ")}`);
     ad = (await sor(`Programın bağlanacağı veritabanının adı (Enter = ${adaylar.at(-1) ?? "hrstudio"}): `)) || adaylar.at(-1) || "hrstudio";
   }
   if (!adGecerli(ad)) throw new Hata("Veritabanı adı geçersiz (yalnız küçük harf, rakam, alt çizgi).", 2);
-  if (ad === env.TT_PG_DATABASE) throw new Hata(`Program zaten "${ad}" veritabanını kullanıyor.`, 0);
-  if (!existsSync(ENV_YOL)) throw new Hata(".env.local bulunamadı; bu araç yalnız sunucu bilgisayarında çalışır.", 2);
-  if (!env.TT_YEDEK_KLASOR || !env.TT_YEDEK_PAROLA) throw new Hata("TT_YEDEK_KLASOR / TT_YEDEK_PAROLA tanımlı değil: şifreli yedek alınamadan programı yeni veritabanına bağlamam. Hiçbir şey değişmedi.", 2);
+  if (ad === env.TT_DB_NAME) throw new Hata(`Program zaten "${ad}" veritabanını kullanıyor.`, 0);
+  if (!ENV_YOL || !existsSync(ENV_YOL)) throw new Hata("Ayar dosyası (config/server.env) bulunamadı; bu araç yalnız sunucu bilgisayarında çalışır.", 2);
+  if (!env.TT_BACKUP_DIR || !env.TT_BACKUP_PASSWORD) throw new Hata("TT_BACKUP_DIR / TT_BACKUP_PASSWORD tanımlı değil: şifreli yedek alınamadan programı yeni veritabanına bağlamam. Hiçbir şey değişmedi.", 2);
   const admin = await yoneticiCfg(env);
   if (!(await dbVarMi(admin, ad))) throw new Hata(`"${ad}" veritabanı yok. Önce taşıma yapın.`, 2);
   const TOPLAM = 5;
 
   adim(1, TOPLAM, `Şifreli yedek ("${ad}")`);
-  const y = betik("yedek.mjs", { TT_PG_DATABASE: ad, TT_YEDEK_KOPYA_KLASOR: "" });
+  const y = betik("yedek.mjs", { TT_DB_NAME: ad, TT_YEDEK_KOPYA_KLASOR: "" });
   yaz((y.stdout ?? "").trim());
   if (y.status !== 0) throw new Hata(`Yedek alınamadı; bağlama yapılmadı.\n${(y.stderr ?? "").slice(-800)}`);
 
@@ -162,18 +158,18 @@ async function gecis(b) {
   if (await dbVarMi(admin, deneme)) await dbSil(admin, deneme);
   await dbOlustur(admin, deneme, uygulamaCfg(env, ad).user);
   let prova;
-  try { prova = betik("geri-yukleme-denemesi.mjs", { TT_PG_DATABASE: ad, TT_PG_DENEME_DB: deneme }); }
+  try { prova = betik("geri-yukleme-denemesi.mjs", { TT_DB_NAME: ad, TT_DB_DENEME_NAME: deneme }); }
   finally { await dbSil(admin, deneme).catch(() => undefined); }
   yaz((prova.stdout ?? "").trim());
   if (prova.status !== 0) throw new Hata(`Geri yükleme provası başarısız; bağlama yapılmadı.\n${(prova.stderr ?? "").slice(-800)}`);
 
   adim(3, TOPLAM, "Onay");
-  if (!(await evetMi(b, `Yedek ve prova başarılı. Program "${ad}" veritabanına BAĞLANSIN mı? (.env.local'in kopyası saklanır; "geri-al" ile eski haline dönülür; eski veritabanı silinmez)`))) throw new Hata("Bağlama yapılmadı.", 0);
+  if (!(await evetMi(b, `Yedek ve prova başarılı. Program "${ad}" veritabanına BAĞLANSIN mı? (ayar dosyasının kopyası saklanır; "geri-al" ile eski haline dönülür; eski veritabanı silinmez)`))) throw new Hata("Bağlama yapılmadı.", 0);
 
   adim(4, TOPLAM, "Sunucu durdurulup bağlanıyor");
   const yedekEnv = `${ENV_YOL}.veri-al-${damga()}`;
   copyFileSync(ENV_YOL, yedekEnv);
-  yaz(`  .env.local kopyası: ${yedekEnv}`);
+  yaz(`  Ayar dosyasının kopyası: ${yedekEnv}`);
   const durduruldu = await sunucuDurdur(env, b);
   envDegistir(ad);
 
@@ -194,14 +190,15 @@ async function gecis(b) {
 async function geriAl(b) {
   if (await yuksel()) return;
   const env = ortamAl();
+  if (!ENV_YOL) throw new Hata("Ayar dosyası (config/server.env) bulunamadı.", 2);
   const kopyalar = readdirSync(dirname(ENV_YOL)).filter((f) => f.startsWith(`${basename(ENV_YOL)}.veri-al-`)).sort();
-  if (!kopyalar.length) throw new Hata("Geri alınacak .env.local kopyası bulunamadı.", 2);
+  if (!kopyalar.length) throw new Hata("Geri alınacak ayar dosyası kopyası bulunamadı.", 2);
   const son = join(dirname(ENV_YOL), kopyalar.at(-1));
   if (!(await evetMi(b, `Program önceki ayara (${kopyalar.at(-1)}) döndürülsün mü? (veritabanları silinmez)`))) throw new Hata("Vazgeçildi.", 0);
   const durduruldu = await sunucuDurdur(env, b);
   copyFileSync(son, ENV_YOL);
   if (durduruldu) await sunucuBaslat(env, b);
-  yaz("TAMAM: .env.local önceki haline döndü.");
+  yaz("TAMAM: ayar dosyası önceki haline döndü.");
 }
 
 const b = bayrakAl(process.argv.slice(2));

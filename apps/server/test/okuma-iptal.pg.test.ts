@@ -10,7 +10,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Okuma iptali (HTTP)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Okuma iptali (HTTP)", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban = "", admin = "";
   const sema = `t_ipt_${Date.now().toString(36)}`;
   const olaylar: string[] = [];

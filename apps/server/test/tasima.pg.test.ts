@@ -10,7 +10,7 @@ import { raporMetni, tasimaCalistir, uydurmaTc } from "../src/tasima/tasima.js";
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const sha = (yol: string) => createHash("sha256").update(readFileSync(yol)).digest("hex");
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("SQLite → PostgreSQL veri taşıma — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("SQLite → PostgreSQL veri taşıma — gerçek PostgreSQL", () => {
   let yonetim: Havuz; const havuzlar: Havuz[] = []; const semalar: string[] = [];
   let klasor = "", yol = "";
   const cfg = () => pgYapilandirmasi();

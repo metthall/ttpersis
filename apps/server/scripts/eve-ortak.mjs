@@ -86,16 +86,16 @@ const tirnak = (ad) => { if (!adGecerli(ad)) throw new Hata(`Geçersiz veritaban
 export const damga = () => { const d = new Date(); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
 
 export function uygulamaCfg(env, veritabani) {
-  if (!env.TT_PG_USER || env.TT_PG_PASSWORD === undefined) throw new Hata("TT_PG_USER / TT_PG_PASSWORD tanımlı değil (.env.local)", 2);
-  return { host: env.TT_PG_HOST || "127.0.0.1", port: Number(env.TT_PG_PORT || 5432), user: env.TT_PG_USER, password: env.TT_PG_PASSWORD, database: veritabani ?? env.TT_PG_DATABASE };
+  if (!env.TT_DB_USER || env.TT_DB_PASSWORD === undefined) throw new Hata("TT_DB_USER / TT_DB_PASSWORD tanımlı değil (config/server.env, config/secrets/db-password)", 2);
+  return { host: env.TT_DB_HOST || "127.0.0.1", port: Number(env.TT_DB_PORT || 5432), user: env.TT_DB_USER, password: env.TT_DB_PASSWORD, database: veritabani ?? env.TT_DB_NAME };
 }
 let yoneticiOnbellek = null;
 /** PostgreSQL yönetici bağlantısı (veritabanı oluşturma/silme/yeniden adlandırma için). Parola yalnız ortamdan ya da gizli sorudan. */
 export async function yoneticiCfg(env) {
   if (yoneticiOnbellek) return yoneticiOnbellek;
-  const kullanici = env.TT_PG_YONETICI_USER?.trim() || (await sor("PostgreSQL yönetici kullanıcı adı (ör. postgres): "));
-  const parola = env.TT_PG_YONETICI_PASSWORD ?? (await sorGizli("PostgreSQL yönetici parolası (görünmez): "));
-  yoneticiOnbellek = { host: env.TT_PG_HOST || "127.0.0.1", port: Number(env.TT_PG_PORT || 5432), user: kullanici, password: parola, database: "postgres" };
+  const kullanici = env.TT_DB_ADMIN_USER?.trim() || (await sor("PostgreSQL yönetici kullanıcı adı (ör. postgres): "));
+  const parola = env.TT_DB_ADMIN_PASSWORD ?? (await sorGizli("PostgreSQL yönetici parolası (görünmez): "));
+  yoneticiOnbellek = { host: env.TT_DB_HOST || "127.0.0.1", port: Number(env.TT_DB_PORT || 5432), user: kullanici, password: parola, database: "postgres" };
   return yoneticiOnbellek;
 }
 export async function sorgu(cfg, sql, p = []) {
@@ -118,7 +118,7 @@ export function aracSurumu(env, ad) {
   try { o = execFileSync(pgBin(env, ad), ["--version"], { encoding: "utf8" }); }
   catch (e) {
     if (e.code !== "ENOENT") throw e;
-    throw new Hata(`PostgreSQL aracı bulunamadı (${ad}). .env.local dosyasına PostgreSQL'in bin klasörünü yazın, ör. TT_PG_BIN=C:\\Program Files\\PostgreSQL\\19\\bin`, 2);
+    throw new Hata(`PostgreSQL aracı bulunamadı (${ad}). Ayar dosyasına (config/server.env) PostgreSQL'in bin klasörünü yazın, ör. TT_PG_BIN=C:\\Program Files\\PostgreSQL\\19\\bin`, 2);
   }
   const m = /\)\s*(\d+)/.exec(o) ?? /(\d+)(?:\.\d+)*/.exec(o);
   return m ? Number(m[1]) : 0;
@@ -240,7 +240,7 @@ export function paketOku(klasor) {
   return { klasor: k, veri, kimlik };
 }
 export async function paketParolasi(env) {
-  const p = env.TT_YEDEK_PAROLA ?? (await sorGizli("Paketin şifre parolası (görünmez): "));
+  const p = env.TT_BACKUP_PASSWORD ?? (await sorGizli("Paketin şifre parolası (görünmez): "));
   return p;
 }
 
@@ -285,7 +285,7 @@ const portAcik = (port) => new Promise((ok) => { const s = net.connect({ host: "
 export const gorevVarMi = () => process.platform === "win32" && spawnSync("schtasks", ["/query", "/tn", GOREV], { stdio: "ignore" }).status === 0;
 export async function sunucuDurdur(env, b) {
   if (b.sunucuYok) { yaz("  (deneme: sunucu görevi atlandı)"); return false; }
-  const port = Number(env.TT_SERVER_PORT || 8443);
+  const port = Number(env.TT_PORT || 8443);
   if (gorevVarMi()) {
     spawnSync("schtasks", ["/end", "/tn", GOREV], { stdio: "ignore" });
   } else if (await portAcik(port)) {
@@ -311,7 +311,7 @@ export async function saglikBekle(env, b, db) {
   if (!gorevVarMi()) return { ok: true, mesaj: "görev yok; sunucuyu elle başlatıp tarayıcıdan kontrol edin" };
   let son = "";
   for (let i = 0; i < 30; i++) {
-    const r = spawnSync(process.execPath, [join(KOK, "apps", "server", "scripts", "saglik-https.mjs"), String(env.TT_SERVER_PORT || 8443)], { encoding: "utf8" });
+    const r = spawnSync(process.execPath, [join(KOK, "apps", "server", "scripts", "saglik-https.mjs"), String(env.TT_PORT || 8443)], { encoding: "utf8" });
     son = (r.stdout || "").trim();
     if (r.status === 0) return { ok: true, mesaj: son };
     await new Promise((x) => setTimeout(x, 3000));

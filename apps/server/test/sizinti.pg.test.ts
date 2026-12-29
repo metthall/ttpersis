@@ -37,7 +37,7 @@ const METIN = [M.tc, M.iban, M.banka, M.tel, M.eposta, M.adres, M.not, M.dogumYe
 const TUMU = [...SAYISAL, ...METIN];
 const ISARETLER_DEGERI = (s: string): string[] => TUMU.filter((m) => s.includes(m));
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Yetki sızıntısı taraması — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Yetki sızıntısı taraması — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", kisitli = "";
   const sema = `t_siz_${Date.now().toString(36)}`;
   let fA = 0, pA = 0, kid = 0;

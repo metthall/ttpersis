@@ -3,22 +3,12 @@ import { execFileSync } from "node:child_process";
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { ayarliOrtam } from "../../../packages/db-pg/src/ayar-dosyasi.mjs";
 
 export const BASLIK = Buffer.from("HRYEDEK1");
 
-/** .env.local (varsa) ve ortam değişkenlerinden okur. Parolalar KONSOLA/LOGA YAZILMAZ. */
-export function ortam(kok) {
-  const env = { ...process.env };
-  if (env.TT_IZOLE_DENEME === "1") return env;
-  const dosya = join(kok, ".env.local");
-  if (existsSync(dosya)) {
-    for (const s of readFileSync(dosya, "utf8").split(/\r?\n/)) {
-      const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(s);
-      if (m && env[m[1]] === undefined) env[m[1]] = m[2].replace(/^["']|["']$/g, "");
-    }
-  }
-  return env;
-}
+/** Ayar dosyaları + ortam değişkenleri (ortam üstündür). Parolalar KONSOLA/LOGA YAZILMAZ. */
+export const ortam = (kok) => ayarliOrtam(kok);
 
 /** `reg query` çıktısındaki PostgreSQL kurulum klasörleri. */
 export function kayitliKurulumlar(cikti) {
@@ -57,13 +47,13 @@ export function pgBin(env, ad) {
 export function pgOrtami(env, veritabani) {
   return {
     ...process.env,
-    PGHOST: env.TT_PG_HOST || "127.0.0.1", PGPORT: env.TT_PG_PORT || "5432",
-    PGUSER: env.TT_PG_USER, PGPASSWORD: env.TT_PG_PASSWORD, PGDATABASE: veritabani ?? env.TT_PG_DATABASE,
+    PGHOST: env.TT_DB_HOST || "127.0.0.1", PGPORT: env.TT_DB_PORT || "5432",
+    PGUSER: env.TT_DB_USER, PGPASSWORD: env.TT_DB_PASSWORD, PGDATABASE: veritabani ?? env.TT_DB_NAME,
   };
 }
 
 export function anahtarTuret(parola, tuz) {
-  if (!parola || parola.length < 16) throw new Error("TT_YEDEK_PAROLA en az 16 karakter olmalı (yedek şifreleme parolası)");
+  if (!parola || parola.length < 16) throw new Error("TT_BACKUP_PASSWORD en az 16 karakter olmalı (yedek şifreleme parolası)");
   return scryptSync(parola, tuz, 32);
 }
 

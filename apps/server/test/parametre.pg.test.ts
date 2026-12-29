@@ -20,7 +20,7 @@ function tcUret(n: number): string {
   return d.join("");
 }
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Parametre çift onayı ve denetim ekranı — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Parametre çift onayı ve denetim ekranı — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_prm_${Date.now().toString(36)}`;
   let fX = 0, fY = 0, sX = 0, sY = 0;
@@ -151,14 +151,14 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("Parametre çift onayı ve denetim 
   });
 
   it("yedek durumu: klasör yoksa/dosya yoksa/başarısızsa/eskiyse uyarı; sağlıklıyken boş; yetkisiz 403", async () => {
-    const eski = process.env.TT_YEDEK_KLASOR;
+    const eski = process.env.TT_BACKUP_DIR;
     process.env.TT_YEDEK_UYARI_BEKLEME_DK = "0";
     const klasor = mkdtempSync(join(tmpdir(), "bordro-yedek-"));
     try {
-      delete process.env.TT_YEDEK_KLASOR;
+      delete process.env.TT_BACKUP_DIR;
       let r = await http("GET", "/api/yedek-durum", admin);
       expect(r.durum).toBe(200); expect(r.json.tamam).toBe(false); expect(r.json.uyari).toMatch(/tanımlı değil/);
-      process.env.TT_YEDEK_KLASOR = klasor;
+      process.env.TT_BACKUP_DIR = klasor;
       r = await http("GET", "/api/yedek-durum", admin);
       expect(r.json.tamam).toBe(false); expect(r.json.uyari).toMatch(/henüz yedek/);
       const yaz = (d: object) => writeFileSync(join(klasor, "yedek-durum.json"), JSON.stringify(d));
@@ -173,6 +173,6 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("Parametre çift onayı ve denetim 
       const gor = await kullanici("yed.gor", "FIRMA_GORUNTULEYICI", [fX]);
       expect((await http("GET", "/api/yedek-durum", gor)).durum).toBe(403);
       expect((await http("GET", "/api/yedek-durum", undefined)).durum).toBe(401);
-    } finally { delete process.env.TT_YEDEK_UYARI_BEKLEME_DK; if (eski === undefined) delete process.env.TT_YEDEK_KLASOR; else process.env.TT_YEDEK_KLASOR = eski; rmSync(klasor, { recursive: true, force: true }); }
+    } finally { delete process.env.TT_YEDEK_UYARI_BEKLEME_DK; if (eski === undefined) delete process.env.TT_BACKUP_DIR; else process.env.TT_BACKUP_DIR = eski; rmSync(klasor, { recursive: true, force: true }); }
   });
 });

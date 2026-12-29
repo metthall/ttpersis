@@ -27,7 +27,7 @@ const gun = (n: number) => `2026-10-${String(n).padStart(2, "0")}`;
 const kay = (sicil: string, ad: string, tarih: string, giris: string | null, cikis: string | null, o: Partial<PdksKayit> = {}): PdksKayit =>
   ({ sicil, ad, gorev: null, lokasyon: null, lokasyonKod: null, tarih, giris, cikis, kod: null, ...o });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("PDKS / Puantaj eşitliği: SQLite (masaüstü) ↔ PostgreSQL (sunucu)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("PDKS / Puantaj eşitliği: SQLite (masaüstü) ↔ PostgreSQL (sunucu)", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", klasor = "", vt: Veritabani;
   const sema = `t_pde_${Date.now().toString(36)}`;
   let f1 = 0, f2 = 0, kaynakId = 0, yuklenenId = 0;

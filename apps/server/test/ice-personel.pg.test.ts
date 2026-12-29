@@ -38,7 +38,7 @@ const kaynakOlustur = (satirlar = SATIRLAR) => ({
 });
 const secim = (guncelle: boolean) => ({ tur: "personel" as const, guncelle, bosUcreteAsgari: true, eslesme: ESLESME });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Excel personel aktarımı — masaüstü ve sunucu aynı sonucu verir", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Excel personel aktarımı — masaüstü ve sunucu aynı sonucu verir", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", dar = "";
   let kaynak: unknown = null;
   const isci = { cagir: async () => kaynak, durdur: () => undefined } as never;

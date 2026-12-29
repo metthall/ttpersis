@@ -1,7 +1,7 @@
 /**
  * Bordro farkının nedenini ayırır (YALNIZ SAYI çıktısı; ad/TC/firma adı/kişi tutarı yazmaz).
- *  A = SQLite'ta KAYITLI sonuç, B = masaüstü motorunun bugünkü yeniden hesabı (geçici kopya, en yeni şemaya yükseltilmiş), C = sunucu motorunun yeniden hesabı (TT_PG_DATABASE'deki taşınmış veri).
- *  Kullanım: TT_PG_DATABASE=<taşınmış geçici veritabanı> npx tsx scripts/fark-ayir.ts <bordro.db>
+ *  A = SQLite'ta KAYITLI sonuç, B = masaüstü motorunun bugünkü yeniden hesabı (geçici kopya, en yeni şemaya yükseltilmiş), C = sunucu motorunun yeniden hesabı (TT_DB_NAME'deki taşınmış veri).
+ *  Kullanım: TT_DB_NAME=<taşınmış geçici veritabanı> npx tsx scripts/fark-ayir.ts <bordro.db>
  */
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

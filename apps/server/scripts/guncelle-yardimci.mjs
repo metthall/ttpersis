@@ -1,7 +1,7 @@
 // Sunucu güncelleme aracının (hizmet/guncelle.ps1) yardımcısı: veritabanından YALNIZ okur, hiçbir şey yazmaz.
 //   node scripts/guncelle-yardimci.mjs baglanti  → {"durum":"ok","aktif":N,"kullanicilar":[...]}  (son 15 dakikada etkinliği olan açık oturumlar)
 //   node scripts/guncelle-yardimci.mjs sema      → {"durum":"ok","surum":N}                       (uygulanmış son PG göç numarası; tablo yoksa 0)
-// Bağlantı ayarları .env.local / ortam değişkenlerinden (TT_PG_*); parola hiçbir yere yazılmaz.
+// Bağlantı ayarları ayar dosyası / ortam değişkenlerinden (TT_DB_*); parola hiçbir yere yazılmaz.
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -12,12 +12,12 @@ const env = ortam(kok);
 const komut = process.argv[2];
 const cikti = (o) => { console.log(JSON.stringify(o)); };
 if (!["baglanti", "sema"].includes(komut ?? "")) { cikti({ durum: "hata", mesaj: "Bilinmeyen komut" }); process.exit(2); }
-if (!env.TT_PG_USER || !env.TT_PG_PASSWORD) { cikti({ durum: "hata", mesaj: "TT_PG_USER / TT_PG_PASSWORD tanımlı değil" }); process.exit(2); }
+if (!env.TT_DB_USER || !env.TT_DB_PASSWORD) { cikti({ durum: "hata", mesaj: "TT_DB_USER / TT_DB_PASSWORD tanımlı değil" }); process.exit(2); }
 
 const istemci = new pg.Client({
-  host: env.TT_PG_HOST || "127.0.0.1", port: Number(env.TT_PG_PORT || 5432), database: env.TT_PG_DATABASE,
-  user: env.TT_PG_USER, password: env.TT_PG_PASSWORD, connectionTimeoutMillis: 8000,
-  ssl: env.TT_PG_SSL === "iste" ? { rejectUnauthorized: true } : false, application_name: "hrstudio-guncelle",
+  host: env.TT_DB_HOST || "127.0.0.1", port: Number(env.TT_DB_PORT || 5432), database: env.TT_DB_NAME,
+  user: env.TT_DB_USER, password: env.TT_DB_PASSWORD, connectionTimeoutMillis: 8000,
+  ssl: env.TT_DB_SSL === "iste" ? { rejectUnauthorized: true } : false, application_name: "hrstudio-guncelle",
 });
 try {
   await istemci.connect();

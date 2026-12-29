@@ -1,7 +1,7 @@
 /**
  * Taşıma envanteri: güncel SQLite şeması (tüm migrasyonlar) ile PostgreSQL şemasını (0001..son) karşılaştırır ve her SQLite tablosunu
  *   TAŞINIYOR / BİLEREK TAŞINMIYOR / KARŞILIĞI YOK olarak sınıflar; taşınan tablolarda PG'de sütunu olmayan kaynak sütunları listeler.
- * Gerçek veri KULLANMAZ (boş şema). Kullanım: npx tsx scripts/tasima-envanter.ts   (TT_PG_* ayarlı throwaway PostgreSQL gerekir)
+ * Gerçek veri KULLANMAZ (boş şema). Kullanım: npx tsx scripts/tasima-envanter.ts   (TT_DB_* ayarlı throwaway PostgreSQL gerekir)
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

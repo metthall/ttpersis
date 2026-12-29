@@ -19,7 +19,7 @@ describe("denemeSonu", () => {
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Ofis Araçları > Takvim (tek takvimin bütünü) — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Ofis Araçları > Takvim (tek takvimin bütünü) — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_ofistk_${Date.now().toString(36)}`;
   let fA = 0, fB = 0;

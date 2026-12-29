@@ -7,7 +7,7 @@ import { bordroGetir, puantajKaydet } from "../src/bordro/servis.js";
 
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Hesap belleği — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Hesap belleği — gerçek PostgreSQL", () => {
   let yonetim: Havuz, h: Havuz, f = 0, a = 0, eski = 0, yeni = 0;
   const sema = `t_bellek_${Date.now().toString(36)}`;
   const id = async (q: string, p: unknown[] = []) => Number((await h.query(q, p)).rows[0].id);

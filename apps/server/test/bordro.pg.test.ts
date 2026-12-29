@@ -29,7 +29,7 @@ const PUANTAJ: Record<number, Array<Partial<PuantajGirdi>>> = {
   3: [{ odemeler: { "TEST PRİM": 50000 }, fm2Saat: "4" }, { fm1Saat: "6.5" }, {}],
 };
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Aylık Bordro — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Aylık Bordro — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_brd_${Date.now().toString(36)}`;
   let fA = 0, fB = 0, sA = 0, sB = 0;

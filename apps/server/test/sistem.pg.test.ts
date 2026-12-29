@@ -22,11 +22,11 @@ describe("sunucu günlüğü temizleme", () => {
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("sistem kanalları (veri kontrolü, günlük, yedek) — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("sistem kanalları (veri kontrolü, günlük, yedek) — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "", hukuk = "";
   const sema = `t_sis_${Date.now().toString(36)}`;
   const yedekKlasor = mkdtempSync(join(tmpdir(), "bordro-sis-"));
-  const eskiEnv = { k: process.env.TT_YEDEK_KLASOR, p: process.env.TT_YEDEK_PAROLA };
+  const eskiEnv = { k: process.env.TT_BACKUP_DIR, p: process.env.TT_BACKUP_PASSWORD };
   async function http(yontem: string, yol: string, bearer?: string, govde?: unknown) {
     const h: Record<string, string> = {};
     if (govde !== undefined) h["content-type"] = "application/json";
@@ -63,9 +63,9 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("sistem kanalları (veri kontrolü,
     hukuk = await kullanici("sis.hukuk", "HUKUK");
   });
   afterAll(async () => {
-    process.env.TT_YEDEK_KLASOR = eskiEnv.k; process.env.TT_YEDEK_PAROLA = eskiEnv.p;
-    if (eskiEnv.k === undefined) delete process.env.TT_YEDEK_KLASOR;
-    if (eskiEnv.p === undefined) delete process.env.TT_YEDEK_PAROLA;
+    process.env.TT_BACKUP_DIR = eskiEnv.k; process.env.TT_BACKUP_PASSWORD = eskiEnv.p;
+    if (eskiEnv.k === undefined) delete process.env.TT_BACKUP_DIR;
+    if (eskiEnv.p === undefined) delete process.env.TT_BACKUP_PASSWORD;
     await durdur?.(); await havuz?.end();
     await yonetim?.query(`DROP SCHEMA ${sema} CASCADE`); await yonetim?.end();
     try { rmSync(yedekKlasor, { recursive: true, force: true }); } catch { /* kilit */ }
@@ -116,11 +116,11 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("sistem kanalları (veri kontrolü,
   });
 
   it("yedek: ayarlı değilse 503 ve boş liste; ayarlıysa yedek alınır, listelenir, denetim izine yazılır (dosya adı dışında yol dönmez)", async () => {
-    delete process.env.TT_YEDEK_KLASOR; delete process.env.TT_YEDEK_PAROLA;
+    delete process.env.TT_BACKUP_DIR; delete process.env.TT_BACKUP_PASSWORD;
     expect((await rpc(admin, "uygulama:yedekler")).json.sonuc).toEqual([]);
     expect((await rpc(admin, "uygulama:yedekAl")).durum).toBe(503);
     if (!process.env.TT_PG_BIN && process.platform === "win32") return; // pg_dump bulunamıyorsa gerçek yedek denenmez
-    process.env.TT_YEDEK_KLASOR = yedekKlasor; process.env.TT_YEDEK_PAROLA = "test-yedek-parolasi-uydurma-1";
+    process.env.TT_BACKUP_DIR = yedekKlasor; process.env.TT_BACKUP_PASSWORD = "test-yedek-parolasi-uydurma-1";
     const y = await rpc(admin, "uygulama:yedekAl");
     expect(y.durum, JSON.stringify(y.json)).toBe(200);
     expect(y.json.sonuc.dosya).toMatch(/^hrstudio-\d{8}-\d{6}\.hryedek$/);

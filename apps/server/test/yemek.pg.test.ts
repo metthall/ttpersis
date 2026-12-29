@@ -19,7 +19,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Multinet / yemek kartı — masaüstü ve sunucu aynı", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Multinet / yemek kartı — masaüstü ve sunucu aynı", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntule = "", baskaFirma = "";
   const isci = { cagir: async () => null, durdur: () => undefined } as never;
   const sema = `t_yem_${Date.now().toString(36)}`;

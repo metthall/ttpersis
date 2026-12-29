@@ -17,7 +17,7 @@ const KALEM = "TEŞVİK PRİMİ";
 const tl = (n: number) => n * 100;
 const Y = { kullanici: "test", ip: null };
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("modül önerisi (uçtan uca)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("modül önerisi (uçtan uca)", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntule = "";
   const sema = `t_onr_${Date.now().toString(36)}`;
   let firma = 0, sube1 = 0, sube2 = 0, kaynak = 0;

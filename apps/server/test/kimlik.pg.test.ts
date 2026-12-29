@@ -9,7 +9,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 1000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("kimlik ve yetki — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("kimlik ve yetki — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string;
   const sema = `t_kim_${Date.now().toString(36)}`;
   let firmaA = 0, firmaB = 0, subeA = 0, subeB = 0, perA = 0, perB = 0, donemA = 0;
@@ -374,7 +374,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("kimlik ve yetki — gerçek Postgr
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("giriş sayfası", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("giriş sayfası", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string;
   const sema = `t_web_${Date.now().toString(36)}`;
   beforeAll(async () => {

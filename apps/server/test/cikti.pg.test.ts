@@ -25,7 +25,7 @@ const KISILER = [
   { ad: "Personel C", tc: "10000000348", iban: null, giris: "2025-01-01", extra: { ucret_tipi: "ASGARİ" } },
 ];
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Çıktılar ve beyannameler — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Çıktılar ve beyannameler — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_cikti_${Date.now().toString(36)}`;
   let fX = 0, fY = 0, sX = 0;

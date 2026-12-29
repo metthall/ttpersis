@@ -18,9 +18,9 @@ export function yedekDurumuOku(klasor: string): YedekDurum | null {
 export interface Zamanlayici { durdur(): void; simdiKontrolEt(): void }
 
 export function yedekZamanlayiciBaslat(log: LogFn, env: NodeJS.ProcessEnv = process.env, calistir = betigiCalistir): Zamanlayici | null {
-  const klasor = env.TT_YEDEK_KLASOR?.trim();
-  if (env.TT_YEDEK_ZAMANLAYICI === "0" || !klasor || !env.TT_YEDEK_PAROLA) {
-    log("bilgi", "yedek zamanlayıcı kapalı", { neden: env.TT_YEDEK_ZAMANLAYICI === "0" ? "TT_YEDEK_ZAMANLAYICI=0" : "TT_YEDEK_KLASOR / TT_YEDEK_PAROLA tanımlı değil" });
+  const klasor = env.TT_BACKUP_DIR?.trim();
+  if (env.TT_YEDEK_ZAMANLAYICI === "0" || !klasor || !env.TT_BACKUP_PASSWORD) {
+    log("bilgi", "yedek zamanlayıcı kapalı", { neden: env.TT_YEDEK_ZAMANLAYICI === "0" ? "TT_YEDEK_ZAMANLAYICI=0" : "TT_BACKUP_DIR / TT_BACKUP_PASSWORD tanımlı değil" });
     return null;
   }
   const saatler = saatleriCoz(env.TT_YEDEK_SAATLER);
@@ -52,11 +52,11 @@ export type OnayOncesiYedek = { durum: "alindi" } | { durum: "kapali"; neden: st
 
 /**
  * Geri dönüşü zor toplu işlemden (örn. mesaiyi bordroya onaylama) ÖNCE şifreli yedek alır ve bitmesini bekler (masaüstündeki "önce yedek" güvencesi).
- * Yedek ayarlanmamışsa (TT_YEDEK_KLASOR / TT_YEDEK_PAROLA yok) işlem engellenmez, `kapali` döner ve çağıran uyarı verir.
+ * Yedek ayarlanmamışsa (TT_BACKUP_DIR / TT_BACKUP_PASSWORD yok) işlem engellenmez, `kapali` döner ve çağıran uyarı verir.
  * Yedek AYARLI ama alınamazsa hata fırlatır: işlem yapılmaz (503); başka bir yedek sürüyorsa (kod 4) 409.
  */
 export async function onayOncesiYedekAl(log: LogFn, env: NodeJS.ProcessEnv = process.env): Promise<OnayOncesiYedek> {
-  if (!env.TT_YEDEK_KLASOR?.trim() || !env.TT_YEDEK_PAROLA) return { durum: "kapali", neden: "Yedek ayarlı değil (TT_YEDEK_KLASOR / TT_YEDEK_PAROLA)" };
+  if (!env.TT_BACKUP_DIR?.trim() || !env.TT_BACKUP_PASSWORD) return { durum: "kapali", neden: "Yedek ayarlı değil (TT_BACKUP_DIR / TT_BACKUP_PASSWORD)" };
   log("bilgi", "işlem öncesi yedek başlatıldı");
   const kod = await yedekIsleyici.calistir().catch(() => 1);
   log(kod === 0 ? "bilgi" : "hata", "işlem öncesi yedek bitti", { cikisKodu: kod });

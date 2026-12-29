@@ -8,7 +8,7 @@ import { parolaDogrula } from "../src/parola.js";
 
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Deneme veritabanı (uydurma veri)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Deneme veritabanı (uydurma veri)", () => {
   let yonetim: Havuz, h: Havuz; const sema = `t_dn_${Date.now().toString(36)}`;
   const n = async (t: string) => Number((await h.query(`SELECT count(*)::int n FROM ${t}`)).rows[0].n);
   beforeAll(async () => {
@@ -55,9 +55,9 @@ describe("deneme-baslat: ad koruması", () => {
   const betik = fileURLToPath(new URL("../scripts/deneme-baslat.mjs", import.meta.url));
   for (const ad of ["hrstudio", "hrstudio_dev", "hrstudio_ev", "postgres", "hrstudio_deneme_x", "canli"]) {
     it(`"${ad}" adı reddedilir (veritabanına hiç bağlanılmaz)`, () => {
-      const r = spawnSync(process.execPath, [betik], { env: { ...process.env, TT_DENEME_DB: ad, TT_PG_PASSWORD: "x", TT_PG_USER: "x" }, encoding: "utf8", timeout: 20_000 });
+      const r = spawnSync(process.execPath, [betik], { env: { ...process.env, TT_IZOLE_DENEME: "1", TT_DENEME_DB: ad, TT_DB_PASSWORD: "x", TT_DB_USER: "x" }, encoding: "utf8", timeout: 20_000 });
       expect(r.status).toBe(2);
-      expect(`${r.stdout}${r.stderr}`).toMatch(/Güvenlik|\.env\.local/);   // .env.local yoksa önkoşul iletisi
+      expect(`${r.stdout}${r.stderr}`).toMatch(/Güvenlik/);
     });
   }
 });

@@ -2,7 +2,7 @@
  * `npm run veri-tasi -w @bordro/server -- <sqlite-dosyası> [--uygula] [--anonim] [--rapor rapor.json]`
  * Varsayılan DENEME modudur (hiçbir şey yazılmaz). Gerçek taşıma için --uygula.
  * Kaynak her zaman geçici bir KOPYADAN açılır (--kopya-yok: doğrudan salt okunur); bordro sonuçları sunucu motoruyla yeniden hesaplanıp karşılaştırılır (--karsilastirma-yok: atla).
- * Hedef: TT_PG_* ayarlarındaki BOŞ veritabanı (önce `npm run db:migrate`).
+ * Hedef: TT_DB_* ayarlarındaki BOŞ veritabanı (önce `npm run db:migrate`).
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

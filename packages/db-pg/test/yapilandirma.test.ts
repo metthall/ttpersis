@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { envYukle, migrasyonDosyalari, pgOzet, pgYapilandirmasi, YapilandirmaHatasi } from "../src/index.js";
 
-const tam = { TT_PG_DATABASE: "d", TT_PG_USER: "u", TT_PG_PASSWORD: "gizli-parola" };
+const tam = { TT_DB_NAME: "d", TT_DB_USER: "u", TT_DB_PASSWORD: "gizli-parola" };
 
 describe("pgYapilandirmasi", () => {
   it("varsayılanları uygular ve parolayı özete sokmaz", () => {
@@ -15,14 +15,14 @@ describe("pgYapilandirmasi", () => {
     expect(pgOzet(c)).not.toContain("gizli");
   });
   it("eksik değişkenleri adıyla bildirir", () => {
-    expect(() => pgYapilandirmasi({})).toThrow(/TT_PG_DATABASE.*TT_PG_USER.*TT_PG_PASSWORD/);
+    expect(() => pgYapilandirmasi({})).toThrow(/TT_DB_NAME.*TT_DB_USER.*TT_DB_PASSWORD/);
   });
   it("postgres süper kullanıcısını reddeder", () => {
-    expect(() => pgYapilandirmasi({ ...tam, TT_PG_USER: "Postgres" })).toThrow(YapilandirmaHatasi);
+    expect(() => pgYapilandirmasi({ ...tam, TT_DB_USER: "Postgres" })).toThrow(YapilandirmaHatasi);
   });
   it("geçersiz port ve havuz boyutunu reddeder", () => {
-    expect(() => pgYapilandirmasi({ ...tam, TT_PG_PORT: "abc" })).toThrow(/PORT/);
-    expect(() => pgYapilandirmasi({ ...tam, TT_PG_POOL_MAX: "0" })).toThrow(/POOL_MAX/);
+    expect(() => pgYapilandirmasi({ ...tam, TT_DB_PORT: "abc" })).toThrow(/PORT/);
+    expect(() => pgYapilandirmasi({ ...tam, TT_DB_POOL_MAX: "0" })).toThrow(/POOL_MAX/);
   });
 });
 

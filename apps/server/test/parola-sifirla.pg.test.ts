@@ -7,7 +7,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 1000 };
 const ESKI = "Eski-Parola-Deneme-7731";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("parola sıfırlama (sunucu konsolu) — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("parola sıfırlama (sunucu konsolu) — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz;
   const sema = `t_psf_${Date.now().toString(36)}`;
   beforeAll(async () => {

@@ -8,12 +8,12 @@ import { afterAll, describe, expect, it } from "vitest";
 const BETIK = fileURLToPath(new URL("../scripts/yedek.mjs", import.meta.url));
 const PG_BIN = process.env.TT_PG_BIN ?? "";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("yedek betiği — yarım yedek korumalı, ikinci kopya yalnız şifreli", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("yedek betiği — yarım yedek korumalı, ikinci kopya yalnız şifreli", () => {
   const kok = mkdtempSync(join(tmpdir(), "bordro-yedek-"));
   const ana = join(kok, "ana"), kopya = join(kok, "drive");
   afterAll(() => { try { rmSync(kok, { recursive: true, force: true }); } catch { /* kilit */ } });
   const calistir = (ek: Record<string, string> = {}) => spawnSync(process.execPath, [BETIK], {
-    env: { ...process.env, TT_PG_BIN: PG_BIN, TT_YEDEK_KLASOR: ana, TT_YEDEK_KOPYA_KLASOR: kopya, TT_YEDEK_PAROLA: "test-yedek-parolasi-uydurma-1", ...ek }, encoding: "utf8",
+    env: { ...process.env, TT_PG_BIN: PG_BIN, TT_BACKUP_DIR: ana, TT_YEDEK_KOPYA_KLASOR: kopya, TT_BACKUP_PASSWORD: "test-yedek-parolasi-uydurma-1", ...ek }, encoding: "utf8",
   });
   const durum = () => JSON.parse(readFileSync(join(ana, "yedek-durum.json"), "utf8"));
 
@@ -48,7 +48,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("yedek betiği — yarım yedek kor
   it("pg_dump başarısızsa: .hryedek oluşmaz, son BAŞARILI yedek zamanı korunur, durum başarısız yazar", () => {
     const sonBasari = durum().sonBasari;
     const sayi = readdirSync(ana).filter((f) => f.endsWith(".hryedek")).length;
-    const r = calistir({ TT_PG_DATABASE: "olmayan_veritabani_uydurma" });
+    const r = calistir({ TT_DB_NAME: "olmayan_veritabani_uydurma" });
     expect(r.status).toBe(1);
     expect(readdirSync(ana).filter((f) => f.endsWith(".hryedek")).length).toBe(sayi);
     expect(readdirSync(ana).filter((f) => /\.(tmp|parca|dogrula)$/.test(f))).toEqual([]);
@@ -56,7 +56,7 @@ describe.skipIf(!process.env.TT_PG_PASSWORD)("yedek betiği — yarım yedek kor
   });
 
   it("kopya klasöründe anahtar/ortam dosyası varsa kopya yazılmaz (uyarı, çıkış kodu 3); asıl yedek geçerli kalır", () => {
-    writeFileSync(join(kopya, ".env.local"), "TT_YEDEK_PAROLA=x");
+    writeFileSync(join(kopya, ".env.local"), "TT_BACKUP_PASSWORD=x");
     const r = calistir();
     expect(r.status).toBe(3);
     expect(durum().hata).toMatch(/anahtar\/ortam/);

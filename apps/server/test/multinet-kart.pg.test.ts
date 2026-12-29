@@ -27,7 +27,7 @@ describe("kartNoTemizle", () => {
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Multinet kart numarası ve yükleme Excel'i", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Multinet kart numarası ve yükleme Excel'i", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", muhasebe = "", goruntule = "", baskaFirma = "";
   let kaynakExcel: IceKaynak = { dosya: "uydurma.xlsx", sayfalar: ["Sayfa1"], sayfa: "Sayfa1", baslikSatiri: 1, basliklar: [], satirlar: [] };
   const isci = { cagir: async () => kaynakExcel, durdur: () => undefined } as never;

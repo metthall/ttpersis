@@ -17,7 +17,7 @@ async function xlsx(sayfalar: Sayfa[]): Promise<Uint8Array> {
   return new Uint8Array(await wb.xlsx.writeBuffer() as ArrayBuffer);
 }
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Organizasyon / İş analizi Excel içe aktarma — gerçek PostgreSQL (uydurma veri)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Organizasyon / İş analizi Excel içe aktarma — gerçek PostgreSQL (uydurma veri)", () => {
   const isci = new PythonIsci();
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "";
   const sema = `t_orgx_${Date.now().toString(36)}`;

@@ -9,7 +9,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Organizasyon — gerçek PostgreSQL (uydurma veri)", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Organizasyon — gerçek PostgreSQL (uydurma veri)", () => {
   const isci = new PythonIsci();
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "";
   const sema = `t_org_${Date.now().toString(36)}`;

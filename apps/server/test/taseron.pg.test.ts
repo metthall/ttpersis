@@ -43,7 +43,7 @@ const PARAMETRE = {
   haftaSonuCarpan: 1, kdvOrani: 20, tevkifat: { pay: 9, payda: 10 },
 };
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Taşeron personel takibi — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Taşeron personel takibi — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", gorA = "", gorB = "";
   const sema = `t_tas_${Date.now().toString(36)}`;
   let fA = 0, fB = 0, tf = 0, il = 0, yer1 = 0, yer2 = 0;

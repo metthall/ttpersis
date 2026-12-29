@@ -1,6 +1,6 @@
 # Sunucu ayarları (config)
 
-**Durum: planlı.** İlk taşımada koddaki anahtarların yalnız öneki değişti (`HR_PG_HOST` → `TT_PG_HOST`, `HR_YEDEK_KLASOR` → `TT_YEDEK_KLASOR` …; sonekler aynı). Aşağıdaki `TT_` anahtarları **hedef** yeni düzendir ve sunucu katmanı yazılırken koda uygulanır. Eski anahtarlar `HR_` önekliydi; eşleme en altta.
+**Durum:** `server.env`, `secrets\` ve başlangıç doğrulaması **yazıldı** (okuyucu: `packages/db-pg/src/ayar-dosyasi.mjs`; menü tarafı: `ops/ttpersis.ps1`). DB çalışma ayarları ve tabloda *planlı* yazan anahtarlar henüz kodda yok.
 
 ## Beş tür ayar
 | Tür | Nerede | Kim değiştirir | Örnek |
@@ -14,16 +14,21 @@
 Öncelik: **kod varsayılanı < server.env < işletim sistemi ortam değişkeni < DB çalışma ayarı.**
 
 ## `server.env` nedir
-Elle yazılan düz metin dosyasıdır; Node.js üretmez. Sunucu açılırken kod okur (`dotenv` benzeri). `KEY=değer` satırlarından oluşur, `#` ile başlayan satır yorumdur. Dosya git'e girmez; repoda yalnız `server.env.example` bulunur. Dosyada **parola yazılmaz**; parolalar `config\secrets\` altındadır ve ayarda yalnız dosya adı geçer.
+Elle yazılan düz metin dosyasıdır; Node.js üretmez. Sunucu, araçlar ve menü aynı dosyayı okur. `KEY=değer` satırlarından oluşur, `#` ile başlayan satır yorumdur. Dosya git'e girmez; repoda yalnız `server.env.example` bulunur. Dosyada **parola yazılmaz**; parolalar `config\secrets\` altında sabit adlı dosyalardadır (yazılırsa sunucu açılmaz).
+
+- Kök klasör: `TT_ROOT` ortam değişkeni; yoksa uygulama klasörünün adı `app` ise bir üstü, değilse deponun kendisi.
+- Göreli yollar (`config\tls\server.crt`, `backups`) köke göre çözülür.
+- `server.env` yoksa depodaki `.env.local` okunur (geliştirici kısayolu; parola orada durabilir). İkisi birden varsa `.env.local` yok sayılır.
+- Eski adlı anahtar (`TT_PG_HOST`, `TT_SERVER_PORT` …) görülürse araç durur ve yeni adını yazar.
 
 ## Başlangıç doğrulaması (fail-fast)
-Sunucu açılırken her anahtar doğrulanır: zorunlu olan eksikse, tür yanlışsa, klasör yoksa ya da parola dosyası okunamıyorsa **sunucu açılmaz** ve neyin yanlış olduğunu sade Türkçe yazar. `postgres` süper kullanıcısı ile bağlanmak reddedilir.
+Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parolası eksikse, port ya da `TT_ENV` geçersizse, sertifika ya da parola dosyası okunamıyorsa, yedek klasörü açılamıyorsa veya yedek ayarı yarımsa (klasör var, parola yok) **sunucu açılmaz** ve bütün sorunları birden sade Türkçe yazar. `production` ortamında `TT_DEV_HTTP` reddedilir. `postgres` süper kullanıcısı ile bağlanmak reddedilir.
 
 ## `TT_` anahtarları
 | Anahtar | Anlamı | Örnek |
 |---|---|---|
 | `TT_ENV` | `production` / `development` / `test` | `production` |
-| `TT_ROOT` | Sunucu kök klasörü | `C:\Servers\TTPersis_Server` |
+| `TT_ROOT` | Sunucu kök klasörü (yalnız işletim sistemi ortam değişkeni; dosyaya yazılmaz) | `C:\Servers\TTPersis_Server` |
 | `TT_HOST` | Dinlenen adres | `0.0.0.0` |
 | `TT_PORT` | Dinlenen port | `8444` (son gün `8443`) |
 | `TT_TLS_CERT` / `TT_TLS_KEY` | HTTPS sertifikası ve anahtarı (PEM); gerçek kullanımda **zorunlu** | `config\tls\server.crt` |
@@ -33,10 +38,10 @@ Sunucu açılırken her anahtar doğrulanır: zorunlu olan eksikse, tür yanlı�
 | `TT_DB_READONLY_USER` | Database ekranı için salt okunur rol | `ttpersis_ro` |
 | `TT_PG_BIN` | `pg_dump`/`pg_restore` klasörü | `C:\Servers\TTPersis_Server\pg\bin` |
 | `TT_BACKUP_DIR` | Yerel yedek klasörü | `...\backups` |
-| `TT_FILES_DIR` | Disk modunda dosya klasörü | `...\files` |
-| `TT_IMPORTS_DIR` | Yükleme geçici alanı | `...\imports` |
-| `TT_LOG_DIR` | Günlük klasörü | `...\logs` |
-| `TT_LOG_LEVEL` | `error` / `warn` / `info` / `debug` | `info` |
+| `TT_FILES_DIR` (planlı) | Disk modunda dosya klasörü | `...\files` |
+| `TT_IMPORTS_DIR` (planlı) | Yükleme geçici alanı | `...\imports` |
+| `TT_LOG_DIR` | Günlük klasörü (şimdilik yalnız menü okur) | `...\logs` |
+| `TT_LOG_LEVEL` (planlı) | `error` / `warn` / `info` / `debug` | `info` |
 | `TT_AUTO_MIGRATE` | Açılışta göçleri uygula | `false` (güncelleme betiği çalıştırır) |
 | `TT_MIN_CLIENT` | En düşük istemci sürümü; eskisi 426 alır | `0.2.0` |
 | `TT_PYTHON` | Python işçisi yolu (boşsa otomatik bulunur) | — |
@@ -48,12 +53,14 @@ Sunucu açılırken her anahtar doğrulanır: zorunlu olan eksikse, tür yanlı�
 | `db-password` | Uygulama rolünün parolası |
 | `db-readonly-password` | Salt okunur rolün parolası |
 | `backup-password` | Yedek şifresi (≥ 16 karakter) |
-| `session-secret` | Oturum imzası |
-| `integrations\*` | Bağlantı anahtarları (Drive, Gmail…) |
+| `integrations\google-client-secret` | Google bağlantısının gizli anahtarı |
+| `session-secret` (planlı) | Oturum imzası |
 
-Gizli dosyalar düz dosyadır (kullanıcı kararı), yalnız `svc_ttpersis` ve yöneticiler okuyabilir. Yedek parolası ve anahtarlar **yedek klasörüne ve Drive'a asla yazılmaz.**
+Gizli dosyalar düz dosyadır (kullanıcı kararı), yalnız `svc_ttpersis` ve yöneticiler okuyabilir (bu klasör izni hizmet kurulumunda verilecek, planlı). Yedek parolası ve anahtarlar **yedek klasörüne ve Drive'a asla yazılmaz.**
 
-## DB çalışma ayarları (`/admin`)
+## DB çalışma ayarları (`/admin`) — planlı
+Bugün bunların yerini `server.env` içindeki `TT_YEDEK_SAATLER`, `TT_YEDEK_ESKI_SAAT`, `TT_YEDEK_SAKLA`, `TT_YEDEK_KOPYA_KLASOR`, `TT_MESAI_GUNLERI`, `TT_MESAI_SAATLERI` tutar.
+
 | Anahtar | Varsayılan | Anlamı |
 |---|---|---|
 | `backup.time` | `20:00` | Günlük yedek saati |
@@ -86,5 +93,4 @@ Sunucu açılırken son **başarılı** yedeğin yaşına bakılır. Yaş bu de�
 | `HR_MESAI_*` | `work_hours.*` |
 | `HR_PYTHON` | `TT_PYTHON` |
 
-## Uygulama içi değişiklik
-Kod tarafında `HR_` okuyan yerler yeni repoda `TT_` okuyacak şekilde değiştirilir. Eski anahtarı bir süre okuyup uyarı veren geçiş katmanı eklenebilir (karar bekliyor).
+`HR_` anahtarlarını okuyan bir geçiş katmanı yoktur: eski sunucudan geçerken `server.env` bu tabloya göre yeniden yazılır.

@@ -14,7 +14,7 @@ envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 1000 };
 const PAROLA = "Sifre-Deneme-4471";
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Web istemci katmanı (window.api) — gerçek sunucu, sürümsüz çağrılar", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Web istemci katmanı (window.api) — gerçek sunucu, sürümsüz çağrılar", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban = "", belirtec = "", api: any;
   const sema = `t_wi_${Date.now().toString(36)}`;
   const sql = async (q: string, p: unknown[] = []) => (await havuz.query(q, p)).rows as any[];

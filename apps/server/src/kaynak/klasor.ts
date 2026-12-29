@@ -4,7 +4,7 @@ import { readdir, realpath, stat } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
-import type { Havuz } from "@bordro/db-pg";
+import { sunucuKok, type Havuz } from "@bordro/db-pg";
 import { HttpHatasi } from "../kimlik.js";
 
 export type Hedef = "excel" | "pdks" | "zirve" | "sgk_rapor";
@@ -58,7 +58,7 @@ function kapaliYol(yol: string, kok: string): boolean {
   const duz = (s: string) => { const r = resolve(s); return (WIN ? r.toLowerCase() : r).replace(/[\\/]+$/, ""); };
   const y = duz(yol), altinda = (ust: string) => y === duz(ust) || y.startsWith(duz(ust) + sep);
   if (altinda(kok)) return false;
-  const e = process.env, kapali = [PROGRAM, e.TT_YEDEK_KLASOR, e.TT_TLS_KEY && dirname(e.TT_TLS_KEY), e.TT_KAYNAK_ANAHTAR_DOSYASI && dirname(e.TT_KAYNAK_ANAHTAR_DOSYASI), WIN ? e.SystemRoot ?? "C:\\Windows" : "/proc"];
+  const e = process.env, kapali = [PROGRAM, join(sunucuKok(PROGRAM), "config"), e.TT_BACKUP_DIR, e.TT_TLS_KEY && dirname(e.TT_TLS_KEY), e.TT_KAYNAK_ANAHTAR_DOSYASI && dirname(e.TT_KAYNAK_ANAHTAR_DOSYASI), WIN ? e.SystemRoot ?? "C:\\Windows" : "/proc"];
   return kapali.some((x) => !!x && altinda(x)) || y.split(sep).some((x) => x.startsWith("."));
 }
 

@@ -56,7 +56,7 @@ describe("yetki kataloğu bütünlüğü (veritabanı gerekmez)", () => {
   });
 });
 
-describe.skipIf(!process.env.TT_PG_PASSWORD)("Yetki grupları — gerçek PostgreSQL", () => {
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Yetki grupları — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "";
   const sema = `t_yet_${Date.now().toString(36)}`;
   const gecici = mkdtempSync(join(tmpdir(), "yetki-mig-"));

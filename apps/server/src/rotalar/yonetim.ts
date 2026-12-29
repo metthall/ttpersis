@@ -167,7 +167,7 @@ export const yonetimRotalari: Rota[] = [
            FROM oturum o JOIN kullanici k ON k.id = o.kullanici_id
           WHERE o.sonlandirma IS NULL AND o.bitis > now() AND o.son_etkinlik > now() - interval '15 minutes'
           GROUP BY k.kullanici_adi, k.ad_soyad, k.rol_kod ORDER BY max(o.son_etkinlik) DESC`)).rows;
-      const klasor = process.env.TT_YEDEK_KLASOR?.trim();
+      const klasor = process.env.TT_BACKUP_DIR?.trim();
       let yedek: { tanimli: boolean; zaman: string | null; tamam: boolean; uyari: string | null; kopyaVar: boolean | null };
       if (!klasor) yedek = { tanimli: false, zaman: null, tamam: false, uyari: "Yedek klasörü tanımlı değil; yedek alınmıyor olabilir.", kopyaVar: null };
       else {
@@ -194,7 +194,7 @@ export const yonetimRotalari: Rota[] = [
     // Son yedeğin durumu (betik yedek-durum.json yazar). 36 saatten eski, başarısız ya da hiç yoksa uyarı döner. Yedek dosyası/parolası asla dönmez.
     yontem: "GET", desen: "/api/yedek-durum", izin: "yedek.yonet",
     async yurut(c) {
-      const klasor = process.env.TT_YEDEK_KLASOR?.trim();
+      const klasor = process.env.TT_BACKUP_DIR?.trim();
       if (!klasor) return jsonYanit(c.yanit, 200, { uyari: "Yedek klasörü tanımlı değil; yedek alınmıyor olabilir.", tamam: false });
       const uyarilar = yedekUyarilari(yedekDurumuOku(klasor), new Date(), sunucuAcilis, { graceDk: Number(process.env.TT_YEDEK_UYARI_BEKLEME_DK ?? 20), mesai: mesaiCoz(process.env.TT_MESAI_GUNLERI, process.env.TT_MESAI_SAATLERI) });
       const d = yedekDurumuOku(klasor);

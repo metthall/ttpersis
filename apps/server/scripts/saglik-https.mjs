@@ -6,11 +6,11 @@ import https from "node:https";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { envOku } from "./ortak-env.mjs";
+import { ayarliOrtam } from "../../../packages/db-pg/src/ayar-dosyasi.mjs";
 
 const depo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const env = envOku(depo);
-const port = Number(process.argv[2] || env.TT_SERVER_PORT || "8443");
+const env = ayarliOrtam(depo);
+const port = Number(process.argv[2] || env.TT_PORT || "8443");
 const dev = env.TT_DEV_HTTP === "1" && !env.TT_TLS_CERT;
 const kok = join(depo, ".sertifika", "ekip-kurulum", "HRStudio-Kok.crt");
 const secenek = { host: "127.0.0.1", port, path: "/api/saglik", timeout: 10000 };
