@@ -345,8 +345,9 @@ function Veri-Aktar([string]$yon) {
   if (-not (Yonetici-Mi)) { Hata "Yönetici izni yok. Bu pencereyi kapatın, ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır' deyin. Hiçbir şey değiştirilmedi."; return }
   Write-Host "  Veritabanı yönetici kullanıcısı: $($script:DbYonetici)   (parolası sorulacak; TTPersisDb kurulurken gösterilmişti)"
   if ($yon -ne "al") { Node-Betigi "db-tasi.mjs" @("geri"); return }
+  Write-Host "  Dosyadaki kullanıcı hesapları alınmaz; yalnız bu sunucudaki admin hesabı kalır."
   $k = (Read-Host "  ttpersis_dump_org.dump ve ttpersis_dump_org.kunye.json dosyalarının klasörü (boş = vazgeç)").Trim().Trim('"')
-  if ($k) { Node-Betigi "db-tasi.mjs" @("al", "--klasor=$k") }
+  if ($k) { Node-Betigi "db-tasi.mjs" @("al", "--yalniz-admin", "--klasor=$k") }
 }
 
 function Kurulum {

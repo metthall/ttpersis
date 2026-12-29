@@ -3,7 +3,7 @@
 // Kullanım: node scripts/db-tasi.mjs gonder|al|geri [--evet] [--sunucu-yok] [--klasor=<yol>] [--db=<ad>]
 // Klasör ve veritabanı adı ilk çalışmada sorulur, depo kökündeki .db-tasi.json dosyasına yazılır (git'e girmez; parola içermez).
 // "al": dosya GEÇİCİ veritabanına yüklenip doğrulanır, sunucu durur, mevcut veritabanı "<ad>_eski_<tarih>" adıyla SAKLANIR (silinmez), geçici olan yerine konur, sunucu başlar.
-// "al" geçici veritabanında, yerine koymadan önce: eksik göçleri uygular ve buradaki "admin" hesabını (parolasıyla) ve yedek ayarlarını gelen veriye taşır.
+// "al" yerine koymadan önce eksik göçleri geçici veritabanında uygular. --yalniz-admin (menü 9 > 13 verir): dosyadaki hesaplar alınmaz, yalnız bu sunucudaki admin kalır.
 // Ortam: TT_DB_* (config/server.env), TT_PG_BIN, TT_DB_ADMIN_USER/PASSWORD (yalnız "al").
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -14,16 +14,21 @@ import {
   KOK, Hata, adGecerli, adim, bayrakAl, damga, dbAdiDegistir, dbListele, dbOlustur, dbSil, dbVarMi, evetMi, girdiKapat, kimlikOlustur, ortamAl, pgUyumunuDenetle,
   programMigrasyonNo, saglikBekle, sayilarFarki, sonHata, sor, sorgu, sunucuBaslat, sunucuDurdur, tabloSayilari, uygulamaCfg, veriDegisikligi, yaz, yoneticiCfg,
 } from "./eve-ortak.mjs";
+import pg from "pg";
 import { pgBin, pgOrtami } from "./yedek-ortak.mjs";
 
 const b = bayrakAl(process.argv.slice(2));
 const env = ortamAl();
+const YALNIZ_ADMIN = process.argv.includes("--yalniz-admin");
 const AYAR = process.env.TT_DB_TASI_AYAR || join(KOK, ".db-tasi.json");   // ortam değişkeni yalnız testler içindir
 const DOSYA = "ttpersis_dump_org.dump";
 const KUNYE = "ttpersis_dump_org.kunye.json";
 const ESKI_DOSYA = "hrstudio-db.dump";   // ilk sürümdeki ad: ARTIK ALINMAZ, silinmez (Drive'da kalırsa kullanıcı siler)
 
-const SAKLANAN_AYAR = "backup.%";   // bu sunucunun yedek saati/saklama ayarı gelen veriyle değişmesin
+/** --yalniz-admin: gelen verinin değil bu sunucunun ayarı geçerli kalır (yedek saati, cihaz onayı, dış API). Burada yoksa gelen de silinir. */
+const BURADA_KALAN_AYARLAR = ["backup.%", "access.%", "api.%"];
+/** --yalniz-admin: yalnız hesaba/oturuma ait satırlar; eski hesaplarla birlikte gelmez. Üyelikler admin'de toplanır. */
+const HESAP_TABLOLARI = ["kullanici", "oturum", "kullanici_firma", "kullanici_grup", "donem_kilidi", "google_oauth_durum", "calisma_kanal_okuma", "calisma_alani_uye", "calisma_kanal_uye"];
 
 /** Eksik göçleri verilen veritabanına uygular (uygulama rolüyle). Hata olursa çağıran geçici veritabanını siler. */
 function gocUygula(db) {
@@ -35,34 +40,56 @@ function gocUygula(db) {
 }
 
 /**
- * Bu sunucudaki "admin" hesabının parolası gelen veride de geçerli olsun, yoksa aktarımdan sonra kimse giremeyebilir.
- * Gelen veride "admin" varsa parolası buradakiyle değişir; yoksa "yonetici" hesabının adı "admin" olur (kayıtları bağlı kalır); o da yoksa hesap eklenir.
- * Diğer hesaplara dokunulmaz.
+ * --yalniz-admin: gelen verideki bütün kullanıcı hesapları çıkarılır, yalnız BU sunucudaki "admin" hesabı (parolasıyla) kalır.
+ * Eski hesaplara bağlı iş kayıtları silinmez, admin'e bağlanır; denetim izindeki ve kayıtlardaki kullanıcı ADLARI metindir, olduğu gibi kalır.
+ * Tek işlemde yapılır: bağlanamayan bir kayıt çıkarsa hiçbiri yapılmaz ve aktarım durur.
  */
-async function adminiKoru(kaynakDb, hedefDb) {
-  const a = (await sorgu(uygulamaCfg(env, kaynakDb), "SELECT ad_soyad, parola_ozeti, parola_degistirmeli FROM kullanici WHERE kullanici_adi = 'admin' AND aktif AND rol_kod = 'YONETICI'"))[0];
-  if (!a) { yaz("  Bu sunucuda açık bir 'admin' hesabı yok; hesaplar dosyadaki gibi kalır."); return; }
-  const hedef = uygulamaCfg(env, hedefDb);
-  const adlar = (await sorgu(hedef, "SELECT kullanici_adi AS ad FROM kullanici WHERE kullanici_adi IN ('admin','yonetici')")).map((r) => r.ad);
-  if (adlar.length === 2) throw new Hata("Gelen veride hem 'admin' hem 'yonetici' hesabı var; hangisinin kalacağına siz karar vermelisiniz. Mevcut veriye dokunulmadı.", 2);
-  if (adlar.length) {
-    await sorgu(hedef, `WITH k AS (
-        UPDATE kullanici SET kullanici_adi = 'admin', parola_ozeti = $2, parola_degistirmeli = $3, rol_kod = 'YONETICI', tum_firmalar = TRUE, aktif = TRUE,
-          basarisiz_deneme = 0, kilit_bitis = NULL, guncelleme = now() WHERE kullanici_adi = $1 RETURNING id)
-      INSERT INTO denetim_izi (kullanici, tablo, kayit_id, islem, olay, eski, yeni)
-      SELECT 'db-tasi', 'kullanici', id, 'GÜNCELLE', 'ADMIN_HESABI_KORUNDU', jsonb_build_object('kullanici_adi', $1::text), jsonb_build_object('kullanici_adi', 'admin') FROM k`, [adlar[0], a.parola_ozeti, a.parola_degistirmeli]);
-  } else {
-    await sorgu(hedef, `WITH k AS (
-        INSERT INTO kullanici (kullanici_adi, ad_soyad, parola_ozeti, parola_degistirmeli, rol_kod, tum_firmalar) VALUES ('admin', $1, $2, $3, 'YONETICI', TRUE) RETURNING id)
-      INSERT INTO denetim_izi (kullanici, tablo, kayit_id, islem, olay, yeni) SELECT 'db-tasi', 'kullanici', id, 'EKLE', 'ADMIN_HESABI_KORUNDU', jsonb_build_object('kullanici_adi', 'admin') FROM k`, [a.ad_soyad, a.parola_ozeti, a.parola_degistirmeli]);
-  }
-  yaz(`  'admin' hesabı korundu: bu sunucudaki parolayla girilir${adlar[0] === "yonetici" ? " (dosyadaki 'yonetici' hesabının adı 'admin' oldu)" : ""}.`);
-}
+async function yalnizAdmin(kaynakDb, hedefDb) {
+  const kaynak = uygulamaCfg(env, kaynakDb);
+  const a = (await sorgu(kaynak, "SELECT ad_soyad, parola_ozeti, parola_degistirmeli FROM kullanici WHERE kullanici_adi = 'admin' AND aktif AND rol_kod = 'YONETICI'"))[0];
+  if (!a) throw new Hata("Bu sunucuda açık bir 'admin' hesabı yok; aktarımdan sonra kimse giremezdi. Hiçbir şey değiştirilmedi.", 2);
+  const ayarlar = await sorgu(kaynak, "SELECT anahtar, deger FROM ayar WHERE anahtar LIKE ANY($1)", [BURADA_KALAN_AYARLAR]);
+  const cihazVar = (await sorgu(kaynak, "SELECT to_regclass('public.cihaz') IS NOT NULL AS v"))[0].v;
+  const cihazlar = cihazVar ? (await sorgu(kaynak, "SELECT coalesce(json_agg(c), '[]')::text AS j FROM cihaz c"))[0].j : null;
+  const c = new pg.Client({ ...uygulamaCfg(env, hedefDb), connectionTimeoutMillis: 10_000 });
+  await c.connect();
+  try {
+    await c.query("BEGIN");
+    const eski = (await c.query("SELECT id FROM kullanici")).rows.map((r) => r.id);
+    await c.query("UPDATE kullanici SET kullanici_adi = 'eski-' || id WHERE kullanici_adi = 'admin'");
+    const id = (await c.query("INSERT INTO kullanici (kullanici_adi, ad_soyad, parola_ozeti, parola_degistirmeli, rol_kod, tum_firmalar) VALUES ('admin', $1, $2, $3, 'YONETICI', TRUE) RETURNING id", [a.ad_soyad, a.parola_ozeti, a.parola_degistirmeli])).rows[0].id;
+    await c.query("INSERT INTO calisma_alani_uye (alan_id, kullanici_id, yetki) SELECT alan_id, $1, CASE WHEN bool_or(yetki = 'DUZENLE') THEN 'DUZENLE' ELSE 'GORUNTULE' END FROM calisma_alani_uye GROUP BY alan_id", [id]);
+    await c.query("INSERT INTO calisma_kanal_uye (kanal_id, kullanici_id) SELECT DISTINCT kanal_id, $1::bigint FROM calisma_kanal_uye", [id]);
+    // Kullanıcı başına tek belge: en yenisinin üstüne ötekilerin çalışma alanları eklenir
+    const belgeler = (await c.query("SELECT icerik FROM maas_calisma ORDER BY guncelleme DESC, kullanici_id")).rows.map((r) => JSON.parse(r.icerik));
+    if (belgeler.some((b) => !Array.isArray(b?.alanlar))) throw new Hata("Maaş çalışmalarından birinin biçimi tanınmadı.", 2);
+    if (belgeler.length) {
+      const icerik = JSON.stringify({ ...belgeler[0], alanlar: belgeler.flatMap((b) => b.alanlar) });
+      await c.query("INSERT INTO maas_calisma (kullanici_id, icerik, boyut) VALUES ($1, $2, $3)", [id, icerik, Buffer.byteLength(icerik, "utf8")]);
+      await c.query("DELETE FROM maas_calisma WHERE kullanici_id = ANY($1)", [eski]);
+    }
+    const baglar = (await c.query(`SELECT k.conrelid::regclass::text AS tablo, quote_ident(s.attname) AS sutun FROM pg_constraint k JOIN pg_attribute s ON s.attrelid = k.conrelid AND s.attnum = k.conkey[1]
+      WHERE k.contype = 'f' AND k.confrelid = 'kullanici'::regclass`)).rows;
+    for (const b of baglar) {
+      if (HESAP_TABLOLARI.includes(b.tablo)) await c.query(`DELETE FROM ${b.tablo} WHERE ${b.sutun} = ANY($1)`, [eski]);
+      else await c.query(`UPDATE ${b.tablo} SET ${b.sutun} = $1 WHERE ${b.sutun} = ANY($2)`, [id, eski]);
+    }
+    await c.query("DELETE FROM kullanici WHERE id = ANY($1)", [eski]);
+    await c.query("INSERT INTO denetim_izi (kullanici, tablo, kayit_id, islem, olay, yeni) VALUES ('db-tasi', 'kullanici', $1, 'EKLE', 'YALNIZ_ADMIN_AKTARIMI', jsonb_build_object('kullanici_adi', 'admin', 'gelmeyen_hesap', $2::int))", [id, eski.length]);
 
-async function ayarlariKoru(kaynakDb, hedefDb) {
-  for (const r of await sorgu(uygulamaCfg(env, kaynakDb), "SELECT anahtar, deger FROM ayar WHERE anahtar LIKE $1", [SAKLANAN_AYAR])) {
-    await sorgu(uygulamaCfg(env, hedefDb), "INSERT INTO ayar (anahtar, deger) VALUES ($1, $2) ON CONFLICT (anahtar) DO UPDATE SET deger = EXCLUDED.deger", [r.anahtar, r.deger]);
-  }
+    await c.query("DELETE FROM ayar WHERE anahtar LIKE ANY($1)", [BURADA_KALAN_AYARLAR]);
+    for (const r of ayarlar) await c.query("INSERT INTO ayar (anahtar, deger) VALUES ($1, $2)", [r.anahtar, r.deger]);
+    if (cihazlar) {   // onaylı bilgisayarlar da burada kalır, yoksa aktarımdan sonra hepsi yeniden onay beklerdi
+      await c.query("DELETE FROM cihaz");
+      await c.query("INSERT INTO cihaz SELECT * FROM json_populate_recordset(NULL::cihaz, $1::json)", [cihazlar]);
+      await c.query("SELECT setval(pg_get_serial_sequence('cihaz', 'id'), (SELECT coalesce(max(id), 0) + 1 FROM cihaz), false)");
+    }
+    await c.query("COMMIT");
+    yaz(`  Hesaplar: dosyadaki ${eski.length} hesap alınmadı; yalnız bu sunucudaki 'admin' kaldı, parolası aynı. Onlara bağlı iş kayıtları admin'e geçti.`);
+  } catch (e) {
+    await c.query("ROLLBACK").catch(() => undefined);
+    throw e instanceof Hata ? e : new Hata(`Eski hesaplar çıkarılamadı (${e.table ?? e.code ?? "beklenmeyen hata"}). Mevcut veriye dokunulmadı.`, 2);
+  } finally { await c.end().catch(() => undefined); }
 }
 
 const ozet = (yol) => new Promise((ok, hata) => { const h = createHash("sha256"); createReadStream(yol).on("data", (d) => h.update(d)).on("end", () => ok(h.digest("hex"))).on("error", hata); });
@@ -172,6 +199,7 @@ async function al() {
 
   adim(3, T, "Onay");
   let varMi = await dbVarMi(admin, db);
+  if (YALNIZ_ADMIN && !varMi) throw new Hata(`"${db}" veritabanı yok; korunacak 'admin' hesabı bulunamadı. Hiçbir şey değiştirilmedi.`, 2);
   if (varMi) {
     const cfg = uygulamaCfg(env, db);
     const sonId = await sorgu(cfg, "SELECT coalesce(max(id),0)::bigint AS n FROM denetim_izi").then((r) => Number(r[0].n), (e) => { if (e.code === "42P01") return null; throw e; });
@@ -225,14 +253,14 @@ async function al() {
     const fark = sayilarFarki(k.sayilar, await tabloSayilari(cfg));
     if (fark.length) throw new Hata(`Yüklenen veri künyeyle uyuşmuyor: ${fark.slice(0, 5).join("; ")}`);
     yaz(`  Doğrulama tamam: ${Object.keys(k.sayilar).length} tablonun satır sayıları dosyayı gönderen bilgisayardakiyle aynı.`);
-    if (k.migrasyonNo < programMig) {
-      gocUygula(gecici);
-      const sonra = await tabloSayilari(cfg);   // göç yalnız ekler: hiçbir tablo kaybolmamalı, hiçbir satır eksilmemeli
-      const eksilen = Object.entries(k.sayilar).filter(([ad, n]) => !["oturum", "donem_kilidi"].includes(ad) && !((sonra[ad] ?? -1) >= n)).map(([ad]) => ad);
-      if (eksilen.length) throw new Hata(`Tablolar güncellenirken satır eksildi: ${eksilen.slice(0, 5).join(", ")}`);
-      yaz(`  Tablolar güncellendi: şema ${k.migrasyonNo} -> ${programMig}.`);
-    }
-    if (varMi) { await adminiKoru(db, gecici); await ayarlariKoru(db, gecici); }
+    if (k.migrasyonNo < programMig) { gocUygula(gecici); yaz(`  Tablolar güncellendi: şema ${k.migrasyonNo} -> ${programMig}.`); }
+    if (YALNIZ_ADMIN) await yalnizAdmin(db, gecici);
+    // Göç yalnız ekler, hesap adımı yalnız hesap satırlarını çıkarır: başka hiçbir tablo kaybolmamalı, hiçbir satır eksilmemeli (maaş çalışmaları tek belgede birleşir)
+    const haric = new Set(["oturum", "donem_kilidi", ...(YALNIZ_ADMIN ? [...HESAP_TABLOLARI, "maas_calisma", "ayar"] : [])]);
+    const sonra = await tabloSayilari(cfg);
+    const eksilen = Object.entries(k.sayilar).filter(([ad, n]) => !haric.has(ad) && !((sonra[ad] ?? -1) >= n)).map(([ad]) => ad);
+    if (eksilen.length) throw new Hata(`Hazırlık sırasında satır eksildi: ${eksilen.slice(0, 5).join(", ")}. Mevcut veriye dokunulmadı.`);
+    yaz("  Son denetim tamam: hiçbir iş tablosunda satır eksilmedi.");
     for (const [ad, baslik] of [["firma", "firma"], ["personel", "personel"], ["bordro_donemi", "bordro dönemi"], ["bordro_satiri", "bordro satırı"]]) {
       yaz(`    ${baslik}: ${Number((await sorgu(cfg, `SELECT count(*) AS n FROM ${ad}`))[0].n).toLocaleString("tr-TR")}`);
     }
