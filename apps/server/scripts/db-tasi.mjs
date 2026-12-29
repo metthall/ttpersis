@@ -1,7 +1,9 @@
 // Evde ⇄ şirkette veritabanı taşıma: "gonder" (evde, veritabanını Google Drive klasörüne tek dosya olarak yazar; varsa üzerine yazar)
-// ve "al" (şirkette, o dosyayı mevcut veritabanının yerine koyar). Kullanım: node scripts/db-tasi.mjs gonder|al [--evet] [--sunucu-yok] [--klasor=<yol>] [--db=<ad>]
+// ve "al" (şirkette, o dosyayı mevcut veritabanının yerine koyar). "geri": son "al"dan önceki veritabanını yerine koyar (menü 9 > 13 ve 14).
+// Kullanım: node scripts/db-tasi.mjs gonder|al|geri [--evet] [--sunucu-yok] [--klasor=<yol>] [--db=<ad>]
 // Klasör ve veritabanı adı ilk çalışmada sorulur, depo kökündeki .db-tasi.json dosyasına yazılır (git'e girmez; parola içermez).
 // "al": dosya GEÇİCİ veritabanına yüklenip doğrulanır, sunucu durur, mevcut veritabanı "<ad>_eski_<tarih>" adıyla SAKLANIR (silinmez), geçici olan yerine konur, sunucu başlar.
+// "al" geçici veritabanında, yerine koymadan önce: eksik göçleri uygular ve buradaki "admin" hesabını (parolasıyla) ve yedek ayarlarını gelen veriye taşır.
 // Ortam: TT_DB_* (config/server.env), TT_PG_BIN, TT_DB_ADMIN_USER/PASSWORD (yalnız "al").
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -9,17 +11,59 @@ import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
-  KOK, Hata, adGecerli, adim, bayrakAl, damga, dbAdiDegistir, dbOlustur, dbSil, dbVarMi, evetMi, girdiKapat, kimlikOlustur, ortamAl, pgUyumunuDenetle,
+  KOK, Hata, adGecerli, adim, bayrakAl, damga, dbAdiDegistir, dbListele, dbOlustur, dbSil, dbVarMi, evetMi, girdiKapat, kimlikOlustur, ortamAl, pgUyumunuDenetle,
   programMigrasyonNo, saglikBekle, sayilarFarki, sonHata, sor, sorgu, sunucuBaslat, sunucuDurdur, tabloSayilari, uygulamaCfg, veriDegisikligi, yaz, yoneticiCfg,
 } from "./eve-ortak.mjs";
 import { pgBin, pgOrtami } from "./yedek-ortak.mjs";
 
 const b = bayrakAl(process.argv.slice(2));
 const env = ortamAl();
-const AYAR = join(KOK, ".db-tasi.json");
+const AYAR = process.env.TT_DB_TASI_AYAR || join(KOK, ".db-tasi.json");   // ortam değişkeni yalnız testler içindir
 const DOSYA = "ttpersis_dump_org.dump";
 const KUNYE = "ttpersis_dump_org.kunye.json";
 const ESKI_DOSYA = "hrstudio-db.dump";   // ilk sürümdeki ad: ARTIK ALINMAZ, silinmez (Drive'da kalırsa kullanıcı siler)
+
+const SAKLANAN_AYAR = "backup.%";   // bu sunucunun yedek saati/saklama ayarı gelen veriyle değişmesin
+
+/** Eksik göçleri verilen veritabanına uygular (uygulama rolüyle). Hata olursa çağıran geçici veritabanını siler. */
+function gocUygula(db) {
+  const ek = Object.fromEntries(Object.entries(env).filter(([k, v]) => k.startsWith("TT_") && v !== undefined));
+  try {
+    execFileSync(process.execPath, [join(KOK, "node_modules", "tsx", "dist", "cli.mjs"), join(KOK, "packages", "db-pg", "src", "cli.ts"), "migrate"],
+      { env: { ...process.env, ...ek, TT_DB_NAME: db }, stdio: ["ignore", "ignore", "inherit"] });
+  } catch { throw new Hata("Gelen verinin tabloları bu programın sürümüne getirilemedi. Mevcut veriye dokunulmadı.", 2); }
+}
+
+/**
+ * Bu sunucudaki "admin" hesabının parolası gelen veride de geçerli olsun, yoksa aktarımdan sonra kimse giremeyebilir.
+ * Gelen veride "admin" varsa parolası buradakiyle değişir; yoksa "yonetici" hesabının adı "admin" olur (kayıtları bağlı kalır); o da yoksa hesap eklenir.
+ * Diğer hesaplara dokunulmaz.
+ */
+async function adminiKoru(kaynakDb, hedefDb) {
+  const a = (await sorgu(uygulamaCfg(env, kaynakDb), "SELECT ad_soyad, parola_ozeti, parola_degistirmeli FROM kullanici WHERE kullanici_adi = 'admin' AND aktif AND rol_kod = 'YONETICI'"))[0];
+  if (!a) { yaz("  Bu sunucuda açık bir 'admin' hesabı yok; hesaplar dosyadaki gibi kalır."); return; }
+  const hedef = uygulamaCfg(env, hedefDb);
+  const adlar = (await sorgu(hedef, "SELECT kullanici_adi AS ad FROM kullanici WHERE kullanici_adi IN ('admin','yonetici')")).map((r) => r.ad);
+  if (adlar.length === 2) throw new Hata("Gelen veride hem 'admin' hem 'yonetici' hesabı var; hangisinin kalacağına siz karar vermelisiniz. Mevcut veriye dokunulmadı.", 2);
+  if (adlar.length) {
+    await sorgu(hedef, `WITH k AS (
+        UPDATE kullanici SET kullanici_adi = 'admin', parola_ozeti = $2, parola_degistirmeli = $3, rol_kod = 'YONETICI', tum_firmalar = TRUE, aktif = TRUE,
+          basarisiz_deneme = 0, kilit_bitis = NULL, guncelleme = now() WHERE kullanici_adi = $1 RETURNING id)
+      INSERT INTO denetim_izi (kullanici, tablo, kayit_id, islem, olay, eski, yeni)
+      SELECT 'db-tasi', 'kullanici', id, 'GÜNCELLE', 'ADMIN_HESABI_KORUNDU', jsonb_build_object('kullanici_adi', $1::text), jsonb_build_object('kullanici_adi', 'admin') FROM k`, [adlar[0], a.parola_ozeti, a.parola_degistirmeli]);
+  } else {
+    await sorgu(hedef, `WITH k AS (
+        INSERT INTO kullanici (kullanici_adi, ad_soyad, parola_ozeti, parola_degistirmeli, rol_kod, tum_firmalar) VALUES ('admin', $1, $2, $3, 'YONETICI', TRUE) RETURNING id)
+      INSERT INTO denetim_izi (kullanici, tablo, kayit_id, islem, olay, yeni) SELECT 'db-tasi', 'kullanici', id, 'EKLE', 'ADMIN_HESABI_KORUNDU', jsonb_build_object('kullanici_adi', 'admin') FROM k`, [a.ad_soyad, a.parola_ozeti, a.parola_degistirmeli]);
+  }
+  yaz(`  'admin' hesabı korundu: bu sunucudaki parolayla girilir${adlar[0] === "yonetici" ? " (dosyadaki 'yonetici' hesabının adı 'admin' oldu)" : ""}.`);
+}
+
+async function ayarlariKoru(kaynakDb, hedefDb) {
+  for (const r of await sorgu(uygulamaCfg(env, kaynakDb), "SELECT anahtar, deger FROM ayar WHERE anahtar LIKE $1", [SAKLANAN_AYAR])) {
+    await sorgu(uygulamaCfg(env, hedefDb), "INSERT INTO ayar (anahtar, deger) VALUES ($1, $2) ON CONFLICT (anahtar) DO UPDATE SET deger = EXCLUDED.deger", [r.anahtar, r.deger]);
+  }
+}
 
 const ozet = (yol) => new Promise((ok, hata) => { const h = createHash("sha256"); createReadStream(yol).on("data", (d) => h.update(d)).on("end", () => ok(h.digest("hex"))).on("error", hata); });
 const ayarOku = () => { try { return JSON.parse(readFileSync(AYAR, "utf8")); } catch { return {}; } };
@@ -124,7 +168,7 @@ async function al() {
   await sorgu(admin, "SELECT 1");
   const u = await pgUyumunuDenetle(env, k, admin);
   yaz(`  Şema uyumlu (dosya ${k.migrasyonNo} ≤ program ${programMig}); pg_restore ${u.restoreSurum}, sunucu ${u.hedefMajor}`);
-  if (k.migrasyonNo < programMig) yaz("  Not: dosya program şemasından eski; sunucu açılırken şema otomatik güncellenir.");
+  if (k.migrasyonNo < programMig) yaz("  Not: dosya program şemasından eski; tablolar yerine koymadan önce güncellenecek.");
 
   adim(3, T, "Onay");
   let varMi = await dbVarMi(admin, db);
@@ -180,7 +224,18 @@ async function al() {
     const cfg = uygulamaCfg(env, gecici);
     const fark = sayilarFarki(k.sayilar, await tabloSayilari(cfg));
     if (fark.length) throw new Hata(`Yüklenen veri künyeyle uyuşmuyor: ${fark.slice(0, 5).join("; ")}`);
-    yaz("  Doğrulama tamam: tüm tablo satır sayıları evdeki ile aynı.");
+    yaz(`  Doğrulama tamam: ${Object.keys(k.sayilar).length} tablonun satır sayıları dosyayı gönderen bilgisayardakiyle aynı.`);
+    if (k.migrasyonNo < programMig) {
+      gocUygula(gecici);
+      const sonra = await tabloSayilari(cfg);   // göç yalnız ekler: hiçbir tablo kaybolmamalı, hiçbir satır eksilmemeli
+      const eksilen = Object.entries(k.sayilar).filter(([ad, n]) => !["oturum", "donem_kilidi"].includes(ad) && !((sonra[ad] ?? -1) >= n)).map(([ad]) => ad);
+      if (eksilen.length) throw new Hata(`Tablolar güncellenirken satır eksildi: ${eksilen.slice(0, 5).join(", ")}`);
+      yaz(`  Tablolar güncellendi: şema ${k.migrasyonNo} -> ${programMig}.`);
+    }
+    if (varMi) { await adminiKoru(db, gecici); await ayarlariKoru(db, gecici); }
+    for (const [ad, baslik] of [["firma", "firma"], ["personel", "personel"], ["bordro_donemi", "bordro dönemi"], ["bordro_satiri", "bordro satırı"]]) {
+      yaz(`    ${baslik}: ${Number((await sorgu(cfg, `SELECT count(*) AS n FROM ${ad}`))[0].n).toLocaleString("tr-TR")}`);
+    }
   } catch (e) { await dbSil(admin, gecici).catch(() => undefined); throw e; }
 
   const eskiAyar = ayarOku();   // başarısız denemede "son" eski değerine döner (yoksa aynı dosya bir daha alınamazdı)
@@ -192,7 +247,7 @@ async function al() {
     adim(6, T, "Veritabanları değiştiriliyor");
     if (varMi) { await dbAdiDegistir(admin, db, eski); degisti = true; }
     await dbAdiDegistir(admin, gecici, db);
-    writeFileSync(AYAR, JSON.stringify({ ...ayarOku(), son: { paketKimligi: k.paketKimligi, tarih: k.tarih, denetimSonId: k.denetimSonId } }, null, 2));   // sunucu açılmadan önceki nokta
+    writeFileSync(AYAR, JSON.stringify({ ...ayarOku(), son: { paketKimligi: k.paketKimligi, tarih: k.tarih, denetimSonId: Number((await sorgu(uygulamaCfg(env, db), "SELECT coalesce(max(id),0)::bigint AS n FROM denetim_izi"))[0].n) } }, null, 2));   // sunucu açılmadan önceki nokta
     await sorgu(uygulamaCfg(env, db), "UPDATE oturum SET sonlandirma = now(), sonlandiran = 'db-tasi' WHERE sonlandirma IS NULL").catch(() => undefined);
   } catch (e) {
     try {
@@ -224,12 +279,40 @@ async function al() {
   yaz(`\nAKTARILDI. Sunucu çalışıyor. Canlı veritabanı: ${db}`);
   if (varMi) yaz(`  Önceki şirket verisi saklandı: ${eski}  (sorun yoksa birkaç gün sonra silebilirsiniz)`);
   yaz("  Herkes programa yeniden giriş yapmalı.");
+  if (env.TT_DB_READONLY_USER) yaz("  Database ekranı kullanılıyorsa salt okunur rolü bir kez yeniden kurun (npm run db-rol-kur -w @bordro/server).");
+  yaz("  Bir sorun görürseniz: menü 9 > 14 önceki veriyi geri koyar.");
+}
+
+/** Son "al"dan önceki veritabanını yerine koyar. Hiçbir veritabanı silinmez: gelen veri "<ad>_basarisiz_<tarih>" adıyla kalır. */
+async function geri() {
+  const db = (b.ayar.db || env.TT_DB_NAME || "").trim();
+  if (!adGecerli(db)) throw new Hata("TT_DB_NAME tanımlı değil (config/server.env).", 2);
+  const admin = await yoneticiCfg(env);
+  const eski = (await dbListele(admin, `${db}\\_eski\\_%`)).at(-1);
+  if (!eski) throw new Hata(`Geri konacak önceki veritabanı yok ("${db}_eski_..." bulunamadı). Hiçbir şey değiştirilmedi.`, 2);
+  yaz(`  Şimdiki "${db}" kenara alınacak (silinmez) ve önceki veri (${eski}) yerine konacak. Aktarımdan sonra girilen işler programda görünmez olur.`);
+  if (!(await evetMi(b, "  Devam edeyim mi?"))) throw new Hata("Vazgeçildi; hiçbir şey değiştirilmedi.", 5);
+  await sunucuDurdur(env, b);
+  const kenar = `${db}_basarisiz_${damga()}`;
+  const varMi = await dbVarMi(admin, db);
+  try {
+    if (varMi) await dbAdiDegistir(admin, db, kenar);
+    try { await dbAdiDegistir(admin, eski, db); }
+    catch (e) { if (varMi) await dbAdiDegistir(admin, kenar, db); throw e; }
+    const { son: _son, ...kalan } = ayarOku();   // aynı dosya yeniden alınabilsin
+    writeFileSync(AYAR, JSON.stringify(kalan, null, 2));
+  } finally { await sunucuBaslat(env, b); }
+  const s = await saglikBekle(env, b, db);
+  yaz(s.ok ? "\nÖNCEKİ VERİ GERİ KONDU. Sunucu çalışıyor." : `\nÖnceki veri geri kondu ama sunucu henüz sağlıklı görünmüyor: ${s.mesaj}`);
+  if (varMi) yaz(`  Kenara alınan veri: ${kenar}`);
+  if (!s.ok) throw new Hata("Sunucunun durumuna menü 1 ile bakın.", 6);
 }
 
 try {
   const mod = b.konumsal[0];
   if (mod === "gonder") await gonder();
   else if (mod === "al") await al();
-  else throw new Hata("Kullanım: node scripts/db-tasi.mjs gonder|al", 2);
+  else if (mod === "geri") await geri();
+  else throw new Hata("Kullanım: node scripts/db-tasi.mjs gonder|al|geri", 2);
 } catch (e) { process.exitCode = sonHata(e); }
 finally { girdiKapat(); }

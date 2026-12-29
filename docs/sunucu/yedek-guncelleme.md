@@ -38,5 +38,11 @@ Dosyalar önce **veritabanında** (BYTEA) kalır; temel sistem oturunca isteğe 
 
 Dal: şirket bilgisayarı yalnız belirlenen dalı çeker; dal adı değişirse güncelleme bozulur, değişiklik Metin'e bildirilir.
 
-## Göç ve veri kaynağı
-Yeni `ttpersis_main` veritabanının ilk verisinin nereden geleceği **AÇIK**: evdeki `ttpersis_main` yedeği mi, şirketteki eski `hrstudio` verisi mi. SQLite→PG taşıma aracı (`apps/server/src/tasima`, `veri-tasi.ts`) ve doğrulama raporu hazırdır; gerçek taşımayı Metin yapar.
+## İlk verinin alınması (menü 9 > 13)
+Kaynak (Metin, 29 Aralık 2026): eski sistemin 28 Aralık 2026 17:48 yedeği, `ttpersis_dump_org.dump` + `ttpersis_dump_org.kunye.json` (kaynak veritabanı `hrstudio`, şema 73). Metin o saatten sonra eski sisteme veri girmediğini bildirdi; eski sisteme bağlanılmaz.
+- **Ne yapar** (`db-tasi.mjs al`): dosyanın boyutunu ve SHA-256 özetini künyeyle karşılaştırır, şimdiki veritabanının dökümünü alır, dosyayı geçici bir veritabanına açar, bütün tabloların satır sayısını künyeyle karşılaştırır, eksik göçleri orada uygular, sonra sunucuyu durdurup veritabanının adını değiştirir, sunucuyu açar ve sağlığına bakar. Bir adım başarısızsa şimdiki veri yerinde kalır ya da geri konur.
+- **Hesaplar:** bu sunucudaki `admin` hesabının parolası korunur; gelen veride `yonetici` varsa adı `admin` olur, `admin` varsa parolası buradakiyle değişir. Diğer hesaplar kendi parolalarıyla gelir. `backup.*` ayarları da bu sunucudakiyle kalır.
+- **Gelmeyenler:** veri kaynağı parolaları ve Google bağlantısı eski sunucudaki `.kaynak-anahtari` dosyasıyla şifrelidir, dosyadan açılamaz; ekrandan yeniden yazılır.
+- **Geri dönüş** (menü 9 > 14, `db-tasi.mjs geri`): aktarımdan önceki veritabanı `<ad>_eski_<tarih>` adıyla durur, yerine konur. Hiçbir veritabanı silinmez.
+- Dosya şifresizdir ve gerçek kişisel veri içerir: aktarım doğrulanınca indirilen kopya silinir.
+- SQLite→PG taşıma aracı (`apps/server/src/tasima`, `veri-tasi.ts`) bu iş için kullanılmaz.

@@ -339,6 +339,16 @@ function Eve-Alma {
   }
 }
 
+function Veri-Aktar([string]$yon) {
+  # Eski sistemin yedek dosyasını (ttpersis_dump_org.dump + künyesi) alır ya da son aktarımı geri alır. Eski sisteme bağlanmaz.
+  Baslik $(if ($yon -eq "al") { "Eski sistemin yedeğini bu sunucuya al" } else { "Aktarımı geri al" })
+  if (-not (Yonetici-Mi)) { Hata "Yönetici izni yok. Bu pencereyi kapatın, ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır' deyin. Hiçbir şey değiştirilmedi."; return }
+  Write-Host "  Veritabanı yönetici kullanıcısı: $($script:DbYonetici)   (parolası sorulacak; TTPersisDb kurulurken gösterilmişti)"
+  if ($yon -ne "al") { Node-Betigi "db-tasi.mjs" @("geri"); return }
+  $k = (Read-Host "  ttpersis_dump_org.dump ve ttpersis_dump_org.kunye.json dosyalarının klasörü (boş = vazgeç)").Trim().Trim('"')
+  if ($k) { Node-Betigi "db-tasi.mjs" @("al", "--klasor=$k") }
+}
+
 function Kurulum {
   Baslik "Kurulum / onarım"
   Write-Host "  1) Sunucu hizmeti (TTPersis): denetim (hiçbir şey değişmez)"
@@ -351,6 +361,7 @@ function Kurulum {
   Write-Host "  9) Veritabanı hizmetini kaldır, veriler kalır (yönetici gerekir)"
   Write-Host "  10) Otomatik yedeği aç: her gün 20:00 (yönetici gerekir)"
   Write-Host "  11) Yedekleri Google Drive'a kopyala (yönetici gerekir)   12) Drive kopyasını kapat"
+  Write-Host "  13) Eski sistemin yedeğini bu sunucuya al (yönetici gerekir)   14) Aktarımı geri al (yönetici gerekir)"
   Write-Host "  q) Geri"
   Write-Host "  İlk kurulumda sıra: 7, 8 (veritabanı), 3 (sertifika), 1, 2 (sunucu), 10 (yedek), 11 (Drive kopyası)." -ForegroundColor DarkGray
   if (Get-ScheduledTask -TaskName "HRStudioSunucu", "HRStudioSaglik" -ErrorAction SilentlyContinue) { Write-Host "  Eski sistemin zamanlanmış görevi bu bilgisayarda var; bu menü ona dokunmaz." -ForegroundColor DarkGray }
@@ -368,6 +379,8 @@ function Kurulum {
     "10" { Alt-Surec "_yedek-kur" }
     "11" { Alt-Surec "_drive-kur" }
     "12" { Alt-Surec "_drive-kaldir" }
+    "13" { Veri-Aktar "al" }
+    "14" { Veri-Aktar "geri" }
     default { }
   }
 }

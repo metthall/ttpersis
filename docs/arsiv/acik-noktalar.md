@@ -27,7 +27,7 @@ Kapanınca üstünü çizin ve `kararlar.md`'ye tarihle ekleyin. Bordro kuralı 
 13. Paket imzalama ve üçüncü taraf lisansları (kurulum paketi, kapsam dahili).
 
 ## Yeni sunucu düzeni
-1. **Yeni `ttpersis_main` verisinin kaynağı:** evdeki yedek mi, şirketteki eski `hrstudio` mu.
+1. ~~Yeni `ttpersis_main` verisinin kaynağı~~ → KARAR (29 Aralık 2026): eski sistemin 28 Aralık yedeği (`sunucu/yedek-guncelleme.md`).
 2. Google Drive kotası (klasör yolunu menü 9 > 11 kendisi bulur; hesap: şirket hesabı, 29 Aralık 2026 · Metin).
 3. Eski `HRStudioSaglik` görevinin kasıtlı devre dışı olup olmadığı.
 4. `Monitoring` adlı zamanlanmış görevin sahibi (bilinmiyor; dokunulmaz).
