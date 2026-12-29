@@ -41,7 +41,7 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `TT_DRIVE_KLASOR` | Yedeklerin Google Drive klasörü (tam yol); boşsa menü 9 > 11 Drive'ı kendisi bulur | `G:\Drive'ım\db_backup\PG_Db` |
 | `TT_FILES_DIR` (planlı) | Disk modunda dosya klasörü | `...\files` |
 | `TT_IMPORTS_DIR` (planlı) | Yükleme geçici alanı | `...\imports` |
-| `TT_LOG_DIR` | Günlük klasörü (şimdilik yalnız menü okur) | `...\logs` |
+| `TT_LOG_DIR` | Günlük klasörü; sunucunun kayıtları altındaki `server\` klasöründedir (menü ve yönetim sayfası okur). Değişirse menü 9 > 2 (kur / onar) çalıştırılır | `...\logs` |
 | `TT_LOG_LEVEL` (planlı) | `error` / `warn` / `info` / `debug` | `info` |
 | `TT_AUTO_MIGRATE` | Açılışta göçleri uygula | `false` (güncelleme betiği çalıştırır) |
 | `TT_MIN_CLIENT` | En düşük istemci sürümü; eskisi 426 alır | `0.2.0` |

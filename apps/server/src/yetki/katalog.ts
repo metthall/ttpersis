@@ -198,7 +198,7 @@ ekran("Yönetim", "Kullanıcı ve yetki", [
   ["yetki.yonet", "Rol ve yetki yönetimi", "Özel rol oluşturma, rol izinlerini ve kişiye özel istisnaları değiştirme."],
   ["yedek.yonet", "Yedek yönetimi", "Yedek durumu, alma ve geri yükleme."],
   ["sistem.kontrol", "Veri kontrolünü çalıştırma", "Ayarlar > Veri kontrolü: tutarlılık kuralları (yalnız okur; kayıt kimlikleri gösterir).", "yedek.yonet"],
-  ["sistem.gunluk", "Sunucu günlüğünü görme", "Ayarlar > günlük: parola, belirteç, TC, IBAN, e-posta, IP ve kullanıcı adları silinmiş son satırlar.", "yedek.yonet"],
+  ["sistem.gunluk", "Sunucu günlüğünü görme", "Ayarlar > günlük ve yönetim sayfası > Kayıtlar: parola, belirteç, TC, IBAN, e-posta, telefon, IP ve kullanıcı adları silinmiş kayıtlar.", "yedek.yonet"],
   ["sql.calistir", "Salt okunur SQL ekranı (Database)", "Tüm firmaları görür; yalnız SELECT. Ayrıca tüm firmalara ve tüm hassas alan izinlerine sahip olmak ve sunucuda salt okunur rolün kurulu olması gerekir. Varsayılan yalnız Yönetici."],
   ["api.yonet", "Dış API yönetimi", "API'yi açar/kapatır, uygulama anahtarı üretir ve iptal eder, istek günlüğünü görür. Ayrıca tüm firmalara yetki gerekir. Varsayılan yalnız Yönetici."],
   ["google.yonet", "Google Workspace bağlantısını yönetme", "Kurumsal Google Workspace OAuth ayarlarını yapar, hesabı bağlar/keser, varsayılanları seçer ve işlem günlüğünü görür. Tüm firmalara yetki gerekir; varsayılan yalnız Yönetici."],

@@ -391,7 +391,7 @@ function WebGunlukKarti() {
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Sunucu günlüğü</CardTitle>
-        <CardDescription>Son 1.000 satır, en yenisi üstte. Parola, belirteç, TC, IBAN, e-posta, IP ve kullanıcı adları silinir. Görüntüleme denetim izine yazılır.</CardDescription>
+        <CardDescription>Son 30 günün en çok 1.000 kaydı, en yenisi üstte; olağan istekler gösterilmez. Parola, belirteç, TC, IBAN, e-posta, telefon, IP ve kullanıcı adları silinir. Görüntüleme denetim izine yazılır.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2">

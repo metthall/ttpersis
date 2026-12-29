@@ -42,7 +42,7 @@ export function yedekZamanlayiciBaslat(log: LogFn, env: NodeJS.ProcessEnv = proc
     if (!k.al || Date.now() - sonDeneme < 15 * 60_000) return;
     calisiyor = true; sonDeneme = Date.now();
     log("bilgi", "yedek başlatıldı", { neden: k.neden });
-    void calistir().then((kod) => log(kod === 0 ? "bilgi" : "hata", "yedek bitti", { cikisKodu: kod })).catch(() => log("hata", "yedek başlatılamadı")).finally(() => { calisiyor = false; });
+    void calistir().then((kod) => sonucYaz(log, "yedek", kod)).catch(() => log("hata", "yedek başlatılamadı")).finally(() => { calisiyor = false; });
   };
   const t = setInterval(kontrol, 60_000); t.unref();
   setTimeout(kontrol, 5_000).unref(); // açılışta telafi
@@ -64,16 +64,25 @@ export async function onayOncesiYedekAl(log: LogFn, env: NodeJS.ProcessEnv = pro
   if (!env.TT_BACKUP_DIR?.trim() || !env.TT_BACKUP_PASSWORD) return { durum: "kapali", neden: "Yedek ayarlı değil (TT_BACKUP_DIR / TT_BACKUP_PASSWORD)" };
   log("bilgi", "işlem öncesi yedek başlatıldı");
   const kod = await yedekIsleyici.calistir().catch(() => 1);
-  log(kod === 0 ? "bilgi" : "hata", "işlem öncesi yedek bitti", { cikisKodu: kod });
+  sonucYaz(log, "işlem öncesi yedek", kod);
   if (kod === 0) return { durum: "alindi" };
   throw Object.assign(new Error(kod === 4 ? "Başka bir yedek sürüyor; bitince tekrar deneyin" : "İşlem öncesi yedek alınamadı; işlem yapılmadı"), { yedekKodu: kod });
+}
+
+/** Betiğin son çalışmadaki hata iletisi; başarısızlığın nedeni günlükte sonuç kaydıyla aynı satırda dursun. */
+let betikHatasi = "";
+function sonucYaz(log: LogFn, ad: string, kod: number): void {
+  const [seviye, sonuc] = kod === 0 ? ["bilgi", "bitti"] as const : kod === 3 ? ["uyari", "alındı ama ikinci kopya yazılamadı"] as const : kod === 4 ? ["uyari", "atlandı; başka bir yedek sürüyor"] as const : ["hata", "alınamadı"] as const;
+  log(seviye, `${ad} ${sonuc}`, { cikisKodu: kod, ...(kod !== 0 && betikHatasi ? { hata: betikHatasi } : {}) });
 }
 
 function betigiCalistir(): Promise<number> {
   const betik = fileURLToPath(new URL("../scripts/yedek.mjs", import.meta.url));
   return new Promise((coz) => {
-    // Betiğin iletileri sunucu günlüğüne düşer (başarısızlığın nedeni orada okunur); betik parola yazmaz.
-    const p = spawn(process.execPath, [betik], { stdio: ["ignore", "inherit", "inherit"] });
-    p.on("exit", (kod) => coz(kod ?? 1)); p.on("error", () => coz(1));
+    // Betik parola yazmaz.
+    betikHatasi = "";
+    const p = spawn(process.execPath, [betik], { stdio: ["ignore", "inherit", "pipe"] });
+    p.stderr.setEncoding("utf8").on("data", (m: string) => { betikHatasi = (betikHatasi + m).trim().slice(0, 1000); });
+    p.on("close", (kod) => coz(kod ?? 1)); p.on("error", () => coz(1));
   });
 }

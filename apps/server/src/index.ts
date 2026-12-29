@@ -1,14 +1,19 @@
 /** Sunucu girişi: `npm run dev -w @bordro/server` */
+import { writeSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { envYukle, havuzOlustur, migrasyonDosyalari, migrasyonUygula, pgOzet, uygulananlar } from "@bordro/db-pg";
 import { bekciBaslat } from "./bekci.mjs";
 import { hesapIsitmaBaslat } from "./bordro/isitma.js";
+import { COKME_ILETISI } from "./gunluk.js";
 import { izlemeBaslat } from "./izleme.js";
 import { kaynakZamanlayiciBaslat } from "./kaynak/motor.js";
-import { konsolLog as log } from "./log.js";
+import { konsolLog as log, logSatiri } from "./log.js";
 import { sunucuOlustur } from "./sunucu.js";
 import { yedekZamanlayiciBaslat } from "./yedek-zamanlayici.js";
 import { acilisAyarlari } from "./yapilandirma.js";
+
+// Çökmeyi zamanıyla yazar; davranışı değiştirmez (süreç yine kapanır, hizmet yeniden başlatır). Kapanmadan yetişsin diye eşzamanlı yazılır.
+process.on("uncaughtExceptionMonitor", (e) => { try { writeSync(2, `${logSatiri("hata", COKME_ILETISI, { hata: e instanceof Error ? e.message : String(e) })}\n`); } catch { /* günlük yazılamıyor */ } });
 
 function ayarlariOku(): ReturnType<typeof acilisAyarlari> {
   try {

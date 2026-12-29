@@ -147,7 +147,7 @@ async function geriKoy() {
     await dbAdiDegistir(admin, eski, canli);
     await sunucuBaslat(env, b);
     const s2 = await saglikBekle(env, b, canli);
-    yaz(s2.ok ? "  ESKİ VERİ GERİ GELDİ; sunucu çalışıyor. Evdeki veri yüklenemedi." : `  Eski veriye dönüldü ama sunucu henüz sağlıklı görünmüyor (${s2.mesaj}); Görev Zamanlayıcı/kayit\\sunucu.log'a bakın.`);
+    yaz(s2.ok ? "  ESKİ VERİ GERİ GELDİ; sunucu çalışıyor. Evdeki veri yüklenemedi." : `  Eski veriye dönüldü ama sunucu henüz sağlıklı görünmüyor (${s2.mesaj}); logs\\server klasöründeki günlüğe bakın.`);
     throw new Hata(`Yeni veriyle sunucu sağlıklı açılmadı: ${s.mesaj}`, 6);
   }
   yaz("\nGERİ KONDU. Sunucu çalışıyor.");

@@ -60,6 +60,7 @@
       <nav id="y-nav" aria-label="Yönetim bölümleri">
         <button type="button" data-sekme="genel"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Genel durum</span></button>
         <button type="button" data-sekme="sunucu"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Sunucu</span></button>
+        <button type="button" data-sekme="kayitlar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg><span>Kayıtlar</span></button>
         <button type="button" data-sekme="kullanicilar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7"/></svg><span>Kullanıcılar</span></button>
         <button type="button" data-sekme="roller"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Roller</span></button>
         <button type="button" data-sekme="firmalar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 8h1M14 8h1M9 12h1M14 12h1M10 21v-4h4v4"/></svg><span>Firmalar</span></button>
@@ -124,6 +125,24 @@
           <div class="kaydir"><table><thead><tr><th>Zaman</th><th>Boyut</th></tr></thead><tbody id="s-yedekler"></tbody></table></div></div>
       </div>
       <p class="ipucu">Bu sayfa yalnız gösterir. Güncelleme, geri yükleme ve yeniden başlatma sunucu bilgisayarındaki ttpersis menüsünden yapılır.</p>
+    </section>
+
+    </div>
+<div class="sekme" data-sekme="kayitlar" hidden>
+    <section class="kart" id="kayitlar" hidden>
+      <div class="serit-ust baslik"><div><h2>Kayıtlar</h2><p class="ipucu">Sunucunun hataları, uyarıları ve olayları. Kimin neyi değiştirdiği Denetim izi'ndedir.</p></div><button type="button" id="l-yenile" class="ikincil">Yenile</button></div>
+      <div class="l-suzgec">
+        <div class="y-sec" id="l-tur" role="group" aria-label="Kayıt türü"><button type="button" data-tur="sorun" aria-pressed="true">Sorunlar</button><button type="button" data-tur="tumu" aria-pressed="false">Tümü</button></div>
+        <div class="y-sec" id="l-aralik" role="group" aria-label="Zaman aralığı"><button type="button" data-gun="1" aria-pressed="true">24 saat</button><button type="button" data-gun="7" aria-pressed="false">7 gün</button><button type="button" data-gun="30" aria-pressed="false">30 gün</button></div>
+        <input type="search" id="l-ara" placeholder="Kayıtlarda ara" aria-label="Kayıtlarda ara">
+      </div>
+      <p class="hata" id="l-hata" role="alert"></p>
+      <p class="l-ozet" id="l-ozet" role="status"></p>
+      <table class="l-tablo">
+        <thead><tr><th>Zaman</th><th>Tür</th><th>Ne oldu</th></tr></thead>
+        <tbody id="l-liste"></tbody>
+      </table>
+      <p class="ipucu" id="l-not"></p>
     </section>
 
     </div>
@@ -422,6 +441,7 @@
 <script src="/yetki.js"></script>
 <script src="/genel.js"></script>
 <script src="/sunucu.js"></script>
+<script src="/kayitlar.js"></script>
 <script src="/duzen.js"></script>
 </body>
 </html>

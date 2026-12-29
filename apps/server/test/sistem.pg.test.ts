@@ -6,7 +6,7 @@ import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz }
 import { sessizLog } from "../src/log.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
 import { sunucuOlustur } from "../src/sunucu.js";
-import { gunlukTemizle } from "../src/rpc/sistem.js";
+import { gunlukTemizle } from "../src/gunluk.js";
 
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };

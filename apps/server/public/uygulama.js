@@ -147,6 +147,7 @@ async function panelYukle() {
   $("yetki").hidden = !yonetici;
   $("genel").hidden = !yonetici;
   $("sunucu").hidden = !yonetici;
+  $("kayitlar").hidden = !yonetici || !ben.izinler.includes("sistem.gunluk");
   $("roller").hidden = !yonetici;
   if (yonetici) genelBaslat();
   if (yonetici) await yetkiYukle();

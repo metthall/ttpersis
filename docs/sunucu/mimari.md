@@ -98,7 +98,15 @@ Durum, Yedekler ve Monitoring ekranları tek bölümde toplandı: **`/admin` > S
 - **Sınır:** sayfayı sunucunun kendisi verir. Sunucu ya da veritabanı kapalıyken sayfa yeniden açılamaz; açık duran sayfa hangisinin yanıt vermediğini yazar. O durumda sunucu makinede menü 1 (Durum) kullanılır.
 - Sağlık ucu `/api/saglik`tır (bekçi ve güncelleme kullanır); ayrıca `/api/v1/health` ve `/ready` açılmadı. Uyarılar **yalnız ekranda**dır; e-posta/Telegram sonra (`baglantilar.md`).
 
-### Kalan ekranlar (planlı): Ayarlar, İşler, Modüller, Kayıtlar, Bağlantılar
+### Kayıtlar bölümü (yazıldı)
+**`/admin` > Kayıtlar:** sunucunun hataları, uyarıları ve olayları; 24 saat / 7 gün / 30 gün, arama. Yalnız okur. Uç: `GET /api/sunucu-kayitlari?gun=1|7|30&tur=sorun|tumu` (`rotalar/kayitlar.ts`); `kullanici.yonet` ve `sistem.gunluk` birlikte gerekir.
+- **Kaynak:** `logs\server\` altındaki `TTPersis*.out.log` ve `.err.log` (dönen eski dosyalar dahil). Tek okuyucu `gunluk.ts`; programdaki Ayarlar > Sunucu günlüğü de aynı yeri okur (önceden artık yazılmayan `kayit\sunucu.log` dosyasına bakıyordu).
+- **Gösterilmeyen:** olağan istekler. 5xx ile biten istek hata sayılır. Art arda aynı kayıt tek satırda, adediyle görünür. En çok 500 satır.
+- **Gizlilik:** parola, belirteç, TC, IBAN, e-posta, telefon, IP, kullanıcı adı ve klasör yolları silinir; çökme çıktısından yalnız hata cümlesi ve kod yeri alınır. Serbest metindeki kişi adı tanınamaz; bu yüzden günlüğe ad yazılmaz.
+- Her okuma denetim izine yazılır (`SUNUCU_GUNLUGU_GORULDU`); ekran bu yüzden kendiliğinden yenilenmez.
+- **Sınır:** veritabanının ve WinSW'nin kendi günlükleri burada yoktur. Dosyalar 10 MB'ta döner; yoğun kullanımda eski kayıtlar 30 günden önce silinebilir, ekran okunan en eski kaydı yazar.
+
+### Kalan ekranlar (planlı): Ayarlar, İşler, Modüller, Bağlantılar
 - **Tehlikeli işlemler** (güncelleme, geri yükleme, yeniden başlatma) `/admin`'den yapılmaz; yalnız betik/menüden yapılır. `/admin` okur ve ayar değiştirir.
 - Ayarlar ekranı DB `settings` tablosunu yönetir: yedek saati (20:00), çalışma saatleri, bildirimler, özellik bayrakları.
 

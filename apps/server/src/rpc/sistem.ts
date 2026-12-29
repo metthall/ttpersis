@@ -1,15 +1,15 @@
 /**
  * Sistem kanalları (web Ayarlar): `uygulama:veriKontrol` (tutarlılık kuralları, yalnız okur), `uygulama:gunluk` (sunucu günlüğünün
- * temizlenmiş son satırları), `uygulama:yedekler` / `uygulama:yedekAl` (sunucudaki şifreli yedekler; geri yükleme WEB'DEN YAPILMAZ: geri-koy aracı).
+ * temizlenmiş kayıtları, `gunluk.ts`), `uygulama:yedekler` / `uygulama:yedekAl` (sunucudaki şifreli yedekler; geri yükleme WEB'DEN YAPILMAZ: geri-koy aracı).
  * İzinler: veri kontrolü `sistem.kontrol`, günlük `sistem.gunluk`, yedek `yedek.yonet` (hepsi varsayılan yalnız Yönetici).
  */
-import { open, readdir, stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Havuz } from "@bordro/db-pg";
 import { migrasyonDosyalari, uygulananlar } from "@bordro/db-pg";
 import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
+import { gunlukOku } from "../gunluk.js";
 import { HttpHatasi } from "../kimlik.js";
 import type { Ctx } from "../sunucu.js";
 import { yedekIsleyici } from "../yedek-zamanlayici.js";
@@ -76,44 +76,6 @@ export async function veriKontrolu(db: Havuz): Promise<KontrolSonucu[]> {
   return sonuc;
 }
 
-// ── Günlük ─────────────────────────────────────────────────────────────
-const GUNLUK_DOSYASI = fileURLToPath(new URL("../../../../kayit/sunucu.log", import.meta.url));
-const OKUMA_BAYT = 768 * 1024;
-const GIZLI_ANAHTAR = /parola|password|sifre|token|belirtec|secret|authorization|cookie|csrf|tc|iban|eposta|email|telefon|kullanici|ad$|soyad|ip$/i;
-
-/** Günlük satırından parola/belirteç/TC/IBAN/e-posta/IP/kullanıcı adı gibi kişisel ya da gizli değerleri siler. */
-export function gunlukTemizle(satir: string): string {
-  let s = satir;
-  try {
-    const j = JSON.parse(s) as Record<string, unknown>;
-    if (j && typeof j === "object" && !Array.isArray(j)) {
-      for (const k of Object.keys(j)) if (GIZLI_ANAHTAR.test(k)) j[k] = "***";
-      s = JSON.stringify(j);
-    }
-  } catch { /* JSON değil: yalnız desen temizliği */ }
-  return s
-    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer ***")
-    .replace(/\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b/gi, "***IBAN***")
-    .replace(/\b\d{11}\b/g, "***")
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "***@***")
-    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "*.*.*.*")
-    .replace(/(parola|password|sifre|token|belirtec|secret|csrf)(["']?\s*[:=]\s*["']?)[^"',\s}]+/gi, "$1$2***")
-    .replace(/\?[^\s"']*/g, "?…");
-}
-
-async function sonSatirlar(yol: string, adet: number): Promise<string[]> {
-  const f = await open(yol, "r");
-  try {
-    const { size } = await f.stat();
-    const baslangic = Math.max(0, size - OKUMA_BAYT);
-    const tampon = Buffer.alloc(size - baslangic);
-    await f.read(tampon, 0, tampon.length, baslangic);
-    const satirlar = tampon.toString("utf8").split(/\r?\n/).filter((x) => x.trim());
-    if (baslangic > 0) satirlar.shift(); // kesilmiş ilk satır
-    return satirlar.slice(-adet);
-  } finally { await f.close(); }
-}
-
 // ── Yedekler ───────────────────────────────────────────────────────────
 const YEDEK_AD = /^hrstudio-\d{8}-\d{6}\.hryedek$/;
 export async function yedekListesi(): Promise<Array<{ dosya: string; zaman: string; boyut: number }>> {
@@ -154,11 +116,9 @@ export const sistemKanallari = {
     const r = z.tuple([z.number().int().min(1).max(2000).default(500)]).safeParse(a.length ? a : [500]);
     if (!r.success) throw new HttpHatasi(422, "gecersiz-girdi", "Satır sayısı 1–2000 olmalı");
     await denetimYaz(c.db, { kullanici: c.kimlik!.kullaniciAdi, tablo: "sistem", olay: "SUNUCU_GUNLUGU_GORULDU", ip: c.ip });
-    try {
-      return { yol: "kayit/sunucu.log (sunucu bilgisayarı)", satirlar: (await sonSatirlar(GUNLUK_DOSYASI, r.data[0])).map(gunlukTemizle) };
-    } catch {
-      return { yol: "kayit/sunucu.log (bulunamadı)", satirlar: ["Günlük dosyası yok: sunucu otomatik başlatma görevi dışında (elle) çalışıyor olabilir."] };
-    }
+    const g = await gunlukOku(30);
+    const satirlar = g.kayitlar.slice(0, r.data[0]).reverse().map((k) => JSON.stringify({ zaman: k.zaman, seviye: k.seviye, ileti: k.ileti, ...Object.fromEntries(k.alanlar), ...(k.adet > 1 ? { adet: k.adet } : {}) }));
+    return { yol: "logs/server (sunucu bilgisayarı)", satirlar: g.bulundu ? satirlar : ["Günlük dosyası yok: sunucu Windows hizmeti olarak değil, elle çalıştırılıyor olabilir."] };
   },
   async yedekler(): Promise<Array<{ dosya: string; zaman: string; boyut: number }>> { return yedekListesi(); },
   async yedekAl(c: Ctx): Promise<{ dosya: string; zaman: string; boyut: number }> {

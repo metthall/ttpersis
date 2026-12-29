@@ -309,6 +309,15 @@ textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; colo
 @media (max-width: 1080px) { .ozet.s-kartlar, .s-grafikler { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .ozet.s-kartlar, .s-grafikler { grid-template-columns: 1fr; } }
 
+/* Kayıtlar sekmesi */
+.l-suzgec { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.l-suzgec input { flex: 1 1 200px; width: auto; max-width: 340px; margin: 0; }
+#l-hata:empty { display: none; }
+.l-ozet { margin: 12px 0 0; font-size: 13px; }
+.yonetim-icerik .l-tablo td { vertical-align: top; }
+.l-tablo td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.l-tablo td small { display: block; color: var(--soluk); overflow-wrap: anywhere; }
+
 /* ==== Giriş: sunucu kabini. Programın girişinden ayrılsın diye açık temada da koyudur. ==== */
 body:has(.kapi > form:not([hidden])) {
   color-scheme: dark; min-height: 100vh; min-height: 100dvh;
