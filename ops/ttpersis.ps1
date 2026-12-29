@@ -119,6 +119,13 @@ function Goster-Durum {
     $yd = Yedek-Durumu $yedekKlasor
     if ($yd -and -not $yd.tamam) { Uyari "Son yedek çalışması tamamlanamadı: $($yd.hata)" }
     Write-Host "  Otomatik yedek saati: her gün $(if ($e['TT_YEDEK_SAATLER']) { $e['TT_YEDEK_SAATLER'] } else { '20:00' }) (sunucu hizmeti çalışırken)"
+    $dd = Drive-Durumu $yedekKlasor
+    if (-not $dd) { Uyari "Google Drive kopyası kapalı: yedekler yalnız bu bilgisayarda. Açmak için: menü 9 > 11 (yönetici)." }
+    else {
+      $db = if ($dd.sonBasari) { ([datetime]$dd.sonBasari).ToLocalTime() } else { $null }
+      if ($dd.tamam -and $db -gt (Get-Date).AddHours(-48)) { Tamam "Google Drive kopyası: $($dd.sonYedek) ($($db.ToString('dd.MM.yyyy HH:mm')) denetlendi)" }
+      else { Uyari "Google Drive kopyası güncel değil (son başarılı: $(if ($db) { $db.ToString('dd.MM.yyyy HH:mm') } else { 'yok' })). $($dd.hata) Kopya yalnız Drive kullanıcısının oturumu açıkken yapılır." }
+    }
   }
 
   Baslik "Disk"
@@ -195,7 +202,7 @@ function Yedek-Al {
   if ($eksik.Count -gt 0) { Hata "Ayar eksik: $($eksik -join ', '). Ayar dosyası: $(Env-Dosyasi). İkisini birden hazırlayan madde: menü 9 > 10."; return }
   $node = Get-Command node -ErrorAction SilentlyContinue
   if (-not $node) { Hata "Node.js bulunamadı (PATH)."; return }
-  if (-not $e["TT_YEDEK_KOPYA_KLASOR"]) { Uyari "TT_YEDEK_KOPYA_KLASOR tanımlı değil: yedek yalnız bu bilgisayarda kalacak (ikinci kopya yok)." }
+  if (-not $e["TT_YEDEK_KOPYA_KLASOR"] -and -not (Drive-Durumu $e["TT_BACKUP_DIR"])) { Uyari "TT_YEDEK_KOPYA_KLASOR tanımlı değil: yedek yalnız bu bilgisayarda kalacak (ikinci kopya yok)." }
   Write-Host "  Yedek klasörü: $($e['TT_BACKUP_DIR'])"
   Write-Host "  Yedek alınıyor, bekleyin..."
   Push-Location $script:Repo
@@ -343,8 +350,9 @@ function Kurulum {
   Write-Host "  8) Veritabanı hizmetini kur (yönetici gerekir)"
   Write-Host "  9) Veritabanı hizmetini kaldır, veriler kalır (yönetici gerekir)"
   Write-Host "  10) Otomatik yedeği aç: her gün 20:00 (yönetici gerekir)"
+  Write-Host "  11) Yedekleri Google Drive'a kopyala (yönetici gerekir)   12) Drive kopyasını kapat"
   Write-Host "  q) Geri"
-  Write-Host "  İlk kurulumda sıra: 7, 8 (veritabanı), 3 (sertifika), 1, 2 (sunucu), 10 (yedek)." -ForegroundColor DarkGray
+  Write-Host "  İlk kurulumda sıra: 7, 8 (veritabanı), 3 (sertifika), 1, 2 (sunucu), 10 (yedek), 11 (Drive kopyası)." -ForegroundColor DarkGray
   if (Get-ScheduledTask -TaskName "HRStudioSunucu", "HRStudioSaglik" -ErrorAction SilentlyContinue) { Write-Host "  Eski sistemin zamanlanmış görevi bu bilgisayarda var; bu menü ona dokunmaz." -ForegroundColor DarkGray }
   $s = Read-Host "  Seçim"
   switch ($s) {
@@ -358,6 +366,8 @@ function Kurulum {
     "8" { Alt-Surec "_db-kur" }
     "9" { Alt-Surec "_db-kaldir" }
     "10" { Alt-Surec "_yedek-kur" }
+    "11" { Alt-Surec "_drive-kur" }
+    "12" { Alt-Surec "_drive-kaldir" }
     default { }
   }
 }
@@ -1096,6 +1106,170 @@ function Yedek-Kur {
   exit 0
 }
 
+# ---------------------------------------------------------------- Yedeklerin Google Drive kopyası
+# Drive uygulaması yalnız kullanıcının kendi oturumunda çalışır; hizmet (NT SERVICE\TTPersis) göremez. Bu yüzden kopyayı o kullanıcının
+# zamanlanmış görevi yapar (_drive-kopya), sonucu yedek klasöründeki drive-durum.json dosyasına yazar; sunucu ve menü 1 oradan okur.
+$script:DriveGorev = "TTPersis-DriveCopy"
+
+function Drive-Durumu([string]$klasor) {
+  try { return ([IO.File]::ReadAllText((Join-Path $klasor "drive-durum.json")) | ConvertFrom-Json) } catch { return $null }
+}
+
+function Drive-Saklanacak([string[]]$adlar) {
+  # Drive'da kalacaklar: yedeği olan son 14 günün ve son 8 haftanın (pazartesi başlar) en yeni yedeği. Takvime değil var olan yedeklere bakar: yedek durursa klasör boşalmaz.
+  $gunler = @{}; $haftalar = @{}
+  foreach ($a in ($adlar | Sort-Object -Descending)) {
+    $t = [datetime]::ParseExact($a.Substring(9, 8), "yyyyMMdd", [Globalization.CultureInfo]::InvariantCulture)
+    $g = $t.ToString("yyyyMMdd"); $h = $t.AddDays(-(([int]$t.DayOfWeek + 6) % 7)).ToString("yyyyMMdd")
+    if (-not $gunler.ContainsKey($g) -and $gunler.Count -lt 14) { $gunler[$g] = $a }
+    if (-not $haftalar.ContainsKey($h) -and $haftalar.Count -lt 8) { $haftalar[$h] = $a }
+  }
+  return @(@($gunler.Values) + @($haftalar.Values) | Sort-Object -Unique)
+}
+
+function Drive-Bul {
+  # Açık Drive uygulamasının ana klasörü (sürücü harfi ya da kullanıcı klasörü). Birden çok hesap bağlıysa tahmin etmez.
+  $kokler = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -ne "Network" -and $_.IsReady } | ForEach-Object { $_.Name }) + @($env:USERPROFILE)
+  $bulunan = @(foreach ($k in $kokler) { foreach ($n in "Drive'ım", "Drive$([char]0x2019)ım", "My Drive") { $y = Join-Path $k $n; if (Test-Path -LiteralPath $y -PathType Container) { $y } } })
+  if ($bulunan.Count -eq 0) { throw "Google Drive klasörü bulunamadı (Drive'ım / My Drive). Drive uygulamasında oturum açık mı?" }
+  if ($bulunan.Count -gt 1) { throw "Birden çok Google Drive klasörü var: $($bulunan -join ', '). Kullanılacak klasörü config\server.env içine TT_DRIVE_KLASOR=... olarak yazıp menü 9 > 11'i yeniden çalıştırın." }
+  return (Join-Path $bulunan[0] "TTPersis-Yedek")
+}
+
+function Drive-Kopya {
+  # Zamanlanmış görevin işi. Yalnız şifreli yedek ve özetini kopyalar; parola ve ayar dosyalarını okumaz.
+  $ErrorActionPreference = "Stop"
+  $kaynak = Arg-Deger "-Kaynak" ""; $hedef = Arg-Deger "-Hedef" ""
+  if (-not $kaynak) { Hata "-Kaynak verilmedi."; exit 2 }
+  $desen = "^hrstudio-\d{8}-\d{6}\.hryedek$"
+  $onceki = Drive-Durumu $kaynak
+  $d = [ordered]@{ tamam = $false; zaman = ""; sonBasari = $(if ($onceki) { $onceki.sonBasari } else { $null }); sonYedek = $(if ($onceki) { $onceki.sonYedek } else { $null }); hedef = $hedef; adet = 0; hata = $null }
+  try {
+    # Uygulama kapalıyken klasöre yazılan dosya buluta gitmez; başarılı sayılmasın.
+    if (-not (Arg-Var "-Deneme")) {
+      $oturum = [Diagnostics.Process]::GetCurrentProcess().SessionId
+      if (-not (Get-Process -Name GoogleDriveFS -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $oturum })) { throw "Google Drive uygulaması bu oturumda açık değil." }
+    }
+    if (-not $hedef) { $hedef = Drive-Bul }
+    $d.hedef = $hedef
+    if (-not (Test-Path -LiteralPath (Split-Path -Parent $hedef) -PathType Container)) { throw "Google Drive klasörüne ulaşılamadı: $(Split-Path -Parent $hedef)" }
+    if (-not (Test-Path -LiteralPath $hedef)) { New-Item -ItemType Directory -Path $hedef | Out-Null }
+    $yerel = @(Get-ChildItem -LiteralPath $kaynak -File | Where-Object { $_.Name -match $desen })
+    if ($yerel.Count -eq 0) { throw "Kopyalanacak yedek yok: $kaynak" }
+    Get-ChildItem -LiteralPath $hedef -File | Where-Object { $_.Name -match "^hrstudio-\d{8}-\d{6}\.parca$" } | Remove-Item -Force
+    $uzak = @{}; foreach ($f in (Get-ChildItem -LiteralPath $hedef -File)) { if ($f.Name -match $desen) { $uzak[$f.Name] = $f.Length } }
+    $kalacak = @(Drive-Saklanacak @(@($yerel | ForEach-Object { $_.Name }) + @($uzak.Keys) | Sort-Object -Unique))
+    foreach ($f in ($yerel | Sort-Object Name)) {
+      if ($kalacak -notcontains $f.Name -or ($uzak.ContainsKey($f.Name) -and $uzak[$f.Name] -eq $f.Length)) { continue }
+      $son = Join-Path $hedef $f.Name; $parca = $son -replace "\.hryedek$", ".parca"
+      Copy-Item -LiteralPath $f.FullName -Destination $parca -Force
+      if ((Get-FileHash -LiteralPath $parca -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash) { Remove-Item -LiteralPath $parca -Force; throw "Kopya aslıyla aynı değil: $($f.Name)" }
+      if (Test-Path -LiteralPath "$($f.FullName).sha256") { Copy-Item -LiteralPath "$($f.FullName).sha256" -Destination "$son.sha256" -Force }
+      Move-Item -LiteralPath $parca -Destination $son -Force
+      Write-Host "  Kopyalandı: $($f.Name)"
+    }
+    # Eskiler yalnız bütün kopyalar tamamsa ve yalnız kendi yedek adlarımızdan silinir.
+    foreach ($a in @($uzak.Keys)) { if ($kalacak -notcontains $a) { Remove-Item -LiteralPath (Join-Path $hedef $a) -Force; Remove-Item -LiteralPath (Join-Path $hedef "$a.sha256") -Force -ErrorAction SilentlyContinue } }
+    $d.tamam = $true; $d.adet = $kalacak.Count; $d.sonYedek = ($yerel | Sort-Object Name | Select-Object -Last 1).Name
+    $d.sonBasari = (Get-Date).ToUniversalTime().ToString("o")
+  } catch { $d.hata = $_.Exception.Message; Hata $d.hata }
+  $d.zaman = (Get-Date).ToUniversalTime().ToString("o")
+  try { Dosya-Yaz (Join-Path $kaynak "drive-durum.json") ($d | ConvertTo-Json -Compress) } catch { Hata "Durum yazılamadı: $($_.Exception.Message)"; exit 1 }
+  if (-not $d.tamam) { exit 1 }
+  Tamam "Google Drive kopyası güncel: $($d.adet) yedek, $hedef"
+  exit 0
+}
+
+function Drive-Kur {
+  # Kopyalama görevini, Google Drive uygulamasını çalıştıran kullanıcı adına kurar ve ilk kopyanın sonucunu bekler.
+  $ErrorActionPreference = "Continue"
+  $e = Env-Oku; $klasor = $e["TT_BACKUP_DIR"]; $hedef = ([string]$e["TT_DRIVE_KLASOR"]).TrimEnd("\"); $sorun = @(); $kisi = $null
+  Baslik "Yedeklerin Google Drive kopyası: denetim"
+  if (-not (Yonetici-Mi)) { $sorun += "Yönetici izni yok. ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır' deyin." }
+  else {
+    $kisiler = @(Get-Process -Name GoogleDriveFS -IncludeUserName -ErrorAction SilentlyContinue | ForEach-Object { $_.UserName } | Where-Object { $_ } | Sort-Object -Unique)
+    if ($kisiler.Count -eq 0) { $sorun += "Google Drive uygulaması açık değil. Drive'ın bağlı olduğu kullanıcıyla (IK GENEL) oturum açıp uygulamayı başlatın." }
+    elseif ($kisiler.Count -gt 1) { $sorun += "Google Drive birden çok kullanıcıda açık ($($kisiler -join ', ')). Yalnız yedeğin gideceği kullanıcıda açık kalsın." }
+    else { $kisi = $kisiler[0] }
+  }
+  if (-not $klasor) { $sorun += "Otomatik yedek açık değil. Önce menü 9 > 10." }
+  elseif (@(Get-ChildItem -LiteralPath $klasor -Filter *.hryedek -File -ErrorAction SilentlyContinue).Count -eq 0) { $sorun += "Yedek klasöründe yedek yok: $klasor" }
+  if ($hedef -and -not [IO.Path]::IsPathRooted($hedef)) { $sorun += "TT_DRIVE_KLASOR tam yol olmalı (ör. G:\Drive'ım\TTPersis-Yedek)." }
+  if ($sorun.Count -gt 0) {
+    foreach ($s in $sorun) { Hata $s }
+    Write-Host ""; Write-Host "YAPILMADI, hiçbir şey değişmedi. Yukarıdaki [HATA] satırlarını düzeltip yeniden çalıştırın." -ForegroundColor Red
+    exit 1
+  }
+  $klasor = $klasor.TrimEnd("\")
+  Baslik "Yapılacaklar"
+  Write-Host "  - Drive kullanıcısı: $kisi (yedek, bu kullanıcının Drive uygulamasında açık olan Google hesabına gider)"
+  Write-Host "  - Hedef: $(if ($hedef) { $hedef } else { 'Drive ana klasöründe TTPersis-Yedek' })"
+  Write-Host "  - Yalnız şifreli yedekler kopyalanır; parola kopyalanmaz."
+  Write-Host "  - '$($script:DriveGorev)' görevi, $kisi oturumu açıkken 30 dakikada bir yeni yedek var mı bakar."
+  Write-Host "  - Drive'da son 14 günün ve son 8 haftanın birer yedeği kalır; eskileri silinir."
+  Write-Host "  - $kisi yedek klasörünü okuyabilir hale gelir. Sunucu yeniden başlamaz."
+  if (-not (Arg-Var "-Evet")) { $o = Read-Host "  Açılsın mı? (e/H)"; if ($o -ne "e") { Write-Host "  Vazgeçildi. Hiçbir şey değişmedi."; exit 0 } }
+
+  $durum = Join-Path $klasor "drive-durum.json"; $durumYeni = -not (Test-Path -LiteralPath $durum)
+  try {
+    $sid = (New-Object Security.Principal.NTAccount($kisi)).Translate([Security.Principal.SecurityIdentifier]).Value
+    if ($durumYeni) { Dosya-Yaz $durum '{"tamam":null}' }
+    # Kullanıcı yedekleri yalnız okur; yazabildiği tek dosya durum dosyasıdır.
+    foreach ($i in @(@($klasor, "*${sid}:(OI)(CI)RX"), @($durum, "*${sid}:M"))) {
+      $c = (& icacls.exe $i[0] /grant $i[1] /Q 2>&1 | Out-String)
+      if ($LASTEXITCODE -ne 0) { throw "İzin verilemedi ($($i[0])): $($c.Trim())" }
+    }
+    # conhost --headless: görev çalışırken ekranda pencere açılmaz.
+    $arg = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" _drive-kopya -Kaynak `"$klasor`""
+    if ($hedef) { $arg += " -Hedef `"$hedef`"" }
+    $eylem = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot "System32\conhost.exe") -Argument $arg
+    $oturumda = New-ScheduledTaskTrigger -AtLogOn -User $kisi; $oturumda.Delay = "PT3M"
+    $tekrar = New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddMinutes(10) -RepetitionInterval (New-TimeSpan -Minutes 30)
+    $ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+    $kim = New-ScheduledTaskPrincipal -UserId $kisi -LogonType Interactive -RunLevel Limited
+    $basla = Get-Date
+    Register-ScheduledTask -TaskName $script:DriveGorev -Action $eylem -Trigger $oturumda, $tekrar -Settings $ayar -Principal $kim -Description "TT Persis: şifreli yedekleri Google Drive klasörüne kopyalar (menü 9 > 11)." -Force -ErrorAction Stop | Out-Null
+    Start-ScheduledTask -TaskName $script:DriveGorev -ErrorAction Stop
+  } catch {
+    Hata "Kurulamadı: $($_.Exception.Message)"
+    if ($durumYeni) { Unregister-ScheduledTask -TaskName $script:DriveGorev -Confirm:$false -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $durum -Force -ErrorAction SilentlyContinue }
+    Write-Host "  Ne yapmalı: bu ekranın görüntüsünü Claude'a gönderin." -ForegroundColor Yellow
+    exit 1
+  }
+  Write-Host "  Görev kuruldu; ilk kopya bekleniyor (en çok 10 dakika)..."
+  $bitis = (Get-Date).AddMinutes(10); $y = $null
+  while ((Get-Date) -lt $bitis) {
+    $y = Drive-Durumu $klasor
+    if ($y -and $y.zaman -and ([datetime]$y.zaman).ToLocalTime() -ge $basla) { break }
+    $y = $null; Start-Sleep -Seconds 3
+  }
+  if (-not $y -or -not $y.tamam) {
+    Hata "Görev kuruldu ama ilk kopya yapılamadı: $(if ($y) { $y.hata } else { '10 dakikada sonuç gelmedi' }) 30 dakikada bir yeniden dener."
+    Write-Host "  Ne yapmalı: bu ekranın görüntüsünü Claude'a gönderin." -ForegroundColor Yellow
+    exit 1
+  }
+  Write-Host ""
+  Write-Host "GOOGLE DRIVE KOPYASI AÇIK: $($y.adet) yedek, $($y.hedef)" -ForegroundColor Green
+  Write-Host "  Son adım: tarayıcıdan drive.google.com'u açıp TTPersis-Yedek klasöründe $($y.sonYedek) dosyasını gördüğünüzü denetleyin."
+  Write-Host "  (Bu araç dosyayı Drive klasörüne koyar; buluta yüklemeyi Drive uygulaması yapar.)"
+  exit 0
+}
+
+function Drive-Kaldir {
+  $ErrorActionPreference = "Continue"
+  Baslik "Google Drive kopyasını kapat"
+  if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir (ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır')."; exit 1 }
+  Write-Host "  Kopyalama görevi kaldırılır. Bilgisayardaki ve Drive'daki yedekler SİLİNMEZ."
+  if (-not (Arg-Var "-Evet")) { $o = Read-Host "  Kapatılsın mı? (e/H)"; if ($o -ne "e") { Write-Host "  Vazgeçildi."; exit 0 } }
+  if (Get-ScheduledTask -TaskName $script:DriveGorev -ErrorAction SilentlyContinue) {
+    try { Unregister-ScheduledTask -TaskName $script:DriveGorev -Confirm:$false -ErrorAction Stop } catch { Hata "Görev kaldırılamadı: $($_.Exception.Message)"; exit 1 }
+  }
+  $klasor = (Env-Oku)["TT_BACKUP_DIR"]
+  if ($klasor) { Remove-Item -LiteralPath (Join-Path $klasor "drive-durum.json") -Force -ErrorAction SilentlyContinue }
+  Tamam "Google Drive kopyası kapalı."
+  exit 0
+}
+
 # ---------------------------------------------------------------- TTPersisDb: programın kendi PostgreSQL hizmeti
 $script:DbHizmet = "TTPersisDb"
 $script:DbYonetici = "ttpersis_admin"
@@ -1477,6 +1651,9 @@ switch ($Komut.ToLowerInvariant()) {
   "_db-kur" { Db-Kur }
   "_yedek-kur" { Yedek-Kur }
   "_db-kaldir" { Db-Kaldir }
+  "_drive-kur" { Drive-Kur }
+  "_drive-kopya" { Drive-Kopya }
+  "_drive-kaldir" { Drive-Kaldir }
   "eve-al" { Eve-Alma }
   "kur" { Kurulum }
   default { Hata "Bilinmeyen komut: $Komut"; Yardim; exit 1 }

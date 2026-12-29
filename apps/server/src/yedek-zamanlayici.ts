@@ -8,10 +8,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Log as LogFn } from "./log.js";
-import { saatleriCoz, yedekKarari, type YedekDurum } from "./yedek-plan.js";
+import { saatleriCoz, yedekKarari, type DriveDurum, type YedekDurum } from "./yedek-plan.js";
 
 export function yedekDurumuOku(klasor: string): YedekDurum | null {
   try { return JSON.parse(readFileSync(join(klasor, "yedek-durum.json"), "utf8")) as YedekDurum; } catch { return null; }
+}
+
+/** Google Drive kopyasının durumu; kopya açılmadıysa null. */
+export function driveDurumuOku(klasor: string): DriveDurum | null {
+  try { return JSON.parse(readFileSync(join(klasor, "drive-durum.json"), "utf8")) as DriveDurum; } catch { return null; }
 }
 
 export interface Zamanlayici { durdur(): void; simdiKontrolEt(): void }

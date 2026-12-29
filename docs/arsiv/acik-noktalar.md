@@ -28,7 +28,7 @@ Kapanınca üstünü çizin ve `kararlar.md`'ye tarihle ekleyin. Bordro kuralı 
 
 ## Yeni sunucu düzeni
 1. **Yeni `ttpersis_main` verisinin kaynağı:** evdeki yedek mi, şirketteki eski `hrstudio` mu.
-2. Google Drive tam klasör yolu (`G:\Drive'ım\...` mı `G:\My Drive\...` mı) ve kota.
+2. Google Drive kotası (klasör yolunu menü 9 > 11 kendisi bulur; hesap: şirket hesabı, 29 Aralık 2026 · Metin).
 3. Eski `HRStudioSaglik` görevinin kasıtlı devre dışı olup olmadığı.
 4. `Monitoring` adlı zamanlanmış görevin sahibi (bilinmiyor; dokunulmaz).
 5. Evden bağlanma yolu (AnyDesk / VPN / doğrudan) ve şirket bilgisayarına oturum açan başka kişiler (uyku/yeniden başlatma politikası).

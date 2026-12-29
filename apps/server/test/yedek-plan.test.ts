@@ -56,6 +56,13 @@ describe("yedek uyarıları", () => {
   it("sunucu yeni açıldıysa telafi yedeğine süre tanınır", () => {
     expect(yedekUyarilari(d("2026-12-18T20:01:00"), t("2026-12-21", "08:40"), t("2026-12-21", "08:35"))).toEqual([]);
   });
+  it("Drive kopyası açıksa ikinci kopya uyarısı kalkar; 2 gün yenilenmezse ya da hiç yapılamadıysa uyarır", () => {
+    const y = d("2026-12-20T20:01:00", { kopyaVar: false }), simdi = t("2026-12-21", "09:30");
+    const drive = (g: string, s: string) => ({ tamam: true, sonBasari: t(g, s).toISOString() });
+    expect(yedekUyarilari(y, simdi, acik, { drive: drive("2026-12-21", "09:10") })).toEqual([]);
+    expect(yedekUyarilari(y, simdi, acik, { drive: drive("2026-12-19", "09:29") }).join()).toMatch(/Google Drive/);
+    expect(yedekUyarilari(y, simdi, acik, { drive: { tamam: null } }).join()).toMatch(/Google Drive/);
+  });
   it("başarısız yedek, ikinci kopya yokluğu ve durum dosyası yokluğu uyarır", () => {
     expect(yedekUyarilari(d("2026-12-20T20:01:00", { tamam: false, hata: "x" }), t("2026-12-21", "18:30"), acik).join()).toMatch(/tamamlanamadı/);
     expect(yedekUyarilari(d("2026-12-20T20:01:00", { kopyaVar: false }), t("2026-12-21", "09:30"), acik).join()).toMatch(/İkinci kopya/);

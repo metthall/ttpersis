@@ -42,11 +42,17 @@ export function yedekKarari(simdi: Date, sonBasari: Date | null, saatler: { saat
 
 export interface YedekDurum { zaman?: string; sonBasari?: string; tamam?: boolean; hata?: string | null; kopyaVar?: boolean }
 
+/** Drive kopyalama görevinin (ops/ttpersis.ps1 `_drive-kopya`) yazdığı durum. */
+export interface DriveDurum { zaman?: string; sonBasari?: string | null; tamam?: boolean | null }
+
+/** Drive kopyası bu kadar saat yenilenmezse uyarılır (görev yalnız Drive kullanıcısının oturumu açıkken çalışır). */
+const DRIVE_ESKI_SAAT = 48;
+
 /**
  * Yönetici ekranı uyarıları. Zamanı gelen yedek graceDk içinde alınmadıysa ya da son yedek başarısızsa uyarır;
  * sunucu yeni açıldıysa telafi yedeğine aynı süre tanınır.
  */
-export function yedekUyarilari(d: YedekDurum | null, simdi: Date, sunucuAcilis: Date, opts: { graceDk?: number; saatler?: { saat: number; dk: number }[] } = {}): string[] {
+export function yedekUyarilari(d: YedekDurum | null, simdi: Date, sunucuAcilis: Date, opts: { graceDk?: number; saatler?: { saat: number; dk: number }[]; drive?: DriveDurum | null } = {}): string[] {
   const graceDk = opts.graceDk ?? 20;
   if (!d) return ["Yedek durum dosyası yok; henüz yedek alınmamış olabilir."];
   const u: string[] = [];
@@ -60,6 +66,9 @@ export function yedekUyarilari(d: YedekDurum | null, simdi: Date, sunucuAcilis: 
       u.push(`Zamanı gelen yedek alınmadı (beklenen: ${p2(beklenen.getDate())}.${p2(beklenen.getMonth() + 1)}.${beklenen.getFullYear()} ${p2(beklenen.getHours())}:${p2(beklenen.getMinutes())}).`);
     }
   }
-  if (d.kopyaVar === false) u.push("İkinci kopya klasörü tanımlı değil.");
+  if (opts.drive) {
+    const son = opts.drive.sonBasari ? new Date(opts.drive.sonBasari).getTime() : NaN;
+    if (!(simdi.getTime() - son <= DRIVE_ESKI_SAAT * 3_600_000)) u.push("Yedekler 2 gündür Google Drive'a kopyalanmadı (ayrıntı: sunucuda ttpersis menüsü, 1 Durum).");
+  } else if (d.kopyaVar === false) u.push("İkinci kopya tanımlı değil; yedekler yalnız sunucu bilgisayarında.");
   return u;
 }
