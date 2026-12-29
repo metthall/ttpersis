@@ -11,7 +11,7 @@ import { sunucuOlustur } from "../src/sunucu.js";
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471", YEDEK_PAROLA = "uydurma-yedek-parolasi-1";
-const UCLAR = ["/api/sunucu-ayarlari", "/api/isler", "/api/moduller", "/api/baglantilar"];
+const UCLAR = ["/api/sunucu-ayarlari", "/api/isler", "/api/moduller", "/api/baglantilar", "/api/cihazlar"];
 
 describe.skipIf(!process.env.TT_DB_PASSWORD)("Yönetim sayfası > Ayarlar, İşler, Modüller, Bağlantılar — gerçek PostgreSQL", () => {
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", goruntuleyici = "", klasor: string;

@@ -14,6 +14,7 @@ function sekmeGoster(ad) {
   if (ad === "ayarlar") ayarlarYukle();
   if (ad === "moduller") modullerYukle();
   if (ad === "baglantilar") baglantilarYukle();
+  if (ad === "cihazlar") cihazlarYukle();
   if (location.hash !== `#${ad}`) history.replaceState(null, "", `#${ad}`);
 }
 

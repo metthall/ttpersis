@@ -1,6 +1,6 @@
 /**
  * Google OAuth 2.0 dönüş rotası: `GET /api/google/donus`.
- * `hr_oturum` çerezi `SameSite=Strict` olduğu için Google yönlendirmesinde gelmez; bu yüzden `oturum: false`.
+ * `tt_oturum` çerezi `SameSite=Strict` olduğu için Google yönlendirmesinde gelmez; bu yüzden `oturum: false`.
  * Güvenlik tek kullanımlık 256-bit `state` + PKCE `code_verifier` (`google_oauth_durum`) ile sağlanır.
  */
 import { donusIsle } from "../google/oauth.js";

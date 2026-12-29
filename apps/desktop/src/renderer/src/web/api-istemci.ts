@@ -88,6 +88,7 @@ export async function istek<T = unknown>(yontem: string, yol: string, govde?: un
   }
   if (!r.ok) {
     if (r.status === 401 && yol !== "/api/oturum") oturumDustu();
+    if (j.hata === "cihaz-onaysiz") sayfayiYenile("Bu bilgisayarın onayı kaldırıldı; sayfa yenileniyor.");
     throw new SunucuHatasi(r.status, j.hata ?? "hata", j.mesaj ?? j.hata ?? `Sunucu hatası (${r.status})`, j);
   }
   return j as T;

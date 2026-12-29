@@ -9,6 +9,7 @@
     "start": "tsx src/index.ts",
     "ilk-yonetici": "tsx src/ilk-yonetici.ts",
     "parola-sifirla": "tsx src/parola-sifirla.ts",
+    "cihaz": "tsx src/cihaz-konsol.ts",
     "test": "vitest run --exclude \"test/**/*.pg.test.ts\"",
     "test:pg": "vitest run .pg.test.ts",
     "typecheck": "tsc -p tsconfig.json",

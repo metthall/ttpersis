@@ -63,6 +63,8 @@ try {
   rmSync(dosya("kok.key"), { force: true }); // kök özel anahtarı SAKLANMAZ
   const sunucuPem = readFileSync(dosya("sunucu.crt"), "utf8"), kokPem = readFileSync(dosya("kok.crt"), "utf8");
   const parmak = ssl(["x509", "-noout", "-fingerprint", "-sha256", "-in", dosya("kok.crt")]).trim().replace(/^.*=/, "");
+  // Windows'un onay penceresi SHA-1 parmak izini gösterir; kaldırma komutu da onu ister.
+  const parmak1 = ssl(["x509", "-noout", "-fingerprint", "-sha1", "-in", dosya("kok.crt")]).trim().replace(/^.*=/, "").replaceAll(":", "");
   const bitis = ssl(["x509", "-noout", "-enddate", "-in", dosya("sunucu.crt")]).trim().replace(/^notAfter=/, "");
 
   // çıktı klasörü: önceki dosyalarımızı temizle, yenilerini yaz
@@ -84,7 +86,7 @@ echo ------------------------------------------------------
 echo Bu islem YALNIZ bu Windows kullanicisi icin sirketin TT Persis kok sertifikasini guvenilir olarak ekler.
 echo Windows bir guvenlik penceresi gosterecek; asagidaki PARMAK IZI yoneticinin verdigiyle AYNIYSA "Evet" deyin.
 echo.
-echo Parmak izi (SHA-256): ${parmak}
+echo Parmak izi (sha1): ${parmak1}
 echo.
 pause
 certutil -user -addstore Root "%~dp0HRStudio-Kok.crt"
@@ -97,13 +99,10 @@ pause
 `);
   yaz(join(ekip, "kok-sertifikayi-kaldir.cmd"), `@echo off
 chcp 65001 >nul
-setlocal EnableDelayedExpansion
+setlocal
 echo TT Persis kok sertifikasi bu kullanicidan kaldiriliyor...
-set "H="
-for /f "skip=1 tokens=*" %%h in ('certutil -hashfile "%~dp0HRStudio-Kok.crt" SHA1') do ( if not defined H set "H=%%h" )
-set "H=!H: =!"
-if not defined H ( echo Parmak izi okunamadi. & pause & exit /b 1 )
-certutil -user -delstore Root !H!
+certutil -user -delstore Root ${parmak1}
+if errorlevel 1 ( echo. & echo Kaldirilamadi. & pause & exit /b 1 )
 echo.
 echo Bitti.
 pause
@@ -114,6 +113,7 @@ pause
 2) Ekrandaki parmak izi, yoneticinin verdigi parmak izi ile ayniysa devam edin ve Windows'un sordugu soruya "Evet" deyin.
 3) Tarayicinizi kapatip yeniden acin ve ${adres} adresine girin.
 
+Kok sertifika parmak izi (sha1, Windows'un gosterdigi): ${parmak1}
 Kok sertifika parmak izi (SHA-256): ${parmak}
 Sunucu sertifikasi bitis: ${bitis}
 Geri almak icin: "kok-sertifikayi-kaldir.cmd".
@@ -131,7 +131,7 @@ Bu klasorde ozel anahtar YOKTUR; yalniz herkese acik kok sertifika bulunur.
 
   // ── ayar dosyası ───────────────────────────────────────────────────────────
   const degerler = { TT_TLS_CERT: join(cikti, "sunucu-zincir.crt"), TT_TLS_KEY: join(cikti, "sunucu.key"), TT_HOST: "0.0.0.0", TT_PORT: String(port) };
-  console.log(`\nSertifika hazır.\n  Adlar : ${san}\n  Adres : ${adres}\n  Kök parmak izi (SHA-256): ${parmak}\n  Sunucu sertifikası bitişi: ${bitis}`);
+  console.log(`\nSertifika hazır.\n  Adlar : ${san}\n  Adres : ${adres}\n  Kök parmak izi (sha1, Windows'un gösterdiği): ${parmak1}\n  Kök parmak izi (SHA-256): ${parmak}\n  Sunucu sertifikası bitişi: ${bitis}`);
   console.log(`  Ekibe verilecek klasör: ${ekip}`);
   let onay = bayrak("evet");
   if (!onay) {

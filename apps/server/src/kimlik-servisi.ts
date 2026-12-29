@@ -52,7 +52,7 @@ export async function oturumDogrula(havuz: Havuz, belirtec: string, ayar: Oturum
 
 export interface GirisSonucu { belirtec: string; csrf: string; kullaniciId: number; parolaDegistirmeli: boolean; mutlakSn: number }
 
-export async function girisYap(havuz: Havuz, ayar: OturumAyari, ad: string, parola: string, ip: string | null, ajan: string | null): Promise<GirisSonucu> {
+export async function girisYap(havuz: Havuz, ayar: OturumAyari, ad: string, parola: string, ip: string | null, ajan: string | null, cihazId: number | null = null): Promise<GirisSonucu> {
   const kadi = adNormalle(ad);
   const ipSay = ip
     ? (await havuz.query<{ n: number }>(
@@ -88,8 +88,8 @@ export async function girisYap(havuz: Havuz, ayar: OturumAyari, ad: string, paro
   await islem(havuz, async (c) => {
     await c.query("UPDATE kullanici SET basarisiz_deneme = 0, kilit_bitis = NULL, son_giris = now() WHERE id = $1", [k.id]);
     const o = await c.query<{ id: number }>(
-      `INSERT INTO oturum (belirtec_ozeti, csrf, kullanici_id, bitis, ip, ajan) VALUES ($1,$2,$3, now() + make_interval(hours => $4), $5, $6) RETURNING id`,
-      [sha256(belirtec), csrf, k.id, ayar.mutlakSa, ip, ajan?.slice(0, 200) ?? null]);
+      `INSERT INTO oturum (belirtec_ozeti, csrf, kullanici_id, bitis, ip, ajan, cihaz_id) VALUES ($1,$2,$3, now() + make_interval(hours => $4), $5, $6, (SELECT id FROM cihaz WHERE id = $7)) RETURNING id`,
+      [sha256(belirtec), csrf, k.id, ayar.mutlakSa, ip, ajan?.slice(0, 200) ?? null, cihazId]);
     await denetimYaz(c, { kullanici: kadi, tablo: "oturum", kayitId: o.rows[0]!.id, olay: "GIRIS", ip });
   });
   return { belirtec, csrf, kullaniciId: k.id, parolaDegistirmeli: k.parola_degistirmeli, mutlakSn: ayar.mutlakSa * 3600 };

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilgisayar onayı · TT Persis</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/stil.css">
+</head>
+<body>
+<main class="cihaz-kapi">
+  <div class="marka"><img class="logo" src="/logo.svg" alt=""><span>TT <b>PERSIS</b></span></div>
+  <section class="kart">
+    <h1>Bu bilgisayar onaylı değil</h1>
+    <form id="ist" hidden>
+      <p>Programa bu bilgisayardan girebilmek için yöneticinin onayı gerekir.</p>
+      <label>Bu bilgisayara bir ad verin<input id="ad" autocomplete="off" maxlength="60" placeholder="Muhasebe, Ayşe" required></label>
+      <button type="submit">Onay iste</button>
+    </form>
+    <div id="bekle" hidden>
+      <p>İsteğiniz gönderildi. Bu kodu yöneticinize söyleyin:</p>
+      <p class="cihaz-kod" id="kod"></p>
+      <p><span id="bekle-ad"></span> onaylanınca giriş sayfası burada kendiliğinden açılır. İstek 24 saat geçerlidir.</p>
+    </div>
+    <p class="hata" id="hata" role="alert"></p>
+  </section>
+</main>
+<noscript><p>Bu sayfa için tarayıcıda JavaScript açık olmalı.</p></noscript>
+<script src="/cihaz.js"></script>
+</body>
+</html>

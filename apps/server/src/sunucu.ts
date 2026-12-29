@@ -1,6 +1,6 @@
 /**
  * HTTP(S) sunucusu: yönlendirme + kimlik/yetki ara katmanı + güvenlik başlıkları.
- * Her istekte: oturum doğrulama → parola değişimi zorunluluğu → CSRF → rol izni → (işleyicide) firma yetkisi.
+ * Her istekte: cihaz onayı (açıksa) → oturum doğrulama → parola değişimi zorunluluğu → CSRF → rol izni → (işleyicide) firma yetkisi.
  * Bilerek bağımlılıksız (node:http/https).
  */
 import { randomUUID } from "node:crypto";
@@ -16,6 +16,7 @@ import { firmaErisimi, HttpHatasi, izinVar, type Kimlik } from "./kimlik.js";
 import { WEB_CSP, webUygulamaYaniti } from "./web-uygulama.js";
 import { katalogEsitle } from "./yetki/katalog.js";
 import { oturumDogrula, VARSAYILAN_AYAR, type OturumAyari } from "./kimlik-servisi.js";
+import { cihazCerezi, CihazKapisi, sunucununKendisi } from "./cihaz.js";
 import { istekSay } from "./izleme.js";
 import type { Log } from "./log.js";
 import { kimlikRotalari } from "./rotalar/kimlik.js";
@@ -24,6 +25,7 @@ import { rpcRotasi } from "./rotalar/rpc.js";
 import { saglikRotasi } from "./rotalar/saglik.js";
 import { veriRotalari } from "./rotalar/veri.js";
 import { baglantilarRotasi } from "./rotalar/baglantilar.js";
+import { cihazRotalari } from "./rotalar/cihaz.js";
 import { islerRotasi } from "./rotalar/isler.js";
 import { kayitlarRotasi } from "./rotalar/kayitlar.js";
 import { modullerRotasi } from "./rotalar/moduller.js";
@@ -45,7 +47,8 @@ import type { SunucuYapilandirmasi } from "./yapilandirma.js";
 
 export { jsonYanit } from "./http.js";
 
-export const CEREZ_ADI = "hr_oturum";
+/** Tarayıcı çerezi porta göre ayırmaz: aynı makinedeki eski sistemin çereziyle (`hr_oturum`) ad çakışırsa biri diğerinin oturumunu kapatır. */
+export const CEREZ_ADI = "tt_oturum";
 
 /** Statik giriş sayfası (yalnız bu beyaz liste; yol gezintisi yok). */
 const STATIK: Record<string, { dosya: string; tur: string }> = {
@@ -57,6 +60,7 @@ const STATIK: Record<string, { dosya: string; tur: string }> = {
   "/sunucu.js": { dosya: "sunucu.js", tur: "text/javascript; charset=utf-8" },
   "/kayitlar.js": { dosya: "kayitlar.js", tur: "text/javascript; charset=utf-8" },
   "/ayarlar.js": { dosya: "ayarlar.js", tur: "text/javascript; charset=utf-8" },
+  "/cihazlar.js": { dosya: "cihazlar.js", tur: "text/javascript; charset=utf-8" },
   "/isler.js": { dosya: "isler.js", tur: "text/javascript; charset=utf-8" },
   "/moduller.js": { dosya: "moduller.js", tur: "text/javascript; charset=utf-8" },
   "/baglantilar.js": { dosya: "baglantilar.js", tur: "text/javascript; charset=utf-8" },
@@ -65,6 +69,11 @@ const STATIK: Record<string, { dosya: string; tur: string }> = {
   "/sunucu-odasi.svg": { dosya: "sunucu-odasi.svg", tur: "image/svg+xml" },
   "/favicon.ico": { dosya: "favicon.ico", tur: "image/x-icon" },
 };
+/** Cihaz onayı açıkken tanınmayan bilgisayarın gördüğü sayfa ve o sayfanın ihtiyaçları; bunların dışındaki her şey kapalıdır. */
+const ONAY_SAYFASI = { dosya: "cihaz.html", tur: "text/html; charset=utf-8" };
+const ONAY_BETIGI = { dosya: "cihaz.js", tur: "text/javascript; charset=utf-8" };
+const ONAYSIZ_STATIK = new Set(["/stil.css", "/logo.svg", "/favicon.ico"]);
+const ONAYSIZ_UC = new Set(["/api/cihaz/durum", "/api/cihaz/istek"]);
 const STATIK_KLASOR = new URL("../public/", import.meta.url);
 const STATIK_CSP = "default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
@@ -101,6 +110,8 @@ export interface Ctx {
   log: Log;
   kuyruk: CiktiKuyrugu;
   isci: Isci;
+  /** `id`: isteği gönderen onaylı cihaz (yoksa null); `kendisi`: istek sunucu bilgisayarından mı */
+  cihaz: { kapi: CihazKapisi; id: number | null; kendisi: boolean };
   govde<T = Record<string, unknown>>(): Promise<T>;
   /** Firma yetkisi yoksa 403 (denetim izine yazılır) */
   firmaKontrol(firmaId: number): void;
@@ -143,13 +154,14 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
   const { cfg, havuz, log } = bag;
   const isci: Isci = bag.isci ?? new PythonIsci();
   const kuyruk = new CiktiKuyrugu(havuz, isci, log);
+  const kapi = new CihazKapisi();
   const ayar: OturumAyari = { ...VARSAYILAN_AYAR, ...bag.ayar };
   const https = cfg.tls !== null;
   // Yetki kataloğu ilk istekte (süreç başına bir kez) veritabanına eşitlenir; başarısızsa sonraki istekte yeniden denenir.
   let katalogSozu: Promise<unknown> | null = null;
   const katalogHazir = (): Promise<unknown> => (katalogSozu ??= katalogEsitle(havuz).catch((e) => { katalogSozu = null; throw e; }));
   const rotalar: DerlenmisRota[] = [
-    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari,
+    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, ...cihazRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari,
   ].map((r) => ({ ...r, parcalar: r.desen.split("/") }));
 
   async function yonlendir(istek: IncomingMessage, yanit: ServerResponse): Promise<void> {
@@ -171,14 +183,29 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
 
     let kimlik: Kimlik | null = null;
     const ip = istek.socket.remoteAddress ?? null;
+    const statikYaz = (durum: number, s: { dosya: string; tur: string }): void => {
+      yanit.setHeader("content-security-policy", STATIK_CSP);
+      yanit.writeHead(durum, { "content-type": s.tur });
+      yanit.end(readFileSync(new URL(s.dosya, STATIK_KLASOR)));
+    };
     try {
-      const statik = istek.method === "GET" && Object.hasOwn(STATIK, yolAdi) ? STATIK[yolAdi]! : null;
-      if (statik) {
-        yanit.setHeader("content-security-policy", STATIK_CSP);
-        yanit.writeHead(200, { "content-type": statik.tur });
-        yanit.end(readFileSync(new URL(statik.dosya, STATIK_KLASOR)));
-        return;
+      // Cihaz kapısı her şeyden önce gelir: statik dosyalar, giriş, program uçları ve dış API dahil.
+      const cihazAnahtari = cerezOku(istek, cihazCerezi.ad);
+      const cihaz = { kapi, id: kapi.cihazId(cihazAnahtari), kendisi: sunucununKendisi(istek.socket.remoteAddress, istek.socket.localAddress) };
+      const sayfaIstegi = istek.method === "GET" && !yolAdi.startsWith("/api/") && String(istek.headers.accept ?? "").includes("text/html");
+      if (kapi.gecer(cihaz.kendisi, cihaz.id)) {
+        if (cihaz.id !== null) {
+          kapi.goruldu(havuz, cihaz.id, ip);
+          if (sayfaIstegi) yanit.appendHeader("set-cookie", cihazCerezi.yaz(cihazAnahtari!, https));
+        }
+      } else if (istek.method === "GET" && yolAdi === "/cihaz.js") return statikYaz(200, ONAY_BETIGI);
+      else if (sayfaIstegi) return statikYaz(403, ONAY_SAYFASI);
+      else if (!(istek.method === "GET" && ONAYSIZ_STATIK.has(yolAdi)) && !ONAYSIZ_UC.has(yolAdi)) {
+        return jsonYanit(yanit, 403, { hata: "cihaz-onaysiz", mesaj: "Bu bilgisayar onaylı değil. Sayfayı yenileyip onay isteyin." });
       }
+
+      const statik = istek.method === "GET" && Object.hasOwn(STATIK, yolAdi) ? STATIK[yolAdi]! : null;
+      if (statik) return statikYaz(200, statik);
 
       // Tarayıcı sürümü (masaüstü arayüzünün web derlemesi): yalnız GET, yalnız güvenli yollar.
       // Eski adresler: /uygulama/... → /...; /admin → /admin/ (kullanıcı ve yetki yönetimi sayfası).
@@ -245,7 +272,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
       yanit.once("close", () => { if (!yanit.writableFinished) iptal.abort(); });
       const istekIsci: Isci = { cagir: (y, p, ms, s) => isci.cagir(y, p, ms, { signal: iptal.signal, ...s }), durdur: () => isci.durdur() };
       const c: Ctx = {
-        istek, yanit, istekId, sorgu: url.searchParams, params, kimlik, ip, db: havuz, ayar, https, log, kuyruk, isci: istekIsci,
+        istek, yanit, istekId, sorgu: url.searchParams, params, kimlik, ip, db: havuz, ayar, https, log, kuyruk, isci: istekIsci, cihaz,
         govde: <T>() => jsonGovde<T>(istek) as Promise<T>,
         firmaKontrol(firmaId) {
           if (!kimlik || !firmaErisimi(kimlik, firmaId)) throw new HttpHatasi(403, "firma-izni-yok", "Bu firmaya erişim izniniz yok", { firmaId });
@@ -290,10 +317,11 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
     baslat: () => new Promise<AddressInfo>((coz, red) => {
       server.once("error", red);
       // kuyruk temizliği başarısız olursa (örn. veritabanı yok) sunucu yine açılır; sağlık ucu durumu bildirir
-      kuyruk.baslat().catch(() => log("hata", "çıktı kuyruğu başlatılamadı")).then(() => server.listen(cfg.port, cfg.host, () => coz(server.address() as AddressInfo)), red);
+      kuyruk.baslat().catch(() => log("hata", "çıktı kuyruğu başlatılamadı")).then(() => kapi.baslat(havuz)).then(() => server.listen(cfg.port, cfg.host, () => coz(server.address() as AddressInfo)), red);
     }),
     durdur: () => new Promise<void>((coz) => {
       kuyruk.durdur();
+      kapi.durdur();
       server.close(() => coz());
       server.closeIdleConnections();
       setTimeout(() => server.closeAllConnections(), 5_000).unref();

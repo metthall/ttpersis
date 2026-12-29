@@ -13,7 +13,7 @@ export const kimlikRotalari: Rota[] = [
     yontem: "POST", desen: "/api/oturum", oturum: false,
     async yurut(c) {
       const g = await c.govde();
-      const s = await girisYap(c.db, c.ayar, metin(g.kullaniciAdi, "kullaniciAdi"), metin(g.parola, "parola"), c.ip, String(c.istek.headers["user-agent"] ?? ""));
+      const s = await girisYap(c.db, c.ayar, metin(g.kullaniciAdi, "kullaniciAdi"), metin(g.parola, "parola"), c.ip, String(c.istek.headers["user-agent"] ?? ""), c.cihaz.id);
       c.cerezAyarla(s.belirtec, s.mutlakSn);
       // Belirteç gövdede de döner: Electron/istemci uygulamaları Bearer olarak kullanabilir (çerez gerekmez).
       jsonYanit(c.yanit, 200, { belirtec: s.belirtec, csrf: s.csrf, parolaDegistirmeli: s.parolaDegistirmeli });

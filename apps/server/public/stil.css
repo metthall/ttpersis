@@ -316,7 +316,7 @@ textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; colo
 .a-form small { display: block; margin-top: 6px; font-size: 12px; font-weight: 400; line-height: 1.45; color: var(--soluk); }
 .a-form input + small { color: var(--yazi); }
 .a-dugme { grid-column: 1 / -1; }
-#a-hata:empty, #a-tamam:empty, #i-hata:empty, #m-hata:empty, #ba-hata:empty { display: none; }
+#a-hata:empty, #a-tamam:empty, #i-hata:empty, #m-hata:empty, #ba-hata:empty, #h-hata:empty, #h-tamam:empty { display: none; }
 .a-dosya, .c-kartlar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; align-items: start; }
 .a-dosya h4 { margin: 8px 0 0; font-size: 13px; }
 .a-dosya td:last-child { text-align: right; overflow-wrap: break-word; }
@@ -327,6 +327,15 @@ textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; colo
 .c-kart ul { font-size: 13px; overflow-wrap: anywhere; }
 .c-kart .c-alt { margin-top: auto; padding-top: 10px; }
 @media (max-width: 1080px) { .a-form, .a-dosya, .c-kartlar { grid-template-columns: 1fr; } }
+
+/* Cihazlar sekmesi ve tanınmayan bilgisayarın gördüğü sayfa (cihaz.html) */
+.h-kod, .cihaz-kod { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .08em; white-space: nowrap; }
+#h-form label { margin: 0; }
+.h-is { text-align: right; white-space: nowrap; }
+.cihaz-kapi { padding-top: clamp(28px, 12vh, 120px); }
+.cihaz-kapi .marka { margin-bottom: 18px; }
+.cihaz-kapi h1 { display: block; padding: 0 0 8px; font-size: 20px; letter-spacing: -.01em; }
+.cihaz-kod { margin: 14px 0; padding: 14px; border: 1px solid var(--cizgi); border-radius: 8px; background: var(--serit); text-align: center; font-size: 32px; font-weight: 700; }
 
 /* Kayıtlar sekmesi */
 .l-suzgec { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

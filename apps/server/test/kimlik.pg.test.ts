@@ -21,7 +21,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("kimlik ve yetki — gerçek Postgr
     const baslik: Record<string, string> = {};
     if (o.govde !== undefined) baslik["content-type"] = "application/json";
     if (o.bearer) baslik.authorization = `Bearer ${o.bearer}`;
-    if (o.cerez) baslik.cookie = `hr_oturum=${o.cerez}`;
+    if (o.cerez) baslik.cookie = `tt_oturum=${o.cerez}`;
     if (o.csrf) baslik["x-csrf-token"] = o.csrf;
     const r = await fetch(`${taban}${yol}`, { method: yontem, headers: baslik, body: o.govde === undefined ? undefined : JSON.stringify(o.govde) });
     const metin = await r.text();
@@ -171,8 +171,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("kimlik ve yetki — gerçek Postgr
   it("çerez + CSRF: HttpOnly/SameSite=Strict; CSRF belirteci olmadan yazma 403; Bearer'da CSRF gerekmez", async () => {
     const g = await giris("admin", PAROLA);
     const set = (await fetch(`${taban}/api/oturum`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kullaniciAdi: "admin", parola: PAROLA }) })).headers.get("set-cookie")!;
-    expect(set).toMatch(/hr_oturum=/); expect(set).toContain("HttpOnly"); expect(set).toContain("SameSite=Strict"); expect(set).not.toContain("Secure"); // düz HTTP (yerel geliştirme)
-    const cerez = decodeURIComponent(/hr_oturum=([^;]+)/.exec(set)![1]!);
+    expect(set).toMatch(/tt_oturum=/); expect(set).toContain("HttpOnly"); expect(set).toContain("SameSite=Strict"); expect(set).not.toContain("Secure"); // düz HTTP (yerel geliştirme)
+    const cerez = decodeURIComponent(/tt_oturum=([^;]+)/.exec(set)![1]!);
     expect((await istek("GET", "/api/ben", { cerez })).durum).toBe(200);
     const ben = (await istek("GET", "/api/ben", { cerez })).json;
     const yaz = (csrf?: string) => istek("PUT", `/api/kilit`, { cerez, csrf, govde: { firmaId: firmaA, yil: 2026, ay: 2 } });
@@ -180,7 +180,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("kimlik ve yetki — gerçek Postgr
     expect((await yaz("yanlis")).durum).toBe(403);
     expect((await yaz(ben.csrf)).durum).toBe(409); // CSRF geçti; yenilenecek kilit yok (iş kuralı yanıtı)
     // yabancı Origin
-    const r = await fetch(`${taban}/api/kilit`, { method: "PUT", headers: { "content-type": "application/json", cookie: `hr_oturum=${cerez}`, "x-csrf-token": ben.csrf, origin: "https://kotu.example" }, body: "{}" });
+    const r = await fetch(`${taban}/api/kilit`, { method: "PUT", headers: { "content-type": "application/json", cookie: `tt_oturum=${cerez}`, "x-csrf-token": ben.csrf, origin: "https://kotu.example" }, body: "{}" });
     expect(r.status).toBe(403);
     expect(g.durum).toBe(200);
   });
@@ -416,8 +416,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("giriş sayfası", () => {
       fetch(`${taban}${yol}`, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(govde) });
     const g = await post("/api/oturum", { kullaniciAdi: "admin", parola: ilk!.parola });
     expect(g.status).toBe(200);
-    const cerez = /hr_oturum=([^;]+)/.exec(g.headers.get("set-cookie")!)![1]!;
-    const h = { cookie: `hr_oturum=${cerez}` };
+    const cerez = /tt_oturum=([^;]+)/.exec(g.headers.get("set-cookie")!)![1]!;
+    const h = { cookie: `tt_oturum=${cerez}` };
     const ben = await j(await fetch(`${taban}/api/ben`, { headers: h }));
     expect(ben).toMatchObject({ parolaDegistirmeli: true, rolAd: "Yönetici" });
     // parola değişmeden veri yok

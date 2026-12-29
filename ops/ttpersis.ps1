@@ -400,6 +400,15 @@ function Arg-Deger([string]$ad, [string]$varsayilan) {
   return $varsayilan
 }
 
+function Cihaz-Onayi([string]$islem = "", [string]$kod = "") {
+  # Cihaz onayı yönetim sayfası > Cihazlar'dan yönetilir; buradan listelenir, onaylanır ve kapatılır (sayfaya girilemezse).
+  Baslik "Cihaz onayı"
+  $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+  if (-not $node) { Hata "Node.js bulunamadı."; $script:sonKod = 1; return }
+  Push-Location $script:Repo
+  try { & $node --import tsx "apps/server/src/cihaz-konsol.ts" $islem $kod; $script:sonKod = $LASTEXITCODE } finally { Pop-Location }
+}
+
 function Guvenlik-Duvari($islem) {
   Baslik "Güvenlik duvarı: $islem"
   if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir (ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır')."; return }
@@ -1613,6 +1622,7 @@ function Yardim {
   Write-Host "  ttpersis yedek           şifreli yedek alır"
   Write-Host "  ttpersis geri-yukle      yedeği deneme veritabanına açıp sınar (canlıya dokunmaz)"
   Write-Host "  ttpersis ozel [ad]       ops\custom içindeki betikleri listeler/çalıştırır"
+  Write-Host "  ttpersis cihaz           onaylı ve bekleyen bilgisayarlar (cihaz onayla KOD | cihaz kapat)"
   Write-Host "  guncelle | eve-al | kur"
 }
 
@@ -1666,6 +1676,7 @@ switch ($Komut.ToLowerInvariant()) {
     Goster-Log $sat $canli
   }
   "ayar" { Goster-Ayar }
+  "cihaz" { Cihaz-Onayi ([string]($Arg | Select-Object -First 1)) ([string]($Arg | Select-Object -Skip 1 -First 1)); exit $script:sonKod }
   "yedek" { Yedek-Al }
   "baslat" { Hizmet-Islem "baslat" }
   "durdur" { Hizmet-Islem "durdur" }

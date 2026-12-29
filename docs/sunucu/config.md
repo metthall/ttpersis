@@ -69,6 +69,7 @@ Gizli dosyalar düz dosyadır (kullanıcı kararı), yalnız sunucu hizmetinin h
 | `backup.keep_local_days` | 7 | Yerel yedek saklama (7–365 gün) |
 | `backup.keep_drive_daily` / `backup.keep_drive_weekly` | 14 / 8 | Drive saklama; sabittir, sayfadan değiştirme planlı |
 | `backup.catchup_hours` | 12 | 1–168 saat. Son başarılı yedek bu kadar saatten eskiyse açılışta hemen yedek al (bkz. aşağı) |
+| `access.device_approval` | kapalı | Cihaz onayı (`/admin` > Cihazlar; `mimari.md`) |
 | `work_hours.*` | hafta içi 08:30–18:00 | *planlı* · Çalışma saatleri (uyarıların hangi saatte anlamlı olduğu) |
 | `storage.mode` | `db` | *planlı* · Dosya depolama: `db` / `disk` (iki yönlü geçiş) |
 | `alerts.screen` | açık | *planlı* · Uyarılar ekrana (bugün hep açık) |

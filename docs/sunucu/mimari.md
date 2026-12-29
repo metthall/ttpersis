@@ -78,6 +78,16 @@ Menü: `ttpersis.cmd` → 9) Kurulum → 1) denetim, 2) kur / onar, 6) kaldır. 
 - Günlük: `logs\server\TTPersis.out.log` (sunucu), `.err.log` (hatalar), `.wrapper.log` (WinSW); 10 MB'ta döner.
 - Kurulum hata verirse kendi oluşturduğu hizmet kaydını, izinleri ve dosyaları geri alır, günlükleri bırakır. Kaldırma yalnız hizmeti siler; veri, ayar ve günlük kalır.
 
+### Cihaz onayı
+Programa yalnız onaylı bilgisayarlardan girilmesi için (Metin, 29 Aralık 2026; IP listesi yerine, çünkü PC'lerin IP'si sabit değil). **`/admin` > Cihazlar**; başlangıçta kapalıdır. Kod: `apps/server/src/cihaz.ts`, uçlar `rotalar/cihaz.ts`, tablo `cihaz` (0075).
+- **Akış:** tanınmayan bilgisayar giriş formu yerine onay sayfasını görür, bir ad yazar, 6 haneli kod alır. Yönetici Cihazlar'da kodu karşılaştırıp onaylar; o sayfa kendiliğinden girişe döner. Kaldırılan cihazın oturumu hemen kapanır.
+- **Kapı sunucudadır ve her şeyden önce gelir** (`sunucu.ts`): sayfalar, giriş, bütün `/api/*` uçları, Dış API ve sağlık ucu dahil. Yalnız onay sayfası, onun dosyaları ve `/api/cihaz/durum|istek` açıktır. Kullanıcı adı ve parola ayrıca gerekir.
+- **Cihaz anahtarı** rastgele 256 bittir; tarayıcıda `HttpOnly`, `Secure`, `SameSite=Lax` çerezde (`tt_cihaz`), veritabanında yalnız SHA-256 özetiyle durur. Bekleyen istek 24 saat geçerlidir; aynı IP'den en çok 5, toplam 50 istek bekleyebilir.
+- **Kilitli kalmamak için:** sunucu bilgisayarın kendisi her zaman girer (gerçek bağlantı adresine bakılır, başlıklara güvenilmez). Onayı açan kişinin tarayıcısı aynı anda onaylanır. Sunucu bilgisayarında `ttpersis cihaz` listeler, `ttpersis cihaz onayla KOD` onaylar, `ttpersis cihaz kapat` kapatır (en geç 30 saniyede geçerli).
+- **Sınırları:** onay bilgisayara değil **tarayıcıya** verilir (başka tarayıcı, başka Windows kullanıcısı, gizli pencere ya da silinen çerez yeniden onay ister). Tarayıcı olmayan istemciler (Dış API kullanan programlar, masaüstü istemci) onay açıkken yalnız sunucu bilgisayarından çalışır.
+- Denetim izi: `CIHAZ_ONAYI_DEGISTI`, `CIHAZ_ONAYLANDI`, `CIHAZ_REDDEDILDI`, `CIHAZ_KALDIRILDI`. Yeni istek ayrıca Kayıtlar'da görünür.
+- Server makinede Özel ağ için Windows güvenlik duvarı **kapalıdır** (29 Aralık 2026); menü 9 > 4 kuralı bu yüzden orada bir şey sınırlamaz. Duvarı açmak makinedeki diğer programları kesebilir; ayrı ele alınacak (AÇIK).
+
 ### Eski sistemle yan yana çalışma
 Menü eski sistemin görevlerine (`HRStudioSunucu`, `HRStudioSaglik`), `HR Studio` güvenlik duvarı kurallarına ve başka klasördeki sunucu süreçlerine dokunmaz. Yeni sistem zamanlanmış görev kurmaz; önceki `TTPersisSunucu`/`TTPersisSaglik` görev kodu kaldırıldı.
 

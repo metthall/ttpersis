@@ -168,3 +168,6 @@ Yalnız PG. `icra_kesinti` (dosya × ay, elle/Excel ile girilen geçmiş kesinti
 
 ## 0074 metrics
 Yalnız PG. Sunucu izleme ölçümleri: sunucu açıkken dakikada bir satır (veritabanı yanıtı, işlemci, bellek, boş disk, istek ve hata sayısı), 30 gün saklanır. Kişisel veri içermez. Yazan ve okuyan: `apps/server/src/izleme.ts`.
+
+## 0075 cihaz
+Yalnız PG. Cihaz onayı: `cihaz` (onaylı ve bekleyen tarayıcılar; anahtarın yalnız özeti) ve `oturum.cihaz_id` (cihaz kaldırılınca oturumu da kapanır). Kullanan: `apps/server/src/cihaz.ts`.
