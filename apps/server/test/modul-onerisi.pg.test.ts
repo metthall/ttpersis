@@ -66,9 +66,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("modül önerisi (uçtan uca)", () 
     p.IKI = await ekle("Personel İki", sube1, "10000000380", "2026-10-15");                    // 1–8 Ekim ilk dönem, 15 Ekim'de yeniden giriş
     await sql("INSERT INTO istihdam_gecmisi (personel_id, ise_giris, isten_cikis, cikis_nedeni, sube_id, ucret_kurus) VALUES ($1,'2026-01-05','2026-10-08','04',$2,4000000)", [p.IKI, sube1]);
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     const o = await http("POST", "/api/kullanicilar", admin, { kullaniciAdi: "onr.goruntule", adSoyad: "onr", rol: "HAZIR_YALNIZ_GORUNTULE", firmalar: [firma], tumFirmalar: false });
     const g2 = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "onr.goruntule", parola: o.json.geciciParola });
     await http("POST", "/api/ben/parola", g2.json.belirtec, { eski: o.json.geciciParola, yeni: PAROLA });

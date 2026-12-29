@@ -52,9 +52,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("RPC kayıt kanalları — gerçek 
     pB = await ekle(fB, sB, "Personel B", "20000000046");
     await sql("INSERT INTO odeme_tanimi (firma_id, ad, baslangic) VALUES (NULL,'GENEL PRİM','2026-01'), ($1,'A ÖZEL','2026-01'), ($2,'B ÖZEL','2026-01')", [fA, fB]);
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
   });
   afterAll(async () => {
     await durdur?.(); await havuz?.end();
@@ -91,7 +91,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("RPC kayıt kanalları — gerçek 
     expect((await rpc(admin, "kayit:getir", "personel", p)).durum).toBe(404);
     const iz = await sql("SELECT islem, kullanici, eski, yeni, ip FROM denetim_izi WHERE tablo='firma' AND kayit_id=$1 ORDER BY id", [id]);
     expect(iz.map((x) => x.islem)).toEqual(["EKLE", "GÜNCELLE"]);
-    expect(iz[1]).toMatchObject({ kullanici: "yonetici", eski: { unvan: "Örnek Firma C A.Ş." }, yeni: { unvan: "Örnek Firma C Yeni A.Ş." } });
+    expect(iz[1]).toMatchObject({ kullanici: "admin", eski: { unvan: "Örnek Firma C A.Ş." }, yeni: { unvan: "Örnek Firma C Yeni A.Ş." } });
     expect(iz[1].ip).toBeTruthy();
     const silIz = await sql("SELECT eski FROM denetim_izi WHERE tablo='personel' AND islem='SİL' AND kayit_id=$1", [p]);
     expect(silIz[0].eski.ad).toBe("Personel C");

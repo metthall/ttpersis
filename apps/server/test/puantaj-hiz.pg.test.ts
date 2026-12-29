@@ -58,7 +58,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Puantaj hız ölçümü: 700 kişi
 
   beforeAll(async () => {
     klasor = mkdtempSync(join(tmpdir(), "bordro-hiz-"));
-    vt = new Veritabani(join(klasor, "k.db"), { kullanici: "yonetici" });
+    vt = new Veritabani(join(klasor, "k.db"), { kullanici: "admin" });
     vt.migrasyonUygula();
     f1 = sqliteEkle(vt, "firma", { kod: "EA", unvan: "Örnek Firma A A.Ş." });
     const sb = sqliteEkle(vt, "sube", { firma_id: f1, kod: "01", ad: "Merkez", isveren_istisna_orani: "0.02" });

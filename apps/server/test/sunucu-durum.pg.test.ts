@@ -39,7 +39,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yönetim sayfası > Sunucu — ger
     const s = sunucuOlustur({ cfg: { host: "127.0.0.1", port: 0, tls: null }, havuz, log: sessizLog, ayar: AYAR });
     durdur = () => s.durdur();
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
-    admin = await giris("yonetici", (await ilkYoneticiOlustur(havuz, AYAR))!.parola);
+    admin = await giris("admin", (await ilkYoneticiOlustur(havuz, AYAR))!.parola);
     const o = await http("POST", "/api/kullanicilar", admin, { kullaniciAdi: "gor.untule", adSoyad: "Personel A", rol: "GORUNTULEYICI", firmalar: [], tumFirmalar: true });
     expect(o.durum, JSON.stringify(o.json)).toBe(201);
     goruntuleyici = await giris("gor.untule", o.json.geciciParola);

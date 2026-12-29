@@ -52,9 +52,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Belge Stüdyosu — gerçek Postgr
     fA = (await sql("INSERT INTO firma (kod, unvan) VALUES ('PA','Örnek Firma A A.Ş.') RETURNING id"))[0].id;
     fB = (await sql("INSERT INTO firma (kod, unvan) VALUES ('PB','Örnek Firma B A.Ş.') RETURNING id"))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     goruntuleyici = await kullanici("stu.goruntule", "GORUNTULEYICI", [fA]);
     sorumluA = await kullanici("stu.sorumluA", "BORDRO_SORUMLUSU", [fA]);
     sorumluB = await kullanici("stu.sorumluB", "BORDRO_SORUMLUSU", [fB]);

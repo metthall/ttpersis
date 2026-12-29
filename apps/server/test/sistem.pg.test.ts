@@ -56,9 +56,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("sistem kanalları (veri kontrolü,
     durdur = async () => { await s.durdur(); };
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     goruntuleyici = await kullanici("sis.goruntule", "GORUNTULEYICI");
     hukuk = await kullanici("sis.hukuk", "HUKUK");
   });

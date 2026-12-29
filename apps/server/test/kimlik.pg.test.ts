@@ -72,7 +72,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("kimlik ve yetki — gerçek Postgr
     const g = await giris(ilk!.kullaniciAdi, adminGeciciParola);
     const d = await istek("POST", "/api/ben/parola", { bearer: g.json.belirtec, govde: { eski: adminGeciciParola, yeni: PAROLA } });
     expect(d.durum).toBe(200);
-    admin = (await giris("yonetici", PAROLA)).json.belirtec;
+    admin = (await giris("admin", PAROLA)).json.belirtec;
   });
   afterAll(async () => {
     await durdur?.(); await havuz?.end();
@@ -81,7 +81,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("kimlik ve yetki — gerçek Postgr
 
   it("ilk yönetici yalnız boş tabloda üretilir; parola düz saklanmaz", async () => {
     expect(await ilkYoneticiOlustur(havuz, AYAR)).toBeNull();
-    const k = (await sql("SELECT parola_ozeti FROM kullanici WHERE kullanici_adi='yonetici'"))[0];
+    const k = (await sql("SELECT parola_ozeti FROM kullanici WHERE kullanici_adi='admin'"))[0];
     expect(k.parola_ozeti).toMatch(/^scrypt\$1024\$8\$1\$/);
     expect(k.parola_ozeti).not.toContain(PAROLA);
     expect((await sql("SELECT count(*)::int n FROM denetim_izi WHERE olay='ILK_YONETICI'"))[0].n).toBe(1);
@@ -169,8 +169,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("kimlik ve yetki — gerçek Postgr
   });
 
   it("çerez + CSRF: HttpOnly/SameSite=Strict; CSRF belirteci olmadan yazma 403; Bearer'da CSRF gerekmez", async () => {
-    const g = await giris("yonetici", PAROLA);
-    const set = (await fetch(`${taban}/api/oturum`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kullaniciAdi: "yonetici", parola: PAROLA }) })).headers.get("set-cookie")!;
+    const g = await giris("admin", PAROLA);
+    const set = (await fetch(`${taban}/api/oturum`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kullaniciAdi: "admin", parola: PAROLA }) })).headers.get("set-cookie")!;
     expect(set).toMatch(/hr_oturum=/); expect(set).toContain("HttpOnly"); expect(set).toContain("SameSite=Strict"); expect(set).not.toContain("Secure"); // düz HTTP (yerel geliştirme)
     const cerez = decodeURIComponent(/hr_oturum=([^;]+)/.exec(set)![1]!);
     expect((await istek("GET", "/api/ben", { cerez })).durum).toBe(200);
@@ -339,7 +339,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("kimlik ve yetki — gerçek Postgr
     expect((await istek("GET", `/api/personel/${perB}`, { bearer: hedef })).durum).toBe(401); // yetki küçüldü → oturum düştü
     const yeni = (await giris("yetki.t", PAROLA)).json.belirtec;
     expect((await istek("GET", `/api/personel/${perB}`, { bearer: yeni })).durum).toBe(403);
-    const ben = liste.find((x: any) => x.kullanici_adi === "yonetici");
+    const ben = liste.find((x: any) => x.kullanici_adi === "admin");
     expect((await put({ surum: ben.surum, rol: "GORUNTULEYICI" }, ben.id)).json.hata).toBe("kendi-yetkisi");
     // pasifleştirilen giremez
     const u2 = (await istek("GET", "/api/kullanicilar", { bearer: admin })).json.kullanicilar.find((x: any) => x.kullanici_adi === "yetki.t");
@@ -390,7 +390,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("giriş sayfası", () => {
   afterAll(async () => { await durdur?.(); await havuz?.end(); await yonetim?.query(`DROP SCHEMA ${sema} CASCADE`); await yonetim?.end(); });
 
   it("sayfa dosyaları sunulur, CSP satır içi script'e izin vermez, veri içermez", async () => {
-    for (const [yol, tur] of [["/admin/", "text/html"], ["/stil.css", "text/css"], ["/uygulama.js", "text/javascript"]] as const) {
+    for (const [yol, tur] of [["/admin/", "text/html"], ["/stil.css", "text/css"], ["/uygulama.js", "text/javascript"], ["/sunucu-odasi.svg", "image/svg+xml"]] as const) {
       const r = await fetch(`${taban}${yol}`);
       expect(r.status, yol).toBe(200);
       expect(r.headers.get("content-type")).toContain(tur);
@@ -414,7 +414,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("giriş sayfası", () => {
     const j = (r: Response) => r.json() as Promise<any>;
     const post = (yol: string, govde: unknown, h: Record<string, string> = {}) =>
       fetch(`${taban}${yol}`, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(govde) });
-    const g = await post("/api/oturum", { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await post("/api/oturum", { kullaniciAdi: "admin", parola: ilk!.parola });
     expect(g.status).toBe(200);
     const cerez = /hr_oturum=([^;]+)/.exec(g.headers.get("set-cookie")!)![1]!;
     const h = { cookie: `hr_oturum=${cerez}` };

@@ -52,6 +52,7 @@ const STATIK: Record<string, { dosya: string; tur: string }> = {
   "/sunucu.js": { dosya: "sunucu.js", tur: "text/javascript; charset=utf-8" },
   "/duzen.js": { dosya: "duzen.js", tur: "text/javascript; charset=utf-8" },
   "/logo.svg": { dosya: "logo.svg", tur: "image/svg+xml" },
+  "/sunucu-odasi.svg": { dosya: "sunucu-odasi.svg", tur: "image/svg+xml" },
   "/favicon.ico": { dosya: "favicon.ico", tur: "image/x-icon" },
 };
 const STATIK_KLASOR = new URL("../public/", import.meta.url);

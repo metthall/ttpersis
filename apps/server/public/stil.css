@@ -16,7 +16,6 @@ main { max-width: 440px; margin: 0 auto; padding: 0 16px 48px; }
 main:has(#panel:not([hidden])) { max-width: 980px; }
 h1 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; margin: 0; padding: 18px 0 14px; display: flex; align-items: center; gap: 10px; }
 h1::before { content: ""; width: 10px; height: 22px; border-radius: 3px; background: var(--vurgu); }
-main:not(:has(#panel:not([hidden]))) h1 { padding-top: 8vh; }
 h2 { font-size: 16px; font-weight: 650; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--cizgi); }
 h3 { font-size: 11px; font-weight: 600; margin: 20px 0 8px; text-transform: uppercase; letter-spacing: .07em; color: var(--soluk); }
 p { margin: 6px 0; }
@@ -175,7 +174,6 @@ h1::before { content: none; }
 h1 b, .marka b { color: var(--vurgu-koyu); }
 h1 small, .marka small { display: block; font-size: 11px; font-weight: 450; letter-spacing: 0; color: var(--soluk); }
 main:has(#panel:not([hidden])) { max-width: none; padding: 0; }
-main:has(#panel:not([hidden])) > h1 { display: none; }
 #giris button[type="submit"], #parola button[type="submit"] { width: 100%; padding: 10px; }
 
 .yonetim { grid-template-columns: 232px minmax(0, 1fr); gap: 0; min-height: 100vh; align-items: stretch; }
@@ -310,3 +308,34 @@ textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; colo
 .s-alt .ipucu { margin: 3px 0 0; }
 @media (max-width: 1080px) { .ozet.s-kartlar, .s-grafikler { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .ozet.s-kartlar, .s-grafikler { grid-template-columns: 1fr; } }
+
+/* ==== Giriş: sunucu kabini. Programın girişinden ayrılsın diye açık temada da koyudur. ==== */
+body:has(.kapi > form:not([hidden])) {
+  color-scheme: dark; min-height: 100vh; min-height: 100dvh;
+  --kart: #211f1d; --yazi: #f1ece4; --soluk: #a9a196; --cizgi: #3b3733; --girdi-cizgi: #57514a; --serit: #2b2825; --iyi: #7cc49a; --dikkat: #e0b45a; --kotu: #f2958d;
+  color: var(--yazi); background: #0c0b0a;
+}
+.kapi { padding-top: clamp(28px, 9vh, 96px); }
+.kapi::before { content: ""; position: fixed; inset: 0; z-index: -1; background: url("/sunucu-odasi.svg") center / cover no-repeat; opacity: .75; }
+.kapi:not(:has(> form:not([hidden]))) { display: none; }
+.kapi-ust { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; margin-bottom: 22px; }
+.kapi-simge { grid-row: span 2; width: 64px; height: 64px; color: var(--yazi); }
+.kapi-simge .kalkan { fill: var(--vurgu); stroke: #0c0b0a; stroke-width: 2.5; }
+.kapi-simge .tik { stroke: #fff; stroke-width: 2.4; }
+.kapi h1 { display: block; padding: 0; align-self: end; font: 700 26px/1.15 "IBM Plex Mono", Consolas, monospace; letter-spacing: -.02em; }
+.kapi-ust p { margin: 4px 0 0; align-self: start; color: var(--soluk); font-size: 14px; }
+.kabin { list-style: none; margin: 0; padding: 0; border: 1px solid var(--cizgi); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--serit); overflow: hidden; }
+.kabin li { display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-bottom: 1px solid var(--cizgi); font-size: 14px; }
+.kabin .ikon { color: var(--soluk); }
+.kabin b { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; font-weight: 600; }
+.kabin b::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--girdi-cizgi); }
+.kabin [data-durum="iyi"] b::before { background: var(--iyi); box-shadow: 0 0 8px var(--iyi); }
+.kabin [data-durum="dikkat"] b::before { background: var(--dikkat); }
+.kabin [data-durum="kotu"] b::before { background: var(--kotu); }
+.kapi .kart { border-top: 0; border-radius: 0 0 10px 10px; box-shadow: none; }
+.kapi .hata { color: var(--kotu); }
+.kapi .hata:empty, .kapi .hata:not(:empty) + .ipucu { display: none; }
+.kapi input { background: #171614; }
+.kapi-program { display: inline-block; padding: 6px 0; color: var(--soluk); font-size: 13px; text-underline-offset: 3px; }
+.kapi-program:hover { color: var(--yazi); }
+@media (max-width: 400px) { .kapi-simge { width: 52px; height: 52px; } .kapi h1 { font-size: 21px; } .kabin li, .kapi .kart { padding-left: 16px; padding-right: 16px; } }

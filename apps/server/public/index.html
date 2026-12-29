@@ -3,21 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TT Persis</title>
+<title>Sunucu Yönetimi · TT Persis</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="stylesheet" href="/stil.css">
 </head>
 <body>
 <main>
-  <h1><img class="logo" src="/logo.svg" alt=""><span>TT <b>PERSIS</b><small>Yönetim</small></span></h1>
+  <!-- Giriş: sunucu kabini. Göstergeler gerçek durumdur (/api/saglik). Panel açıkken görünmez. -->
+  <div class="kapi">
+  <header class="kapi-ust">
+    <svg class="kapi-simge" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="5" y="6" width="32" height="10" rx="2"/><rect x="5" y="19" width="32" height="10" rx="2"/><path d="M23 42H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h15"/>
+      <path d="M11 11h.01M16 11h.01M24 11h8M11 24h.01M16 24h.01M24 24h4M11 37h.01M16 37h.01"/>
+      <path class="kalkan" d="M35 25l8 3v6c0 5-3.500 8-8 10-4.500-2-8-5-8-10v-6z"/><path class="tik" d="M31.500 34.500l2.500 2.500 4.500-5"/>
+    </svg>
+    <h1>Sunucu Yönetimi</h1>
+    <p>TT Persis yönetici girişi</p>
+  </header>
+  <ul class="kabin" aria-label="Sunucunun durumu">
+    <li id="kapi-sunucu"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.500h.01M7 16.500h.01"/></svg><span>Sunucu</span><b id="kapi-sunucu-b">Denetleniyor…</b></li>
+    <li id="kapi-vt"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.500" rx="8" ry="3"/><path d="M4 5.500v13c0 1.700 3.600 3 8 3s8-1.300 8-3v-13M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/></svg><span>Veritabanı</span><b id="kapi-vt-b">Denetleniyor…</b></li>
+  </ul>
 
-  <form id="giris" class="kart" autocomplete="on">
-    <h2>Giriş</h2>
-    <label>Kullanıcı adı <input name="kullaniciAdi" autocomplete="username" autocapitalize="none" required autofocus></label>
+  <form id="giris" class="kart" autocomplete="on" hidden>
+    <label>Kullanıcı adı <input name="kullaniciAdi" autocomplete="username" autocapitalize="none" required></label>
     <label>Parola
       <span class="alan"><input name="parola" type="password" autocomplete="current-password" required><button type="button" class="ikincil goster" data-hedef="giris">Göster</button></span>
     </label>
-    <button type="submit">Giriş</button>
+    <button type="submit">Yönetici olarak gir</button>
     <p class="hata" id="giris-hata" role="alert"></p>
     <p class="ipucu">Art arda 5 hatalı denemede hesap 15 dakika kilitlenir.</p>
   </form>
@@ -37,11 +50,13 @@
     <button type="submit">Parolayı değiştir</button>
     <p class="hata" id="parola-hata" role="alert"></p>
   </form>
+  <a class="kapi-program" href="/">← Bordro programına git</a>
+  </div>
 
   <div id="panel" hidden>
     <div class="yonetim">
     <aside class="yan">
-      <div class="marka"><img class="logo" src="/logo.svg" alt=""><span>TT <b>PERSIS</b><small>Yönetim</small></span></div>
+      <div class="marka"><img class="logo" src="/logo.svg" alt=""><span>TT <b>PERSIS</b><small>Sunucu Yönetimi</small></span></div>
       <nav id="y-nav" aria-label="Yönetim bölümleri">
         <button type="button" data-sekme="genel"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Genel durum</span></button>
         <button type="button" data-sekme="sunucu"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Sunucu</span></button>

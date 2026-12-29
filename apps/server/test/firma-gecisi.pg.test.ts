@@ -45,9 +45,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Firma geçişi — izin devri, ge�
       `INSERT INTO personel (firma_id, sube_id, ad, soyad, ise_giris, ucret_kurus, tc_kimlik_no, kisi_id, kidem_baslangic)
        VALUES ($1,$2,'Personel G','Örnek','2026-07-01',3303000,'10000000146',$3,'2025-08-04') RETURNING id`, [fY, sY, kisi]))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
   });
   afterAll(async () => {
     await durdur?.(); await havuz?.end();

@@ -44,9 +44,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Veri Modeli — gerçek PostgreSQL
     fA = (await sql("INSERT INTO firma (kod, unvan) VALUES ('PA','Örnek Firma A A.Ş.') RETURNING id"))[0].id;
     fB = (await sql("INSERT INTO firma (kod, unvan) VALUES ('PB','Örnek Firma B A.Ş.') RETURNING id"))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     const sube = async (f: number, kod: string) => (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,$2,$3) RETURNING id", [f, kod, `Şube ${kod}`]))[0].id as number;
     const sA = await sube(fA, "1"), sB = await sube(fB, "1");
     const personel = async (f: number, s: number, ad: string, ucret: number) => (await sql(

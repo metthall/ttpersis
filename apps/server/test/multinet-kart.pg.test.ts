@@ -86,9 +86,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Multinet kart numarası ve yüklem
       [fA, p[k], yemek, yol, yemek + yol, mahsup, Math.max(yemek + yol - mahsup, 0), durum]);
     await y("PA", 80000, 30050, 10000); await y("PB", 5000, 0, 9000); await y("PC", 50000, 0, 0); await y("PD", 25000, 0, 0); await y("PE", 40000, 0, 0, "ONERI");
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     muhasebe = await kullanici("mnk.muhasebe", "HAZIR_MUHASEBE", [fA]);
     goruntule = await kullanici("mnk.goruntule", "HAZIR_YALNIZ_GORUNTULE", [fA]);
     baskaFirma = await kullanici("mnk.baska", "HAZIR_MUHASEBE", [fB]);

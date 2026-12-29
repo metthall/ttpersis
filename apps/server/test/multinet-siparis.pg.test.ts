@@ -84,9 +84,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Multinet ek yükleme, sipariş, ba
       await sql("INSERT INTO yemek_yukleme (firma_id, personel_id, yil, ay, grup, fiili_gun, yemek_kurus, yol_bolge, yol_gun, yol_kurus, toplam_kurus, mahsup_kurus, yuklenecek_kurus, durum) VALUES ($1,$2,2026,11,'MAGAZA',10,$3,'ISTANBUL',10,139000,$4,0,$4,'ONAYLI')", [fA, p[k], yemek, yemek + 139000]);
     }
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     muhasebe = await kullanici("mns.muhasebe", "HAZIR_MUHASEBE", [fA]);
     goruntule = await kullanici("mns.goruntule", "HAZIR_YALNIZ_GORUNTULE", [fA]);
     baskaFirma = await kullanici("mns.baska", "HAZIR_MUHASEBE", [fB]);

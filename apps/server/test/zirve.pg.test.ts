@@ -58,7 +58,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Zirve karşılaştırma/aktarım �
 
   beforeAll(async () => {
     klasor = mkdtempSync(join(tmpdir(), "bordro-zrv-"));
-    vt = new Veritabani(join(klasor, "k.db"), { kullanici: "yonetici" });
+    vt = new Veritabani(join(klasor, "k.db"), { kullanici: "admin" });
     vt.migrasyonUygula();
     f1 = sqliteEkle(vt, "firma", { kod: "ZA", unvan: "Örnek Firma A A.Ş." });
     f2 = sqliteEkle(vt, "firma", { kod: "ZB", unvan: "Örnek Firma B Ltd." });

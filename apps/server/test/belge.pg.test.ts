@@ -59,9 +59,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Belgeler (şablon, belge üretme, 
     const ekle = async (ad: string, tc: string) => (await sql(`INSERT INTO personel (firma_id, sube_id, ad, soyad, ise_giris, ucret_kurus, tc_kimlik_no, gorev) VALUES ($1,$2,$3,'X','2025-01-05',4000050,$4,'Garson') RETURNING id`, [fA, sube, ad, tc]))[0].id;
     pA = await ekle("Personel A", "10000000146"); pB = await ekle("Personel B", "10000000278");
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     goruntuleyici = await kullanici("blg.goruntule", "GORUNTULEYICI", [fA]);
     sorumluA = await kullanici("blg.sorumluA", "BORDRO_SORUMLUSU", [fA]);
     sorumluB = await kullanici("blg.sorumluB", "BORDRO_SORUMLUSU", [fB]);

@@ -31,7 +31,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Web istemci katmanı (window.api) 
     durdur = s.durdur;
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const oturum = async (parola: string) => (await (await eskiFetch(`${taban}/api/oturum`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kullaniciAdi: "yonetici", parola }) })).json()) as any;
+    const oturum = async (parola: string) => (await (await eskiFetch(`${taban}/api/oturum`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kullaniciAdi: "admin", parola }) })).json()) as any;
     const g = await oturum(ilk!.parola);
     await eskiFetch(`${taban}/api/ben/parola`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${g.belirtec}` }, body: JSON.stringify({ eski: ilk!.parola, yeni: PAROLA }) });
     belirtec = (await oturum(PAROLA)).belirtec;

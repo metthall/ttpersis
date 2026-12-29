@@ -31,6 +31,7 @@ apps/desktop/src/renderer      apps/server        packages/db-pg
 - Ayrıntı: `docs/mimari.md`. Modül listesi ve durumlar: `docs/moduller.md`.
 
 ## Varsayılanlar
+- **İlk yönetici hesabının kullanıcı adı `admin`dir** (Metin, 29 Aralık 2026); `yonetici` adı kullanılmaz.
 - **Her açılışta "Tüm firmalar" seçilidir.** Firma seçimi kalıcı değildir. Firma isteyen ekran firma seçtirmez: ya birleşik liste + firma sütunu, ya firma başına bölüm gösterir, ya da tek firmaya yazan işlem firmayı işlemin içinde sorar. Resmî çıktılar (APHB, MUHSGK) firma ve işyeri başına **ayrı dosya** üretir; iki firmanın verisi hiçbir dosyada birleşmez.
 - Sol menü gruplarının listesi `docs/moduller.md` içindedir; yeni modül `apps/desktop/src/renderer/src/moduller.ts` kaydına eklenir.
 

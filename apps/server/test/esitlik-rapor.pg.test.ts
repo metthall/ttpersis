@@ -47,7 +47,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Rapor, muhasebe, finans eşitliği
 
   beforeAll(async () => {
     klasor = mkdtempSync(join(tmpdir(), "bordro-esr-"));
-    vt = new Veritabani(join(klasor, "k.db"), { kullanici: "yonetici" });
+    vt = new Veritabani(join(klasor, "k.db"), { kullanici: "admin" });
     vt.migrasyonUygula();
     // ---- uydurma veri (masaüstü kodu ile) ----
     const f1 = sqliteEkle(vt, "firma", { kod: "EA", unvan: "Örnek Firma A A.Ş." });

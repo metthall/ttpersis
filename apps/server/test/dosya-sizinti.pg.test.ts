@@ -141,9 +141,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Rapor ve çıktı dosyası sızın
     }
     await sql(`INSERT INTO icra_dosyasi (personel_id, tur, baslangic, alacakli, dosya_no, icra_dairesi, toplam_borc_kurus, aylik_tutar_kurus, aciklama) VALUES ($1,'HACİZ','2026-01',$2,$3,$4,100000,50000,$5)`, [pid[0], M.alacakli, M.dosya, M.daire, M.not]);
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = json(await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola }));
+    const g = json(await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola }));
     await http("POST", "/api/ben/parola", g.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = json(await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).belirtec;
+    admin = json(await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).belirtec;
     expect((await http("POST", "/api/kilit", admin, { firmaId: fA, yil: 2026, ay: 5 })).durum).toBe(200);
     const pt = { primGunu: 30, fm1Saat: "0", fm2Saat: "0", odemeler: {}, kesintiler: {} };
     expect((await rpc(admin, "bordro:puantajKaydet", fA, 2026, 5, pid.map((id) => ({ personelId: id, puantaj: pt })))).durum).toBe(200);

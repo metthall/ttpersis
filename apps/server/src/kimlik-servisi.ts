@@ -168,9 +168,29 @@ export async function ilkYoneticiOlustur(havuz: Havuz, ayar: OturumAyari = VARSA
     const n = (await c.query<{ n: number }>("SELECT count(*)::int AS n FROM kullanici")).rows[0]!.n;
     if (n > 0) return null;
     const id = (await c.query<{ id: number }>(
-      "INSERT INTO kullanici (kullanici_adi, ad_soyad, parola_ozeti, rol_kod, tum_firmalar) VALUES ('yonetici','Yönetici',$1,'YONETICI',TRUE) RETURNING id", [ozet])).rows[0]!.id;
+      "INSERT INTO kullanici (kullanici_adi, ad_soyad, parola_ozeti, rol_kod, tum_firmalar) VALUES ('admin','Yönetici',$1,'YONETICI',TRUE) RETURNING id", [ozet])).rows[0]!.id;
     await denetimYaz(c, { kullanici: "sistem", tablo: "kullanici", kayitId: id, olay: "ILK_YONETICI" });
-    return { kullaniciAdi: "yonetici", parola: gecici };
+    return { kullaniciAdi: "admin", parola: gecici };
+  });
+}
+
+/**
+ * Eski sürüm ilk yöneticiyi `yonetici` adıyla açıyordu; adı `admin` olur. YALNIZ tablodaki tek kullanıcı odur ve onu ilk kurulum açmışsa
+ * değişir, yoksa hiçbir şey yapmaz (false). Hesap silinmez: parolası, yetkileri ve bağlı kayıtları aynen kalır, açık oturumları kapanır.
+ */
+export async function ilkYoneticiAdiniDuzelt(havuz: Havuz): Promise<boolean> {
+  return islem(havuz, async (c) => {
+    await c.query("LOCK TABLE kullanici IN EXCLUSIVE MODE");
+    const r = await c.query<{ id: number }>(
+      `UPDATE kullanici k SET kullanici_adi = 'admin', guncelleme = now()
+        WHERE k.kullanici_adi = 'yonetici' AND (SELECT count(*) FROM kullanici) = 1
+          AND EXISTS (SELECT 1 FROM denetim_izi d WHERE d.tablo = 'kullanici' AND d.kayit_id = k.id AND d.olay = 'ILK_YONETICI')
+        RETURNING k.id`);
+    if (!r.rowCount) return false;
+    const id = r.rows[0]!.id;
+    await c.query("UPDATE oturum SET sonlandirma = now(), sonlandiran = $2 WHERE kullanici_id = $1 AND sonlandirma IS NULL", [id, KONSOL_YAPAN]);
+    await denetimYaz(c, { kullanici: KONSOL_YAPAN, tablo: "kullanici", kayitId: id, islem: "GÜNCELLE", olay: "KULLANICI_ADI_DEGISTI", eski: { kullanici_adi: "yonetici" }, yeni: { kullanici_adi: "admin" } });
+    return true;
   });
 }
 

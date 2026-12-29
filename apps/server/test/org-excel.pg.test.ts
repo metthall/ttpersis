@@ -60,9 +60,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Organizasyon / İş analizi Excel 
     fX = (await sql("INSERT INTO firma (kod, unvan) VALUES ('OX','Örnek Firma X A.Ş.') RETURNING id"))[0].id;
     fY = (await sql("INSERT INTO firma (kod, unvan) VALUES ('OY','Örnek Firma Y A.Ş.') RETURNING id"))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     goruntuleyici = await kullanici("orgx.goruntule", "GORUNTULEYICI", [fX]);
   });
   afterAll(async () => {

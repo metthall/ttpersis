@@ -97,7 +97,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("PDKS / Puantaj eşitliği: SQLite 
 
   beforeAll(async () => {
     klasor = mkdtempSync(join(tmpdir(), "bordro-pde-"));
-    vt = new Veritabani(join(klasor, "k.db"), { kullanici: "yonetici" });
+    vt = new Veritabani(join(klasor, "k.db"), { kullanici: "admin" });
     vt.migrasyonUygula();
     f1 = sqliteEkle(vt, "firma", { kod: "EA", unvan: "Örnek Firma A A.Ş." });
     f2 = sqliteEkle(vt, "firma", { kod: "EB", unvan: "Örnek Firma B Ltd." });

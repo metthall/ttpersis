@@ -72,7 +72,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("SGK raporlu günler", () => {
     await personel(fA, "10000000146", "Ayşe"); await personel(fB, "20000000046", "Bora");
     const ilk = (await ilkYoneticiOlustur(havuz, ayar))!, g = await http("POST", "/api/oturum", undefined, ilk);
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     okur = await kullanici("okur", "SGKOKUR", ["sgkrapor.oku", "alan.tc", "kaynak.oku"], [fA]);
     baska = await kullanici("baska", "SGKOKUR", ["sgkrapor.oku", "alan.tc", "kaynak.oku"], [fB]);
     izinsiz = await kullanici("izinsiz", "SGKYOK", ["kaynak.oku"], [fA]);

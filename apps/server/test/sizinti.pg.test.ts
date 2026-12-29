@@ -79,9 +79,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yetki sızıntısı taraması — 
     await sql(`INSERT INTO icra_dosyasi (personel_id, tur, baslangic, alacakli, dosya_no, icra_dairesi, toplam_borc_kurus, aylik_tutar_kurus, icra_iban)
       VALUES ($1,'HACİZ','2026-01',$2,$3,$4,$5,$6,$7)`, [pA, M.alacakli, M.dosya, M.daire, M.borc, M.aylik, M.iban]);
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = JSON.parse((await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola })).metin);
+    const g = JSON.parse((await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola })).metin);
     await http("POST", "/api/ben/parola", g.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = JSON.parse((await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).metin).belirtec;
+    admin = JSON.parse((await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).metin).belirtec;
     // Denetim izine eski/yeni değer yaz (yönetici güncellemesi): değerler denetim kaydında da bulunur
     const sv = JSON.parse((await http("POST", "/api/rpc/kayit:getir", admin, { a: ["personel", pA] })).metin).sonuc.surum;
     expect((await http("POST", "/api/rpc/kayit:guncelle", admin, { a: ["personel", pA, { surum: sv, telefon: M.tel + "-2", ucret_kurus: M.ucret + 1 }] })).durum).toBe(200);

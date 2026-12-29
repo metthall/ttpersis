@@ -49,9 +49,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Maliyet raporu: kilitli ay hızlı
         [fA, sube[g % 3], g % 4 === 0 ? null : lok[g % 2], `Personel ${g}`, `Örnek${g % 17}`, 3303000 + (g % 7) * 100000, String(30000000000 + g)]);
     }
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const gi = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const gi = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", gi.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     // 3 ay kilitli (devir zinciri sırayla), 4. ay taslak
     for (const ay of [1, 2, 3, 4]) {
       expect((await http("POST", "/api/kilit", admin, { firmaId: fA, yil: 2026, ay })).durum).toBe(200);

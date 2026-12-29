@@ -54,9 +54,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Google Workspace entegrasyon testl
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
     fX = (await sql("INSERT INTO firma (kod, unvan) VALUES ('GX','Örnek Firma A.Ş.') RETURNING id"))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
   });
 
   afterAll(async () => {
@@ -188,8 +188,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Google Workspace entegrasyon testl
     expect(testR.json.sonuc.tamam).toBe(true);
 
     // 7) Gmail gönderme (normal + doküman ekli)
-    const dokId = (await sql("INSERT INTO dokuman (firma_id, klasor, ad, tur, olusturan) VALUES ($1,'','deneme.pdf','PDF','yonetici') RETURNING id", [fX]))[0].id;
-    await sql("INSERT INTO dokuman_surum (dokuman_id, no, dosya_adi, boyut, sha256, icerik, kullanici) VALUES ($1,1,'deneme.pdf',8,'abc',$2,'yonetici')", [dokId, Buffer.from("%PDF-1.4")]);
+    const dokId = (await sql("INSERT INTO dokuman (firma_id, klasor, ad, tur, olusturan) VALUES ($1,'','deneme.pdf','PDF','admin') RETURNING id", [fX]))[0].id;
+    await sql("INSERT INTO dokuman_surum (dokuman_id, no, dosya_adi, boyut, sha256, icerik, kullanici) VALUES ($1,1,'deneme.pdf',8,'abc',$2,'admin')", [dokId, Buffer.from("%PDF-1.4")]);
     const mailR = await rpc(admin, "google:gmailGonder", { kime: ["ornek@sirketiniz.com"], konu: "Deneme", metin: "Ektedir", dokumanId: Number(dokId), surumNo: 1 });
     expect(mailR.durum).toBe(200);
     expect(mailR.json.sonuc.id).toBe("msg-1");
@@ -203,7 +203,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Google Workspace entegrasyon testl
     expect(drvYukle.json.sonuc.id).toBe("drv-1");
 
     // 9) Takvim idempotent eşitleme (1. çalışma ekler, 2. çalışma değiştirmez)
-    await sql("INSERT INTO takvim_etkinligi (alan_id, baslik, baslangic, bitis, tum_gun, olusturan_id) VALUES (NULL,'Test Toplantı','2026-06-10',NULL,TRUE,(SELECT id FROM kullanici WHERE kullanici_adi='yonetici'))");
+    await sql("INSERT INTO takvim_etkinligi (alan_id, baslik, baslangic, bitis, tum_gun, olusturan_id) VALUES (NULL,'Test Toplantı','2026-06-10',NULL,TRUE,(SELECT id FROM kullanici WHERE kullanici_adi='admin'))");
     const eq1 = await rpc(admin, "google:takvimEsitle", { bas: "2026-06-01", son: "2026-06-30", kaynaklar: ["etkinlik"] });
     expect(eq1.durum).toBe(200);
     expect(eq1.json.sonuc.eklenen).toBe(1);

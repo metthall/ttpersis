@@ -87,7 +87,7 @@ Menü eski sistemin görevlerine (`HRStudioSunucu`, `HRStudioSaglik`), `HR Studi
 - Kullanılan portlar: 22 (ssh), 3034/3057/3060, 3443, 7070 (AnyDesk), 11434 (ollama), 445/139 (SMB). Yeni sistem yalnız 8444→8443 ve 5433'ü kullanır.
 
 ## Sunucu konsolu `/admin` ve izleme
-Yönetim sayfası `/admin` (yalnız `kullanici.yonet`).
+Yönetim sayfası `/admin` (yalnız `kullanici.yonet`), ekrandaki adı **Sunucu Yönetimi**. Giriş ekranı programınkinden bilerek ayrıdır (Metin, 29 Aralık 2026): koyu sunucu kabini, sunucu ve veritabanı göstergeleri `/api/saglik`tan. Hesap ve oturum programla ortaktır.
 
 ### Sunucu bölümü (yazıldı)
 Durum, Yedekler ve Monitoring ekranları tek bölümde toplandı: **`/admin` > Sunucu.** Yalnız okur; 30 saniyede bir yenilenir. Uç: `GET /api/sunucu-durum?gun=1|7|30` (`rotalar/sunucu-durum.ts`); parola, anahtar ve klasör yolu dönmez.

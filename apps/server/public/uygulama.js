@@ -66,6 +66,19 @@ function hataMetni(e) {
 
 function goster(hangisi) {
   for (const id of ["giris", "parola", "panel"]) $(id).hidden = id !== hangisi;
+  if (hangisi === "panel") return;
+  $(hangisi).querySelector("input").focus();
+  kapiDurumu();
+}
+// Giriş ekranındaki göstergeler: oturum istemeyen sağlık ucundan okunur.
+async function kapiDurumu() {
+  let durum = null;
+  try { durum = (await (await fetch("/api/saglik")).json()).durum; } catch { /* sunucuya ulaşılamıyor */ }
+  const yaz = (ad, iyi, metin) => { $(`kapi-${ad}`).dataset.durum = iyi; $(`kapi-${ad}-b`).textContent = metin; };
+  yaz("sunucu", durum ? "iyi" : "kotu", durum ? "Çalışıyor" : "Ulaşılamıyor");
+  if (durum === "ok") yaz("vt", "iyi", "Bağlı");
+  else if (durum === "sema-geride") yaz("vt", "dikkat", "Güncelleme bekliyor");
+  else yaz("vt", durum ? "kotu" : "", durum ? "Bağlantı yok" : "Bilinmiyor");
 }
 function bos(el) { el.replaceChildren(); }
 function oge(etiket, metin, sinif) {
@@ -88,7 +101,7 @@ const IZIN_ADLARI = {
 const OLAY_ADLARI = {
   GIRIS: "Giriş yaptı", CIKIS: "Çıkış yaptı", GIRIS_BASARISIZ: "Hatalı giriş denemesi", GIRIS_ENGELLENDI: "Giriş engellendi", HESAP_KILITLENDI: "Hesap kilitlendi",
   IZIN_YOK: "Yetkisiz deneme", PAROLA_DEGISTI: "Parola değişti", PAROLA_DEGISTIRME_BASARISIZ: "Parola değiştirilemedi", PAROLA_SIFIRLANDI: "Parola sıfırlandı",
-  OTURUM_SONLANDIRILDI: "Oturum kapatıldı", TUM_OTURUMLAR_SONLANDIRILDI: "Bütün oturumlar kapatıldı", KULLANICI_OLUSTURULDU: "Kullanıcı oluşturuldu", ILK_YONETICI: "İlk yönetici oluşturuldu",
+  OTURUM_SONLANDIRILDI: "Oturum kapatıldı", TUM_OTURUMLAR_SONLANDIRILDI: "Bütün oturumlar kapatıldı", KULLANICI_OLUSTURULDU: "Kullanıcı oluşturuldu", ILK_YONETICI: "İlk yönetici oluşturuldu", KULLANICI_ADI_DEGISTI: "Kullanıcı adı değişti",
   YETKI_DEGISTI: "Yetki değişti", YETKI_GRUBU_DEGISTI: "Yetki grubu değişti", YETKI_ROLU_DEGISTI: "Rol değişti", YETKI_KISIYE_OZEL_DEGISTI: "Kişiye özel yetki değişti",
   AY_KILITLENDI: "Ay kilitlendi", AY_KILIDI_ACILDI: "Ay kilidi açıldı", DONEM_ACILDI: "Dönem açıldı", DONEM_KILIDI_ALINDI: "Düzenlemeye başladı", DONEM_KILIDI_BIRAKILDI: "Düzenlemeyi bıraktı",
   PARAMETRE_TALEBI: "Parametre talebi açıldı", PARAMETRE_ONAYLANDI: "Parametre onaylandı", DOSYA_YUKLENDI: "Dosya yüklendi", DOSYA_SILINDI: "Dosya silindi",

@@ -102,7 +102,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("veri kaynakları", () => {
     fA = await firma("KA"); fB = await firma("KB");
     const ilk = (await ilkYoneticiOlustur(havuz, ayar))!, g = await http("POST", "/api/oturum", undefined, ilk);
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     okur = await kullanici("okur", "VKOKUR", ["kaynak.oku"], [fA]);
     isler = await kullanici("isler", "VKISLER", ["kaynak.oku", "kaynak.isle"], [fA]);
     baska = await kullanici("baska", "VKISLER", ["kaynak.oku", "kaynak.isle"], [fB]);
@@ -131,7 +131,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("veri kaynakları", () => {
     expect(decodeURIComponent(r.headers.get("content-disposition")!)).toContain("Kasım.xlsx");
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await r.arrayBuffer());
     expect(wb.worksheets[0]!.getRow(2).getCell(1).value).toBe("0012");
-    expect((await kaynak(k.id)).dosyalar[0]).toMatchObject({ durum: "ACILDI", durumKullanici: "yonetici" });
+    expect((await kaynak(k.id)).dosyalar[0]).toMatchObject({ durum: "ACILDI", durumKullanici: "admin" });
     expect((await rpc(admin, "vk:durum", k.dosyalar[0].id, "ISLENDI")).durum).toBe(200);
     expect((await kaynak(k.id)).dosyalar[0].durum).toBe("ISLENDI");
     expect((await havuz.query("SELECT count(*)::int AS n FROM denetim_izi WHERE tablo = 'veri_kaynagi_dosya'")).rows[0].n).toBe(2);

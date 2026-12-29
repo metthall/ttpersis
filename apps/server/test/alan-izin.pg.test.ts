@@ -54,9 +54,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Alan düzeyi yetki (görme / deği
       VALUES ($1,$2,'Personel A','X','2025-01-05',3303000,'10000000146','0500 000 00 00','a@ornek.test','Örnek Mah. 1',1,'Örnek not',
         '1990-01-01','Örnek Şehir','Baba A','Ana A',TRUE,2,TRUE,'0.03') RETURNING id`, [fA, sube]))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
   });
   afterAll(async () => {
     await durdur?.(); await havuz?.end();

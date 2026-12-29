@@ -62,9 +62,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yeniden işe giriş — masaüstü
     sS1 = sqliteEkle(vt, "sube", { firma_id: fS, kod: "01", ad: "Merkez", isveren_istisna_orani: "0.02" });
     sS2 = sqliteEkle(vt, "sube", { firma_id: fS, kod: "02", ad: "Depo", isveren_istisna_orani: "0.05" });
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     dar = await kullanici("ist.goruntule", "GORUNTULEYICI", [fA]);
   }, 60_000);
   afterAll(async () => {

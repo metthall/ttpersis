@@ -17,7 +17,7 @@ Güncel web sunucusu: kimlik/yetki, uygulama API'si ve `/` altındaki ortak Reac
 - Testler: `npm test` (PostgreSQL gerekmez), `npm run test:pg` (ortam değişkenleri tanımlıysa gerçek PostgreSQL; her test kendi şemasında çalışır).
 
 ## Kimlik ve yetki (adım 3)
-- İlk yönetici: `npm run ilk-yonetici -w @bordro/server` (yalnız kullanıcı tablosu boşsa; geçici parola konsola BİR KEZ yazılır, ilk girişte değiştirilir).
+- İlk yönetici: `npm run ilk-yonetici -w @bordro/server` (yalnız kullanıcı tablosu boşsa; kullanıcı adı `admin`; tabloda yalnız eski `yonetici` varsa adını `admin` yapar; geçici parola konsola BİR KEZ yazılır, ilk girişte değiştirilir).
 - Giriş: `POST /api/oturum {kullaniciAdi, parola}` → HttpOnly+SameSite=Strict çerez (+ `belirtec`/`csrf` gövdede; Electron `Authorization: Bearer` kullanır, çerezle yazmada `x-csrf-token` gerekir).
 - Roller: YONETICI, BORDRO_SORUMLUSU, MUHASEBE, HUKUK, GORUNTULEYICI, FIRMA_GORUNTULEYICI (izin matrisi `0002_kimlik.sql`). Ücret/IBAN/TC alanı ayrı izin. Firma yetkisi kullanıcı başına (veya tüm firmalar).
 - Parola scrypt; 5 hatalı girişte 15 dk kilit; IP başına 10 dk'da 20 hatalı giriş → 429. Oturum: PostgreSQL'de, boşta 30 dk / mutlak 12 sa.

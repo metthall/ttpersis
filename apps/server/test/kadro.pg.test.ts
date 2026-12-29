@@ -55,9 +55,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Eksik gün, Norm Kadro, kadro öne
     }
     await sql("INSERT INTO mesai_depo (personel_id, yil, ay, tur, dk, kullanici) VALUES ($1,2026,9,'EKSİ',60,'t')", [pA]);
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     goruntuleyici = await kullanici("pnt.goruntule", "GORUNTULEYICI", [fA]);
   });
   afterAll(async () => {
@@ -81,7 +81,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Eksik gün, Norm Kadro, kadro öne
     expect(o.puantajYok).toBe(false);
     expect((await rpc(admin, "eksikGun:onayla", fA, pB, 2026, 11, true, null)).json.hata).toBe("gecersiz-girdi");
     expect((await rpc(admin, "eksikGun:onayla", fA, pA, 2026, 11, true, "belge işlendi")).durum).toBe(200);
-    expect((await rpc(admin, "eksikGun:ay", fA, 2026, 11)).json.sonuc.satirlar.find((x: any) => x.personelId === pA)).toMatchObject({ durum: "ONAYLI", belgeIslendi: true, onay: { kullanici: "yonetici", not: "belge işlendi" } });
+    expect((await rpc(admin, "eksikGun:ay", fA, 2026, 11)).json.sonuc.satirlar.find((x: any) => x.personelId === pA)).toMatchObject({ durum: "ONAYLI", belgeIslendi: true, onay: { kullanici: "admin", not: "belge işlendi" } });
     await sql("INSERT INTO personel_izni (personel_id, tur, baslangic, bitis, gun) VALUES ($1,'RAPOR','2026-11-20','2026-11-20',1)", [pA]);
     expect((await rpc(admin, "eksikGun:ay", fA, 2026, 11)).json.sonuc.satirlar.find((x: any) => x.personelId === pA).durum).toBe("ONAY_BAYAT");
     expect((await rpc(admin, "eksikGun:geriAl", pA, 2026, 11)).durum).toBe(200);

@@ -106,7 +106,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("prim (uçtan uca)", () => {
       await http("POST", "/api/ben/parola", g.json.belirtec, { eski, yeni: PAROLA });
       return (await http("POST", "/api/oturum", undefined, { kullaniciAdi: ad, parola: PAROLA })).json.belirtec as string;
     };
-    admin = await gir("yonetici", ilk!.parola);
+    admin = await gir("admin", ilk!.parola);
     const o = await http("POST", "/api/kullanicilar", admin, { kullaniciAdi: "prm.tek", adSoyad: "prm", rol: "HAZIR_MUDUR", firmalar: [firma], tumFirmalar: false });
     tekFirma = await gir("prm.tek", o.json.geciciParola);
     expect((await http("POST", "/api/kilit", admin, { firmaId: firma, yil: 2026, ay: 11 })).durum).toBeLessThan(300);
@@ -177,7 +177,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("prim (uçtan uca)", () => {
     expect(r.kisi.sonuc.hucreler.mud).toEqual({ kural: "1", deger: "0.5", elle: true });
     expect(r.ozet.kontroller.find((k: any) => k.kod === "sebep").adet).toBe(1);
     expect((await rpc("prim:gonder", 2026, 11)).json.hata).toBe("eksik-veri");
-    expect((await rpc("prim:sebep", 2026, 11, p.A, "Müdür aynı zamanda satış yaptı")).json.sonuc.kisi.degisiklikler[0]).toMatchObject({ hucre: "mud", kural: "1", verilen: "0.5", kuralDegisti: false, kaydeden: "yonetici" });
+    expect((await rpc("prim:sebep", 2026, 11, p.A, "Müdür aynı zamanda satış yaptı")).json.sonuc.kisi.degisiklikler[0]).toMatchObject({ hucre: "mud", kural: "1", verilen: "0.5", kuralDegisti: false, kaydeden: "admin" });
     expect((await yaz("A", "mud", null)).json.sonuc.kisi.degisiklikler).toEqual([]);
     expect((await yaz("A", "mud", "1.00")).json.sonuc.kisi.degisiklikler).toEqual([]);       // kurala eşit değer değişiklik sayılmaz
     expect((await yaz("A", "mud", "-1")).durum).toBe(422);
@@ -198,7 +198,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("prim (uçtan uca)", () => {
     await sql("INSERT INTO prim_magaza (calisma_id, ad, kota_kurus) SELECT id, 'GENEL TOPLAM', $1 FROM prim_calisma WHERE yil = 2026 AND ay = 11", [tl(10_000_000)]);
     await aktar({ magazaKotalari: DOSYA.magazaKotalari });
     expect((await ay()).magazalar.map((m) => m.ad)).not.toContain("GENEL TOPLAM");
-    expect((await ay()).magazalar.find((x) => x.id === m.id)).toMatchObject({ yuzde: "1.1", kuralYuzde: "1.04", elleYuzdeSebep: "Tadilat", elleYuzdeKaydeden: "yonetici" });
+    expect((await ay()).magazalar.find((x) => x.id === m.id)).toMatchObject({ yuzde: "1.1", kuralYuzde: "1.04", elleYuzdeSebep: "Tadilat", elleYuzdeKaydeden: "admin" });
     expect([(await kisi("A")).sonuc.netKurus, (await kisi("R")).sonuc.netKurus]).toEqual([tl(65_000), bolge]);      // 40.000 × 1,5 + belge 5.000
     const r = (await rpc("prim:hucre", 2026, 11, p.A, "myz", m.id, "0.93")).json.sonuc.kisi;
     expect([r.sonuc.netKurus, r.degisiklikler[0].kural, r.degisiklikler[0].hucre]).toEqual([tl(29_000), "1.1", "myz"]);

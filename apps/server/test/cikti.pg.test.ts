@@ -90,9 +90,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Çıktılar ve beyannameler — ge
         [fX, sX, k.ad, k.giris, k.tc, k.iban, (k.extra as { ucret_tipi?: string }).ucret_tipi ?? "DİĞER"]))[0].id);
     }
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     // Mayıs bordrosu (taslak): Personel B ay içinde girdi
     expect((await kilitAl(admin, fX, 2026, 5)).durum).toBe(200);
     const pu = [pt({ primGunuElle: false }), pt({ primGunu: 21 }), pt()];

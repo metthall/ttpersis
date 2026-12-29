@@ -70,9 +70,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD || !YONETICI)("Database ekranı — 
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
     fA = (await sql("INSERT INTO firma (kod, unvan) VALUES ('DA','Örnek Firma A A.Ş.') RETURNING id"))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     sorumlu = await kullanici("db.sorumlu", "BORDRO_SORUMLUSU", false);
     // yalnız sql.calistir izni olan özel rol, tüm firmalar (alan.* izinleri YOK)
     await sql("INSERT INTO rol (kod, ad, sistem) VALUES ('SQLSADECE','Yalnız SQL',FALSE)");
@@ -171,7 +171,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD || !YONETICI)("Database ekranı — 
     expect(sm.surum).toBeGreaterThanOrEqual(23);
     // 7) denetim izi: başarılı, hatalı ve reddedilen sorgular yazıldı; parametre DEĞERİ yazılmaz
     const d = await sql("SELECT olay, kullanici, yeni::text AS yeni FROM denetim_izi WHERE tablo = 'db_sorgu' ORDER BY id");
-    expect(d.some((x: any) => x.olay === "SQL_SORGU" && x.kullanici === "yonetici")).toBe(true);
+    expect(d.some((x: any) => x.olay === "SQL_SORGU" && x.kullanici === "admin")).toBe(true);
     expect(d.some((x: any) => x.olay === "SQL_REDDEDILDI")).toBe(true);
     expect(d.some((x: any) => x.olay === "SQL_HATA")).toBe(true);
     expect(d.every((x: any) => !x.yeni.includes("Personel 2") || x.yeni.includes("WHERE ad"))).toBe(true);

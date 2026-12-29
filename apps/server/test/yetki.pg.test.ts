@@ -98,9 +98,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yetki grupları — gerçek Postgr
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
     fX = (await sql("INSERT INTO firma (kod, unvan) VALUES ('KX','Örnek Firma X A.Ş.') RETURNING id"))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
   });
   afterAll(async () => {
     await durdur?.(); await havuz?.end();
@@ -189,8 +189,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yetki grupları — gerçek Postgr
     expect((await http("PUT", `/api/izin-gruplari/${yg}`, admin, { izinler: {} })).json.hata).toBe("sistem-grubu");
     // yönetim yetkisini başka (yasaklayan) bir gruba verip yöneticiye kişiye özel atamak: tek yönetici kendini kilitleyemez
     const yasak = await http("POST", "/api/izin-gruplari", admin, { ad: "Yönetim Yasak", izinler: { "yetki.yonet": "yasakla" } });
-    const yid = (await sql("SELECT id FROM kullanici WHERE kullanici_adi = 'yonetici'"))[0].id;
-    // ikinci bir yönetici varken (yet.* kullanıcıları yönetici değil) tek yönetici = 'yonetici'
+    const yid = (await sql("SELECT id FROM kullanici WHERE kullanici_adi = 'admin'"))[0].id;
+    // ikinci bir yönetici varken (yet.* kullanıcıları yönetici değil) tek yönetici = 'admin'
     const r = await http("PUT", `/api/kullanicilar/${yid}/gruplar`, admin, { gruplar: [yasak.json.id] });
     expect(r.durum).toBe(409); expect(r.json.hata).toBe("son-yonetici");
     expect((await sql("SELECT count(*)::int AS n FROM kullanici_grup WHERE kullanici_id = $1", [yid]))[0].n).toBe(0);

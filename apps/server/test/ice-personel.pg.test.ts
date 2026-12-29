@@ -91,9 +91,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Excel personel aktarımı — masa
     const sA = (await sql("INSERT INTO sube (firma_id, kod, ad, sgk_sicil_no, isveren_istisna_orani) VALUES ($1,'01','Merkez','1','0.02') RETURNING id", [fA]))[0].id;
     await sql("INSERT INTO personel (firma_id, sube_id, ad, soyad, ise_giris, ucret_kurus, tc_kimlik_no, tahakkuk_sekli) VALUES ($1,$2,'Personel A','Örnek','2026-01-05',4000000,'10000000146','NET')", [fA, sA]);
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     dar = await kullanici("icp.goruntule", "GORUNTULEYICI", [fA]);
   }, 60_000);
   afterAll(async () => {

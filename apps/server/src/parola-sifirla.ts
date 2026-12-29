@@ -1,5 +1,5 @@
 /**
- * `npm run parola-sifirla -w @bordro/server -- <kullanici_adi>` (varsayılan: yonetici)
+ * `npm run parola-sifirla -w @bordro/server -- <kullanici_adi>` (varsayılan: admin)
  * YALNIZ sunucu bilgisayarında, ayar dosyasındaki veritabanı bağlantısıyla çalışır; ağdan çağrılabilen bir uç YOKTUR.
  * Geçici parola ekrana BİR KEZ yazılır; dosyaya/günlüğe yazılmaz. İlk girişte değiştirme zorunlu olur.
  * Seçenek: --evet (soru sormadan), parola sorusu yoktur.
@@ -13,7 +13,7 @@ import { kullaniciBul, parolaSifirlaKonsol, VARSAYILAN_AYAR } from "./kimlik-ser
 envYukle(fileURLToPath(new URL("../../..", import.meta.url)));
 const args = process.argv.slice(2);
 const evet = args.includes("--evet");
-const ad = (args.find((a) => !a.startsWith("--")) ?? "yonetici").trim();
+const ad = (args.find((a) => !a.startsWith("--")) ?? "admin").trim();
 let cikis = 0;
 const havuz = havuzOlustur(pgYapilandirmasi());
 try {

@@ -51,9 +51,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Güvenlik testleri — gerçek Pos
     sX = (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,'01','Merkez X') RETURNING id", [fX]))[0].id;
     sY = (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,'01','Merkez Y') RETURNING id", [fY]))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
   });
   afterAll(async () => {
     await durdur?.(); await havuz?.end();
@@ -162,7 +162,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Güvenlik testleri — gerçek Pos
   it("KİŞİSEL VERİ LOGDA YOK: parola, belirteç, TC, IBAN, ücret sunucu günlüğüne yazılmaz", async () => {
     const tcDeger = "10000000146", ibanDeger = "TR330006100519786457841326";
     gunluk.length = 0;
-    await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: "YanlisParola-9999" });
+    await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: "YanlisParola-9999" });
     await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yok.kullanici", parola: "BaskaParola-8888" });
     await http("POST", "/api/rpc/kayit:ekle", "gecersiz-belirtec-123456", { a: ["kisi", { tc_kimlik_no: tcDeger, iban: ibanDeger }] });
     await rpc(admin, "kisi:kaydet", { tc_kimlik_no: tcDeger, ad: "Personel Log", soyad: "Örnek", iban: ibanDeger });

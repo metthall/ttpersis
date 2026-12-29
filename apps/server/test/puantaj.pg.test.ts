@@ -49,9 +49,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Puantaj kanalları — gerçek Pos
     await sql("INSERT INTO pdks_basim (kisi_id, tarih, giris, cikis, aktarim_id, lokasyon) VALUES ($1,'2026-12-01','09:00','18:00',$2,'Mağaza 1'), ($1,'2026-12-02','09:00','17:30',$2,'Mağaza 1'), ($1,'2026-12-03',NULL,NULL,$2,'Mağaza 1')", [kisiA, ak]);
     await sql("UPDATE pdks_basim SET kod='Yİ' WHERE kisi_id=$1 AND tarih='2026-12-03'", [kisiA]);
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     goruntuleyici = await kullanici("pnt.goruntule", "GORUNTULEYICI", [fA]);
   });
   afterAll(async () => {

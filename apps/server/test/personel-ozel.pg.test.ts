@@ -59,9 +59,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Personel işe giriş / nakil / ge�
     sX = (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,'01','Merkez X') RETURNING id", [fX]))[0].id;
     sY = (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,'01','Merkez Y') RETURNING id", [fY]))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
   });
   afterAll(async () => {
     await durdur?.(); await havuz?.end();
@@ -79,7 +79,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Personel işe giriş / nakil / ge�
   it("EŞİTLİK: işe giriş, kara liste, çift aktif engeli, nakil, geçmiş ekle/sil SQLite ile aynı; firma yalıtımı ve alan izni", async () => {
     expect(tcGecerli(tcUret(1))).toBe(true);
     const klasor = mkdtempSync(join(tmpdir(), "bordro-prs-"));
-    const vt = new Veritabani(join(klasor, "p.db"), { kullanici: "yonetici" });
+    const vt = new Veritabani(join(klasor, "p.db"), { kullanici: "admin" });
     try {
       vt.migrasyonUygula();
       const f = sqliteEkle(vt, "firma", { kod: "KX", unvan: "Örnek Firma X A.Ş." });
@@ -205,7 +205,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Personel işe giriş / nakil / ge�
 
   it("OTOMATİK GEÇMİŞ: kayit:guncelle ile personel değişince geçmiş satırı yazılır ve kişi alanları yansır (SQLite ile aynı)", async () => {
     const klasor = mkdtempSync(join(tmpdir(), "bordro-prs2-"));
-    const vt = new Veritabani(join(klasor, "p.db"), { kullanici: "yonetici" });
+    const vt = new Veritabani(join(klasor, "p.db"), { kullanici: "admin" });
     try {
       vt.migrasyonUygula();
       const f = sqliteEkle(vt, "firma", { kod: "KO", unvan: "Örnek Firma O A.Ş." });

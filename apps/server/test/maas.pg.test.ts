@@ -45,9 +45,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Maaş Çalışmaları — sunucuda
     fA = (await sql("INSERT INTO firma (kod, unvan) VALUES ('MA','Örnek Firma A A.Ş.') RETURNING id"))[0].id;
     fB = (await sql("INSERT INTO firma (kod, unvan) VALUES ('MB','Örnek Firma B A.Ş.') RETURNING id"))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     sorumlu = await kullanici("maas.sorumlu", "BORDRO_SORUMLUSU", [fA]);
     baska = await kullanici("maas.baska", "BORDRO_SORUMLUSU", [fA]);
   }, 60_000);

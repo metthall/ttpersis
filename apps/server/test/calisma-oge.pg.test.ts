@@ -44,9 +44,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Çalışma alanı genel öğeleri 
     fA = (await sql("INSERT INTO firma (kod, unvan) VALUES ('PA','Örnek Firma A A.Ş.') RETURNING id"))[0].id;
     fB = (await sql("INSERT INTO firma (kod, unvan) VALUES ('PB','Örnek Firma B A.Ş.') RETURNING id"))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     const grup = await http("POST", "/api/izin-gruplari", admin, { ad: "Alan deneme", izinler: { "firma.oku": "ver", "calisma.oku": "ver" } });
     expect((await http("POST", "/api/roller", admin, { kod: "ALANCI", ad: "Alancı", gruplar: [grup.json.id] })).durum).toBe(201);
     A = await kullanici("tk.a", "ALANCI", [fA]);
@@ -61,7 +61,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Çalışma alanı genel öğeleri 
   const sonuc = (r: { json: any }) => r.json.sonuc ?? r.json;
   it("öğe: tür doğrulaması, durum listesi, DUZENLE/GORUNTULE/yabancı, sürüm çakışması 409", async () => {
     const alan = sonuc(await rpc(admin, "alan:olustur", { tur: "EKIP", ad: "Ekip" })).id;
-    const adminId = (await sql("SELECT id FROM kullanici WHERE kullanici_adi = 'yonetici'"))[0].id;
+    const adminId = (await sql("SELECT id FROM kullanici WHERE kullanici_adi = 'admin'"))[0].id;
     expect((await rpc(admin, "alan:uyeleriBelirle", { alanId: alan, uyeler: [{ kullaniciId: adminId, yetki: "DUZENLE" }, { kullaniciId: A.id, yetki: "DUZENLE" }, { kullaniciId: B.id, yetki: "GORUNTULE" }] })).durum).toBe(200);
     const e = await rpc(A.belirtec, "alan:ogeKaydet", { alanId: alan, tur: "EVRAK", baslik: "Vekâletname", tarih: "2026-12-20", veri: { taraf: "Noter" } });
     expect(e.durum, JSON.stringify(e.json)).toBe(200);

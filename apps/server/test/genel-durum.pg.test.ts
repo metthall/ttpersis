@@ -43,11 +43,11 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Genel durum ekranı — gerçek Po
     fB = (await sql("INSERT INTO firma (kod, unvan) VALUES ('PB','Örnek Firma B A.Ş.') RETURNING id"))[0].id;
     const sube = (await sql("INSERT INTO sube (firma_id, kod, ad, sgk_sicil_no) VALUES ($1,'01','Merkez','1') RETURNING id", [fA]))[0].id;
     await sql("INSERT INTO bordro_donemi (sube_id, yil, ay, durum) VALUES ($1,2026,9,'KİLİTLİ'), ($1,2026,10,'TASLAK')", [sube]);
-    await sql("INSERT INTO parametre_talebi (baslangic, veri, aciklama, talep_eden) VALUES ('2027-01', '{}', 'Deneme talebi', 'yonetici')");
+    await sql("INSERT INTO parametre_talebi (baslangic, veri, aciklama, talep_eden) VALUES ('2027-01', '{}', 'Deneme talebi', 'admin')");
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     goruntuleyici = await kullanici("pnt.goruntule", "GORUNTULEYICI", [fA]);
   });
   afterAll(async () => {
@@ -60,7 +60,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Genel durum ekranı — gerçek Po
     const r = await http("GET", "/api/genel-durum", admin);
     expect(r.durum, JSON.stringify(r.json)).toBe(200);
     expect(r.json.sunucu.sema).toBeGreaterThanOrEqual(14);
-    expect(r.json.aktifKullanicilar.map((k: any) => k.kullanici_adi)).toContain("yonetici");
+    expect(r.json.aktifKullanicilar.map((k: any) => k.kullanici_adi)).toContain("admin");
     expect(r.json.yedek).toMatchObject({ tamam: false });
     expect(r.json.aylar.map((a: any) => `${a.firma_kod} ${a.ay}/${a.yil} ${a.kilitli}/${a.sube}`)).toEqual(["PA 10/2026 0/1", "PA 9/2026 1/1"]);
     expect(r.json.bekleyenTalepler).toHaveLength(1);

@@ -78,9 +78,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Multinet ayrılış uzlaştırma (
     p.PD = await ekle("PD", "2004", "10000000278", depo, "2026-10-01");
     p.PM = await ekle("PM", "2005", "10000000380", magaza, "2026-10-10");
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     const o = await http("POST", "/api/kullanicilar", admin, { kullaniciAdi: "mna.goruntule", adSoyad: "mna.goruntule", rol: "HAZIR_YALNIZ_GORUNTULE", firmalar: [fA], tumFirmalar: false });
     const g2 = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "mna.goruntule", parola: o.json.geciciParola });
     await http("POST", "/api/ben/parola", g2.json.belirtec, { eski: o.json.geciciParola, yeni: PAROLA });

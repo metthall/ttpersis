@@ -47,9 +47,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Organizasyon — gerçek PostgreSQ
     fY = (await sql("INSERT INTO firma (kod, unvan) VALUES ('OY','Örnek Firma Y A.Ş.') RETURNING id"))[0].id;
     sX = (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,'01','Merkez X') RETURNING id", [fX]))[0].id;
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
-    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: ilk!.parola });
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
-    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "yonetici", parola: PAROLA })).json.belirtec;
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     goruntuleyici = await kullanici("org.goruntule", "GORUNTULEYICI", [fY]);
   });
   afterAll(async () => {
@@ -91,7 +91,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Organizasyon — gerçek PostgreSQ
     await hata(admin, "org:tanimDurum", 409, t1, "YURURLUKTE"); // önce onay
     await tamam(admin, "org:tanimDurum", t1, "ONAYLI");
     liste = await tamam(admin, "org:tanimListe", g);
-    expect(liste[0]).toMatchObject({ durum: "ONAYLI", belge_kodu: "İK-GT-001", revizyon: "Rev 01", onaylayan: "yonetici" });
+    expect(liste[0]).toMatchObject({ durum: "ONAYLI", belge_kodu: "İK-GT-001", revizyon: "Rev 01", onaylayan: "admin" });
     await hata(admin, "org:tanimKaydet", 409, girdi, t1); // taslak değil
     await tamam(admin, "org:tanimDurum", t1, "YURURLUKTE");
     // yeni sürüm: v2
@@ -101,7 +101,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Organizasyon — gerçek PostgreSQ
     liste = await tamam(admin, "org:tanimListe", g);
     expect(liste.map((x: any) => [x.surum, x.durum, x.belge_kodu])).toEqual([[2, "YURURLUKTE", "İK-GT-002"], [1, "ARSIV", "İK-GT-001"]]);
     // hazırlayan kendi tanımını onaylayamaz
-    const t3 = await tamam(admin, "org:tanimKaydet", { ...girdi, hazirlayan: "yonetici" });
+    const t3 = await tamam(admin, "org:tanimKaydet", { ...girdi, hazirlayan: "admin" });
     await hata(admin, "org:tanimDurum", 409, t3, "ONAYLI");
     await hata(admin, "org:tanimKaydet", 422, { ...girdi, maddeler: [{ tur: "GOREV", metin: "x" }] });
   });
