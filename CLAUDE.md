@@ -21,12 +21,14 @@ apps/desktop/src/renderer      apps/server        packages/db-pg
                                    │
                                    ├─ packages/motor   TS bordro motoru (hesabı yalnız o yapar)
                                    ├─ packages/db      iki sürümün ortak iş kuralları
+                                   ├─ packages/ai      asistan çekirdeği + skill'ler (yalnız okur, hesap yapmaz)
                                    └─ python/          referans motor + Excel/Word/PDF/PDKS işçisi
 ```
 - **Bordro çekirdektir.** Prim, Mesai, Yan Haklar gibi modüller bordroya doğrudan yazmaz; sonuçları **öneridir**, yalnız onayla işlenir.
 - Para veritabanında tam sayı **kuruş**tur. Hesap `decimal.js`, `ROUND_HALF_UP`, 0,01.
 - TS motoru ile Python referans motoru kuruşu kuruşuna aynı sonucu vermek zorundadır.
 - Her veri değişikliği eski/yeni değeriyle **denetim izine** yazılır. Kilitli bordro ayına dokunan değişiklik reddedilir.
+- **Yapay zekâya TC ve IBAN gitmez, ad ve ücret gidebilir** (Metin, 29 Aralık 2026). Modele giden her şey `packages/ai/src/suzgec.ts` süzgecinden geçer; asistana yazan kanal eklenmez.
 - Yetki sunucuda zorlanır; kapısı olmayan kanal kapalıdır (`docs/yetki-modeli.md`).
 - Ayrıntı: `docs/mimari.md`. Modül listesi ve durumlar: `docs/moduller.md`.
 
@@ -39,7 +41,7 @@ apps/desktop/src/renderer      apps/server        packages/db-pg
 ```powershell
 npm ci                        # bağımlılıklar
 npm run typecheck             # tip kontrolü
-npm test                      # motor + db + db-pg + server
+npm test                      # motor + ai + db + db-pg + server
 npm run test:pg               # PostgreSQL gerektiren testler (yalnız geçici test kümesiyle)
 npm run web:build             # arayüz derlemesi
 npm run db:migrate            # göçleri uygula

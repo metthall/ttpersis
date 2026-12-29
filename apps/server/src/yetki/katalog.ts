@@ -192,6 +192,9 @@ ekran("Raporlar", "Rapor Merkezi", [
   ["rapor.indir", "Raporu Excel / PDF indirme", "Rapor Merkezi çıktılarını dosya olarak indirir.", "rapor.oku"],
   ["rapor.sablon", "Ortak rapor şablonlarını kaydetme ve silme", "Rapor Merkezi'nde sütun şablonu kaydeder / siler (şablonu kullanmak için gerekmez; ortak ayardır, bordro verisini değiştirmez)."],
 ]);
+ekran("Yapay zekâ", "Asistan", [
+  ["ai.kullan", "Asistanı kullanma", "Program içinde soru sorar. Asistan yalnız kullanıcının kendi yetkisiyle okur; ad ve ücret yapay zekâ servisine gider, TC ve IBAN gitmez."],
+]);
 // ── Yönetim ───────────────────────────────────────────────────────────────
 ekran("Yönetim", "Kullanıcı ve yetki", [
   ["kullanici.yonet", "Kullanıcı yönetimi", "Kullanıcı açma/kapama, parola sıfırlama, firma yetkisi, oturum sonlandırma."],

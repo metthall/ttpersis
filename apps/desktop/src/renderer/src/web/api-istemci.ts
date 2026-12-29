@@ -94,6 +94,26 @@ export async function istek<T = unknown>(yontem: string, yol: string, govde?: un
   return j as T;
 }
 
+/** Yanıtı satır satır JSON akan POST (asistan). Yanıt başlamadan gelen hatalar `istek` ile aynı biçimde fırlatılır. */
+export async function akisIstegi(yol: string, govde: unknown, olay: (o: Record<string, unknown>) => void, signal: AbortSignal, yinelendi = false): Promise<void> {
+  const r = await fetch(yol, { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf }, credentials: "same-origin", body: JSON.stringify(govde), signal });
+  if (!r.ok || !r.body) {
+    const j = await r.json().catch(() => ({})) as { hata?: string; mesaj?: string };
+    if (r.status === 403 && j.hata === "csrf-hatali" && !yinelendi && await csrfYenile() === "ayni") return akisIstegi(yol, govde, olay, signal, true);
+    if (r.status === 401) oturumDustu();
+    throw new SunucuHatasi(r.status, j.hata ?? "hata", j.mesaj ?? j.hata ?? `Sunucu hatası (${r.status})`, j);
+  }
+  const okuyucu = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let kalan = "";
+  for (;;) {
+    const { done, value } = await okuyucu.read();
+    if (done) return;
+    const satirlar = (kalan + value).split("\n");
+    kalan = satirlar.pop()!;
+    for (const s of satirlar) if (s) olay(JSON.parse(s) as Record<string, unknown>);
+  }
+}
+
 let saglik: { sema?: number; surum?: string } | null = null;
 
 /** Sunucuda bulunmayan masaüstü-yerel kanallar: ekran bozulmasın diye makul sabit yanıtlar. */

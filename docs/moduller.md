@@ -37,9 +37,11 @@ Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
 | SGK Raporlu Günler | TAMAM | PDF/taramadan okur, izne yalnız onayla aktarır |
 | Dış API, MCP ucu | DENEME | Varsayılan kapalı; yalnız Yönetici açar |
 | Kullanıcı, rol, yetki | TAMAM | `yetki-modeli.md` |
-| AI asistanı, belge anlama, agent | PLANLI | Öner→onayla ilkesiyle |
+| Yapay zekâ asistanı ve skill'ler | DENEME | Üst çubuktaki ✨ düğmesi; yalnız okur, anahtar yoksa kapalıdır |
+| Belge anlama, agent, Notion/Craft/Miro bağlantısı | PLANLI | Öner→onayla ilkesiyle |
 
 ## Modül notları (bilinmesi gerekenler)
+- **Yapay zekâ asistanı:** çekirdek `packages/ai` (model sağlayıcısı, TC/IBAN süzgeci, döngü, skill'ler), araçlar `apps/server/src/ai/araclar.ts`, uçlar `rotalar/ai.ts`, panel `components/asistan/`. Araçlar var olan okuma kanallarını soran kullanıcının yetkisiyle çağırır; yazan kanal eklenmez. **TC ve IBAN hiçbir metinde ve araç sonucunda modele gitmez; ad ve ücret gider** (Metin, 29 Aralık 2026). Yeni skill için `packages/ai/skills/<ad>/SKILL.md` yazmak yeter. Terminal arayüzünde panel yoktur. AÇIK: gerçek Claude anahtarıyla yanıt kalitesi denenmedi.
 - **Taşeron Personel:** hesap saf fonksiyonlarda (`taseron-hesap.ts`), TS'e özgüdür, Python referansı yoktur. AÇIK: hafta sonu/tatil çarpanı, gece vardiyası, taşeron değişiminde kişi devri, sözleşme PDF saklama, Finans bağlantısı.
 - **SGK Raporlu Günler:** artımlı okur (`okundu` boş dosyalar). Taranmış PDF için sunucuya `tesseract`, `pytesseract`, `pypdfium2`, `pillow` kurulu olmalı; yoksa dosya "OCR_YOK" ile işaretlenir. İzin aralığı: başlangıç = yatış varsa o, yoksa rapor başlangıcı; bitiş = raporda yazan tarih, işbaşı = bitişin ertesi günü.
 - **Prim:** satış, iade, mağaza cirosu ve belge ortalaması Satış Geçmişi'nden gelir. Mağaza kotası, kişisel kota ve online paket her ay ayrı listelerle alınır, her birinin şablonu vardır. Mağaza kotası kişisel toplamdan **türetilmez**; "SATIŞ - KOTA BAŞARI" özet satırı okunmaz (kota iki kat çıkıyordu).

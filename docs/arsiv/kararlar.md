@@ -12,6 +12,7 @@ Tarih · karar veren · karar. Güncel kurallar `CLAUDE.md` ve ilgili belgededir
 - **Eşzamanlı iki şube:** kullanıcı kararı bekleniyor; tek satır kalıyor.
 
 ## Güvenlik ve veri
+- **2026-12-29 · Metin:** Yapay zekâya **TC ve IBAN gitmez, ad ve ücret gider.** Önceki "kişisel veri maskesiz gitmez" kuralının yerine geçer.
 - **2026-12-21 · Metin:** Parametre çift onayı kalır; ikinci onaylayan şirket müdürü.
 - **2026-12-21 · Metin:** Yedeğin ikinci kopyası Google Drive'a gider; yalnız şifreli yedek, parola/anahtar oraya asla yazılmaz.
 - **Her zaman:** başka firmanın kaydına dokunma girişimi 404 döner; sunucuda şube/lokasyon aynı firmaya ait olmak zorundadır (masaüstünden daha sıkı).

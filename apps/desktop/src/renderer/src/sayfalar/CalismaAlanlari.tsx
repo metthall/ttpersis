@@ -158,8 +158,8 @@ function Genel({ ic, yenile, git }: Alt & { git: (s: Sekme) => void }) {
         </p>
       </Kart>
       <div className="rounded border border-dashed bg-accent/30 p-4">
-        <div className="mb-1 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-muted-foreground"><span>✨ Asistan</span><span className="text-primary">sonra · 4. bölüm</span></div>
-        <p className="text-muted-foreground">İlk sürümde kapalı, yeri ayrılı. Açıldığında yalnız bu alandaki, yetkin olan veriyi okur; kişisel veri buluta maskesiz gitmez.</p>
+        <div className="mb-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">✨ Asistan</div>
+        <p className="text-muted-foreground">Üst çubuktaki ✨ düğmesinden açılır. Bu alandaki görev, not ve dosyaları henüz okumaz.</p>
       </div>
     </div>
   );

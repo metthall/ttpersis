@@ -36,7 +36,7 @@ describe("sunucu iskeleti", () => {
     expect(r.status).toBe(503);
     expect((await r.json()).durum).toBe("sema-geride");
   });
-  it("güvenlik başlıkları, istek kimliği; bilinmeyen yol 404; yanlış yöntem 405; AI yeri 501", async () => {
+  it("güvenlik başlıkları, istek kimliği; bilinmeyen yol 404; yanlış yöntem 405; asistan oturumsuz 401", async () => {
     const taban = await baslat(sahteHavuz(true));
     const r = await fetch(`${taban}/api/yok`);
     expect(r.status).toBe(404);
@@ -47,7 +47,7 @@ describe("sunucu iskeleti", () => {
     const m = await fetch(`${taban}/api/saglik`, { method: "POST" });
     expect(m.status).toBe(405);
     expect(m.headers.get("allow")).toBe("GET");
-    expect((await fetch(`${taban}/api/ai/sohbet`)).status).toBe(501);
+    expect((await fetch(`${taban}/api/ai/durum`)).status).toBe(401);
   });
 });
 

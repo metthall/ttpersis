@@ -40,7 +40,7 @@ PostgreSQL (packages/db-pg)  ← tek veri kaynağı
 4. Kilitli ay değişmez; kilit sırayla alınır/açılır.
 5. Yetki sunucuda zorlanır; gizli alan yanıta hiç konmaz.
 6. Firma kapsamı sunucuda denetlenir; başka firmanın kaydı 404 döner (varlık sızdırılmaz).
-7. AI önerir, kullanıcı onaylar; program AI olmadan eksiksiz çalışır.
+7. AI önerir, kullanıcı onaylar; program AI olmadan eksiksiz çalışır. Modele giden her şey `packages/ai/src/suzgec.ts` süzgecinden geçer (TC ve IBAN gitmez).
 8. Kişisel veri buluta maskesiz gitmez (KVKK hukuki görüşü AÇIK).
 
 ## Arayüz notları

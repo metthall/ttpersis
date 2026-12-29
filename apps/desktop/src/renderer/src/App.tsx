@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { UygulamaBilgisi } from "../../shared/api";
 import { hataMesaji } from "@/lib/bicim";
 import { useTema } from "@/lib/tema";
-import { DB, MODULLER } from "./moduller";
+import { DB, kullaniciIzinleri, MODULLER } from "./moduller";
 import { Menu } from "./Menu";
 import { ModulBaglami, UygulamaBaglami } from "./uygulama";
 import { CalismaSaglayici } from "./calisma";
@@ -16,6 +16,7 @@ import { DbSaglayici } from "./veritabani/baglam";
 import { arayuzDegistir, useArayuz } from "./tui/arayuz";
 
 const TuiKabuk = lazy(() => import("./tui/TuiKabuk").then((m) => ({ default: m.TuiKabuk })));
+const AsistanPaneli = lazy(() => import("./components/asistan/AsistanPaneli"));
 const DbSayfa = lazy(() => import("./veritabani/DbSayfa"));
 
 export default function App() {
@@ -27,16 +28,21 @@ export default function App() {
   const dbAc = useCallback(() => setAktif(DB), []);
   const { koyu } = useTema();
   const [terminal, setTerminal] = useState(false);
+  // Asistan yalnız sunucu sürümünde ve izni olanda vardır. Bir kez açılınca kapatılsa da bellekte kalır (yanıt sürerken kapatılabilir).
+  const asistanVar = kullaniciIzinleri()?.includes("ai.kullan") ?? false;
+  const [asistan, setAsistan] = useState<"yok" | "acik" | "kapali">("yok");
+  const asistanDegistir = useCallback(() => setAsistan((a) => (a === "acik" ? "kapali" : "acik")), []);
   const arayuz = useArayuz();
   useEffect(() => {
     const tus = (e: KeyboardEvent) => {
       if (e.ctrlKey && (e.key === "`" || e.code === "Backquote")) { e.preventDefault(); setTerminal((t) => !t); }
+      else if (asistanVar && arayuz !== "terminal" && e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLocaleLowerCase("en") === "i") { e.preventDefault(); asistanDegistir(); }
       // Klasik ↔ terminal arayüzü (tarayıcıda Ctrl Shift V "düz metin yapıştır" olduğundan Alt'lı)
       else if (e.ctrlKey && e.altKey && !e.shiftKey && (e.code === "KeyV" || e.key.toLowerCase() === "v")) { e.preventDefault(); arayuzDegistir(arayuz === "terminal" ? "klasik" : "terminal"); }
     };
     window.addEventListener("keydown", tus);
     return () => window.removeEventListener("keydown", tus);
-  }, [arayuz]);
+  }, [arayuz, asistanVar, asistanDegistir]);
 
   useEffect(() => {
     window.api["uygulama:bilgi"]().then(setBilgi, (e) => setHata(hataMesaji(e)));
@@ -60,7 +66,7 @@ export default function App() {
           alt={<TerminalPaneli acik={terminal} kapat={() => setTerminal(false)} />} /></Suspense>
       ) : (
       <div className="flex h-full flex-col">
-        <UstCubuk baslik={aktif === DB ? "Database" : modul?.baslik ?? ""} git={setAktif} gosterimDestek={aktif !== DB && !!modul?.gosterim} gosterimNot={aktif !== DB ? modul?.gosterimNot : undefined} />
+        <UstCubuk baslik={aktif === DB ? "Database" : modul?.baslik ?? ""} git={setAktif} gosterimDestek={aktif !== DB && !!modul?.gosterim} gosterimNot={aktif !== DB ? modul?.gosterimNot : undefined} asistan={asistanVar ? asistanDegistir : undefined} />
         <div className="flex min-h-0 flex-1">
           <Menu aktif={aktif} git={setAktif} />
           <main className="min-h-0 min-w-0 flex-1 overflow-auto">
@@ -68,6 +74,7 @@ export default function App() {
               <ModulBaglami.Provider value={aktif}><Suspense fallback={<Yukleniyor />}>{Sayfa && <Sayfa />}</Suspense></ModulBaglami.Provider>
             </HataSiniri>
           </main>
+          {asistan !== "yok" && <Suspense fallback={null}><AsistanPaneli acik={asistan === "acik"} kapat={asistanDegistir} aktif={aktif} git={setAktif} /></Suspense>}
         </div>
         <TerminalPaneli acik={terminal} kapat={() => setTerminal(false)} />
         <TerminalDugmesi acik={terminal} degistir={() => setTerminal((t) => !t)} />

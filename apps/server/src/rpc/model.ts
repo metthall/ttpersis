@@ -27,7 +27,7 @@ const filtreSema = z.object({
   op: z.enum(["esit", "esitDegil", "icinde", "buyuk", "kucuk", "arasinda", "icerir", "bos", "dolu"]),
   deger: z.union([deger, z.array(deger).max(300)]).optional(),
 });
-const sorguSema = z.object({
+export const sorguSema = z.object({
   kaynak: z.string().regex(/^[a-z]+$/),
   boyutlar: z.array(alanKimligi).max(8),
   sutunlar: z.array(alanKimligi).max(4).optional(),

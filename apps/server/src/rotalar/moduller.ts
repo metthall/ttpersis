@@ -54,6 +54,7 @@ export const modullerRotasi: Rota = {
         p("drive", "Google Drive kopyası", Boolean(klasor && driveDurumuOku(klasor)), "Şifreli yedekleri şirketin Drive klasörüne kopyalar", "Sunucuda ttpersis menüsü, 9 > 11 (aç) ve 9 > 12 (kapat)"),
         p("kaynak", "Veri kaynaklarını okuma", zamanlayiciAcik(), "Klasör, Excel, veritabanı gibi kaynakları kendi sıklığında okur", null),
         p("api", "Dış API ve MCP", api.acik, "Başka programlar anahtarla, yalnız okuyarak bağlanır", okuma ? null : "Önce salt okunur veritabanı rolü kurulmalı"),
+        p("asistan", "Yapay zekâ asistanı", c.ai !== null, "Program içinde soru yanıtlar; TC ve IBAN yapay zekâya gitmez", c.ai ? null : "Sunucuda config\\secrets\\integrations\\anthropic-api-key dosyasına anahtarı yazıp hizmeti yeniden başlatın"),
         p("python", "Excel ve PDF yardımcısı", python, "Excel okuma, Excel ve PDF çıktıları için gerekir", python ? null : "Sunucuda kurulu değil"),
         p("tarayici", "Bordro PDF'i için tarayıcı", tarayici, "Bordro ve pusula PDF'lerini Edge ya da Chrome üretir", tarayici ? null : "Sunucuda Edge ya da Chrome bulunamadı"),
       ],

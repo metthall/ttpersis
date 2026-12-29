@@ -11,7 +11,7 @@
     "deneme:durum": "node apps/server/scripts/yerel-deneme.mjs durum",
     "dev": "npm run dev -w @bordro/desktop",
     "build": "npm run build -w @bordro/desktop",
-    "test": "npm test -w @bordro/motor && npm test -w @bordro/db && npm test -w @bordro/db-pg && npm test -w @bordro/server",
+    "test": "npm test -w @bordro/motor && npm test -w @bordro/ai && npm test -w @bordro/db && npm test -w @bordro/db-pg && npm test -w @bordro/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:pg": "npm run test:pg -w @bordro/db-pg && npm run test:pg -w @bordro/server",
     "server": "npm run dev -w @bordro/server",

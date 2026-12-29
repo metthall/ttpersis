@@ -1,0 +1,198 @@
+/** Asistan uçları: gerçek PostgreSQL, sahte model. Gerçek yapay zekâ servisine istek GİTMEZ. */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { SaglayiciHatasi, type Blok, type Durma, type ModelIstegi, type Saglayici } from "@bordro/ai";
+import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
+import type { Isci } from "../src/cikti/isci.js";
+import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
+import { sessizLog } from "../src/log.js";
+import { sunucuOlustur } from "../src/sunucu.js";
+
+envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
+const PAROLA = "Sifre-Deneme-4471";
+const TC = "10000000146", IBAN = "TR330006100519786457841326"; // uydurma sınama değerleri
+
+type Adim = [Durma, ...Blok[]] | Error | ((i: ModelIstegi) => Promise<[Durma, ...Blok[]]>);
+class SahteModel implements Saglayici {
+  model = "sahte-model";
+  adimlar: Adim[] = [];
+  istekler: ModelIstegi[] = [];
+  async uret(i: ModelIstegi) {
+    this.istekler.push({ ...i, mesajlar: structuredClone(i.mesajlar) });
+    let a = this.adimlar.shift() ?? ["bitti", metin("tamam")] as Adim;
+    if (a instanceof Error) throw a;
+    if (typeof a === "function") a = await a(i);
+    const [durma, ...bloklar] = a as [Durma, ...Blok[]];
+    for (const b of bloklar) if (b.type === "text") i.metin(String(b.text));
+    return { bloklar, durma, model: this.model, kullanim: { girdi: 10, cikti: 5, onbellek: 0 } };
+  }
+}
+const metin = (t: string): Blok => ({ type: "text", text: t });
+let sayac = 0;
+const arac = (ad: string, girdi: object): Blok => ({ type: "tool_use", id: `a${++sayac}`, name: ad, input: girdi });
+
+describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
+  const model = new SahteModel(), sema = `t_ai_${Date.now().toString(36)}`;
+  const isci = { cagir: async () => { throw new Error("işçi yok"); }, durdur() {} } as unknown as Isci;
+  let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban = "", admin = "", fX = 0, fY = 0, pX = 0, pY = 0;
+  const sql = async (q: string, p: unknown[] = []) => (await havuz.query(q, p)).rows;
+  async function http(yontem: string, yol: string, b?: string, govde?: unknown): Promise<{ durum: number; json: any }> {
+    const r = await fetch(`${taban}${yol}`, { method: yontem, headers: { ...(govde === undefined ? {} : { "content-type": "application/json" }), ...(b ? { authorization: `Bearer ${b}` } : {}) }, body: govde === undefined ? undefined : JSON.stringify(govde) });
+    const m = await r.text();
+    return { durum: r.status, json: r.headers.get("content-type")?.includes("ndjson") ? m.trim().split("\n").map((s) => JSON.parse(s)) : m ? JSON.parse(m) : null };
+  }
+  const sor = (b: string, govde: object) => http("POST", "/api/ai/sohbet", b, govde);
+  const sonuclar = (n = -1): string[] => model.istekler.at(n)!.mesajlar.at(-1)!.content.filter((b) => b.type === "tool_result").map((b) => String(b.content));
+  async function kullanici(ad: string, rol: string, firmalar: number[], asistan: boolean): Promise<string> {
+    const o = await http("POST", "/api/kullanicilar", admin, { kullaniciAdi: ad, adSoyad: ad, rol, firmalar, tumFirmalar: false });
+    if (asistan) await sql("INSERT INTO izin_grubu_izin (grup_id, izin_kod, durum) SELECT rg.grup_id, 'ai.kullan', 'ver' FROM rol_grup rg WHERE rg.rol_kod = $1 ON CONFLICT DO NOTHING", [rol]);
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: ad, parola: o.json.geciciParola });
+    await http("POST", "/api/ben/parola", g.json.belirtec, { eski: o.json.geciciParola, yeni: PAROLA });
+    return (await http("POST", "/api/oturum", undefined, { kullaniciAdi: ad, parola: PAROLA })).json.belirtec;
+  }
+
+  beforeAll(async () => {
+    const cfg = pgYapilandirmasi();
+    yonetim = havuzOlustur(cfg);
+    await yonetim.query(`CREATE SCHEMA ${sema}`);
+    havuz = havuzOlustur(cfg, { sema });
+    await migrasyonUygula(havuz);
+    const s = sunucuOlustur({ cfg: { host: "127.0.0.1", port: 0, tls: null }, havuz, log: sessizLog, ayar: AYAR, isci, ai: model });
+    durdur = () => s.durdur();
+    taban = `http://127.0.0.1:${(await s.baslat()).port}`;
+    fX = Number((await sql("INSERT INTO firma (kod, unvan) VALUES ('KX','Örnek Firma X A.Ş.') RETURNING id"))[0].id);
+    fY = Number((await sql("INSERT INTO firma (kod, unvan) VALUES ('KY','Örnek Firma Y A.Ş.') RETURNING id"))[0].id);
+    const kisi = async (f: number, ad: string, tc: string) => {
+      const sb = (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,'01','Merkez') RETURNING id", [f]))[0].id;
+      return Number((await sql("INSERT INTO personel (firma_id, sube_id, ad, soyad, tc_kimlik_no, ise_giris, iban, ucret_kurus) VALUES ($1,$2,$3,'Örnek',$4,'2024-01-10',$5,4000000) RETURNING id", [f, sb, ad, tc, IBAN]))[0].id);
+    };
+    pX = await kisi(fX, "İrem", TC); pY = await kisi(fY, "Yasin", "10000000078");
+    const ilk = await ilkYoneticiOlustur(havuz, AYAR);
+    const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
+    await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
+    admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
+  });
+  afterAll(async () => { await durdur?.(); await havuz?.end(); await yonetim?.query(`DROP SCHEMA ${sema} CASCADE`); await yonetim?.end(); });
+  beforeEach(() => { model.adimlar = []; model.istekler = []; });
+
+  it("oturum ve izin ister", async () => {
+    expect((await http("GET", "/api/ai/durum")).durum).toBe(401);
+    const y = await kullanici("ai.izinsiz", "FIRMA_GORUNTULEYICI", [fX], false);
+    expect((await sor(y, { metin: "merhaba" })).durum).toBe(403);
+    const d = await http("GET", "/api/ai/durum", admin);
+    expect(d.json).toMatchObject({ hazir: true, model: "sahte-model" });
+    expect(d.json.komutlar.map((k: any) => k.komut).sort()).toEqual(["acikla", "denetle", "izin", "net", "rapor", "soru"]);
+  });
+
+  it("her araç gerçek kanallarla çalışır ve hiçbir sonuçta TC ya da IBAN geçmez", async () => {
+    await sql("INSERT INTO avans (personel_id, tarih, tutar_kurus, kesinti_donemi, aciklama) VALUES ($1,'2026-11-10',150000,'2026-11',$2)", [pX, `TC ${TC} hesap ${IBAN}`]);
+    const cagrilar = [
+      arac("firmalar", { yerler: true }), arac("personel_ara", { metin: "irem örn" }), arac("personel_karti", { personelId: pX }), arac("ay_ozeti", { yil: 2026, ay: 11 }),
+      arac("bordro_ayi", { firmaId: fX, yil: 2026, ay: 11 }), arac("bordro_ayi", { firmaId: fX, yil: 2026, ay: 11, personelId: pX }), arac("rapor", { firmaId: null, istek: { tur: "personel", tarih: null } }),
+      arac("izin_durumu", { firmaId: null, tarih: "2026-12-31" }), arac("izin_kayitlari", { firmaId: fX, yil: 2026 }), arac("avans_kayitlari", { firmaId: fX, yil: 2026 }),
+      arac("hizli_hesap", { yil: 2026, ay: 11, ucret: 40000 }), arac("yasal_parametreler", { yil: 2026, ay: 11 }), arac("cikis_onizle", { personelId: pX, cikisTarihi: "2026-11-30", cikisKodu: "04" }),
+      arac("veri_modeli", {}), arac("veri_sorgula", { firmaId: null, sorgu: { kaynak: "personel", boyutlar: ["firma.unvan"], olculer: [{ alan: "personel.kisi", toplama: "tekil" }] } }), arac("veri_kontrol", {}), arac("skill_oku", { ad: "hizli-hesap" }),
+    ];
+    model.adimlar = [["arac", ...cagrilar], ["bitti", metin("Bitti")]];
+    const y = await sor(admin, { metin: "hepsini dene", sayfa: "bordro", firmaId: fX });
+    expect(y.durum).toBe(200);
+    const icerik = model.istekler[1]!.mesajlar.at(-1)!.content;
+    const s = new Map(cagrilar.map((c, i) => [`${c.name}${c === cagrilar[5] ? "+kisi" : ""}`, icerik[i]!]));
+    for (const [ad, b] of s) expect(b.is_error, `${ad}: ${String(b.content).slice(0, 300)}`).toBeUndefined();
+    const hepsi = JSON.stringify(model.istekler);
+    for (const x of [TC, "10000000078", IBAN, IBAN.slice(2)]) expect(hepsi).not.toContain(x);
+    const al = (ad: string) => JSON.parse(String(s.get(ad)!.content));
+    expect(al("personel_ara")).toMatchObject({ toplam: 1 });
+    expect(al("personel_karti").kart).toMatchObject({ ad: "İrem", ucret_tl: "40000.00" });
+    const kisi = al("bordro_ayi+kisi").satirlar[0], ozet = al("bordro_ayi");
+    expect(kisi).toMatchObject({ ucret_tl: "40000.00", avans_tl: "1500.00" });
+    expect(ozet.toplam.netOdenecek).toBe(Number(kisi.sonuc.netOdenecek).toFixed(2));
+    expect(ozet.satirlar.satirlar[0][ozet.satirlar.kolonlar.indexOf("netOdenecek")]).toBe(kisi.sonuc.netOdenecek);
+    expect(Number(al("hizli_hesap").sonuc.netOdenecek)).toBe(40000);
+    expect(String(s.get("avans_kayitlari")!.content)).toContain("[TC gizlendi] hesap [IBAN gizlendi]");
+    expect(y.json.filter((o: any) => o.t === "arac")).toHaveLength(cagrilar.length);
+  });
+
+  it("asistan kullanıcının firma ve ücret yetkisini aşamaz; hatalı girdi modele döner", async () => {
+    await sql("DELETE FROM izin_grubu_izin WHERE izin_kod LIKE 'alan.ucret%' AND grup_id IN (SELECT grup_id FROM rol_grup WHERE rol_kod = 'FIRMA_GORUNTULEYICI')");
+    const y = await kullanici("ai.x", "FIRMA_GORUNTULEYICI", [fX], true);
+    model.adimlar = [["arac", arac("personel_ara", {}), arac("personel_karti", { personelId: pY }), arac("bordro_ayi", { firmaId: fY, yil: 2026, ay: 11 }), arac("bordro_ayi", { firmaId: fX, yil: 2026, ay: 11 }), arac("veri_kontrol", {}), arac("olmayan", {}), arac("ay_ozeti", { yil: "x" }), arac("rapor", { firmaId: fX, istek: { tur: "banka", yil: 2026, ay: 11 } })], ["bitti", metin("ok")]];
+    await sor(y, { metin: "dene" });
+    const r = sonuclar();
+    expect(r[0]).toContain("İrem"); expect(r[0]).not.toContain("Yasin");
+    const hatalar = model.istekler.at(-1)!.mesajlar.at(-1)!.content.map((b) => b.is_error === true);
+    expect(hatalar).toEqual([false, true, true, false, true, true, true, true]);
+    expect((await http("GET", "/api/ben", y)).json.izinler).not.toContain("alan.ucret");
+    expect(r.join("")).not.toMatch(/40000|ucret_tl|ucret_kurus|netOdenecek/i);
+    expect(r[3]).toContain("izni yok; tutarlar verilmedi");
+    expect((await sor(y, { metin: "x", firmaId: fY })).durum).toBe(403);
+  });
+
+  it("kullanıcının yazdığı TC ve IBAN gitmez, saklanmaz; /komut skill metnini ekler", async () => {
+    const y = await sor(admin, { metin: `/denetle ${TC} ve ${IBAN} için bak`, firmaId: fX });
+    const g = JSON.stringify(model.istekler[0]!.mesajlar);
+    expect(g).toContain("[TC gizlendi] ve [IBAN gizlendi]"); expect(g).not.toContain(TC); expect(g).toContain("# Bordro denetimi"); expect(g).toContain("Örnek Firma X");
+    const id = y.json[0].id;
+    expect(JSON.stringify(await sql("SELECT m.icerik, m.metin, s.baslik FROM ai_mesaj m JOIN ai_sohbet s ON s.id = m.sohbet_id"))).not.toContain(TC);
+    expect((await http("GET", `/api/ai/sohbetler/${id}`, admin)).json.mesajlar).toEqual([{ rol: "user", metin: "/denetle [TC gizlendi] ve [IBAN gizlendi] için bak", araclar: [] }, { rol: "assistant", metin: "tamam", araclar: [] }]);
+  });
+
+  it("sohbet sürer: geçmiş bayt bayt aynı kalır, yönerge ve araç listesi değişmez", async () => {
+    const dusunce: Blok = { type: "thinking", thinking: "", signature: "z-imza", a: { z: 1, b: 2 } };
+    model.adimlar = [["arac", dusunce, arac("ay_ozeti", { yil: 2026, ay: 11 })], ["bitti", dusunce, metin("ilk")]];
+    const id = (await sor(admin, { metin: "bir" })).json[0].id;
+    expect((await sor(admin, { metin: "iki", sohbetId: id })).json.at(-1)).toEqual({ t: "bitti", durma: "bitti" });
+    const [, b, c] = model.istekler;
+    expect(JSON.stringify(c!.mesajlar.slice(0, 3))).toBe(JSON.stringify(b!.mesajlar));
+    expect(JSON.stringify(c!.mesajlar[3])).toBe(JSON.stringify({ role: "assistant", content: [dusunce, metin("ilk")] }));
+    expect([c!.sistem, c!.araclar]).toEqual([b!.sistem, b!.araclar]);
+    const kayit = (await sql("SELECT durum, araclar, girdi, model FROM ai_kayit WHERE sohbet_id = $1 ORDER BY id", [id]));
+    expect(kayit).toEqual([{ durum: "bitti", araclar: ["ay_ozeti"], girdi: 20, model: "sahte-model" }, { durum: "bitti", araclar: [], girdi: 10, model: "sahte-model" }]);
+  });
+
+  it("geçersiz düşünme blokları kalıcı temizlenir; reddedilen soru sonraki isteğe girmez", async () => {
+    model.adimlar = [["bitti", { type: "thinking", thinking: "", signature: "eski" }, metin("ilk")]];
+    const id = (await sor(admin, { metin: "bir" })).json[0].id;
+    model.adimlar = [new SaglayiciHatasi("gecmis", "x"), ["bitti", metin("oldu")]];
+    expect((await sor(admin, { metin: "iki", sohbetId: id })).json.at(-1).durma).toBe("bitti");
+    expect(JSON.stringify(await sql("SELECT icerik FROM ai_mesaj WHERE sohbet_id = $1", [id]))).not.toContain("eski");
+    model.adimlar = [["ret", metin("yarım")]];
+    expect((await sor(admin, { metin: "reddedilecek", sohbetId: id })).json.at(-1)).toMatchObject({ t: "bitti", durma: "ret" });
+    await sor(admin, { metin: "sonraki", sohbetId: id });
+    expect(JSON.stringify(model.istekler.at(-1)!.mesajlar)).not.toContain("reddedilecek");
+    expect((await http("GET", `/api/ai/sohbetler/${id}`, admin)).json.mesajlar.map((m: any) => m.metin)).toContain("reddedilecek");
+  });
+
+  it("servis hatası anlaşılır iletiyle döner; sohbet sürdürülebilir", async () => {
+    model.adimlar = [new SaglayiciHatasi("yogun", "Yoğun")];
+    const y = await sor(admin, { metin: "bir" });
+    expect(y.json.at(-1)).toEqual({ t: "hata", mesaj: "Yoğun" });
+    expect((await sor(admin, { metin: "tekrar", sohbetId: y.json[0].id })).json.at(-1).t).toBe("bitti");
+  });
+
+  it("bağlantı kapanınca model isteği kesilir, aynı sohbette eşzamanlı ikinci soru reddedilir", async () => {
+    const id = (await sor(admin, { metin: "bir" })).json[0].id;
+    let kesildi!: () => void; const kesilme = new Promise<void>((c) => { kesildi = c; });
+    model.adimlar = [(i) => new Promise((_, red) => i.sinyal.addEventListener("abort", () => { kesildi(); red(new Error("kesildi")); }))];
+    const iptal = new AbortController();
+    const r = await fetch(`${taban}/api/ai/sohbet`, { method: "POST", signal: iptal.signal, headers: { "content-type": "application/json", authorization: `Bearer ${admin}` }, body: JSON.stringify({ metin: "uzun", sohbetId: id }) });
+    expect(r.status).toBe(200);
+    expect((await sor(admin, { metin: "ikinci", sohbetId: id })).durum).toBe(409);
+    iptal.abort();
+    await kesilme;
+    await expect.poll(async () => (await sql("SELECT durum FROM ai_kayit WHERE sohbet_id = $1 ORDER BY id DESC LIMIT 1", [id]))[0].durum).toBe("durduruldu");
+    expect((await sor(admin, { metin: "devam", sohbetId: id })).durum).toBe(200);
+  });
+
+  it("sohbet yalnız sahibinindir; silme denetim izine yazılır", async () => {
+    const id = (await sor(admin, { metin: "gizli konu" })).json[0].id;
+    const y = await kullanici("ai.y", "FIRMA_GORUNTULEYICI", [fY], true);
+    expect((await http("GET", `/api/ai/sohbetler/${id}`, y)).durum).toBe(404);
+    expect((await http("DELETE", `/api/ai/sohbetler/${id}`, y)).durum).toBe(404);
+    expect((await sor(y, { metin: "x", sohbetId: id })).durum).toBe(404);
+    expect((await http("GET", "/api/ai/sohbetler", y)).json.liste).toEqual([]);
+    expect((await http("DELETE", `/api/ai/sohbetler/${id}`, admin)).durum).toBe(200);
+    expect(await sql("SELECT 1 FROM ai_mesaj WHERE sohbet_id = $1", [id])).toEqual([]);
+    expect((await sql("SELECT islem, eski, yeni FROM denetim_izi WHERE tablo = 'ai_sohbet' AND kayit_id = $1", [id]))).toEqual([{ islem: "SİL", eski: null, yeni: null }]);
+  });
+});

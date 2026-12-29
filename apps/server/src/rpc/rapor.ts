@@ -515,7 +515,7 @@ const donemT = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const tarihT = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
 const yilT = z.number().int().min(2000).max(2100);
 const ayT = z.number().int().min(1).max(12);
-const istekT = z.discriminatedUnion("tur", [
+export const raporIstegi = z.discriminatedUnion("tur", [
   z.object({
     tur: z.literal("maliyet"), bas: donemT, son: donemT,
     grup: z.enum(["AY", "SUBE", "LOKASYON", "LOKASYON_GRUP", "PERSONEL"]),
@@ -574,7 +574,7 @@ export const raporKanallari = {
     return korumaliSutunlariBosalt(k, await this.getirHam(db, k, a));
   },
   async getirHam(db: Havuz, k: Kimlik, a: unknown[]): Promise<RaporTablosu> {
-    const [firmaId, istek] = dogrula(z.tuple([z.number().int().positive().nullable(), istekT]), a);
+    const [firmaId, istek] = dogrula(z.tuple([z.number().int().positive().nullable(), raporIstegi]), a);
     // Ücret taşıyan raporlar alan.ucret ister (kanal izni); banka listesi ayrıca IBAN izni ister.
     if (istek.tur === "banka" && !izinVar(k, "alan.iban")) throw new HttpHatasi(403, "izin-yok", "Banka listesi için IBAN alanı izni gerekir", { izin: "alan.iban" });
     switch (istek.tur) {

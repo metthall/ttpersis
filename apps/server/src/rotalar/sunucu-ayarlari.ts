@@ -32,6 +32,7 @@ export function dosyaAyarlari(env: NodeJS.ProcessEnv = process.env): Array<{ gru
       ["Yedek klasörü", tanimli("TT_BACKUP_DIR")],
       ["Yedek parolası", tanimli("TT_BACKUP_PASSWORD")],
       ["Google gizli anahtarı (dosyada)", tanimli("TT_GOOGLE_CLIENT_SECRET")],
+      ["Yapay zekâ anahtarı (dosyada)", tanimli("TT_ANTHROPIC_API_KEY")],
     ] },
   ];
 }

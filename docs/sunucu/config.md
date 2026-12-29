@@ -46,6 +46,7 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `TT_AUTO_MIGRATE` | Açılışta göçleri uygula | `false` (güncelleme betiği çalıştırır) |
 | `TT_MIN_CLIENT` | En düşük istemci sürümü; eskisi 426 alır | `0.2.0` |
 | `TT_PYTHON` | Python işçisi yolu (boşsa otomatik bulunur) | — |
+| `TT_AI_MODEL` | Asistanın kullandığı Claude modeli; boşsa `claude-opus-5-6` | — |
 | `TT_BEKCI` | `1`: takılan sunucuyu sonlandıran bekçiyi açar; yalnız hizmet tanımında (`TTPersis.xml`) verilir | `1` |
 | `TT_DEV_HTTP` | Yalnız geliştirme: düz HTTP; yalnız `127.0.0.1` için çalışır | `1` |
 
@@ -56,6 +57,7 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `db-readonly-password` | Salt okunur rolün parolası |
 | `backup-password` | Yedek şifresi (≥ 16 karakter) |
 | `integrations\google-client-secret` | Google bağlantısının gizli anahtarı |
+| `integrations\anthropic-api-key` | Asistanın Claude API anahtarı; dosya yoksa asistan kapalıdır, program etkilenmez. Yazıldıktan sonra hizmet yeniden başlatılır |
 | `session-secret` (planlı) | Oturum imzası |
 
 Gizli dosyalar düz dosyadır (kullanıcı kararı), yalnız sunucu hizmetinin hesabı (`NT SERVICE\TTPersis`) ve yöneticiler okuyabilir (izni kurulum maddeleri verir). Yedek parolası ve anahtarlar **yedek klasörüne ve Drive'a asla yazılmaz.**

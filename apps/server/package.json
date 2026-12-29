@@ -22,6 +22,7 @@
     "pyodide-kur": "node scripts/pyodide-kur.mjs"
   },
   "dependencies": {
+    "@bordro/ai": "^0.1.0",
     "@bordro/db": "^0.1.0",
     "@bordro/db-pg": "^0.1.0",
     "@bordro/motor": "^0.1.0",
