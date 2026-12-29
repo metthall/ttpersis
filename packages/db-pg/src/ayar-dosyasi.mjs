@@ -17,6 +17,8 @@ export const GIZLI_DOSYALAR = {
   "db-readonly-password": "TT_DB_READONLY_PASSWORD",
   "backup-password": "TT_BACKUP_PASSWORD",
   "integrations/google-client-secret": "TT_GOOGLE_CLIENT_SECRET",
+  "integrations/anthropic-api-key": "TT_ANTHROPIC_API_KEY",
+  "integrations/claude-oauth-token": "TT_CLAUDE_OAUTH_TOKEN",
 };
 
 /** Ayar dosyasında göreli yazılabilen yollar; sunucu köküne göre çözülür. */
@@ -70,7 +72,7 @@ export function ayarOku(depo, ortam = process.env) {
     const eski = Object.keys(degerler).filter((k) => ESKI_ADLAR[k]);
     if (eski.length) throw new AyarHatasi(`${dosya.yol} içinde eski ayar adları var. Şöyle değiştirin: ${eski.map((k) => `${k} → ${ESKI_ADLAR[k]}`).join(", ")}.`);
     if (dosya.yeni) {
-      const parola = Object.keys(degerler).filter((k) => /_(PASSWORD|SECRET)$/.test(k) && degerler[k]);
+      const parola = Object.keys(degerler).filter((k) => /_(PASSWORD|SECRET|API_KEY)$/.test(k) && degerler[k]);
       if (parola.length) {
         const yer = (k) => Object.entries(GIZLI_DOSYALAR).find(([, ad]) => ad === k)?.[0];
         throw new AyarHatasi(`server.env dosyasına parola yazılmaz. ${parola.map((k) => (yer(k) ? `${k} satırını silin, değeri config/secrets/${yer(k)} dosyasına yazın` : `${k} satırını silin`)).join("; ")}.`);

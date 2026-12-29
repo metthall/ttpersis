@@ -1,6 +1,6 @@
 /** Komut kutusu (Ctrl K): sayfaya git, firma değiştir, çalışılan firmanın personel kartını aç, tema seç. */
 import { useEffect, useMemo, useState } from "react";
-import { Building2, Palette, Search, User, type LucideIcon } from "lucide-react";
+import { Building2, Palette, Search, Sparkles, User, type LucideIcon } from "lucide-react";
 import type { Personel } from "../../shared/api";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { PAKETLER, RENKLER, temaDegistir } from "@/lib/tema";
@@ -19,7 +19,7 @@ interface Komut {
 
 const kucuk = (s: string) => s.toLocaleLowerCase("tr");
 
-export function KomutKutusu({ git }: { git: (modulId: string) => void }) {
+export function KomutKutusu({ git, asistan }: { git: (modulId: string) => void; asistan?: () => void }) {
   const { firmalar, firma, firmaSec, personelAc } = useCalisma();
   const [acik, setAcik] = useState(false);
   const [ara, setAra] = useState("");
@@ -50,6 +50,7 @@ export function KomutKutusu({ git }: { git: (modulId: string) => void }) {
   });
 
   const komutlar = useMemo<Komut[]>(() => [
+    ...(asistan ? [{ anahtar: "a:asistan", tur: "Yapay zekâ", ikon: Sparkles, etiket: "Asistanı aç ya da kapat (Ctrl I)", calistir: asistan }] : []),
     ...gorunenMenu().flatMap((g) => g.moduller.map((id) => ({
       anahtar: `s:${id}`, tur: "Sayfa", ikon: modulBilgisi(id).ikon, etiket: modulBilgisi(id).baslik, calistir: () => git(id),
     }))),
@@ -67,7 +68,7 @@ export function KomutKutusu({ git }: { git: (modulId: string) => void }) {
     ...personel.map((p) => ({
       anahtar: `p:${p.id}`, tur: "Personel", ikon: User, etiket: `${p.ad} ${p.soyad}`, calistir: () => personelAc(p.id),
     })),
-  ], [firmalar, personel, git, firmaSec, personelAc]);
+  ], [asistan, firmalar, personel, git, firmaSec, personelAc]);
 
   const sonuc = useMemo(() => {
     const parcalar = kucuk(ara).split(/\s+/).filter(Boolean);

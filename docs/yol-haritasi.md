@@ -13,7 +13,7 @@
 | 7 | Raporlama, veri modeli, rapor tasarım editörü | 7.1 TAMAM, 7.2 ARŞİVDE, 7.3–7.4 PLANLI |
 | 8 | Ekip erişimi, iş akışı, ofis araçları, dış API | 8.1–8.3 PLANLI, 8.4 ARŞİVDE, 8.5 DENEME |
 | 9 | Zirve doğrulama, pilot, kurulum, yıl geçişi, canlı geçiş | 9.1 SÜRÜYOR, 9.2–9.4 PLANLI |
-| 10 | Yapay zekâ ve MCP | PLANLI |
+| 10 | Yapay zekâ ve MCP | SÜRÜYOR |
 
 ## Bugünkü öncelikler
 1. **Yeni sunucu düzeni:** `TT_` ayarları ve `config/` (yazıldı), `TTPersisDb` (server makinede çalışıyor), `TTPersis` WinSW hizmeti (server makinede çalışıyor); 20:00 yedeği (yazıldı, menü 9 > 10); Drive kopyası (yazıldı, menü 9 > 11); yönetim sayfasının bütün bölümleri (Sunucu, Kayıtlar, İşler, Ayarlar, Modüller, Bağlantılar) yazıldı; sırada programı diğer bilgisayarlara açma (güvenlik duvarı) (`sunucu/`).
@@ -25,4 +25,4 @@
 ## Planlı büyük işler
 - **Bölüm 8.1–8.2:** düzenleyici makine host, diğerleri terminal (canlı salt okunur); kullanıcı/rol/yetki ekranları.
 - **Bölüm 9.3:** sunucu için tek kurulum paketi (Node + PostgreSQL + uygulama, yedekten geri yükleyerek kurma). Kapsam yalnız şirket içi, en çok 10 kullanıcı.
-- **Bölüm 10:** `packages/ai` (bulut + yerel sağlayıcı, maskeleme, `ai_kayit`), uygulama içi asistan, belge anlama, agent otomasyonu, uygulamanın MCP sunucusu. İlkeler: hesabı yalnız motor yapar, AI önerir, kişisel veri maskeli, program AI'sız çalışır.
+- **Bölüm 10:** yazıldı: `packages/ai` (Claude sağlayıcısı, TC/IBAN süzgeci, skill'ler, `ai_kayit`), uygulama içi asistan ve uzun işler için Claude Agent. Sırada: Notion, Craft, Miro bağlantıları, belge anlama, agent otomasyonu, uygulamanın MCP sunucusu, yerel model. İlkeler: hesabı yalnız motor yapar, AI önerir, TC ve IBAN modele gitmez, program AI'sız çalışır.

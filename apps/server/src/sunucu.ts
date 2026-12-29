@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { createServer as httpSunucu, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as httpsSunucu } from "node:https";
 import type { AddressInfo } from "node:net";
+import type { Saglayici } from "@bordro/ai";
 import type { Havuz } from "@bordro/db-pg";
 import { API_KOKU, apiIstegi } from "./api/kapi.js";
 import { denetimYaz } from "./denetim.js";
@@ -24,6 +25,7 @@ import { kilitRotalari } from "./rotalar/kilit.js";
 import { rpcRotasi } from "./rotalar/rpc.js";
 import { saglikRotasi } from "./rotalar/saglik.js";
 import { veriRotalari } from "./rotalar/veri.js";
+import { aiRotalari, ortamSaglayicisi } from "./rotalar/ai.js";
 import { baglantilarRotasi } from "./rotalar/baglantilar.js";
 import { cihazRotalari } from "./rotalar/cihaz.js";
 import { islerRotasi } from "./rotalar/isler.js";
@@ -84,6 +86,8 @@ export interface SunucuBagimliliklari {
   ayar?: Partial<OturumAyari>;
   /** Python işçisi (test için sahte verilebilir); verilmezse gerçek işçi ihtiyaç anında başlar */
   isci?: Isci;
+  /** Yapay zekâ sağlayıcısı (test için sahte verilebilir); verilmezse ortamdaki anahtardan kurulur, null: asistan kapalı */
+  ai?: Saglayici | null;
 }
 
 /** "1.2.3" biçimli sürüm `en az` değerine eşit veya büyük mü? Geçersiz/eksik sürüm yetersizdir. */
@@ -110,6 +114,7 @@ export interface Ctx {
   log: Log;
   kuyruk: CiktiKuyrugu;
   isci: Isci;
+  ai: Saglayici | null;
   /** `id`: isteği gönderen onaylı cihaz (yoksa null); `kendisi`: istek sunucu bilgisayarından mı */
   cihaz: { kapi: CihazKapisi; id: number | null; kendisi: boolean };
   govde<T = Record<string, unknown>>(): Promise<T>;
@@ -155,13 +160,14 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
   const isci: Isci = bag.isci ?? new PythonIsci();
   const kuyruk = new CiktiKuyrugu(havuz, isci, log);
   const kapi = new CihazKapisi();
+  const ai = bag.ai === undefined ? ortamSaglayicisi() : bag.ai;
   const ayar: OturumAyari = { ...VARSAYILAN_AYAR, ...bag.ayar };
   const https = cfg.tls !== null;
   // Yetki kataloğu ilk istekte (süreç başına bir kez) veritabanına eşitlenir; başarısızsa sonraki istekte yeniden denenir.
   let katalogSozu: Promise<unknown> | null = null;
   const katalogHazir = (): Promise<unknown> => (katalogSozu ??= katalogEsitle(havuz).catch((e) => { katalogSozu = null; throw e; }));
   const rotalar: DerlenmisRota[] = [
-    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, ...cihazRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari,
+    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, ...cihazRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari, ...aiRotalari,
   ].map((r) => ({ ...r, parcalar: r.desen.split("/") }));
 
   async function yonlendir(istek: IncomingMessage, yanit: ServerResponse): Promise<void> {
@@ -230,9 +236,6 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
       // Dış API: kendi anahtarı ve günlüğü var, oturum kullanmaz (varsayılan kapalı).
       if (yolAdi === API_KOKU || yolAdi.startsWith(`${API_KOKU}/`)) return await apiIstegi(istek, yanit, url, havuz, log, ip);
 
-      // AI ağ geçidi için ayrılmış yer: pilotta kapalı.
-      if (yolAdi === "/api/ai" || yolAdi.startsWith("/api/ai/")) return jsonYanit(yanit, 501, { hata: "AI ağ geçidi bu kurulumda kapalı" });
-
       const { rota, params, yolVar } = eslestir(rotalar, istek.method ?? "", yolAdi);
       if (!rota) {
         if (yolVar) {
@@ -272,7 +275,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
       yanit.once("close", () => { if (!yanit.writableFinished) iptal.abort(); });
       const istekIsci: Isci = { cagir: (y, p, ms, s) => isci.cagir(y, p, ms, { signal: iptal.signal, ...s }), durdur: () => isci.durdur() };
       const c: Ctx = {
-        istek, yanit, istekId, sorgu: url.searchParams, params, kimlik, ip, db: havuz, ayar, https, log, kuyruk, isci: istekIsci, cihaz,
+        istek, yanit, istekId, sorgu: url.searchParams, params, kimlik, ip, db: havuz, ayar, https, log, kuyruk, isci: istekIsci, ai, cihaz,
         govde: <T>() => jsonGovde<T>(istek) as Promise<T>,
         firmaKontrol(firmaId) {
           if (!kimlik || !firmaErisimi(kimlik, firmaId)) throw new HttpHatasi(403, "firma-izni-yok", "Bu firmaya erişim izniniz yok", { firmaId });

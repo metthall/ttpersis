@@ -58,6 +58,17 @@ export const baglantilarRotasi: Rota = {
       nereden: "Programda Yönetim > API",
     });
 
+    const ai = (await c.db.query<{ son: Date | null; soru: number; son_durum: string | null }>(
+      `SELECT (SELECT max(zaman) FROM ai_kayit WHERE durum = 'bitti') AS son, (SELECT count(*)::int FROM ai_kayit WHERE zaman > now() - interval '24 hours') AS soru,
+              (SELECT durum FROM ai_kayit WHERE durum <> 'durduruldu' ORDER BY id DESC LIMIT 1) AS son_durum`)).rows[0]!;
+    const aiHata = { anahtar: "Anahtar kabul edilmedi ya da hesapta bakiye yok", baglanti: "Servise ulaşılamıyor", model: "Seçili model bulunamadı", yogun: "Servis yoğun ya da kullanım sınırına ulaşıldı", hata: "Son yanıt hatayla bitti" }[ai.son_durum ?? ""] ?? null;
+    liste.push({
+      kod: "ai", ad: "Claude (yapay zekâ asistanı)", neIcin: "Program içinde soru yanıtlama",
+      durum: !c.ai ? "kapali" : aiHata ? "hata" : "bagli",
+      ayrintilar: c.ai ? [`Model: ${c.ai.model}`, ...(c.ai.yalnizUyelik ? [] : ["API anahtarı var"]), ...(c.ai.uyelik ? [`Claude üyeliği: yalnız ${c.ai.uyelik.kullanici}`] : []), `Son 24 saatte ${ai.soru} soru`] : [], son: ai.son, hata: c.ai ? aiHata : null,
+      nereden: "Sunucuda config\\secrets\\integrations\\anthropic-api-key ya da claude-oauth-token dosyası",
+    });
+
     const kaynaklar = await kaynakDurumlari(c.db, k);
     jsonYanit(c.yanit, 200, { liste, kaynaklar, planli: PLANLI.map(([ad, neIcin]) => ({ ad, neIcin })) });
   },

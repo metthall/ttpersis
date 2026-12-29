@@ -31,7 +31,7 @@ function Env-Dosyasi([string]$depo = $script:Repo) {
 }
 
 # config\secrets altındaki dosya -> ayar adı (Node tarafındaki karşılığı: packages\db-pg\src\ayar-dosyasi.mjs)
-$script:GizliDosyalar = @{ "db-password" = "TT_DB_PASSWORD"; "db-readonly-password" = "TT_DB_READONLY_PASSWORD"; "backup-password" = "TT_BACKUP_PASSWORD"; "integrations\google-client-secret" = "TT_GOOGLE_CLIENT_SECRET" }
+$script:GizliDosyalar = @{ "db-password" = "TT_DB_PASSWORD"; "db-readonly-password" = "TT_DB_READONLY_PASSWORD"; "backup-password" = "TT_BACKUP_PASSWORD"; "integrations\google-client-secret" = "TT_GOOGLE_CLIENT_SECRET"; "integrations\anthropic-api-key" = "TT_ANTHROPIC_API_KEY"; "integrations\claude-oauth-token" = "TT_CLAUDE_OAUTH_TOKEN" }
 
 function Env-Oku([string]$depo = $script:Repo) {
   # KEY=değer satırlarını ve config\secrets dosyalarını okur; yorum (#) ve boş satırları atlar. Ortam değişkeni dosyadan önceliklidir.

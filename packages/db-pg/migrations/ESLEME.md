@@ -171,3 +171,9 @@ Yalnız PG. Sunucu izleme ölçümleri: sunucu açıkken dakikada bir satır (ve
 
 ## 0075 cihaz
 Yalnız PG. Cihaz onayı: `cihaz` (onaylı ve bekleyen tarayıcılar; anahtarın yalnız özeti) ve `oturum.cihaz_id` (cihaz kaldırılınca oturumu da kapanır). Kullanan: `apps/server/src/cihaz.ts`.
+
+## 0076 ai
+Yalnız PG. Yapay zekâ asistanı: `ai_sohbet`, `ai_mesaj` (`icerik` bilerek `JSON`, `JSONB` değil: alan sırası korunur) ve metin içermeyen kullanım kaydı `ai_kayit`. Kullanan: `apps/server/src/rotalar/ai.ts`.
+
+## 0077 ai_bicim
+Yalnız PG. `ai_kayit.bicim`: asistanın çalışma biçimi (`hizli` ya da `ajan` = Claude Agent).

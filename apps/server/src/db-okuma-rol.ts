@@ -14,6 +14,7 @@ export const DB_DISLANAN: readonly string[] = [
   "kullanici_grup", "kullanici_firma", "yukleme", "cikti_isi", "belge_sablonu", "personel_belgesi", "dokuman_surum", "firma_marka", "maas_calisma", "api_anahtar", "api_gunluk",
   "veri_kaynagi_baglanti", "veri_kaynagi_veri",
   "google_baglanti", "google_oauth_durum", "google_takvim_eslesme", "google_islem_gunlugu",
+  "ai_sohbet", "ai_mesaj",
 ];
 const AD = /^[a-z_][a-z0-9_]{2,40}$/;
 const ident = (s: string): string => `"${s.replace(/"/g, '""')}"`;

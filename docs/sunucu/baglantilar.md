@@ -1,6 +1,6 @@
 # Bağlantılar (connector)
 
-**Durum:** Google Drive yedek kopyası, Google Workspace, veri kaynakları ve dış API/MCP (deneme) yazıldı; durumları `/admin` > Bağlantılar bölümünde görünür. Gmail uyarıları, Telegram, Notion, Miro, Craft ve Multinet **planlı**. Sunucu iki yönde dış sistemlerle konuşur. Metin'e göre bağlantılar için veri kısıtı sorun değildir; yine de kişisel veri (TC, IBAN, ücret) bağlantıya **maskesiz** gönderilmez (KVKK hukuki görüşü AÇIK).
+**Durum:** Google Drive yedek kopyası, Google Workspace, veri kaynakları ve dış API/MCP (deneme) yazıldı; durumları `/admin` > Bağlantılar bölümünde görünür. Gmail uyarıları, Telegram, Notion, Miro, Craft ve Multinet **planlı**. Sunucu iki yönde dış sistemlerle konuşur. Metin'e göre bağlantılar için veri kısıtı sorun değildir; **TC ve IBAN gönderilmez, ad ve ücret gidebilir** (Metin, 29 Aralık 2026).
 
 ## Yön 1: sunucu MCP sunucusu olur
 Dış bir yapay zekâ aracı (Claude vb.) sunucuyu **salt okunur** sorgular. İlk araçlar: `server.status`, `backup.list`, `jobs.failed`, `logs.errors`, `metrics.recent`. Varsayılan kapalıdır; yalnız Yönetici açar. Uç: `/api/v1/mcp` (deneme sürümü yazıldı, bkz. `apps/server/src/api/mcp.ts`). Kimlik anahtarla, her çağrı günlüğe yazılır. AÇIK: şirketin kendi imzaladığı sertifikasıyla bağlantı (`NODE_EXTRA_CA_CERTS` gerekebilir) denenmedi.
@@ -8,6 +8,7 @@ Dış bir yapay zekâ aracı (Claude vb.) sunucuyu **salt okunur** sorgular. İl
 ## Yön 2: sunucu istemci olur
 | Öncelik | Bağlantı | Ne için |
 |---|---|---|
+| 1 | Claude (Anthropic) | Program içi asistan (yazıldı; API anahtarı `integrations\anthropic-api-key` ya da yalnız üyelik sahibi için `integrations\claude-oauth-token`) |
 | 1 | Google Drive | Yedek ikinci kopyası |
 | 1 | Gmail | Uyarı e-postası (sonra; şimdilik uyarılar ekranda) |
 | 2 | Telegram | Anlık uyarı |

@@ -1,6 +1,6 @@
 /** Üst çubuk: çalışılan firma, komut kutusu (Ctrl K), sayfa adı ve görünüm düğmeleri. */
 import { useEffect, useState } from "react";
-import { Building2, LogOut, Moon, Palette, SquareTerminal, Sun, ZoomIn } from "lucide-react";
+import { Building2, LogOut, Moon, Palette, Sparkles, SquareTerminal, Sun, ZoomIn } from "lucide-react";
 import { GorunumSecici } from "@/components/GorunumSecici";
 import { GosterimSecici } from "@/components/GosterimSecici";
 import { Secim } from "@/components/Secim";
@@ -15,7 +15,7 @@ import { useCalisma } from "./calisma";
 import { KomutKutusu } from "./KomutKutusu";
 import { arayuzDegistir } from "./tui/arayuz";
 
-export function UstCubuk({ baslik, git, gosterimDestek, gosterimNot }: { baslik: string; git: (modulId: string) => void; gosterimDestek: boolean; gosterimNot?: string }) {
+export function UstCubuk({ baslik, git, gosterimDestek, gosterimNot, asistan }: { baslik: string; git: (modulId: string) => void; gosterimDestek: boolean; gosterimNot?: string; asistan?: () => void }) {
   const { firmalar, firma, firmaSec, gosterim, gosterimSec } = useCalisma();
   const TUM = "__tum__";
   const { koyu } = useTema();
@@ -48,11 +48,12 @@ export function UstCubuk({ baslik, git, gosterimDestek, gosterimNot }: { baslik:
           devreDisi={!firmalar.length}
         />
       </div>
-      <div className="flex justify-center"><KomutKutusu git={git} /></div>
+      <div className="flex justify-center"><KomutKutusu git={git} asistan={asistan} /></div>
       <div className="flex shrink-0 items-center justify-end gap-1">
         <GosterimSecici className="w-40" deger={gosterim} degisti={gosterimSec} devreDisi={!gosterimDestek}
           ipucu={gosterimDestek ? "Listeler ve raporlar bu seçime göre gruplanır/sıralanır" : gosterimNot ?? "Bu ekranda SGK / Kadro lokasyon gruplaması yok"} />
         <div className="mx-2 hidden max-w-40 truncate text-sm font-medium text-muted-foreground xl:block">{baslik}</div>
+        {asistan && <Button size="icon-sm" variant="ghost" title="Asistan (Ctrl I)" aria-label="Asistan" onClick={asistan}><Sparkles /></Button>}
         <GorunumSecici />
         <Select value={String(olcek)} onValueChange={(v) => olcekDegistir(Number(v))}>
           <SelectTrigger id="arayuz-olcek" size="sm" title={`Ölçek: %${Math.round(olcek * 100)}`} aria-label="Ölçek"
