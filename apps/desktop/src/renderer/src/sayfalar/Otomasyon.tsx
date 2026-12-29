@@ -41,7 +41,7 @@ export default function Otomasyon() {
         {yazar && sekme === "akislar" && <Button size="sm" onClick={() => setAcik({ ad: "Yeni akış", aciklama: null, firmaId: firma?.id ?? null, cizim: { nodes: [], edges: [] } })}><Plus /> Yeni akış</Button>}
       </div>
       {sekme === "akislar" ? <Akislar yazar={yazar} ac={(id) => void ac(id)} kopyala={async (id) => { try { const a = await window.api["otomasyon:akis"](id); setAcik({ ad: `${a.ad} (kopya)`, aciklama: a.aciklama, firmaId: a.firmaId, cizim: a.taslak }); } catch (e) { toast.error(hataMesaji(e)); } }} sablonlara={() => setSekme("sablonlar")} />
-        : sekme === "onay" ? <OnayKutusu saltOkunur={goruntu} degisti={() => void sayiYenile()} />
+        : sekme === "onay" ? <OnayKutusu saltOkunur={goruntu || !islemIzni("otomasyon.onayla")} degisti={() => void sayiYenile()} />
         : sekme === "calismalar" ? <Calismalar yazar={yazar} onayaGit={() => setSekme("onay")} />
         : <Sablonlar yazar={yazar} sec={(s) => setAcik({ ad: s.ad, aciklama: s.aciklama, firmaId: firma?.id ?? null, cizim: structuredClone(s.cizim) })} />}
     </div>

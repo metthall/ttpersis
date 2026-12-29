@@ -71,6 +71,7 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 | Bordro hesap kuralları | `docs/bordro-kurallari.md` |
 | Veritabanı ve göçler | `docs/veritabani.md` |
 | Yetki | `docs/yetki-modeli.md` |
+| Otomasyon | `docs/otomasyon.md` |
 | Sunucu (mimari, ayarlar, yedek, bağlantılar) | `docs/sunucu/` |
 | Tarihçe, faz notları, eski kararlar, açık noktalar | `docs/arsiv/` |
 

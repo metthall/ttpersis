@@ -68,14 +68,15 @@ export function OnayKutusu({ saltOkunur, degisti }: { saltOkunur: boolean; degis
                 <div className="font-medium whitespace-pre-wrap">{o.eylem.metin}</div>
                 {o.eylem.aciklama && <div className="text-xs whitespace-pre-wrap text-muted-foreground">{o.eylem.aciklama}</div>}
                 {o.eylem.ozet.length > 0 && <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs">{o.eylem.ozet.map(([ad, d]) => <div key={ad} className="flex gap-1.5"><dt className="text-muted-foreground">{ad}</dt><dd className="font-medium tabular-nums">{d}</dd></div>)}</dl>}
-                {o.durum !== "BEKLİYOR" && <div className="text-xs"><b>{oneriDurumAdi(o.durum)}</b>{o.kararVeren && ` · ${o.kararVeren} · ${zamanYaz(o.kararZamani)}`}{o.sonuc && <span className={cn("block", o.durum === "HATA" ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>{o.sonuc}</span>}</div>}
+                {o.durum !== "BEKLİYOR" && <div className="text-xs"><b>{oneriDurumAdi(o.durum, o.eylem.tur)}</b>{o.kararVeren && ` · ${o.kararVeren} · ${zamanYaz(o.kararZamani)}`}{o.sonuc && o.eylem.tur !== "uyari" && <span className={cn("block", o.durum === "HATA" ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>{o.sonuc}</span>}</div>}
               </div>
               {!saltOkunur && (o.yanitlayabilir || o.geriAlinabilir) && (
                 <div className="flex w-60 shrink-0 flex-col items-stretch gap-1.5">
                   {o.yanitlayabilir && <><div className="flex flex-wrap justify-end gap-1.5">{o.eylem.secenekler
                     ? o.eylem.secenekler.map((s, i) => <Button key={i} size="sm" variant={i ? "outline" : "default"} disabled={mesgul} onClick={() => void karar(o, "onayla", i)}>{s}</Button>)
+                    : o.eylem.tur === "uyari" ? <Button size="sm" variant="outline" disabled={mesgul} onClick={() => void karar(o, "onayla")}><Check /> Gördüm</Button>
                     : <><Button size="sm" disabled={mesgul} onClick={() => void karar(o, "onayla")}><Check /> Onayla</Button><Button size="sm" variant="outline" disabled={mesgul} onClick={() => void karar(o, "reddet")}><X /> Reddet</Button></>}</div>
-                    <Input value={notlar[o.id] ?? ""} maxLength={500} placeholder="Not (isteğe bağlı)" onChange={(e) => setNotlar((n) => ({ ...n, [o.id]: e.target.value }))} className="h-7 text-xs" /></>}
+                    {o.eylem.tur !== "uyari" && <Input value={notlar[o.id] ?? ""} maxLength={500} placeholder="Not (isteğe bağlı)" onChange={(e) => setNotlar((n) => ({ ...n, [o.id]: e.target.value }))} className="h-7 text-xs" />}</>}
                   {o.geriAlinabilir && <Button size="sm" variant="ghost" disabled={mesgul} onClick={() => void karar(o, "geriAl")}><RotateCcw /> Yeniden sor</Button>}
                 </div>
               )}

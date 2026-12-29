@@ -37,7 +37,7 @@ const HAL: Record<CalismaHali, { ad: string; renk: string }> = {
 };
 export const HalRozeti = ({ hal }: { hal: CalismaHali }) => <Badge variant="outline" className={cn("border-transparent", HAL[hal].renk)}>{HAL[hal].ad}</Badge>;
 const ONERI: Record<OneriDurumu, string> = { "BEKLİYOR": "Bekliyor", YAPILACAK: "Yapılacak", UYGULANIYOR: "Yapılıyor", UYGULANDI: "Yapıldı", "REDDEDİLDİ": "Reddedildi", HATA: "Hata", "SÜRESİ DOLDU": "Süresi doldu", "DÜŞTÜ": "Düştü" };
-export const oneriDurumAdi = (d: OneriDurumu): string => ONERI[d];
+export const oneriDurumAdi = (d: OneriDurumu, tur: string): string => (d !== "UYGULANDI" ? ONERI[d] : tur === "onay" ? "Onaylandı" : tur === "sor" ? "Yanıtlandı" : tur === "uyari" ? "Görüldü" : ONERI[d]);
 
 const Z = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 export const zamanYaz = (iso: string | null): string => (iso ? Z.format(new Date(iso)) : "");
@@ -48,10 +48,13 @@ export function sureYaz(bas: string | null, bit: string | null): string {
   return sn < 1 ? "1 sn'den kısa" : sn < 90 ? `${Math.round(sn)} sn` : sn < 5400 ? `${Math.round(sn / 60)} dk` : sn < 129_600 ? `${Math.round(sn / 3600)} saat` : `${Math.round(sn / 86_400)} gün`;
 }
 
+const GUN_ALANLARI = new Map([["bugun", "Bugün"], ["donem", "Dönem"], ["oncekiDonem", "Önceki dönem"], ["saat", "Saat"]]);
 /** Adımdan geçen kayıtlar. Sütun adları katalogdaki etiketlerden gelir. */
 export function KayitTablosu({ kayitlar, toplam, alanlar }: { kayitlar: GorunenOge[]; toplam: number; alanlar?: readonly Alan[] }) {
   if (!kayitlar.length) return <p className="rounded-md bg-muted/40 px-3 py-4 text-center text-xs text-muted-foreground">{toplam ? "Kayıt içeriği gösterilmiyor." : "Kayıt yok."}</p>;
-  const adlar = [...new Set(kayitlar.flatMap((k) => Object.keys(k)))].filter((a) => a !== "personelId" && a !== "firmaId"), etiket = new Map(alanlar?.map((a) => [a.ad, a.etiket]));
+  // Önce adımların eklediği alanlar (katalogdaki sırayla), sonda her kayıtta bulunan gün bilgileri
+  const etiket = new Map([...GUN_ALANLARI, ...(alanlar ?? []).map((a) => [a.ad, a.etiket] as const)]), yer = new Map((alanlar ?? []).map((a, i) => [a.ad, i])), sira = (a: string) => (GUN_ALANLARI.has(a) ? 1000 : yer.get(a) ?? 500);
+  const adlar = [...new Set(kayitlar.flatMap((k) => Object.keys(k)))].filter((a) => a !== "personelId" && a !== "firmaId").sort((a, b) => sira(a) - sira(b));
   return (
     <div>
       <div className="max-h-72 overflow-auto rounded-md border">

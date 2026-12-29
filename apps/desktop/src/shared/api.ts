@@ -579,7 +579,7 @@ export interface Api {
   "otomasyon:calisma": (id: number) => CalismaDetayi;
   "otomasyon:surdur": (id: number) => void;
   "otomasyon:calismaDurdur": (id: number) => void;
-  "otomasyon:secenekler": () => AkisSecenekleri;
+  "otomasyon:listeler": () => AkisSecenekleri;
   "otomasyon:oneriler": (sadeceAcik?: boolean) => AkisOnerisi[];
   "otomasyon:acikSayisi": () => { bekliyor: number; hatali: number };
   "otomasyon:karar": (id: number, karar: AkisKarari, ek?: { secenek?: number; not?: string }) => KararSonucu;
@@ -1026,7 +1026,7 @@ export const KANALLAR: readonly Kanal[] = [
   "muhasebe:aylikExcel", "muhasebe:yillikExcel",
   "python:ping", "python:excelOzet", "python:betikCalistir", "python:betikBicimle", "python:tabloOku", "dosya:excelSec", "dosya:excellerSec", "dosya:tabloSec", "dosya:icraSec", "dosya:kapamaSec", "dosya:klasorSec", "maas:oku", "maas:yaz", "maas:modulVeri",
   "dokuman:liste", "dokuman:surumler", "dokuman:yukle", "dokuman:surumYukle", "dokuman:geriAl", "dokuman:guncelle", "dokuman:sil", "dokuman:indir",
-  "takvim:ofis", "takvim:ofisKaydet", "takvim:ofisSil", "studyo:ac", "studyo:kaydet", "otomasyon:akislar", "otomasyon:akis", "otomasyon:akisSurum", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:dene", "otomasyon:alanBul", "otomasyon:calismalar", "otomasyon:calisma", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:secenekler", "otomasyon:oneriler", "otomasyon:acikSayisi", "otomasyon:karar", "otomasyon:topluKarar", "alan:liste", "alan:kullanicilar", "alan:ac", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notGetir", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaAl", "alan:dosyaSil", "alan:icerik", "alan:formSonuc", "alan:takvimKaydet", "alan:takvimSil", "alan:kanalListe", "alan:mesajListe", "alan:takvim", "alan:kanalKaydet", "alan:mesajGonder", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:tuvalListe", "alan:tuvalAc", "alan:ogeListe", "alan:ogeKaydet", "alan:ogeSil", "alan:tuvalKaydet", "alan:tuvalSil",
+  "takvim:ofis", "takvim:ofisKaydet", "takvim:ofisSil", "studyo:ac", "studyo:kaydet", "otomasyon:akislar", "otomasyon:akis", "otomasyon:akisSurum", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:dene", "otomasyon:alanBul", "otomasyon:calismalar", "otomasyon:calisma", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:listeler", "otomasyon:oneriler", "otomasyon:acikSayisi", "otomasyon:karar", "otomasyon:topluKarar", "alan:liste", "alan:kullanicilar", "alan:ac", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notGetir", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaAl", "alan:dosyaSil", "alan:icerik", "alan:formSonuc", "alan:takvimKaydet", "alan:takvimSil", "alan:kanalListe", "alan:mesajListe", "alan:takvim", "alan:kanalKaydet", "alan:mesajGonder", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:tuvalListe", "alan:tuvalAc", "alan:ogeListe", "alan:ogeKaydet", "alan:ogeSil", "alan:tuvalKaydet", "alan:tuvalSil",
   "model:tanim", "model:sorgula", "model:degerler", "model:olculer", "model:olcuKaydet", "model:olcuSil", "model:sorgular", "model:sorguCalistir", "model:sorguKaydet", "model:sorguSil", "model:panolar", "model:panoKaydet", "model:panoSil",
   "google:durum", "google:yonetimOzet", "google:ayarKaydet", "google:baglantiBaslat", "google:baglantiKes", "google:test",
   "google:gmailGonder", "google:driveListe", "google:driveDokumanAktar", "google:takvimListe", "google:takvimEtkinlikler",
@@ -1035,6 +1035,7 @@ export const KANALLAR: readonly Kanal[] = [
 
 /** Görüntüleme modunda reddedilen kanallar (ayar:kaydet yerel dosyadır, izinli). */
 export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
+  "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:karar", "otomasyon:topluKarar",
   "dokuman:yukle", "dokuman:surumYukle", "dokuman:geriAl", "dokuman:guncelle", "dokuman:sil",
   "model:sorguKaydet", "model:sorguSil", "model:olcuKaydet", "model:olcuSil", "model:panoKaydet", "model:panoSil",
   "kayit:ekle", "kayit:guncelle", "kayit:sil", "uygulama:kopyaAl", "uygulama:yedekAl",

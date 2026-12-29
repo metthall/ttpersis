@@ -45,7 +45,8 @@ export interface AkisSecenekleri {
   sablonlar: Array<{ id: number; ad: string }>;
   calismaAlanlari: Array<{ id: number; ad: string }>;
   kanallar: Array<{ id: number; ad: string }>;
-  kullanicilar: Array<{ id: number; ad: string }>;
+  /** onaylar: onay kutusunda karar verebilir */
+  kullanicilar: Array<{ id: number; ad: string; onaylar: boolean }>;
   sorgular: Array<{ id: number; ad: string }>;
   /** Bordrodaki net ödeme kalemleri */
   kalemler: string[];

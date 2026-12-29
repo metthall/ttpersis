@@ -3,7 +3,7 @@ import { memo, useMemo } from "react";
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, type Edge, type Node, type NodeProps, type ReactFlowProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { PauseCircle } from "lucide-react";
-import { dugumAdi, dugumCikislari, dugumTanimi, metindekiAlanlar, type AkisCizimi, type AkisDugum, type AkisDugumVerisi, type Alan, type Kosullar } from "@bordro/db/akis";
+import { dugumAdi, dugumCikislari, dugumTanimi, GRUPLAR, MODULLER, type AkisCizimi, type AkisDugum, type AkisDugumVerisi, type Alan, type Kosullar } from "@bordro/db/akis";
 import { cn } from "@/lib/utils";
 import { GRUP_RENGI, SimgeKutusu } from "./ortak";
 
@@ -13,8 +13,8 @@ export type Kutu = Node<KutuVerisi, "adim">;
 
 /** Kutudaki tek satırlık özet: seçilen koşul, metin ya da zaman */
 export function ozetYaz(d: AkisDugum, alanlar: ReadonlyMap<string, string>): string {
-  const a = d.data.ayar, t = dugumTanimi(d.data.tur), ad = (x: string) => alanlar.get(x) ?? x, metin = (x: unknown) => metindekiAlanlar(String(x ?? "")).reduce((s, y) => s.replaceAll(`{${y}}`, `‹${ad(y)}›`), String(x ?? ""));
-  const kosul = (k: Kosullar | undefined) => (k?.satirlar ?? []).map((x) => `${ad(x.alan)} ${x.op}${x.op === "boş" || x.op === "dolu" ? "" : ` ${metin(x.deger)}`}`).join(k?.bagla === "veya" ? " veya " : " ve ");
+  const a = d.data.ayar, t = dugumTanimi(d.data.tur), ad = (x: string) => alanlar.get(x) ?? x, metin = (x: unknown) => String(x ?? "").replace(/\{([^{}:]+)(:[^{}]*)?\}/g, (_m, y: string) => `‹${ad(y.trim())}›`);
+  const kosul = (k: Kosullar | undefined) => (k?.satirlar ?? []).filter((x) => x.alan).map((x) => `${ad(x.alan)} ${x.op}${x.op === "boş" || x.op === "dolu" ? "" : ` ${metin(x.deger)}`}`).join(k?.bagla === "veya" ? " veya " : " ve ");
   const sec = (alan: string) => { const s = t?.ayarlar.find((x) => x.ad === alan); return s?.secenekler?.find((x) => x.kod === String(a[alan] ?? s.varsayilan ?? ""))?.ad ?? ""; };
   switch (d.data.tur) {
     case "zaman": { const g = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]; return a.siklik === "dakika" ? `${String(a.dakika)} dakikada bir` : `${a.siklik === "haftalik" ? ((a.gunler ?? []) as number[]).map((x) => g[x - 1]).join(", ") : a.siklik === "aylik" ? `Ayın ${a.ayGunu === "son" ? "son günü" : `${String(a.ayGunu ?? 28)}. günü`}` : "Her gün"} ${String(a.saat ?? "09:00")}`; }
@@ -44,7 +44,7 @@ const KutuGorunumu = memo(({ id, data, selected }: NodeProps<Kutu>) => {
         <SimgeKutusu tur={data.tur} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{dugumAdi({ id, data })}</div>
-          <div className="line-clamp-2 text-muted-foreground" title={data._ozet}>{data._ozet || t?.ad || "Tanınmayan adım"}</div>
+          <div className="line-clamp-2 text-muted-foreground" title={data._ozet}>{data._ozet || (data.ad?.trim() ? t?.ad : t?.modul ? MODULLER[t.modul] : GRUPLAR[t?.grup ?? "eylem"])}</div>
         </div>
         {data.kapali && <PauseCircle className="size-4 text-muted-foreground" aria-label="Kapalı adım" />}
         {iz && <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums", iz.durum === "HATA" ? "bg-rose-500 text-white" : iz.durum === "BEKLİYOR" ? "bg-amber-500 text-white" : "bg-emerald-600 text-white")} title="Giren kayıt">{iz.giren}</span>}
@@ -64,7 +64,7 @@ const KutuGorunumu = memo(({ id, data, selected }: NodeProps<Kutu>) => {
 });
 const TURLER = { adim: KutuGorunumu };
 
-export const kutuyaCevir = (c: AkisCizimi): Kutu[] => c.nodes.map((n) => ({ id: n.id, type: "adim", position: n.position ?? { x: 0, y: 0 }, data: n.data }));
+export const kutuyaCevir = (c: AkisCizimi): Kutu[] => c.nodes.map((n) => ({ id: n.id, type: "adim", position: n.position ?? { x: 0, y: 0 }, initialWidth: 240, initialHeight: 80, data: n.data }));
 export const bagaCevir = (c: AkisCizimi): Edge[] => c.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle || "cikis" }));
 export const cizimeCevir = (nodes: Kutu[], edges: Edge[]): AkisCizimi => ({
   nodes: nodes.map((n) => ({ id: n.id, position: { x: Math.round(n.position.x), y: Math.round(n.position.y) }, data: { tur: n.data.tur, ayar: n.data.ayar, ...(n.data.ad ? { ad: n.data.ad } : {}), ...(n.data.hata ? { hata: n.data.hata } : {}), ...(n.data.kapali ? { kapali: true } : {}), ...(n.data.not ? { not: n.data.not } : {}) } })),
@@ -84,7 +84,7 @@ export function Tuval({ nodes, edges, izler, sorunlar, alanlar, children, ...rf 
     });
   }, [nodes, edges, izler]);
   return (
-    <ReactFlow nodes={kutular} edges={baglar} nodeTypes={TURLER} proOptions={{ hideAttribution: true }} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }} minZoom={0.2} {...rf}>
+    <ReactFlow nodes={kutular} edges={baglar} nodeTypes={TURLER} proOptions={{ hideAttribution: true }} fitView fitViewOptions={{ padding: 40, maxZoom: 1 }} minZoom={0.2} {...rf}>
       <Background gap={20} /><Controls showInteractive={false} />{nodes.length > 8 && <MiniMap pannable zoomable />}{children}
     </ReactFlow>
   );

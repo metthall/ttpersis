@@ -94,7 +94,7 @@ const ONERI_SQL = `SELECT o.*, to_char(o.olay_tarihi, 'YYYY-MM-DD') AS olay_tari
 const ONERI_KAPISI = "(o.atanan_id = $1 OR a.sahip_id = $1 OR (o.atanan_id IS NULL AND ($2 OR o.firma_id = ANY($3))))";
 const kapi = (k: Kimlik): unknown[] => [k.kullaniciId, k.tumFirmalar, [...k.firmalar]];
 /** Yöneltilmişse o kişi ya da akışın sahibi; değilse onay yetkisi olan herkes. */
-const yanitlar = (k: Kimlik, o: OneriSatiri): boolean => (o.atanan_id !== null ? Number(o.atanan_id) === k.kullaniciId || Number(o.sahip_id) === k.kullaniciId : izinVar(k, "otomasyon.onayla") && (o.firma_id === null ? k.tumFirmalar || Number(o.sahip_id) === k.kullaniciId : firmaErisimi(k, Number(o.firma_id))));
+const yanitlar = (k: Kimlik, o: OneriSatiri): boolean => izinVar(k, "otomasyon.onayla") && (o.atanan_id !== null ? Number(o.atanan_id) === k.kullaniciId || Number(o.sahip_id) === k.kullaniciId : (o.firma_id === null ? k.tumFirmalar || Number(o.sahip_id) === k.kullaniciId : firmaErisimi(k, Number(o.firma_id))));
 function oneriCevir(o: OneriSatiri, k: Kimlik): AkisOnerisi {
   const ucret = izinVar(k, "alan.ucret"), e = o.eylem as unknown as IsOnizlemesi & { secenekler?: string[] };
   return {
@@ -274,7 +274,9 @@ export const otomasyonKanallari = {
     const s = (await c.db.query<{ id: string; dugum_id: string; dugum_adi: string; durum: AdimKaydi["durum"]; giren: number; cikan: Record<string, number>; giren_ornek: Oge[]; cikan_ornek: Record<string, Oge[]>; mesaj: string | null; baslangic: Date; bitis: Date | null }>(
       "SELECT id, dugum_id, dugum_adi, durum, giren, cikan, giren_ornek, cikan_ornek, mesaj, baslangic, bitis FROM otomasyon_adimi WHERE calisma_id = $1 ORDER BY id LIMIT 500", [r.id])).rows;
     const bek = new Map<string, CalismaDetayi["bekleyenler"][number]>();
+    const yanitsiz = new Set((await c.db.query<{ id: string }>("SELECT id FROM otomasyon_onerisi WHERE calisma_id = $1 AND durum NOT IN ('UYGULANDI','REDDEDİLDİ','SÜRESİ DOLDU','DÜŞTÜ')", [r.id])).rows.map((x) => Number(x.id)));
     if (r.durum !== "DURDURULDU") for (const b of r.durum_verisi.bekleyen) {
+      if (b.tur === "onay" && !yanitsiz.has(b.oneriId)) continue; // yanıtlanmış; çalışma sürünce işlenir
       const an = `${b.dugum}:${b.tur}`, x = bek.get(an) ?? { dugum: b.dugum, adet: 0, tur: b.tur, uyanma: null };
       x.adet += b.tur === "onay" ? 1 : b.ogeler.length;
       if (b.tur === "sure" && (!x.uyanma || b.uyanma < x.uyanma)) x.uyanma = b.uyanma;
@@ -295,10 +297,10 @@ export const otomasyonKanallari = {
   },
 
   /** Ayar panelindeki seçim listeleri; kişinin görebildikleri. */
-  async secenekler(c: Ctx): Promise<AkisSecenekleri> {
+  async listeler(c: Ctx): Promise<AkisSecenekleri> {
     const k = c.kimlik!, l = async (sql: string, p: unknown[] = []) => (await c.db.query<{ id: string; ad: string }>(sql, p)).rows.map((x) => ({ id: Number(x.id), ad: x.ad }));
     const kisiler = await l(`SELECT id, ad_soyad AS ad FROM kullanici WHERE aktif ORDER BY ad_soyad COLLATE "tr-TR-x-icu"`), kullanicilar: AkisSecenekleri["kullanicilar"] = [];
-    for (const x of kisiler) if ((await acikIzinKumesi(c.db, x.id)).has("otomasyon.oku")) kullanicilar.push(x);
+    for (const x of kisiler) { const z = await acikIzinKumesi(c.db, x.id); if (z.has("otomasyon.oku")) kullanicilar.push({ ...x, onaylar: z.has("otomasyon.onayla") }); }
     const kalemler = (await c.db.query<{ ad: string }>("SELECT DISTINCT ad FROM odeme_tanimi WHERE net_mi AND (firma_id IS NULL OR $1 OR firma_id = ANY($2)) ORDER BY ad", kapi(k).slice(1))).rows.map((x) => x.ad);
     return {
       kalemler, akislar: (await otomasyonKanallari.akislar(c)).map((x) => ({ id: x.id, ad: x.ad, tetik: x.tetik })), kullanicilar,
@@ -318,7 +320,7 @@ export const otomasyonKanallari = {
   /** Menü rozeti: yanıtlayabileceğim bekleyenler ve hatayla duran akışlarım */
   async acikSayisi(c: Ctx): Promise<{ bekliyor: number; hatali: number }> {
     const k = c.kimlik!, onay = izinVar(k, "otomasyon.onayla");
-    const r = (await c.db.query<{ b: string; h: string }>(`SELECT (SELECT count(*) FROM otomasyon_onerisi o LEFT JOIN otomasyon_akisi a ON a.id = o.akis_id WHERE o.durum = 'BEKLİYOR' AND ${ONERI_KAPISI} AND ($4 OR o.atanan_id = $1 OR (o.atanan_id IS NOT NULL AND a.sahip_id = $1))) AS b,
+    const r = (await c.db.query<{ b: string; h: string }>(`SELECT (SELECT count(*) FROM otomasyon_onerisi o LEFT JOIN otomasyon_akisi a ON a.id = o.akis_id WHERE o.durum = 'BEKLİYOR' AND ${ONERI_KAPISI} AND $4) AS b,
       (SELECT count(*) FROM otomasyon_calismasi c JOIN otomasyon_akisi a ON a.id = c.akis_id WHERE c.durum = 'HATA' AND a.sahip_id = $1) AS h`, [...kapi(k), onay])).rows[0]!;
     return { bekliyor: Number(r.b), hatali: Number(r.h) };
   },

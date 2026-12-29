@@ -25,7 +25,7 @@ const ciz = (adimlar: Adim[], baglar: string[]): AkisCizimi => ({
 const kosul = (alan: string, op: string, deger: string) => ({ kosullar: { bagla: "ve", satirlar: [{ alan, op, deger }] } });
 
 describe.skipIf(!process.env.TT_DB_PASSWORD)("Otomasyon — gerçek PostgreSQL", () => {
-  let yonetim: Havuz, havuz: Havuz, s: ReturnType<typeof sunucuOlustur>, taban = "", admin = "", okur = "", sorumlu = "", fA = 0, fB = 0, p1 = 0, adminId = 0;
+  let yonetim: Havuz, havuz: Havuz, s: ReturnType<typeof sunucuOlustur>, taban = "", admin = "", okur = "", onayci = "", sorumlu = "", fA = 0, fB = 0, p1 = 0, adminId = 0;
   const sema = `t_oto_${Date.now().toString(36)}`, isci = new PythonIsci();
   async function http(yontem: string, yol: string, bearer?: string, govde?: unknown) {
     const r = await fetch(`${taban}${yol}`, { method: yontem, headers: { "content-type": "application/json", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, body: govde === undefined ? undefined : JSON.stringify(govde) });
@@ -81,6 +81,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Otomasyon — gerçek PostgreSQL",
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
     admin = await giris("deneme.yonetici", DENEME_PAROLASI);
     okur = await kullanici("oto.okur", ["firma.oku", "otomasyon.oku", "personel.oku"], [fA]);
+    onayci = await kullanici("oto.onayci", ["firma.oku", "otomasyon.oku", "otomasyon.onayla", "personel.oku"], [fA]);
     sorumlu = await kullanici("oto.sorumlu", ["firma.oku", "otomasyon.oku", "otomasyon.yaz", "otomasyon.onayla", "personel.oku", "izin.oku", "calisma.oku"], [fB]);
   }, 180_000);
   afterAll(async () => {
@@ -148,8 +149,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Otomasyon — gerçek PostgreSQL",
   });
 
   it("onay ve soru: akış bekler, karara göre yol ayrılır; yöneltilen kişi yanıtlar; süre dolunca kendi yolundan gider; birleştir hepsini bekler", async () => {
-    const okurId = Number((await sql("SELECT id FROM kullanici WHERE kullanici_adi = 'oto.okur'"))[0].id);
-    const id = await kur("Sorulu", ciz([["t", "elle", { girdiler: [{ ad: "konu", etiket: "Konu", tip: "metin", zorunlu: true }] }], ["o", "onay", { baslik: "{konu} uygun mu?", atanan: okurId }], ["s", "sor", { baslik: "Hangisi?", secenekler: ["A", "B"], sureGun: 2 }],
+    const onayciId = Number((await sql("SELECT id FROM kullanici WHERE kullanici_adi = 'oto.onayci'"))[0].id);
+    const id = await kur("Sorulu", ciz([["t", "elle", { girdiler: [{ ad: "konu", etiket: "Konu", tip: "metin", zorunlu: true }] }], ["o", "onay", { baslik: "{konu} uygun mu?", atanan: onayciId }], ["s", "sor", { baslik: "Hangisi?", secenekler: ["A", "B"], sureGun: 2 }],
       ["b", "birlestir"], ["u", "uyari", { metin: "{konu} / {yanitlayan} / {cevap}" }], ["r", "uyari", { metin: "red: {yanitNotu}" }], ["z", "uyari", { metin: "süre doldu" }]],
     ["t>o", "t>s", "o:onaylandi>b", "s:s1>b", "b>u", "o:reddedildi>r", "s:sureDoldu>z"]));
     expect((await rpc(admin, "otomasyon:calistir", id, {})).json.mesaj).toBe("Konu boş");
@@ -159,7 +160,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Otomasyon — gerçek PostgreSQL",
     const onay = l.find((o) => o.eylem.tur === "onay")!, soru = l.find((o) => o.eylem.tur === "sor")!;
     expect(onay.eylem.metin).toBe("Tatil uygun mu?");
     // Yöneltilen kişi: yalnız otomasyon.oku yeter
-    await ok(okur, "otomasyon:karar", onay.id, "onayla", { not: "olur" });
+    await ok(onayci, "otomasyon:karar", onay.id, "onayla", { not: "olur" });
     await s.otomasyon.sakinles();
     expect((await calisma(c1)).durum).toBe("BEKLİYOR"); // birleştir soruyu bekliyor
     expect((await rpc(admin, "otomasyon:karar", soru.id, "onayla")).durum).toBe(422);
@@ -172,11 +173,11 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Otomasyon — gerçek PostgreSQL",
     await sql("UPDATE otomasyon_onerisi SET son_zaman = now() - interval '1 minute' WHERE calisma_id = $1 AND son_zaman IS NOT NULL", [c2]);
     l = await acik(id);
     expect((await rpc(admin, "otomasyon:karar", l.find((o) => o.eylem.tur === "sor")!.id, "onayla", { secenek: 0 })).json.mesaj).toContain("süresi dolmuş");
-    await ok(okur, "otomasyon:karar", l.find((o) => o.eylem.tur === "onay")!.id, "reddet", { not: "hayır" });
+    await ok(onayci, "otomasyon:karar", l.find((o) => o.eylem.tur === "onay")!.id, "reddet", { not: "hayır" });
     expect((await sonCalisma(id)).durum).toBe("BİTTİ");
     expect((await acik(id)).map((o) => o.eylem.metin).sort()).toEqual(["red: hayır", "süre doldu"]);
     // İlerlemiş karar geri alınmaz
-    expect((await rpc(okur, "otomasyon:karar", l.find((o) => o.eylem.tur === "onay")!.id, "geriAl")).durum).toBe(422);
+    expect((await rpc(onayci, "otomasyon:karar", l.find((o) => o.eylem.tur === "onay")!.id, "geriAl")).durum).toBe(422);
     // Durdurulan çalışmanın soruları düşer
     const c3 = await calistir(id, { konu: "Üçüncü" });
     await ok(admin, "otomasyon:calismaDurdur", c3);
@@ -326,6 +327,6 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Otomasyon — gerçek PostgreSQL",
     // Deneme deneyenin yetkisiyle çalışır
     const yetkisiz = await ok<DenemeSonucu>(sorumlu, "otomasyon:dene", { cizim: ciz([["t", "zaman"], ["b", "bordrolar", { kimin: "hepsi", firma: "tumu" }], ["u", "uyari", { metin: "x" }]], ["t>b", "b>u"]), firmaId: null });
     expect(yetkisiz.adimlar.at(-1)!.mesaj).toContain("izniniz yok");
-    expect(Object.values(await ok<object>(admin, "otomasyon:secenekler")).every(Array.isArray)).toBe(true);
+    expect(Object.values(await ok<object>(admin, "otomasyon:listeler")).every(Array.isArray)).toBe(true);
   }, 120_000);
 });

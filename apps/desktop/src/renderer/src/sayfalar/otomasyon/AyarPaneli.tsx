@@ -105,7 +105,7 @@ function FormulGirdisi({ deger, degisti, alanlar, kapali, ornek }: { deger: Form
           </Satir>
         );
       })}
-      <EkleDugmesi ad="Alan ekle" kapali={kapali} ekle={() => degisti([...deger, { ad: "", tip: "sayi", formul: "" }])} />
+      <EkleDugmesi ad="Yeni alan" kapali={kapali} ekle={() => degisti([...deger, { ad: "", tip: "sayi", formul: "" }])} />
     </div>
   );
 }
@@ -144,7 +144,7 @@ export function AyarPaneli({ dugum: n, alanlar, secenekler: s, akisId, firmaId, 
       case "calismaAlani": return liste(s?.calismaAlanlari, x, "Kişisel alan");
       case "kanal": return liste(s?.kanallar, x);
       case "sorgu": return liste(s?.sorgular, x);
-      case "kullanici": return liste(s?.kullanicilar, x, x.ad === "gorevli" ? "Onaylayan ya da akışın sahibi" : "Onay yetkisi olan herkes");
+      case "kullanici": return liste(s?.kullanicilar.filter((y) => x.ad === "gorevli" || y.onaylar), x, x.ad === "gorevli" ? "Onaylayan ya da akışın sahibi" : "Onay yetkisi olan herkes");
       default: return null;
     }
   };

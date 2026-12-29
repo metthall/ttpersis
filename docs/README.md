@@ -9,6 +9,7 @@ Bu dizin **güncel** belgeleri içerir. Geçmiş, faz notları ve eski kararlar 
 | `yol-haritasi.md` | 10 bölümlü yol haritası, kısa durum tablosu |
 | `bordro-kurallari.md` | Bordro motorunun kuralları, 2026 parametreleri, doğrulama durumu |
 | `veritabani.md` | Göç kuralları, veritabanı/uygulama ayrımı, zaman damgaları, ölçek |
+| `otomasyon.md` | Otomasyon akışları: adımlar, onay ve yetki kuralları, çalışma düzeni |
 | `yetki-modeli.md` | Rol, izin grubu, çözüm kuralı |
 | `sunucu/mimari.md` | Sunucu katmanları, üç ortam, hizmetler, `/admin` ve monitoring |
 | `sunucu/config.md` | `TT_` ayar anahtarları, `server.env`, secrets, öncelik sırası |

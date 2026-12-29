@@ -338,6 +338,7 @@ export class OtomasyonMotoru {
     if (!durum.bekleyen.length) return null;
     const simdi = Date.now(), kalan: Bekleyen[] = [], onayli = durum.bekleyen.filter((b) => b.tur === "onay"), alt = durum.bekleyen.filter((b) => b.tur === "alt");
     let hata: { dugum: string; mesaj: string } | null = null;
+    const gecen = new Map<string, Record<string, Oge[]>>(), gecir = (dugum: string, cikis: string, l: Oge[]) => { ilerlet(cizim, durum, dugum, { [cikis]: l }); const g = gecen.get(dugum) ?? {}; (g[cikis] ??= []).push(...l); gecen.set(dugum, g); };
     await islem(this.#db, async (q) => {
       const idler = onayli.map((b) => b.oneriId);
       if (idler.length) await q.query("UPDATE otomasyon_onerisi SET durum = 'SÜRESİ DOLDU', cikis = 'sureDoldu', ek = '{}' WHERE id = ANY($1) AND durum = 'BEKLİYOR' AND son_zaman <= now()", [idler]);
@@ -346,19 +347,26 @@ export class OtomasyonMotoru {
       for (const b of durum.bekleyen) {
         if (b.tur === "onay") {
           const k = karar.get(b.oneriId);
-          if (k) ilerlet(cizim, durum, b.dugum, { [k.cikis]: [{ ...b.oge, ...(k.ek ?? {}) }] }); else kalan.push(b);
+          if (k) gecir(b.dugum, k.cikis, [{ ...b.oge, ...(k.ek ?? {}) }]); else kalan.push(b);
         } else if (b.tur === "sure") {
           if (Date.parse(b.uyanma) > simdi) kalan.push(b);
           else if (b.tekrar) durum.kuyruk.push({ dugum: b.dugum, ogeler: b.ogeler, deneme: b.tekrar });
-          else ilerlet(cizim, durum, b.dugum, { cikis: b.ogeler });
+          else gecir(b.dugum, "cikis", b.ogeler);
         } else {
           const x = altDurum.get(b.calismaId);
-          if (x?.durum === "BİTTİ") ilerlet(cizim, durum, b.dugum, { cikis: b.ogeler });
+          if (x?.durum === "BİTTİ") gecir(b.dugum, "cikis", b.ogeler);
           else if (!x || x.durum === "HATA" || x.durum === "DURDURULDU") { durum.kuyruk.unshift({ dugum: b.dugum, ogeler: b.ogeler }); hata ??= { dugum: b.dugum, mesaj: `Çağrılan akış ${x?.durum === "HATA" ? "hata verdi" : "bitmedi"}${x ? ` (${x.ad}${x.hata ? `: ${x.hata}` : ""})` : ""}` }; }
           else kalan.push(b);
         }
       }
       durum.bekleyen = kalan;
+      // Beklemeden çıkan kayıtlar, bekleten adımın geçmişine de işlenir.
+      for (const [dugum, g] of gecen) {
+        const x = (await q.query<{ id: string; cikan: Record<string, number>; cikan_ornek: Record<string, Oge[]> }>("SELECT id, cikan, cikan_ornek FROM otomasyon_adimi WHERE calisma_id = $1 AND dugum_id = $2 ORDER BY id DESC LIMIT 1", [r.id, dugum])).rows[0];
+        if (!x) continue;
+        for (const [k, l] of Object.entries(g)) { x.cikan[k] = (x.cikan[k] ?? 0) + l.length; x.cikan_ornek[k] = ornek([...(x.cikan_ornek[k] ?? []), ...l]); }
+        await q.query("UPDATE otomasyon_adimi SET cikan = $2, cikan_ornek = $3, durum = $4, bitis = now() WHERE id = $1", [x.id, JSON.stringify(x.cikan), JSON.stringify(x.cikan_ornek), kalan.some((b) => b.dugum === dugum) ? "BEKLİYOR" : "TAMAM"]);
+      }
       await q.query("UPDATE otomasyon_calismasi SET durum_verisi = $2 WHERE id = $1 AND durum = 'ÇALIŞIYOR'", [r.id, JSON.stringify(durum)]);
     });
     return hata;

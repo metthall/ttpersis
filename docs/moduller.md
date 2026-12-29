@@ -33,7 +33,8 @@ Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
 | Satış Geçmişi | TAMAM | Milyonlarca satır; aylık özet tablolarıyla |
 | Yan Haklar | ÖNİZLEME (Multinet kısmı çalışır) | Diğerleri yalnız ekran |
 | Rapor Merkezi | TAMAM | 15+ rapor, çoklu firma, antetli PDF, kayıtlı şablon |
-| Veri Modeli, Takvim, Otomasyon | ARŞİVDE / PLANLI | Kod `arsiv/` altında, geri ekleme adımlarıyla |
+| Veri Modeli, Takvim | TAMAM | Raporlar ve Ofis Araçları menüsünde |
+| Otomasyon | TAMAM | Akış tuvali, çalıştırma motoru, onay kutusu; ayrıntı `otomasyon.md` |
 | Taşeron Personel Takibi | TAMAM | Taşeron personel bordromuzda yoktur; puantaj→fatura→SGK mutabakatı izlenir |
 | SGK Raporlu Günler | TAMAM | PDF/taramadan okur, izne yalnız onayla aktarır |
 | Dış API, MCP ucu | DENEME | Varsayılan kapalı; yalnız Yönetici açar |

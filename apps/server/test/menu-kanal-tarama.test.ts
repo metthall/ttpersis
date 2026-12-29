@@ -85,6 +85,8 @@ describe("yazma kanalı çağıran her sayfa izne/salt okunur duruma bakar", () 
     "KisiselKotalar.tsx": "PrimSayfa yazma iznini (salt okunur + izin) hesaplayıp `yaz` ile verir; `yaz` yoksa alan ve düğmeler kapalı",
     "PrimSekmeleri.tsx": "PrimSayfa yazma iznini (salt okunur + izin) hesaplayıp `yaz` ile verir; `yaz` yoksa alan ve düğmeler kapalı",
     "PrimParametreleri.tsx": "PrimSayfa yazma iznini (salt okunur + izin) hesaplayıp `yaz` ile verir; `yaz` yoksa alan ve düğmeler kapalı",
+    "Calismalar.tsx": "Otomasyon ekranı yazma iznini (salt okunur + otomasyon.yaz) hesaplayıp `yazar` ile verir; yoksa düğmeler görünmez",
+    "Duzenleyici.tsx": "Otomasyon ekranı yazma iznini (salt okunur + otomasyon.yaz) hesaplayıp `yazar` ile verir; yoksa düğmeler görünmez, alanlar kapalı",
     "MaasCalismalariSayfa.tsx": "yalnız okuma + dosya seçimi (bordro.oku); yazma kanalı yok",
   };
   function dosyalar(d: string): string[] {

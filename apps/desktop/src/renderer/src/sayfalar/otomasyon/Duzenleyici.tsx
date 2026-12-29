@@ -41,7 +41,7 @@ function Icerik({ baslangic, yazar, geri, onayaGit }: Props) {
   const [girdiSor, setGirdiSor] = useState<"dene" | "calistir" | null>(null), [sorunlarAcik, setSorunlarAcik] = useState(false), [geriDonulen, setGeriDonulen] = useState<number | null>(null), [silme, setSilme] = useState(false), [acilacak, setAcilacak] = useState<number | null>(null);
   const gecmis = useRef<{ eski: AkisCizimi[]; yeni: AkisCizimi[] }>({ eski: [], yeni: [] }), sonGirdi = useRef<Record<string, Deger>>({}), sonAyar = useRef(0);
 
-  useEffect(() => { void window.api["otomasyon:secenekler"]().then(setSecenekler, (e) => toast.error(hataMesaji(e))); }, []);
+  useEffect(() => { void window.api["otomasyon:listeler"]().then(setSecenekler, (e) => toast.error(hataMesaji(e))); }, []);
   const cizim = useMemo(() => cizimeCevir(nodes, edges), [nodes, edges]), sorunlar = useMemo(() => akisiDenetle(cizim), [cizim]), alanlar = useMemo(() => butunAlanlar(cizim), [cizim]);
   const sorunSayisi = useMemo(() => { const m = new Map<string, number>(); for (const s of sorunlar) if (s.dugum) m.set(s.dugum, (m.get(s.dugum) ?? 0) + 1); return m; }, [sorunlar]);
   const secili = nodes.find((n) => n.id === seciliId) ?? null, tetik = tetikDugumu(cizim), izler = useMemo(() => (deneme ? izCikar(deneme.sonuc.adimlar) : null), [deneme]);
@@ -70,7 +70,7 @@ function Icerik({ baslangic, yazar, geri, onayaGit }: Props) {
     setNodes((l) => [...l.map((n) => (n.selected ? { ...n, selected: false } : n)), { id, type: "adim", position, data, selected: true }]);
     if (kaynak && bosCikis) setEdges((l) => [...l, { id: `e${yeniId()}`, source: kaynak.id, target: id, sourceHandle: bosCikis.kod }]);
     setSeciliId(id); setPanel("ayar");
-    if (!yer) setTimeout(() => void setCenter(position.x + 60, position.y + 60, { zoom: 0.9, duration: 250 }), 50);
+    if (!yer) setTimeout(() => void setCenter(position.x - 40, position.y + 60, { zoom: 0.85, duration: 250 }), 50);
   };
   const baglan = useCallback((c: Connection) => { if (c.source === c.target) return; sakla(); setEdges((l) => addEdge({ ...c, id: `e${yeniId()}` }, l)); }, [sakla, setEdges]);
   const sil = (id: string) => { sakla(); setNodes((l) => l.filter((n) => n.id !== id)); setEdges((l) => l.filter((e) => e.source !== id && e.target !== id)); setSeciliId(null); };
@@ -83,7 +83,7 @@ function Icerik({ baslangic, yazar, geri, onayaGit }: Props) {
     for (const n of [...nodes].sort((a, b) => (sira.get(a.id) ?? 0) - (sira.get(b.id) ?? 0))) kat.set(n.id, Math.max(0, ...edges.filter((e) => e.target === n.id).map((e) => (kat.get(e.source) ?? 0) + 1)));
     const yeni = new Map([...nodes].sort((a, b) => a.position.y - b.position.y).map((n) => { const k = kat.get(n.id)!, y = satir.get(k) ?? 0; satir.set(k, y + (dugumCikislari({ id: n.id, data: n.data }).length > 1 ? 170 : 130)); return [n.id, { x: k * 320, y }] as const; }));
     setNodes((l) => l.map((n) => ({ ...n, position: yeni.get(n.id)! })));
-    setTimeout(() => void fitView({ padding: 0.2, maxZoom: 1, duration: 250 }), 60);
+    setTimeout(() => void fitView({ padding: 40, maxZoom: 1, duration: 250 }), 60);
   };
   const birak = (e: DragEvent) => { const tur = e.dataTransfer.getData("application/otomasyon"); if (!tur) return; e.preventDefault(); ekle(tur, screenToFlowPosition({ x: e.clientX - 40, y: e.clientY - 20 })); };
 
@@ -118,7 +118,7 @@ function Icerik({ baslangic, yazar, geri, onayaGit }: Props) {
     const id = await window.api["otomasyon:calistir"](akis!.id, g ?? {});
     if (id === null) toast.info("Şu an bu akışa uyan kayıt yok"); else { setAcilacak(id); setSekme("calismalar"); }
   });
-  const surumeDon = async (no: number) => { try { const c = await window.api["otomasyon:akisSurum"](akis!.id, no); sakla(); yukle(c); setSekme("akis"); setSeciliId(null); setDeneme(null); toast.success(`${no}. sürüm taslağa alındı. Çalışması için yayımlayın.`); setTimeout(() => void fitView({ padding: 0.2, maxZoom: 1 }), 80); } catch (e) { toast.error(hataMesaji(e)); } };
+  const surumeDon = async (no: number) => { try { const c = await window.api["otomasyon:akisSurum"](akis!.id, no); sakla(); yukle(c); setSekme("akis"); setSeciliId(null); setDeneme(null); toast.success(`${no}. sürüm taslağa alındı. Çalışması için yayımlayın.`); setTimeout(() => void fitView({ padding: 40, maxZoom: 1 }), 80); } catch (e) { toast.error(hataMesaji(e)); } };
   const cik = async () => { if (!yazar || !kirli) { geri(); return; } setIs("kaydet"); const id = await kaydet(true); setIs(""); if (id !== null) geri(); };
   const son = useRef({ kirli, kaydet, yazar, kapandi: false }); useEffect(() => { son.current = { ...son.current, kirli, kaydet, yazar }; });
   // Sol menüden başka ekrana geçilince de taslak kaybolmaz
