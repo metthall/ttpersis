@@ -4,7 +4,7 @@
  * Sonuç modele gitmeden önce `veriSuz` ile TC ve IBAN'dan arındırılır.
  */
 import { gizliAlan, veriSuz, type AjanAraci, type AracCagrisi, type AracSonucu, type AracTanimi, type Skill } from "@bordro/ai";
-import { TAM_MODEL } from "@bordro/db/veri-modeli";
+import { pivotla, TAM_MODEL, type ModelSonucu, type ModelSorgusu } from "@bordro/db/veri-modeli";
 import { Decimal } from "decimal.js";
 import { z } from "zod";
 import { HttpHatasi, izinVar } from "../kimlik.js";
@@ -22,8 +22,12 @@ interface Arac {
   aciklama: string;
   girdi: z.ZodObject;
   yurut(c: Ctx, g: never, skiller: readonly Skill[]): Promise<unknown>;
+  /** Araç başarılı olunca ekranda gösterilecek şey. Yalnız TARİF gider; ekran veriyi kullanıcının kendi yetkisiyle yeniden okur. */
+  gorsel?(g: never): Gorsel;
 }
-const arac = <S extends z.ZodObject>(a: { etiket: string; sayfa: string | null; aciklama: string; girdi: S; yurut(c: Ctx, g: z.infer<S>, skiller: readonly Skill[]): Promise<unknown> }): Arac => a as unknown as Arac;
+/** grafik: sohbette çizilir · ekran: Veri Modeli bu sorguyla açılır (hiçbir şey kaydedilmez) */
+export interface Gorsel { tur: "grafik" | "ekran"; baslik: string; gorunum: string; firmaId: number | null; sorgu: ModelSorgusu }
+const arac = <S extends z.ZodObject>(a: { etiket: string; sayfa: string | null; aciklama: string; girdi: S; yurut(c: Ctx, g: z.infer<S>, skiller: readonly Skill[]): Promise<unknown>; gorsel?(g: z.infer<S>): Gorsel }): Arac => a as unknown as Arac;
 
 /** Kanalı `rpcRotasi` ile aynı izin kapısından geçirerek çağırır. */
 async function kanal<T>(c: Ctx, ad: string, ...a: unknown[]): Promise<T> {
@@ -51,6 +55,10 @@ const id = z.number().int().positive();
 const yil = z.number().int().min(2000).max(2100), ay = z.number().int().min(1).max(12);
 const tarih = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-AA-GG");
 const tutar = z.number().min(0).max(1e10);
+
+const modelSorgu = sorguSema.omit({ hesaplananlar: true });
+const EN_COK_SERI = 40;
+const SORGU_NOTU = "sorgu, veri_sorgula aracındaki gibidir; ayrıca sutunlar verilirse o alanın her değeri ayrı seri (çizgi, sütun grubu) olur.";
 
 const PERSONEL_LISTE = ["id", "firma_id", "sube_id", "lokasyon_id", "ad", "soyad", "sicil_no", "grup", "ucret_kurus", "ucret_sekli", "tahakkuk_sekli", "ise_giris", "isten_cikis"];
 interface BordroSatiri extends Kayit { personelId: number; subeId: number; lokasyonId: number | null; ucretKurus: number; avansKurus: number; puantaj: Kayit; sonuc: Record<string, string> | null; icra?: Kayit; tekrar: Record<string, { kurus: number; donem: string }>; sgkDevir?: Kayit }
@@ -217,6 +225,35 @@ export const ARACLAR: Record<string, Arac> = {
       return { kolonlar: k.map((x) => x.ad), satirlar: r.satirlar.map((s) => k.map((x) => s[x.anahtar] ?? null)), kesildi: r.kesildi };
     },
   }),
+  grafik_goster: arac({
+    etiket: "Grafik", sayfa: "veriModeli",
+    girdi: z.object({
+      baslik: z.string().min(1).max(120), tur: z.enum(["cizgi", "sutun", "sutunYigin", "cubuk", "pasta", "halka"]).describe("cizgi: zaman içinde değişim · sutun: karşılaştırma · sutunYigin: üst üste toplam · cubuk: uzun adlı sıralama · pasta, halka: tek ölçünün payları"),
+      firmaId: id.nullable(), sorgu: modelSorgu,
+    }),
+    aciklama: `Veri modelinden okuduğu veriyi sohbette grafik olarak gösterir ve aynı rakamları sana döndürür. ${SORGU_NOTU} boyutlar yatay eksendir. Zaman içinde karşılaştırma örneği (her mağaza ayrı çizgi): kaynak bordro, boyutlar [bordro.donem], sutunlar [bordro.lokasyon], olculer [{alan: bordro.maliyet, toplama: toplam}], filtreler [{alan: bordro.donem, op: arasinda, deger: [2026-01, 2026-11]}, {alan: bordro.lokasyonIl, op: esit, deger: ...}]. Süzgeç değerlerinin programdaki yazımından emin değilsen önce veri_sorgula ile o alanın değerlerine bak.`,
+    async yurut(c, g) {
+      const payli = g.tur === "pasta" || g.tur === "halka";
+      if (!g.sorgu.olculer.length || !g.sorgu.boyutlar.length) throw new HttpHatasi(422, "gecersiz-girdi", "Grafik için en az bir boyut ve bir ölçü gerekir");
+      if (payli && (g.sorgu.olculer.length > 1 || g.sorgu.sutunlar?.length)) throw new HttpHatasi(422, "gecersiz-girdi", "Pasta ve halka tek ölçü ister, sutunlar almaz");
+      const r = await kanal<ModelSonucu>(c, "model:sorgula", g.firmaId, grafikSorgusu(g.sorgu)), p = pivotla(r);
+      if (!p.satirlar.length) throw new HttpHatasi(422, "bos", "Bu süzgeçlerle kayıt yok, grafik gösterilmedi. Dönemi ve süzgeç değerlerinin yazımını denetle.");
+      const seri = p.kolonlar.filter((k) => k.tur !== "boyut").length;
+      if (r.kesildi || seri > EN_COK_SERI || (payli && p.satirlar.length > EN_COK_SERI)) throw new HttpHatasi(422, "cok-buyuk", `Grafik okunamayacak kadar kalabalık (${seri} seri, ${p.satirlar.length} satır). Süzgeç ekle ya da daha geniş bir kırılım seç.`);
+      return { gosterildi: true, kolonlar: p.kolonlar.map((k) => k.ad), satirlar: p.satirlar.slice(0, 400).map((s) => p.kolonlar.map((k) => s[k.anahtar] ?? null)), ...(p.satirlar.length > 400 ? { not: "Grafikte hepsi var, burada ilk 400 satır." } : {}) };
+    },
+    gorsel: (g) => ({ tur: "grafik", baslik: g.baslik, gorunum: g.tur, firmaId: g.firmaId, sorgu: grafikSorgusu(g.sorgu) }),
+  }),
+  veri_modeli_hazirla: arac({
+    etiket: "Veri modeli", sayfa: "veriModeli",
+    girdi: z.object({ baslik: z.string().min(1).max(120), gorunum: z.enum(["tablo", "bar", "line", "donut", "kpi"]).describe("bar: çubuk · line: çizgi · donut: halka"), firmaId: id.nullable().describe("null: Tüm firmalar"), sorgu: modelSorgu }),
+    aciklama: `Kullanıcı Veri Modeli ekranının hazırlanmasını ya da değiştirilmesini isterse ekranı bu tablo, alan, süzgeç ve grafik türüyle açar. Hiçbir şey kaydetmez. ${SORGU_NOTU} Ekrandaki sorguyu değiştirirken <program> bölümündeki sorgudan başla, yalnız isteneni değiştir. Kullanıcı yalnız grafik görmek istiyorsa grafik_goster kullan.`,
+    async yurut(c, g) {
+      const r = await kanal<ModelSonucu>(c, "model:sorgula", g.firmaId, g.sorgu);
+      return { hazirlandi: true, satirSayisi: pivotla(r).satirlar.length, kesildi: r.kesildi };
+    },
+    gorsel: (g) => ({ tur: "ekran", baslik: g.baslik, gorunum: g.gorunum, firmaId: g.firmaId, sorgu: g.sorgu }),
+  }),
   veri_kontrol: arac({
     etiket: "Veri kontrolü", sayfa: "ayarlar", girdi: z.object({}),
     aciklama: "Programın tutarlılık kurallarını çalıştırır ve sorunlu kayıt sayılarını döndürür (yalnız yetkili kullanıcı).",
@@ -235,6 +272,14 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
 };
+
+const grafikSorgusu = (s: z.infer<typeof modelSorgu>): ModelSorgusu => ({ ...s, limit: s.limit ?? 5000 });
+
+/** Aracın ekranda göstereceği şey; aracın görseli yoksa ya da girdi bozuksa null. */
+export function aracGorseli(ad: string, girdi: unknown): Gorsel | null {
+  const a = Object.hasOwn(ARACLAR, ad) ? ARACLAR[ad]! : null, g = a?.gorsel ? a.girdi.safeParse(girdi) : null;
+  return g?.success ? a!.gorsel!(g.data as never) : null;
+}
 
 export const istanbulGunu = (d = new Date()): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(d);
 

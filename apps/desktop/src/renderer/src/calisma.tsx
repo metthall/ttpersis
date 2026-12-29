@@ -4,7 +4,11 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Firma, IceTur } from "../../shared/api";
+import type { ModelSorgusu, SorguGorunumu } from "@bordro/db/veri-modeli";
 import { useVeriTazele } from "@/lib/tazele";
+
+/** Asistanın hazırladığı Veri Modeli ekranı. firmaId null: Tüm firmalar. */
+export interface HazirSorgu { baslik: string; firmaId: number | null; sorgu: ModelSorgusu; gorunum: SorguGorunumu }
 
 interface Calisma {
   firmalar: Firma[];
@@ -31,6 +35,9 @@ interface Calisma {
   /** Firmalar veya Kişi Kartları'ndan doğrudan ilgili türde Excel Aktarım açar. */
   acilacakIceTur: IceTur | null;
   excelAktarimAc: (tur: IceTur | null) => void;
+  /** Asistandan: Veri Modeli ekranını hazır sorguyla açar. */
+  acilacakSorgu: HazirSorgu | null;
+  veriModeliAc: (s: HazirSorgu | null) => void;
 }
 
 const CalismaBaglami = createContext<Calisma | null>(null);
@@ -66,6 +73,8 @@ export function CalismaSaglayici({ children, git }: { children: ReactNode; git: 
     if (tur !== null) git("iceaktar");
   }, [git]);
 
+  const [acilacakSorgu, setAcilacakSorgu] = useState<HazirSorgu | null>(null);
+
   const firmalariYenile = useCallback(async () => {
     const yeni = await window.api["kayit:liste"]("firma", {}, ["kod"]);
     // Değişmeyen firmanın nesnesi korunur: ekranlar `firma` nesnesine bağlıdır, boşuna yeni nesne seçimlerini sıfırlar.
@@ -88,6 +97,13 @@ export function CalismaSaglayici({ children, git }: { children: ReactNode; git: 
     } catch { /* depolama yoksa yalnız bu oturumda geçerli */ }
   }, []);
 
+  const veriModeliAc = useCallback((s: HazirSorgu | null) => {
+    setAcilacakSorgu(s);
+    if (s === null) return;
+    if (s.firmaId !== null) firmaSec(s.firmaId);
+    git("veriModeli");
+  }, [git, firmaSec]);
+
   const [gosterim, setGosterim] = useState<Gosterim>(() => {
     try { const v = localStorage.getItem(GOSTERIM_ANAHTAR); return v === "sgk" || v === "kadro" ? v : "sgk"; } catch { return "sgk"; }
   });
@@ -101,8 +117,8 @@ export function CalismaSaglayici({ children, git }: { children: ReactNode; git: 
     firmalar,
     firma: firmalar.find((f) => f.id === firmaId) ?? null,
     tumFirmalar: !firmalar.some((f) => f.id === firmaId),
-    sonFirmaId, firmaSec, firmalariYenile, git, acilacakPersonel, personelAc, iseAlinacakTc, tcIleIseAl, adaydanIseAl, adaydanIseAlAc, acilacakIceTur, excelAktarimAc,
-  }), [gosterim, gosterimSec, firmalar, firmaId, sonFirmaId, firmaSec, firmalariYenile, git, acilacakPersonel, personelAc, iseAlinacakTc, tcIleIseAl, adaydanIseAl, adaydanIseAlAc, acilacakIceTur, excelAktarimAc]);
+    sonFirmaId, firmaSec, firmalariYenile, git, acilacakPersonel, personelAc, iseAlinacakTc, tcIleIseAl, adaydanIseAl, adaydanIseAlAc, acilacakIceTur, excelAktarimAc, acilacakSorgu, veriModeliAc,
+  }), [gosterim, gosterimSec, firmalar, firmaId, sonFirmaId, firmaSec, firmalariYenile, git, acilacakPersonel, personelAc, iseAlinacakTc, tcIleIseAl, adaydanIseAl, adaydanIseAlAc, acilacakIceTur, excelAktarimAc, acilacakSorgu, veriModeliAc]);
 
   return <CalismaBaglami.Provider value={deger}>{children}</CalismaBaglami.Provider>;
 }

@@ -114,6 +114,16 @@ export async function akisIstegi(yol: string, govde: unknown, olay: (o: Record<s
   }
 }
 
+/** Asistana eklenecek görüntü (PNG); yanıt TC ve IBAN'ı karartılmış hâlidir. */
+export async function goruntuYukle<T>(png: Blob, yinelendi = false): Promise<T> {
+  const r = await fetch("/api/ai/goruntu", { method: "POST", headers: { "content-type": "image/png", "x-csrf-token": csrf }, credentials: "same-origin", body: png });
+  const j = await r.json().catch(() => ({})) as { hata?: string; mesaj?: string };
+  if (r.ok) return j as T;
+  if (r.status === 403 && j.hata === "csrf-hatali" && !yinelendi && await csrfYenile() === "ayni") return goruntuYukle<T>(png, true);
+  if (r.status === 401) oturumDustu();
+  throw new SunucuHatasi(r.status, j.hata ?? "hata", j.mesaj ?? j.hata ?? `Sunucu hatası (${r.status})`, j);
+}
+
 let saglik: { sema?: number; surum?: string } | null = null;
 
 /** Sunucuda bulunmayan masaüstü-yerel kanallar: ekran bozulmasın diye makul sabit yanıtlar. */

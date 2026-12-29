@@ -68,7 +68,9 @@ const UCRET = ["alan.ucret"];
 export const TAM_MODEL: ModelTablosu[] = [
   {
     id: "bordro", ad: "Bordro", takma: "b", olgu: true, izin: ["bordro.oku"],
-    kaynak: "bordro_satiri b JOIN bordro_donemi d ON d.id = b.donem_id JOIN sube bs ON bs.id = d.sube_id", firma: "bs.firma_id",
+    // bl: kişinin O AYDAKİ lokasyonu (bordro satırında saklı; eski satırda karttaki). Kural bordro/servis.ts ve maliyet raporuyla aynı.
+    kaynak: "bordro_satiri b JOIN bordro_donemi d ON d.id = b.donem_id JOIN sube bs ON bs.id = d.sube_id JOIN personel bp ON bp.id = b.personel_id"
+      + " LEFT JOIN lokasyon bl ON bl.id = CASE WHEN jsonb_exists(b.girdi, 'lokasyonId') THEN (b.girdi ->> 'lokasyonId')::bigint ELSE bp.lokasyon_id END", firma: "bs.firma_id",
     aciklama: "Kayıtlı bordro satırları (kişi × ay). Taslak aylar kaydedilene kadar görünmez.",
     iliskiler: [
       { kolon: "b.personel_id", hedef: "personel", hedefKolon: "p.id", ad: "satırın personeli" },
@@ -79,6 +81,9 @@ export const TAM_MODEL: ModelTablosu[] = [
       { id: "bordro.ay", ad: "Ay", tur: "boyut", veriTuru: "sayi", sql: "d.ay" },
       { id: "bordro.donem", ad: "Dönem (YYYY-AA)", tur: "boyut", veriTuru: "metin", sql: ayMetni("d.yil", "d.ay") },
       { id: "bordro.durum", ad: "Ay durumu", tur: "boyut", veriTuru: "metin", sql: "d.durum" },
+      { id: "bordro.lokasyon", ad: "Ayın lokasyonu", tur: "boyut", veriTuru: "metin", sql: "COALESCE(bl.ad, 'Lokasyonsuz')", izin: ["firma.oku"], aciklama: "Kişinin o ay çalıştığı mağaza, depo ya da merkez." },
+      { id: "bordro.lokasyonIl", ad: "Ayın lokasyonunun ili", tur: "boyut", veriTuru: "metin", sql: "bl.il", izin: ["firma.oku"] },
+      { id: "bordro.lokasyonBirim", ad: "Ayın lokasyonunun birimi", tur: "boyut", veriTuru: "metin", sql: "bl.birim", izin: ["firma.oku"] },
       { id: "bordro.brut", ad: "Brüt toplam", tur: "olcu", veriTuru: "para", sql: tl("b.brut_toplam_kurus"), toplama: "toplam", izin: UCRET },
       { id: "bordro.net", ad: "Net ödenecek", tur: "olcu", veriTuru: "para", sql: tl("b.net_odenecek_kurus"), toplama: "toplam", izin: UCRET },
       { id: "bordro.gvMatrahi", ad: "GV matrahı", tur: "olcu", veriTuru: "para", sql: tl("b.gv_matrahi_kurus"), toplama: "toplam", izin: UCRET },

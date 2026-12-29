@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hataMesaji } from "@/lib/bicim";
+import { useEkranBilgisi } from "@/lib/ekran-bilgisi";
 import { useTema } from "@/lib/tema";
 import { cn } from "@/lib/utils";
 import { useCalisma, useTumFirmalarSecimi } from "../calisma";
@@ -119,7 +120,7 @@ function ModelDiyagrami() {
 export default function VeriModeli() {
   // Oturumun izinlerine göre model (izni olmayan tablo/alan listelerde çıkmaz; asıl denetim sunucuda).
   useState(() => { const l = (window as unknown as { __izinler?: string[] }).__izinler; modelIzniniAyarla(l ? (i) => l.includes(i) : null); });
-  const { firma, git } = useCalisma();
+  const { firma, git, acilacakSorgu, veriModeliAc } = useCalisma();
   const { koyu } = useTema();
   const saltOkunur = useSaltOkunur();
   const [sorgu, setSorgu] = useState<ModelSorgusu>(() => {
@@ -164,6 +165,22 @@ export default function VeriModeli() {
     }, 250);
     return () => clearTimeout(z);
   }, [sorgu, firmaId, tumu, firma]);
+
+  // Asistanın hazırladığı sorgu. Ekrandaki sorgu kaybolmaz: "Geri" ile dönülür.
+  useEffect(() => {
+    if (!acilacakSorgu) return;
+    const { sorgu: yeni, gorunum: g, firmaId: f, baslik } = acilacakSorgu;
+    const dolu = sorgu.boyutlar.length || sorgu.olculer.length || sorgu.hesaplananlar?.length;
+    setGecmis((l) => (dolu ? [...l.slice(-19), sorgu] : l));
+    setSorgu({ ...bosSorgu(yeni.kaynak), ...structuredClone(yeni) }); setGorunum(g); setTumu(f === null); setAcik(null); setSekme("kesfet");
+    toast.info(`Asistan hazırladı: ${baslik}`);
+    veriModeliAc(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [acilacakSorgu]);
+  useEkranBilgisi("veriModeli", () => (sekme !== "kesfet" ? { sekme } : {
+    sekme, sorgu, gorunum, tumFirmalar: tumu, kayitliSorgu: acik?.ad ?? null, calisiyor: yukleniyor, hata: hata?.slice(0, 4000) ?? null,
+    satirSayisi: sonuc ? pivotla(sonuc).satirlar.length : null,
+  }));
 
   const alanlar = useMemo(() => kullanilabilirAlanlar(sorgu.kaynak), [sorgu.kaynak]);
   const yollar = useMemo(() => ulasilanTablolar(sorgu.kaynak), [sorgu.kaynak]);

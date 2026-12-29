@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
+import type { SDKUserMessage, SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
 import type { AracCagrisi, AracSonucu } from "./dongu.js";
 import { SaglayiciHatasi, type Blok, type Durma, type Kullanim, type Mesaj } from "./saglayici.js";
 
@@ -23,6 +23,8 @@ export interface AjanIstegi {
   /** Önceki konuşmanın ekranda görünen yazısı */
   onceki: Array<{ rol: "user" | "assistant"; metin: string }>;
   ileti: Blok[];
+  /** Önceki iletilere eklenmiş görüntüler */
+  oncekiGoruntuler?: Blok[];
   sinyal: AbortSignal;
   metin(parca: string): void;
   /** Ajan bir alt görev başlattı. */
@@ -94,7 +96,16 @@ export function ajanGecmisi(cagrilar: ReadonlyArray<{ ad: string; girdi: unknown
 export function istemMetni(i: Pick<AjanIstegi, "onceki" | "ileti">): string {
   let onceki = i.onceki.map((m) => `${m.rol === "user" ? "Kullanıcı" : "Asistan"}: ${m.metin}`).join("\n\n");
   if (onceki.length > ONCEKI_SINIRI) onceki = `(başı kesildi) ${onceki.slice(-ONCEKI_SINIRI)}`;
-  return [...(onceki ? [`<onceki_konusma>\n${onceki}\n</onceki_konusma>`] : []), ...i.ileti.map((b) => String(b.text ?? ""))].join("\n\n");
+  return [...(onceki ? [`<onceki_konusma>\n${onceki}\n</onceki_konusma>`] : []), ...i.ileti.filter((b) => b.type === "text").map((b) => String(b.text ?? ""))].join("\n\n");
+}
+
+const gorsel = (l: readonly Blok[] = []): Blok[] => l.filter((b) => b.type === "image");
+/** Görüntü varsa istem blok blok gider; akış iş bitene dek açık tutulur, yoksa SDK araç bağlantısını erken kapatır. */
+async function* goruntuluIstem(i: AjanIstegi, bitti: Promise<void>): AsyncGenerator<SDKUserMessage> {
+  const onceki = gorsel(i.oncekiGoruntuler), yeni = gorsel(i.ileti);
+  const content = [...(onceki.length ? [{ type: "text", text: "Önceki iletilerdeki görüntüler:" }, ...onceki] : []), ...(yeni.length ? [{ type: "text", text: "Bu iletiye eklenen görüntüler:" }, ...yeni] : []), { type: "text", text: istemMetni(i) }];
+  yield { type: "user", message: { role: "user", content: content as never }, parent_tool_use_id: null };
+  await bitti;
 }
 
 export function claudeAjani(ayar: { kimlik: AjanKimligi; model: string; ortam?: Record<string, string> }): Ajan {
@@ -110,11 +121,12 @@ export function claudeAjani(ayar: { kimlik: AjanKimligi; model: string; ortam?: 
 
       const cagrilar: Array<{ ad: string; girdi: unknown; sonuc: AracSonucu }> = [], yazilar = new Map<string, string>();
       const adlar = i.araclar.map((a) => `mcp__${SUNUCU}__${a.ad}`);
-      let hata: SaglayiciHatasi | undefined;
+      let hata: SaglayiciHatasi | undefined, bitir!: () => void;
+      const bitti = new Promise<void>((c) => { bitir = c; });
       const hataBul = (kod: string) => (kod === "authentication_failed" && "uyelik" in ayar.kimlik ? UYELIK_HATASI : HATALAR[kod] ?? new SaglayiciHatasi("hata", "Yapay zekâ servisi hata verdi. Yeniden deneyin."));
       try {
         const akis = query({
-          prompt: istemMetni(i),
+          prompt: gorsel(i.ileti).length || gorsel(i.oncekiGoruntuler).length ? goruntuluIstem(i, bitti) : istemMetni(i),
           options: {
             abortController: kontrol, cwd: calisma, env: { ...ajanOrtami(ayar.kimlik, klasor), ...ayar.ortam },
             model: ayar.model, effort: "high", maxTurns: EN_COK_ADIM, systemPrompt: i.sistem + AJAN_YONERGESI,
@@ -169,6 +181,7 @@ export function claudeAjani(ayar: { kimlik: AjanKimligi; model: string; ortam?: 
         throw e instanceof SaglayiciHatasi ? e : hata ?? e;
       } finally {
         i.sinyal.removeEventListener("abort", kes);
+        bitir();
         kontrol.abort();
         // Windows'ta alt süreç kapanana dek dosyalar kilitli kalabilir.
         await rm(klasor, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});

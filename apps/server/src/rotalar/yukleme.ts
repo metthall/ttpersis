@@ -70,7 +70,7 @@ const sorguSema = z.object({
   firmaId: z.coerce.number().int().positive().optional(),
 });
 
-async function govdeOku(c: Ctx, sinir: number): Promise<Buffer> {
+export async function govdeOku(c: Ctx, sinir: number): Promise<Buffer> {
   const uzunluk = Number(c.istek.headers["content-length"]);
   if (!Number.isFinite(uzunluk) || uzunluk <= 0) throw new HttpHatasi(411, "uzunluk-gerekli", "Content-Length gerekli (parçalı aktarım kabul edilmez)");
   if (uzunluk > sinir) throw new HttpHatasi(413, "dosya-cok-buyuk", `En çok ${sinir / 1024 / 1024} MB yüklenebilir`);

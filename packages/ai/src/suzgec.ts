@@ -9,7 +9,8 @@ const sade = (ad: string): string => ad.toLocaleLowerCase("en").replace(/[_\s.-]
 /** TC, SGK sicil no ve IBAN taşıyan alan adı mı? */
 export const gizliAlan = (ad: string): boolean => /^(tc|tckn|tcno|tckimlik|tckimlikno|kimlikno|sgksicilno)$|iban/.test(sade(ad));
 
-function tcMi(r: string): boolean {
+/** 11 hane TC denetim hanelerine uyuyor mu? */
+export function tcMi(r: string): boolean {
   const d = [...r].map(Number);
   if (d.length !== 11 || d[0] === 0) return false;
   const tek = d[0]! + d[2]! + d[4]! + d[6]! + d[8]!, cift = d[1]! + d[3]! + d[5]! + d[7]!;
