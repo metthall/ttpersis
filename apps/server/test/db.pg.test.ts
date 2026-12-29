@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
+import { aracYurut } from "../src/ai/araclar.js";
 import { sessizLog } from "../src/log.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
 import { sunucuOlustur } from "../src/sunucu.js";
@@ -123,6 +124,17 @@ describe.skipIf(!process.env.TT_DB_PASSWORD || !YONETICI)("Database ekranı — 
     expect(lim.json.sonuc.satirlar.length).toBe(4);
     expect(lim.json.sonuc.kesildi).toBe(true);
     expect((await sorgu(admin, "SELECT generate_series(1, 6000)")).json.sonuc.satirlar.length).toBe(5000);
+    // 1b) asistanın veritabanı araçları aynı kapıdan geçer; TC gitmez, kuruş TL olur
+    const izinler = new Set((await http("GET", "/api/ben", admin)).json.izinler as string[]);
+    const ctx = { db: havuz, kimlik: { kullaniciId: 1, kullaniciAdi: "admin", izinler, tumFirmalar: true, firmalar: new Set() }, ip: null, log: sessizLog } as never;
+    const ai = (ad: string, girdi: object) => aracYurut(ctx, [], { id: "a", ad, girdi } as never);
+    const aiSema = await ai("veritabani_semasi", { metin: "personel" });
+    expect(aiSema.hata, aiSema.metin).toBe(false);
+    expect(aiSema.metin).toContain("ucret_kurus"); expect(aiSema.metin).not.toMatch(/tc_kimlik_no|iban/);
+    expect(JSON.parse((await ai("sql_sorgula", { sql: "SELECT ad, ucret_kurus FROM personel ORDER BY ad", sinir: 2 })).metin)).toEqual({ kesildi: true, toplam: 2, kolonlar: ["ad", "ucret_tl"], satirlar: [["Personel 1", "33030.00"], ["Personel 2", "33030.00"]] });
+    for (const q of ["SELECT * FROM personel", "SELECT p::text AS x FROM personel p", "SELECT to_jsonb(p) AS x FROM personel p"]) { const y = await ai("sql_sorgula", { sql: q }); expect(y.hata, y.metin).toBe(false); expect(y.metin).not.toMatch(/1000000014/); }
+    expect((await ai("sql_sorgula", { sql: 'SELECT reverse("tc_kimlik_no") AS x FROM personel' })).hata).toBe(true);
+    expect((await ai("sql_sorgula", { sql: "DELETE FROM personel" })).hata).toBe(true);
     // 2) parametre; eksik parametre
     const p = await sorgu(admin, "SELECT ad FROM personel WHERE ad = :ad ORDER BY ad", { ad: "Personel 2" });
     expect(p.json.sonuc.satirlar).toEqual([["Personel 2"]]);

@@ -5,6 +5,7 @@ import { SaglayiciHatasi, type Ajan, type AjanIstegi, type Blok, type Durma, typ
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
 import type { Isci } from "../src/cikti/isci.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
+import { ARAC_KATALOGU } from "../src/ai/araclar.js";
 import { sessizLog } from "../src/log.js";
 import { sunucuOlustur } from "../src/sunucu.js";
 
@@ -126,6 +127,73 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     expect(Number(al("hizli_hesap").sonuc.netOdenecek)).toBe(40000);
     expect(String(s.get("avans_kayitlari")!.content)).toContain("[TC gizlendi] hesap [IBAN gizlendi]");
     expect(y.json.filter((o: any) => o.t === "arac")).toHaveLength(cagrilar.length);
+  });
+
+  it("modül araçları her ekranı okur: hepsi çalışır, TC ve IBAN geçmez, tutarlar TL gelir", async () => {
+    const [{ id: ak }] = await sql("INSERT INTO pdks_aktarim (firma_id, dosya, sayfa, bicim, kullanici, ilk_tarih, son_tarih, yeni, degisen, ayni) VALUES ($1,'uydurma.xlsx','Ekim','AYLIK','t','2026-10-01','2026-10-31',4,0,0) RETURNING id", [fX]);
+    const [{ id: kisi }] = await sql("INSERT INTO pdks_kisi (firma_id, sicil, ad, personel_id, lokasyon) VALUES ($1,'S1',$2,$3,'Mağaza 1') RETURNING id", [fX, `İrem Örnek ${TC}`, pX]);
+    await sql("INSERT INTO pdks_kisi (firma_id, sicil, ad) VALUES ($1,'S2','Eşleşmemiş Kişi')", [fX]);
+    await sql("INSERT INTO pdks_basim (kisi_id, tarih, giris, cikis, kod, aktarim_id) VALUES ($1,'2026-10-01','09:00','18:30',NULL,$2), ($1,'2026-10-02',NULL,NULL,'Hİ',$2), ($1,'2026-10-03','09:05',NULL,NULL,$2), ($1,'2026-10-05',NULL,NULL,'R',$2)", [kisi, ak]);
+    await sql("INSERT INTO icra_dosyasi (personel_id, tur, baslangic, alacakli, dosya_no, icra_dairesi, toplam_borc_kurus, icra_iban) VALUES ($1,'HACİZ','2026-01',$2,'2026/1','Örnek Daire',100000,$3)", [pX, `Örnek Alacaklı ${IBAN}`, IBAN]);
+    const [{ id: calisma }] = await sql("INSERT INTO prim_calisma (yil, ay, olusturan) VALUES (2026, 10, 't') RETURNING id");
+    const [{ id: magaza }] = await sql("INSERT INTO prim_magaza (calisma_id, ad, bolge, ciro_kurus, kota_kurus) VALUES ($1,'Mağaza 1','1',12000000,10000000) RETURNING id", [calisma]);
+    await sql("INSERT INTO prim_satis (calisma_id, personel_id, magaza_id, sicil, ad, magaza_ad, satis_kurus, net_kurus) VALUES ($1,$2,$3,'S1','İrem Örnek','Mağaza 1',5000000,5000000)", [calisma, pX, magaza]);
+    const [{ id: taseronFirma }] = await sql("INSERT INTO taseron_firma (ad) VALUES ('Örnek Taşeron') RETURNING id");
+    const [{ id: iliskiId }] = await sql("INSERT INTO taseron_iliski (firma_id, taseron_firma_id, hizmet) VALUES ($1,$2,'Temizlik') RETURNING id::int", [fX, taseronFirma]);
+    const [{ id: alanId }] = await sql("INSERT INTO calisma_alani (tur, ad, sahip_id) SELECT 'KISISEL', 'Alanım', id FROM kullanici WHERE kullanici_adi = 'admin' RETURNING id::int");
+    const [{ id: satisMagaza }] = await sql("INSERT INTO satis_magaza (ad) VALUES ('Mağaza 1') RETURNING id");
+    const [{ id: kotaDosyasi }] = await sql("INSERT INTO satis_dosya (yil, ay, tur, durum, dosya_adi, satir, kaydeden) VALUES (2026,10,'kota','ONAYLI','uydurma.xlsx',1,'t') RETURNING id");
+    await sql("INSERT INTO satis_kota (dosya_id, kisi, sicil, ad, magaza_id, kota_kurus) VALUES ($1,'S1','S1','İrem Örnek',$2,8000000)", [kotaDosyasi, satisMagaza]);
+    const d = { yil: 2026, ay: 10 }, f = { firmaId: fX, ...d };
+    const cagrilar: Array<[string, object]> = [
+      ["puantaj_tablosu", f], ["puantaj_tablosu", { ...f, personelId: pX, gunler: true }], ["puantaj_tablosu", { firmaId: null, ...d, gun: 3 }],
+      ["puantaj_sorunlari", { ne: "sorunluGunler", ...f }], ["puantaj_sorunlari", { ne: "izinOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "kadroOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "aktarimlar", firmaId: fX }],
+      ["eksik_gun", f], ["norm_kadro", { ...d, kisiler: true }], ["mesai_ayi", f],
+      ...["ozet", "kisiler", "magazalar", "bolgeler", "odeme", "eslesmeyenler"].map((ne): [string, object] => ["prim_ayi", { ...d, ne }]), ...["kurallar", "sayim", "durum"].map((ne): [string, object] => ["prim_kurallari", { ne }]),
+      ...["kisiler", "magazalar", "urunler"].map((ne): [string, object] => ["satis_performansi", { bas: null, bit: null, ne, aylik: true }]), ["satis_kisi", { kisi: "S1" }], ["satis_kisi", { kisi: "S1", donem: "2026-10" }],
+      ["modul_onerileri", f], ["odeme_takibi", f], ["ay_ayrintisi", { firmaId: null, ...d }], ...["icralar", "arabuluculuklar", "sureler"].map((ne): [string, object] => ["hukuk", { firmaId: null, ne }]), ["icra_gecmisi", { personelId: pX }],
+      ["finans_odemeleri", { firmaId: null, hareketler: true }], ["maas_listesi", { ...f, odeme: "TUMU" }], ["tahakkuk_kesinti", f], ["konsolide_maliyet", f], ["konsolide_maliyet", { firmaId: null, yil: 2026 }], ["magaza_reel_maliyet", f], ["maliyet_girdileri", f],
+      ["beyanname_ozeti", { ...f, ne: "muhsgk" }], ["beyanname_ozeti", { ...f, ne: "aphb" }],
+      ["taseron", { ne: "ozet", firmaId: fX, bas: "2026-10-01" }], ["taseron", { ne: "donem", iliskiId, bas: "2026-10-16" }], ["taseron", { ne: "faturalar", iliskiId }], ["taseron", { ne: "sgkMutabakat", iliskiId, donem: "2026-10" }],
+      ...["yukleme", "ekler", "ayrilis", "defter", "kartlar", "siparisler", "yuklemeKontrol", "tarife"].map((ne): [string, object] => ["multinet", { ...f, ne }]),
+      ["organizasyon", { ne: "sema" }], ["organizasyon", { ne: "eksikler" }], ["is_analizi", { ne: "rapor" }], ["is_analizi", { ne: "surecler" }], ["sgk_raporlari", {}], ["sgk_raporlari", { dosyalar: true }],
+      ...["degisiklikler", "firmaGecisi", "belgeler", "cikis"].map((ne): [string, object] => ["kisi_gecmisi", { personelId: pX, ne }]), ["kisi_kartlari", {}], ["lokasyonlar", {}],
+      ["belge_ve_dokumanlar", { ne: "dokumanlar", firmaId: null }], ["belge_ve_dokumanlar", { ne: "sablonlar", firmaId: null }], ["takvim", { bas: "2026-10-01", son: "2026-10-31" }], ["calisma_alanlari", {}], ["calisma_alanlari", { alanId }],
+      ["degisiklik_kayitlari", {}], ["degisiklik_kayitlari", { tablo: "personel", kayitId: pX }], ["veri_kaynaklari", {}], ["izin_gunu_hesapla", { tur: "YILLIK", baslangic: "2026-11-02", bitis: "2026-11-08" }],
+      ...["personel", "kisi", "icra_dosyasi", "odeme_tanimi", "parametre_seti"].map((tablo): [string, object] => ["kayitlar", { tablo }]),
+    ];
+    model.adimlar = [["arac", ...cagrilar.map(([ad, g]) => arac(ad, g))], ["bitti", metin("Bitti")]];
+    expect((await sor(admin, { metin: "modülleri oku" })).durum).toBe(200);
+    const icerik = model.istekler[1]!.mesajlar.at(-1)!.content;
+    expect(icerik.flatMap((b, i) => (b.is_error ? [`${cagrilar[i]![0]} ${JSON.stringify(cagrilar[i]![1])}: ${String(b.content).slice(0, 300)}`] : []))).toEqual([]);
+    const hepsi = JSON.stringify(model.istekler);
+    for (const x of [TC, "10000000078", IBAN, IBAN.slice(2)]) expect(hepsi).not.toContain(x);
+    expect(sonuclar(1).join("")).not.toMatch(/"[A-Za-z_]*kurus"/i);
+    const al = (ad: string, n = 0) => JSON.parse(String(icerik[cagrilar.map(([a], i) => (a === ad ? i : -1)).filter((i) => i >= 0)[n]!]!.content));
+    const satirlar = (t: any) => t.satirlar.map((s: unknown[]) => Object.fromEntries(t.kolonlar.map((k: string, i: number) => [k, s[i]])));
+    expect(satirlar(al("puantaj_tablosu").kisiler).find((k: any) => k.sicil === "S1")).toMatchObject({ personelId: pX, calisilanGun: 1, toplamSaat: 9.5, normSaat: 7.5, molaSaat: 1.5, farkSaat: 0.5, eksikBasim: 1, kodlar: "Hİ 1, R 1" });
+    expect(al("puantaj_tablosu", 1).gunler).toEqual([{ ad: expect.stringContaining("Örnek"), gunler: { 1: "09:00-18:30", 2: "Hİ", 3: "09:05-? (Eksik basım)", 5: "R" } }]);
+    expect(satirlar(al("puantaj_sorunlari"))).toEqual([expect.objectContaining({ gun: "2026-10-03", sorun: "Eksik basım" })]);
+    expect(satirlar(al("prim_ayi", 2).magazalar)[0]).toMatchObject({ ad: "Mağaza 1", ciro_tl: "120000.00", kota_tl: "100000.00" });
+    expect(satirlar(al("satis_performansi").satirlar)).toEqual([expect.objectContaining({ kisi: "S1", kota_tl: "80000.00", aylikKota_tl: ["80000.00"], basariYuzde: 0 })]);
+    expect(satirlar(al("hukuk").icralar)[0]).toMatchObject({ toplamBorc_tl: "1000.00", alacakli: "Örnek Alacaklı [IBAN gizlendi]" });
+    // Veritabanı araçları ayrı salt okunur rol ister (db.pg.test.ts); burada kurulu değil.
+    model.adimlar = [["arac", arac("veritabani_semasi", {}), arac("sql_sorgula", { sql: "SELECT 1" }), arac("sql_sorgula", { sql: "SELECT substr(tc_kimlik_no, 1, 6) AS x FROM personel" }), arac("taseron", { ne: "donem" })], ["bitti", metin("ok")]];
+    await sor(admin, { metin: "sql" });
+    expect(sonuclar().map((x) => x.slice(0, 24))).toEqual(["Database ekranı kapalı: ", "Database ekranı kapalı: ", "TC, IBAN, SGK sicil ve k", "Bu bölüm için iliskiId g"]);
+    // Her araç bu iki sınamadan birinde gerçekten çağrıldı; ekranlarda gösterilecek adı ve modülü var.
+    const cagrilan = new Set([...cagrilar.map(([ad]) => ad), "veritabani_semasi", "sql_sorgula", "firmalar", "personel_ara", "personel_karti", "ay_ozeti", "bordro_ayi", "rapor", "izin_durumu", "izin_kayitlari", "avans_kayitlari", "hizli_hesap", "yasal_parametreler", "cikis_onizle", "veri_modeli", "veri_sorgula", "veri_kontrol", "skill_oku", "grafik_goster", "veri_modeli_hazirla"]);
+    expect(ARAC_KATALOGU.filter((a) => !cagrilan.has(a.ad)).map((a) => a.ad)).toEqual([]);
+    expect(ARAC_KATALOGU.every((a) => a.modul && a.etiket && a.aciklama)).toBe(true);
+  }, 60_000);
+
+  it("modül araçları firma ve modül yetkisini aşamaz", async () => {
+    const y = await kullanici("ai.modul", "FIRMA_GORUNTULEYICI", [fX], true);
+    model.adimlar = [["arac", arac("puantaj_tablosu", { firmaId: fY, yil: 2026, ay: 10 }), arac("puantaj_tablosu", { firmaId: null, yil: 2026, ay: 10 }), arac("prim_ayi", { yil: 2026, ay: 10, ne: "kisiler" }), arac("degisiklik_kayitlari", {}), arac("sql_sorgula", { sql: "SELECT 1" }), arac("kisi_gecmisi", { personelId: pY, ne: "degisiklikler" })], ["bitti", metin("ok")]];
+    await sor(y, { metin: "dene" });
+    const b = model.istekler.at(-1)!.mesajlar.at(-1)!.content, r = sonuclar();
+    expect(b.map((x) => x.is_error === true), JSON.stringify(r)).toEqual([true, false, true, true, true, true]);
+    expect(r[1]).toContain("S1"); expect(r[1]).not.toContain('"firma":"KY"');
   });
 
   it("asistan kullanıcının firma ve ücret yetkisini aşamaz; hatalı girdi modele döner", async () => {
