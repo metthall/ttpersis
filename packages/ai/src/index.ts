@@ -3,3 +3,4 @@ export { claudeSaglayici, VARSAYILAN_MODEL } from "./claude.js";
 export { gizliAlan, metinSuz, veriSuz } from "./suzgec.js";
 export { SKILL_KLASORU, skillCoz, skilleriOku, type Skill } from "./skill.js";
 export { dusunceleriAt, turCalistir, type AracCagrisi, type AracSonucu, type TurAyari, type TurSonucu } from "./dongu.js";
+export { claudeAjani, type Ajan, type AjanAraci, type AjanIstegi, type AjanSonucu } from "./ajan.js";

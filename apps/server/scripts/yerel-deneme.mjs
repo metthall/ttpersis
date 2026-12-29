@@ -27,9 +27,9 @@ export function ayarDogrula(c, kok = KOK) {
 export function denemeOrtami(c, eski = process.env) {
   // Kaynak bağlantıları, yedekler ve gerçek veriye ait bütün TT/PG ayarları yalıtılır.
   const env = Object.fromEntries(Object.entries(eski).filter(([k]) => !/^(TT_|PG)/i.test(k)));
-  // Asistan uydurma veriyle denenebilsin: anahtar yalnız o pencerede elle verildiyse geçer, dosyadan okunmaz.
-  for (const k of ['TT_ANTHROPIC_API_KEY', 'TT_AI_MODEL']) if (eski[k]) env[k] = eski[k];
-  return { ...env, TT_IZOLE_DENEME: '1', TT_DB_HOST: '127.0.0.1', TT_DB_PORT: String(c.port),
+  // Asistan uydurma veriyle denenebilsin: API anahtarı ya da Claude üyelik belirteci yalnız o pencerede elle verildiyse geçer.
+  for (const k of ['TT_ANTHROPIC_API_KEY', 'TT_CLAUDE_OAUTH_TOKEN', 'TT_AI_MODEL']) if (eski[k]) env[k] = eski[k];
+  return { ...env, TT_IZOLE_DENEME: '1', TT_AI_UYELIK_KULLANICI: 'deneme.yonetici', TT_DB_HOST: '127.0.0.1', TT_DB_PORT: String(c.port),
     TT_DB_USER: 'tt_deneme_app', TT_DB_PASSWORD: c.parola, TT_DB_NAME: 'tt_deneme_kontrol',
     TT_DB_ADMIN_USER: 'tt_deneme_admin', TT_DB_ADMIN_PASSWORD: c.parola,
     TT_DB_READONLY_USER: 'tt_deneme_okuma', TT_DB_READONLY_PASSWORD: c.parola,

@@ -1,6 +1,6 @@
 /** Asistan uçları: gerçek PostgreSQL, sahte model. Gerçek yapay zekâ servisine istek GİTMEZ. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { SaglayiciHatasi, type Blok, type Durma, type ModelIstegi, type Saglayici } from "@bordro/ai";
+import { SaglayiciHatasi, type Ajan, type AjanIstegi, type Blok, type Durma, type ModelIstegi, type Saglayici } from "@bordro/ai";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
 import type { Isci } from "../src/cikti/isci.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
@@ -13,8 +13,22 @@ const PAROLA = "Sifre-Deneme-4471";
 const TC = "10000000146", IBAN = "TR330006100519786457841326"; // uydurma sınama değerleri
 
 type Adim = [Durma, ...Blok[]] | Error | ((i: ModelIstegi) => Promise<[Durma, ...Blok[]]>);
+type AjanAdimi = (i: AjanIstegi) => Promise<void>;
+class SahteAjan implements Ajan {
+  istekler: AjanIstegi[] = [];
+  adim: AjanAdimi = async () => {};
+  async calistir(i: AjanIstegi) {
+    this.istekler.push(i);
+    await this.adim(i);
+    i.metin("ajan yanıtı");
+    return { mesajlar: [{ role: "assistant" as const, content: [metin("ajan yanıtı")] }], durma: "bitti" as const, model: "sahte-ajan", kullanim: { girdi: 100, cikti: 50, onbellek: 0 } };
+  }
+}
 class SahteModel implements Saglayici {
   model = "sahte-model";
+  ajan = new SahteAjan();
+  uyelik?: Saglayici["uyelik"];
+  yalnizUyelik = false;
   adimlar: Adim[] = [];
   istekler: ModelIstegi[] = [];
   async uret(i: ModelIstegi) {
@@ -73,7 +87,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
   });
   afterAll(async () => { await durdur?.(); await havuz?.end(); await yonetim?.query(`DROP SCHEMA ${sema} CASCADE`); await yonetim?.end(); });
-  beforeEach(() => { model.adimlar = []; model.istekler = []; });
+  beforeEach(() => { model.adimlar = []; model.istekler = []; model.ajan = new SahteAjan(); model.uyelik = undefined; model.yalnizUyelik = false; });
 
   it("oturum ve izin ister", async () => {
     expect((await http("GET", "/api/ai/durum")).durum).toBe(401);
@@ -148,6 +162,45 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     expect([c!.sistem, c!.araclar]).toEqual([b!.sistem, b!.araclar]);
     const kayit = (await sql("SELECT durum, araclar, girdi, model FROM ai_kayit WHERE sohbet_id = $1 ORDER BY id", [id]));
     expect(kayit).toEqual([{ durum: "bitti", araclar: ["ay_ozeti"], girdi: 20, model: "sahte-model" }, { durum: "bitti", araclar: [], girdi: 10, model: "sahte-model" }]);
+  });
+
+  it("uzun iş ajanla yürür: aynı yetki ve süzgeç, önceki konuşma, sonrasında kısa soru", async () => {
+    const id = (await sor(admin, { metin: "ilk soru" })).json[0].id;
+    model.ajan.adim = async (i) => { i.altGorev("Ekim"); const s = await i.aracYurut({ id: "1", ad: "personel_karti", girdi: { personelId: pX } }); expect(s.hata).toBe(false); expect(s.metin).toContain("İrem"); expect(s.metin).not.toContain(TC); };
+    const y = await sor(admin, { metin: `uzun ${TC}`, sohbetId: id, bicim: "ajan" });
+    expect(y.json.slice(1)).toEqual([{ t: "altGorev", ad: "Ekim" }, { t: "arac", etiket: expect.any(String), sayfa: "personel" }, { t: "metin", p: "ajan yanıtı" }, { t: "bitti", durma: "bitti" }]);
+    const i = model.ajan.istekler[0]!;
+    expect(i.onceki).toEqual([{ rol: "user", metin: "ilk soru" }, { rol: "assistant", metin: "tamam" }]);
+    expect(JSON.stringify(i.ileti)).not.toContain(TC);
+    expect(i.araclar.length).toBeGreaterThan(10);
+    await sor(admin, { metin: "kısa", sohbetId: id });
+    expect(JSON.stringify(model.istekler.at(-1)!.mesajlar)).toContain("ajan yanıtı");
+    expect(await sql("SELECT bicim, model, araclar, girdi FROM ai_kayit WHERE sohbet_id = $1 ORDER BY id", [id])).toEqual([
+      { bicim: "hizli", model: "sahte-model", araclar: [], girdi: 10 }, { bicim: "ajan", model: "sahte-ajan", araclar: ["personel_karti"], girdi: 100 }, { bicim: "hizli", model: "sahte-model", araclar: [], girdi: 10 }]);
+  });
+
+  it("Claude üyeliği yalnız sahibinin hesabında kullanılır", async () => {
+    const uyelik = new SahteAjan(), y = await kullanici("ai.z", "FIRMA_GORUNTULEYICI", [fX], true);
+    model.uyelik = { kullanici: "admin", ajan: uyelik };
+    await sor(admin, { metin: "a", bicim: "ajan" }); await sor(y, { metin: "b", bicim: "ajan" });
+    expect([uyelik.istekler.length, model.ajan.istekler.length]).toEqual([1, 1]);
+    // API anahtarı yoksa sahibinin her sorusu ajanla yanıtlanır, başkası asistanı hiç kullanamaz.
+    model.yalnizUyelik = true;
+    expect((await http("GET", "/api/ai/durum", admin)).json).toMatchObject({ hazir: true, yalnizAjan: true, uyelikle: true });
+    expect((await http("GET", "/api/ai/durum", y)).json).toMatchObject({ hazir: false, ajan: false });
+    await sor(admin, { metin: "c" });
+    expect((await sor(y, { metin: "d", bicim: "ajan" })).durum).toBe(503); expect((await sor(y, { metin: "d" })).durum).toBe(503);
+    expect([uyelik.istekler.length, model.ajan.istekler.length, model.istekler.length]).toEqual([2, 1, 0]);
+  });
+
+  it("aynı anda en çok üç uzun iş; biten iş yer açar", async () => {
+    let birak!: () => void; const bekle = new Promise<void>((c) => { birak = c; });
+    model.ajan.adim = () => bekle;
+    const isler = [1, 2, 3].map(() => sor(admin, { metin: "uzun", bicim: "ajan" }));
+    await expect.poll(() => model.ajan.istekler.length).toBe(3);
+    expect((await sor(admin, { metin: "dört", bicim: "ajan" })).durum).toBe(429);
+    birak(); await Promise.all(isler);
+    expect((await sor(admin, { metin: "beş", bicim: "ajan" })).durum).toBe(200);
   });
 
   it("geçersiz düşünme blokları kalıcı temizlenir; reddedilen soru sonraki isteğe girmez", async () => {

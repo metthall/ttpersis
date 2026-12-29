@@ -64,7 +64,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yönetim sayfası > Ayarlar, İşl
     }
     expect((await http("PUT", UCLAR[0]!, goruntuleyici, { "backup.time": "10:00" })).durum).toBe(403);
     const b = (await http("GET", "/api/baglantilar", admin)).json.liste;
-    expect(b.map((x: { kod: string; durum: string }) => [x.kod, x.durum])).toEqual([["drive", "hata"], ["google", "hata"], ["api", "kapali"]]);
+    expect(b.map((x: { kod: string; durum: string }) => [x.kod, x.durum])).toEqual([["drive", "hata"], ["google", "hata"], ["api", "kapali"], ["ai", "kapali"]]);
   });
 
   it("yedek ayarı değişir, denetim izine yazılır, kaldırılınca varsayılana döner", async () => {
@@ -99,7 +99,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yönetim sayfası > Ayarlar, İşl
 
   it("Modüller: parçalar ve modül listesi", async () => {
     const r = (await http("GET", "/api/moduller", admin)).json;
-    expect(r.parcalar.map((p: { kod: string }) => p.kod)).toEqual(["yedek", "drive", "kaynak", "api", "python", "tarayici"]);
+    expect(r.parcalar.map((p: { kod: string }) => p.kod)).toEqual(["yedek", "drive", "kaynak", "api", "asistan", "python", "tarayici"]);
     expect(r.parcalar[0].acik).toBe(true);
     expect(r.moduller.length).toBeGreaterThan(10);
   });

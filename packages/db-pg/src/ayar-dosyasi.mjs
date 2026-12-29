@@ -18,6 +18,7 @@ export const GIZLI_DOSYALAR = {
   "backup-password": "TT_BACKUP_PASSWORD",
   "integrations/google-client-secret": "TT_GOOGLE_CLIENT_SECRET",
   "integrations/anthropic-api-key": "TT_ANTHROPIC_API_KEY",
+  "integrations/claude-oauth-token": "TT_CLAUDE_OAUTH_TOKEN",
 };
 
 /** Ayar dosyasında göreli yazılabilen yollar; sunucu köküne göre çözülür. */

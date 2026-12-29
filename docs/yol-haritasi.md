@@ -25,4 +25,4 @@
 ## Planlı büyük işler
 - **Bölüm 8.1–8.2:** düzenleyici makine host, diğerleri terminal (canlı salt okunur); kullanıcı/rol/yetki ekranları.
 - **Bölüm 9.3:** sunucu için tek kurulum paketi (Node + PostgreSQL + uygulama, yedekten geri yükleyerek kurma). Kapsam yalnız şirket içi, en çok 10 kullanıcı.
-- **Bölüm 10:** yazıldı: `packages/ai` (Claude sağlayıcısı, TC/IBAN süzgeci, skill'ler, `ai_kayit`) ve uygulama içi asistan. Sırada: Notion, Craft, Miro bağlantıları, belge anlama, agent otomasyonu, uygulamanın MCP sunucusu, yerel model. İlkeler: hesabı yalnız motor yapar, AI önerir, TC ve IBAN modele gitmez, program AI'sız çalışır.
+- **Bölüm 10:** yazıldı: `packages/ai` (Claude sağlayıcısı, TC/IBAN süzgeci, skill'ler, `ai_kayit`), uygulama içi asistan ve uzun işler için Claude Agent. Sırada: Notion, Craft, Miro bağlantıları, belge anlama, agent otomasyonu, uygulamanın MCP sunucusu, yerel model. İlkeler: hesabı yalnız motor yapar, AI önerir, TC ve IBAN modele gitmez, program AI'sız çalışır.

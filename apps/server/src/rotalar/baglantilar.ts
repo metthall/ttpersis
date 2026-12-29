@@ -65,8 +65,8 @@ export const baglantilarRotasi: Rota = {
     liste.push({
       kod: "ai", ad: "Claude (yapay zekâ asistanı)", neIcin: "Program içinde soru yanıtlama",
       durum: !c.ai ? "kapali" : aiHata ? "hata" : "bagli",
-      ayrintilar: c.ai ? [`Model: ${c.ai.model}`, `Son 24 saatte ${ai.soru} soru`] : [], son: ai.son, hata: c.ai ? aiHata : null,
-      nereden: "Sunucuda config\\secrets\\integrations\\anthropic-api-key dosyası",
+      ayrintilar: c.ai ? [`Model: ${c.ai.model}`, ...(c.ai.yalnizUyelik ? [] : ["API anahtarı var"]), ...(c.ai.uyelik ? [`Claude üyeliği: yalnız ${c.ai.uyelik.kullanici}`] : []), `Son 24 saatte ${ai.soru} soru`] : [], son: ai.son, hata: c.ai ? aiHata : null,
+      nereden: "Sunucuda config\\secrets\\integrations\\anthropic-api-key ya da claude-oauth-token dosyası",
     });
 
     const kaynaklar = await kaynakDurumlari(c.db, k);

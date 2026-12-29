@@ -1,5 +1,6 @@
 /** Claude sağlayıcısı (resmî @anthropic-ai/sdk). */
 import Anthropic, { APIConnectionError, APIError } from "@anthropic-ai/sdk";
+import { claudeAjani } from "./ajan.js";
 import { SaglayiciHatasi, type Blok, type Durma, type ModelIstegi, type ModelYaniti, type Saglayici } from "./saglayici.js";
 
 export const VARSAYILAN_MODEL = "claude-opus-5-6";
@@ -33,6 +34,7 @@ export function claudeSaglayici(ayar: { anahtar: string; model?: string; istemci
   const model = ayar.model || VARSAYILAN_MODEL;
   return {
     model,
+    ajan: claudeAjani({ kimlik: { anahtar: ayar.anahtar }, model }),
     async uret(i: ModelIstegi): Promise<ModelYaniti> {
       let m: Beta;
       try {

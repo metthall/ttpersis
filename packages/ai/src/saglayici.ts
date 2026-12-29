@@ -2,6 +2,8 @@
  * Model sağlayıcısının ortak sözleşmesi. Programın geri kalanı yalnız bunu bilir; başka bir servis ya da yerel model eklemek için
  * bu arayüzü uygulayan bir dosya yazılır (Claude: claude.ts). İleti blokları Claude biçimindedir; başka sağlayıcı kendi içinde çevirir.
  */
+import type { Ajan } from "./ajan.js";
+
 export interface Blok { type: string; [alan: string]: unknown }
 export interface Mesaj { role: "user" | "assistant"; content: Blok[] }
 export interface AracTanimi { ad: string; aciklama: string; girdi: Record<string, unknown> }
@@ -22,6 +24,12 @@ export interface ModelYaniti { bloklar: Blok[]; durma: Durma; model: string; kul
 
 export interface Saglayici {
   readonly model: string;
+  /** Uzun, çok adımlı işleri yürüten ajan; sağlayıcıda yoksa bu biçim ekranda görünmez. */
+  readonly ajan?: Ajan;
+  /** Kişisel Claude üyeliğiyle çalışan ajan. YALNIZ `kullanici` (üyelik sahibi) içindir; başka kullanıcının isteği buradan geçmez. */
+  readonly uyelik?: { readonly kullanici: string; readonly ajan: Ajan };
+  /** API anahtarı yok: `uret` kullanılamaz, yalnız üyelik sahibi asistanı kullanabilir. */
+  readonly yalnizUyelik?: boolean;
   uret(istek: ModelIstegi): Promise<ModelYaniti>;
 }
 

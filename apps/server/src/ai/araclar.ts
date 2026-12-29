@@ -3,7 +3,7 @@
  * kullanıcının göremediğini asistan da göremez. Yazan kanal bu listeye eklenmez: değişiklik ileride öneri + onay yoluyla gelecek.
  * Sonuç modele gitmeden önce `veriSuz` ile TC ve IBAN'dan arındırılır.
  */
-import { gizliAlan, veriSuz, type AracCagrisi, type AracSonucu, type AracTanimi, type Skill } from "@bordro/ai";
+import { gizliAlan, veriSuz, type AjanAraci, type AracCagrisi, type AracSonucu, type AracTanimi, type Skill } from "@bordro/ai";
 import { TAM_MODEL } from "@bordro/db/veri-modeli";
 import { Decimal } from "decimal.js";
 import { z } from "zod";
@@ -243,6 +243,9 @@ export const ARAC_TANIMLARI: AracTanimi[] = Object.entries(ARACLAR).map(([ad, a]
   const { $schema: _s, ...girdi } = z.toJSONSchema(a.girdi, { io: "input" }) as Kayit;
   return { ad, aciklama: a.aciklama, girdi };
 });
+
+/** Aynı liste, Claude Agent için. */
+export const AJAN_ARACLARI: AjanAraci[] = Object.entries(ARACLAR).map(([ad, a]) => ({ ad, aciklama: a.aciklama, sekil: a.girdi.shape }));
 
 const EN_UZUN = 150_000;
 export async function aracYurut(c: Ctx, skiller: readonly Skill[], cagri: AracCagrisi): Promise<AracSonucu> {
