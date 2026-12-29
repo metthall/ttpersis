@@ -29,6 +29,12 @@ export function metinSuz(metin: string): string {
 }
 
 const kurusAlani = /_?kurus$/i;
+const tlAdi = (k: string): string => `${k.replace(kurusAlani, "") || "tutar"}_tl`;
+const kurusIci = (v: unknown): unknown =>
+  typeof v === "number" ? (v / 100).toFixed(2)
+    : Array.isArray(v) ? v.map(kurusIci)
+      : v !== null && typeof v === "object" && !(v instanceof Date) ? Object.fromEntries(Object.entries(v).filter(([k]) => !gizliAlan(k)).map(([k, x]) => [metinSuz(k), kurusIci(x)]))
+        : veriSuz(v);
 /**
  * Araç sonucunu modele hazırlar: gizli alanlar atılır, metinler maskelenir, `*_kurus` alanları TL metnine çevrilir
  * (`ucret_kurus: 2807600` → `ucret_tl: "28076.00"`) ki model kuruşu TL sanmasın. Boş (null) alanlar yer kaplamasın diye atılır.
@@ -44,8 +50,10 @@ export function veriSuz(v: unknown): unknown {
     if (x === null || x === undefined) continue;
     // Sayaçlar (ör. "ibanEksik": 3) numara taşımaz, kalır.
     if (gizliAlan(k) && !(typeof x === "number" && /iban/.test(sade(k)))) continue;
+    // `fiyatlarKurus: {A: 100}` ya da `[100, 200]`: içindeki tutarlar da çevrilir.
+    if (kurusAlani.test(k) && typeof x === "object") { cikti[tlAdi(k)] = kurusIci(x); continue; }
     const kurus = kurusAlani.test(k) && typeof x !== "object" && x !== "" ? Number(x) : NaN;
-    if (Number.isFinite(kurus)) cikti[`${k.replace(kurusAlani, "")}_tl`] = (kurus / 100).toFixed(2);
+    if (Number.isFinite(kurus)) cikti[tlAdi(k)] = (kurus / 100).toFixed(2);
     else cikti[metinSuz(k)] = veriSuz(x);
   }
   return cikti;

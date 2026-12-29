@@ -10,51 +10,12 @@ import { z } from "zod";
 import { HttpHatasi, izinVar } from "../kimlik.js";
 import { sorguSema } from "../rpc/model.js";
 import { raporIstegi } from "../rpc/rapor.js";
-import { KANALLAR } from "../rotalar/rpc.js";
 import type { Ctx } from "../sunucu.js";
-import { KANAL_IZIN } from "../yetki/kanal-izin.js";
+import { arac, ay, id, istanbulGunu, kanal, kucuk, kurusTablosu, tablo, tarih, tl, tutar, varsa, yil, type Arac, type Gorsel, type Kayit } from "./arac-ortak.js";
+import { MODUL_ARACLARI } from "./modul-araclari.js";
 
-interface Arac {
-  /** Ekrandaki kısa ad */
-  etiket: string;
-  /** Kaynağın açıldığı modül (moduller.ts kimliği) */
-  sayfa: string | null;
-  aciklama: string;
-  girdi: z.ZodObject;
-  yurut(c: Ctx, g: never, skiller: readonly Skill[]): Promise<unknown>;
-  /** Araç başarılı olunca ekranda gösterilecek şey. Yalnız TARİF gider; ekran veriyi kullanıcının kendi yetkisiyle yeniden okur. */
-  gorsel?(g: never): Gorsel;
-}
-/** grafik: sohbette çizilir · ekran: Veri Modeli bu sorguyla açılır (hiçbir şey kaydedilmez) */
-export interface Gorsel { tur: "grafik" | "ekran"; baslik: string; gorunum: string; firmaId: number | null; sorgu: ModelSorgusu }
-const arac = <S extends z.ZodObject>(a: { etiket: string; sayfa: string | null; aciklama: string; girdi: S; yurut(c: Ctx, g: z.infer<S>, skiller: readonly Skill[]): Promise<unknown>; gorsel?(g: z.infer<S>): Gorsel }): Arac => a as unknown as Arac;
-
-/** Kanalı `rpcRotasi` ile aynı izin kapısından geçirerek çağırır. */
-async function kanal<T>(c: Ctx, ad: string, ...a: unknown[]): Promise<T> {
-  const izin = KANAL_IZIN[ad];
-  if (!izin) throw new HttpHatasi(403, "izin-yok", `Bu kanal için yetki tanımı yok (${ad})`);
-  for (const iz of izin.gerek) if (!izinVar(c.kimlik!, iz)) throw new HttpHatasi(403, "izin-yok", `Kullanıcının bu bilgi için izni yok (${iz})`);
-  return await KANALLAR[ad]!(c, a) as T;
-}
-
-type Kayit = Record<string, unknown>;
-const tl = (kurus: unknown): string => new Decimal(Number(kurus ?? 0)).div(100).toFixed(2);
-/** `{ad: kuruş}` → `{ad: "TL"}`; sıfırlar atılır. */
-const kurusTablosu = (o: unknown): Record<string, string> => Object.fromEntries(Object.entries((o ?? {}) as Record<string, number>).filter(([, v]) => v).map(([k, v]) => [k, tl(v)]));
-/** Uzun listeler sütun adları tekrar etmeden gider. */
-function tablo(satirlar: unknown[]): { kolonlar: string[]; satirlar: unknown[][] } {
-  const temiz = satirlar.map((s) => veriSuz(s) as Kayit);
-  const kolonlar = [...new Set(temiz.flatMap((s) => Object.keys(s)))];
-  return { kolonlar, satirlar: temiz.map((s) => kolonlar.map((k) => s[k] ?? null)) };
-}
-const kucuk = (v: unknown): string => String(v ?? "").toLocaleLowerCase("tr");
-/** İzin yoksa o bilgi olmadan sürdürülür (ör. şube adları). */
-const varsa = <T>(s: Promise<T[]>): Promise<T[]> => s.catch((e) => { if (e instanceof HttpHatasi && e.durum === 403) return []; throw e; });
-
-const id = z.number().int().positive();
-const yil = z.number().int().min(2000).max(2100), ay = z.number().int().min(1).max(12);
-const tarih = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-AA-GG");
-const tutar = z.number().min(0).max(1e10);
+export { istanbulGunu } from "./arac-ortak.js";
+export type { Gorsel } from "./arac-ortak.js";
 
 const modelSorgu = sorguSema.omit({ hesaplananlar: true });
 const EN_COK_SERI = 40;
@@ -89,6 +50,7 @@ function satirAyrintisi(s: BordroSatiri, ucret: boolean): Kayit {
 
 export const ARACLAR: Record<string, Arac> = {
   firmalar: arac({
+    modul: "Firmalar",
     etiket: "Firmalar ve şubeler", sayfa: "firmalar", girdi: z.object({ yerler: z.boolean().optional().describe("true: şube ve lokasyonlar da gelir") }),
     aciklama: "Kullanıcının görebildiği firmaları kimlikleriyle listeler. Diğer araçların istediği firmaId buradan alınır. yerler: true verilirse şube ve lokasyonlar da gelir.",
     async yurut(c, g) {
@@ -100,6 +62,7 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   personel_ara: arac({
+    modul: "Personel",
     etiket: "Personel listesi", sayfa: "personel",
     girdi: z.object({ metin: z.string().max(80).optional().describe("Ad, soyad ya da sicil numarasından parça"), firmaId: id.optional(), subeId: id.optional(), lokasyonId: id.optional(), durum: z.enum(["calisan", "ayrilan", "hepsi"]).optional().describe("Verilmezse çalışanlar") }),
     aciklama: "Çalışanları ada, sicile, firmaya, şubeye ya da lokasyona göre bulur; en çok 200 kişi döner, toplam sayı ayrıca verilir. Kişiyle ilgili diğer araçlar için personelId buradaki id'dir. TC ile arama yapılamaz.",
@@ -119,6 +82,7 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   personel_karti: arac({
+    modul: "Personel",
     etiket: "Personel kartı", sayfa: "personel", girdi: z.object({ personelId: id }),
     aciklama: "Bir çalışanın kart bilgileri (ücret, grup, giriş ve çıkış, görev, izin devri, BES ve benzeri) ile son altı ayın bordro özeti.",
     async yurut(c, g) {
@@ -129,11 +93,13 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   ay_ozeti: arac({
+    modul: "Ana Sayfa",
     etiket: "Ay özeti", sayfa: "ana", girdi: z.object({ yil, ay }),
     aciklama: "Bir ayda firmaların durumu: çalışan sayısı, bordrosu kaydedilmiş kişi, bordro durumu (başlanmadı, taslak, kısmi, kilitli), giren, çıkan, eksik IBAN sayısı, izin ve avans kaydı sayısı.",
     yurut: (c, g) => kanal(c, "ozet:ana", g.yil, g.ay),
   }),
   bordro_ayi: arac({
+    modul: "Aylık Bordro",
     etiket: "Aylık bordro", sayfa: "bordro", girdi: z.object({ firmaId: id, yil, ay, personelId: id.optional().describe("Verilirse yalnız bu kişinin bütün kalemleri ayrıntılı gelir"), subeId: id.optional(), lokasyonId: id.optional() }),
     aciklama: "Bir firmanın bir aydaki bordrosu; tutarları programın bordro motoru hesaplar. personelId verilmezse kişi başına özet satır, toplamlar ve programın uyarıları gelir. personelId verilirse brüt, SGK, vergi, istisna, devir, izin, ödeme ve kesinti kalemlerinin tamamı gelir. Taslak ayın rakamları değişebilir.",
     async yurut(c, g) {
@@ -150,6 +116,7 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   rapor: arac({
+    modul: "Rapor Merkezi",
     etiket: "Rapor", sayfa: "rapor", girdi: z.object({ firmaId: id.nullable().describe("null: kullanıcının görebildiği bütün firmalar"), istek: raporIstegi }),
     aciklama: "Rapor Merkezi'ndeki hazır raporları çalıştırır. Türler: maliyet (ay, şube, lokasyon ya da kişi kırılımıyla toplam maliyet), karsilastirma (iki ayın bordrosu), turnover (giren, çıkan, devir oranı), kalem (ödeme ve kesinti kalemleri), mesaiDevamsizlik, tesvik, karsilik (kıdem ve izin karşılığı), izin, avans, ucret (ücret değişiklikleri), personel (liste), demografi, karne (bir kişinin yılı), fis (muhasebe fişi taslağı). bas ve son dönemleri YYYY-AA, tarihler YYYY-AA-GG biçimindedir. En çok 300 satır döner; toplam satırı her zaman tamdır.",
     async yurut(c, g) {
@@ -160,21 +127,25 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   izin_durumu: arac({
+    modul: "İzin & Avans",
     etiket: "Yıllık izin durumu", sayfa: "izin", girdi: z.object({ firmaId: id.nullable(), tarih, personelId: id.optional() }),
     aciklama: "Belirli bir tarihteki yıllık izin hakkı, devir, kullanılan ve kalan gün; program kuralıyla hesaplanır. personelId verilmezse firmadaki herkes gelir.",
     yurut: async (c, g) => tablo(await kanal<unknown[]>(c, "izin:yillik", g.firmaId, g.tarih, g.personelId)),
   }),
   izin_kayitlari: arac({
+    modul: "İzin & Avans",
     etiket: "İzin kayıtları", sayfa: "izin", girdi: z.object({ firmaId: id.nullable(), yil, personelId: id.optional() }),
     aciklama: "Bir yılın izin, rapor ve ücretsiz izin kayıtları (tür, başlangıç, bitiş, gün, açıklama).",
     yurut: async (c, g) => tablo((await kanal<Kayit[]>(c, "izin:liste", g.firmaId, g.yil)).filter((s) => !g.personelId || Number(s.personel_id) === g.personelId)),
   }),
   avans_kayitlari: arac({
+    modul: "İzin & Avans",
     etiket: "Avans kayıtları", sayfa: "izin", girdi: z.object({ firmaId: id.nullable(), yil, personelId: id.optional() }),
     aciklama: "Kesinti dönemi verilen yıla düşen avanslar (tarih, tutar, kesinti dönemi, açıklama).",
     yurut: async (c, g) => tablo((await kanal<Kayit[]>(c, "avans:liste", g.firmaId, g.yil)).filter((s) => !g.personelId || Number(s.personel_id) === g.personelId)),
   }),
   hizli_hesap: arac({
+    modul: "Aylık Bordro",
     etiket: "Bordro motoru", sayfa: "ana",
     girdi: z.object({
       yil, ay, ucret: tutar.optional().describe("Aylık net ücret (TL)"), aylikBrut: tutar.optional().describe("Aylık brüt ücret (TL); verilirse ucret yerine bu kullanılır"),
@@ -193,6 +164,7 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   yasal_parametreler: arac({
+    modul: "Parametreler",
     etiket: "Yasal parametreler", sayfa: "parametreler", girdi: z.object({ yil, ay }),
     aciklama: "Programdaki yasal değerler: asgari ücret, SGK taban ve tavanı, gelir vergisi dilimleri, damga oranı, engelli indirimi, kıdem tavanı.",
     async yurut(c, g) {
@@ -203,11 +175,13 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   cikis_onizle: arac({
+    modul: "Personel",
     etiket: "Çıkış hesabı", sayfa: "personel", girdi: z.object({ personelId: id, cikisTarihi: tarih, cikisKodu: z.string().max(10).describe("SGK çıkış kodu, ör. 03 istifa, 04 işveren feshi"), kidemHak: z.boolean().optional(), ihbarHak: z.boolean().optional() }),
     aciklama: "Çalışan verilen tarihte ayrılsaydı kıdem, ihbar ve izin ücretinin ne olacağını programın kuralıyla hesaplar. Hiçbir şey kaydetmez.",
     yurut: (c, { personelId, ...g }) => kanal(c, "cikis:onizle", personelId, g),
   }),
   veri_modeli: arac({
+    modul: "Veri Modeli",
     etiket: "Veri modeli", sayfa: "veriModeli", girdi: z.object({}),
     aciklama: "Serbest sorgu için kullanılabilecek tabloları ve alanları listeler. veri_sorgula aracından önce çağrılır.",
     async yurut(c) {
@@ -217,6 +191,7 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   veri_sorgula: arac({
+    modul: "Veri Modeli",
     etiket: "Veri sorgusu", sayfa: "veriModeli", girdi: z.object({ firmaId: id.nullable(), sorgu: sorguSema.omit({ sutunlar: true, hesaplananlar: true }) }),
     aciklama: "Hazır rapor yetmediğinde veri modelinde gruplama ve toplama yapar. kaynak bir olgu tablosudur; boyutlar kırılım, olculer toplanacak alanlardır. sirala.kolon: b0, b1 boyut sırası, o0, o1 ölçü sırası. Para değerleri TL'dir.",
     async yurut(c, g) {
@@ -226,6 +201,7 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   grafik_goster: arac({
+    modul: "Veri Modeli",
     etiket: "Grafik", sayfa: "veriModeli",
     girdi: z.object({
       baslik: z.string().min(1).max(120), tur: z.enum(["cizgi", "sutun", "sutunYigin", "cubuk", "pasta", "halka"]).describe("cizgi: zaman içinde değişim · sutun: karşılaştırma · sutunYigin: üst üste toplam · cubuk: uzun adlı sıralama · pasta, halka: tek ölçünün payları"),
@@ -245,6 +221,7 @@ export const ARACLAR: Record<string, Arac> = {
     gorsel: (g) => ({ tur: "grafik", baslik: g.baslik, gorunum: g.tur, firmaId: g.firmaId, sorgu: grafikSorgusu(g.sorgu) }),
   }),
   veri_modeli_hazirla: arac({
+    modul: "Veri Modeli",
     etiket: "Veri modeli", sayfa: "veriModeli",
     girdi: z.object({ baslik: z.string().min(1).max(120), gorunum: z.enum(["tablo", "bar", "line", "donut", "kpi"]).describe("bar: çubuk · line: çizgi · donut: halka"), firmaId: id.nullable().describe("null: Tüm firmalar"), sorgu: modelSorgu }),
     aciklama: `Kullanıcı Veri Modeli ekranının hazırlanmasını ya da değiştirilmesini isterse ekranı bu tablo, alan, süzgeç ve grafik türüyle açar. Hiçbir şey kaydetmez. ${SORGU_NOTU} Ekrandaki sorguyu değiştirirken <program> bölümündeki sorgudan başla, yalnız isteneni değiştir. Kullanıcı yalnız grafik görmek istiyorsa grafik_goster kullan.`,
@@ -255,6 +232,7 @@ export const ARACLAR: Record<string, Arac> = {
     gorsel: (g) => ({ tur: "ekran", baslik: g.baslik, gorunum: g.gorunum, firmaId: g.firmaId, sorgu: g.sorgu }),
   }),
   veri_kontrol: arac({
+    modul: "Ayarlar",
     etiket: "Veri kontrolü", sayfa: "ayarlar", girdi: z.object({}),
     aciklama: "Programın tutarlılık kurallarını çalıştırır ve sorunlu kayıt sayılarını döndürür (yalnız yetkili kullanıcı).",
     async yurut(c) {
@@ -262,7 +240,9 @@ export const ARACLAR: Record<string, Arac> = {
       return kanal(c, "uygulama:veriKontrol");
     },
   }),
+  ...MODUL_ARACLARI,
   skill_oku: arac({
+    modul: "Skill'ler",
     etiket: "Yöntem", sayfa: null, girdi: z.object({ ad: z.string().max(60) }),
     aciklama: "Listedeki bir skill'in yöntemini okur. Kullanıcının isteği bir skill'in açıklamasına uyuyorsa işe başlamadan önce çağır.",
     async yurut(_c, g, skiller) {
@@ -281,7 +261,8 @@ export function aracGorseli(ad: string, girdi: unknown): Gorsel | null {
   return g?.success ? a!.gorsel!(g.data as never) : null;
 }
 
-export const istanbulGunu = (d = new Date()): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(d);
+/** Araç seçme ekranları için: her aracın adı, modülü, ekrandaki adı ve ne yaptığı. */
+export const ARAC_KATALOGU = Object.entries(ARACLAR).map(([ad, { modul, etiket, sayfa, aciklama }]) => ({ ad, modul, etiket, sayfa, aciklama }));
 
 /** Modele verilen araç listesi; yetkiye göre DEĞİŞMEZ (değişirse geçmiş geçersiz olur), yetki çağrı anında denetlenir. */
 export const ARAC_TANIMLARI: AracTanimi[] = Object.entries(ARACLAR).map(([ad, a]) => {
