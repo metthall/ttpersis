@@ -38,7 +38,7 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `TT_DB_READONLY_USER` | Database ekranı için salt okunur rol | `ttpersis_ro` |
 | `TT_PG_BIN` | `pg_dump`/`pg_restore` klasörü | `C:\Servers\TTPersis_Server\pg\bin` |
 | `TT_BACKUP_DIR` | Yerel yedek klasörü | `...\backups` |
-| `TT_DRIVE_KLASOR` | Yedeklerin Google Drive klasörü (tam yol); boşsa menü 9 > 11 Drive'ı kendisi bulur | `G:\Drive'ım\TTPersis-Yedek` |
+| `TT_DRIVE_KLASOR` | Yedeklerin Google Drive klasörü (tam yol); boşsa menü 9 > 11 Drive'ı kendisi bulur | `G:\Drive'ım\db_backup\PG_Db` |
 | `TT_FILES_DIR` (planlı) | Disk modunda dosya klasörü | `...\files` |
 | `TT_IMPORTS_DIR` (planlı) | Yükleme geçici alanı | `...\imports` |
 | `TT_LOG_DIR` | Günlük klasörü (şimdilik yalnız menü okur) | `...\logs` |

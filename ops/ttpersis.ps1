@@ -459,7 +459,7 @@ function Guncelle-Calistir {
     $son = ""
     $baglandi = $false      # sunucudan geçerli bir JSON yanıt alındı mı (yanıt yoksa denetim aracı mı, sunucu mu sorunlu ayırt edilemez)
     while ((Get-Date) -lt $bitis) {
-      $c = (& node $betik ([string][int]$script:port) 2>&1 | Out-String).Trim()
+      $c = (& node $betik ([string][int]$port) 2>&1 | Out-String).Trim()
       try {
         $r = $c | ConvertFrom-Json
         if ($r.ok -and ($beklenenSema -le 0 -or [int]$r.sema -eq $beklenenSema)) { return @{ ok = $true; baglandi = $true; mesaj = "sağlık: ok, şema $($r.sema)" } }
@@ -603,6 +603,12 @@ function Guncelle-Calistir {
   }
   function YedektenDonusAdimlari {
     Write-Host ""
+    if ($sonraSema -eq $oncekiSema) {
+      Write-Host "VERİTABANI DEĞİŞMEDİ (şema $sonraSema); yedekten geri yükleme GEREKMEZ." -ForegroundColor Yellow
+      Write-Host "  Önce bakın: ttpersis durum (sunucu sağlıklıysa güncelleme tamamdır) ve menü 7 (günlükler)."
+      Write-Host "  Eski kod sürümüne dönmek gerekirse, $DepoKlasoru klasöründe: git reset --hard $($eski.Substring(0,7)) ; npm ci ; npm run web:build ; Restart-Service $HizmetAdi"
+      return
+    }
     Write-Host "YEDEKTEN DÖNÜŞ ADIMLARI (veritabanı güncelleme sırasında değişti; otomatik geri yükleme YAPILMADI):" -ForegroundColor Yellow
     Write-Host "  Güncelleme öncesi yedek: $($yedekDosya.FullName)"
     Write-Host "  1) Sunucuyu durdurun (yönetici PowerShell: Stop-Service $HizmetAdi)."
@@ -677,7 +683,7 @@ function Guncelle-Calistir {
       Write-Host "   Program tarayıcıda da açılmıyorsa aşağıdaki geri dönüş adımlarını izleyin." -ForegroundColor Yellow
     }
     YedektenDonusAdimlari
-    Dur "Sağlık denetimi geçmedi. Veritabanı yeni sürümde olduğu için kodu otomatik eski sürüme çevirmedim."
+    Dur "Sağlık denetimi geçmedi. Kod yeni sürümde bırakıldı$(if ($sonraSema -ne $oncekiSema) { '; veritabanı da yeni sürümde' })."
   }
   Tamam $s.mesaj
   Write-Host ""
@@ -1110,6 +1116,7 @@ function Yedek-Kur {
 # Drive uygulaması yalnız kullanıcının kendi oturumunda çalışır; hizmet (NT SERVICE\TTPersis) göremez. Bu yüzden kopyayı o kullanıcının
 # zamanlanmış görevi yapar (_drive-kopya), sonucu yedek klasöründeki drive-durum.json dosyasına yazar; sunucu ve menü 1 oradan okur.
 $script:DriveGorev = "TTPersis-DriveCopy"
+$script:DriveKlasor = "db_backup\PG_Db"   # Drive ana klasörüne göre (Metin). Üst klasör var olmalı; ikisinde de başka dosyalar olabilir
 
 function Drive-Durumu([string]$klasor) {
   try { return ([IO.File]::ReadAllText((Join-Path $klasor "drive-durum.json")) | ConvertFrom-Json) } catch { return $null }
@@ -1133,7 +1140,7 @@ function Drive-Bul {
   $bulunan = @(foreach ($k in $kokler) { foreach ($n in "Drive'ım", "Drive$([char]0x2019)ım", "My Drive") { $y = Join-Path $k $n; if (Test-Path -LiteralPath $y -PathType Container) { $y } } })
   if ($bulunan.Count -eq 0) { throw "Google Drive klasörü bulunamadı (Drive'ım / My Drive). Drive uygulamasında oturum açık mı?" }
   if ($bulunan.Count -gt 1) { throw "Birden çok Google Drive klasörü var: $($bulunan -join ', '). Kullanılacak klasörü config\server.env içine TT_DRIVE_KLASOR=... olarak yazıp menü 9 > 11'i yeniden çalıştırın." }
-  return (Join-Path $bulunan[0] "TTPersis-Yedek")
+  return (Join-Path $bulunan[0] $script:DriveKlasor)
 }
 
 function Drive-Kopya {
@@ -1143,7 +1150,7 @@ function Drive-Kopya {
   if (-not $kaynak) { Hata "-Kaynak verilmedi."; exit 2 }
   $desen = "^hrstudio-\d{8}-\d{6}\.hryedek$"
   $onceki = Drive-Durumu $kaynak
-  $d = [ordered]@{ tamam = $false; zaman = ""; sonBasari = $(if ($onceki) { $onceki.sonBasari } else { $null }); sonYedek = $(if ($onceki) { $onceki.sonYedek } else { $null }); hedef = $hedef; adet = 0; hata = $null }
+  $d = [ordered]@{ tamam = $false; zaman = ""; sonBasari = $(if ($onceki) { $onceki.sonBasari } else { $null }); sonYedek = $(if ($onceki) { $onceki.sonYedek } else { $null }); hedef = $hedef; adet = 0; hata = $null; kopyalar = @() }
   try {
     # Uygulama kapalıyken klasöre yazılan dosya buluta gitmez; başarılı sayılmasın.
     if (-not (Arg-Var "-Deneme")) {
@@ -1156,23 +1163,31 @@ function Drive-Kopya {
     if (-not (Test-Path -LiteralPath $hedef)) { New-Item -ItemType Directory -Path $hedef | Out-Null }
     $yerel = @(Get-ChildItem -LiteralPath $kaynak -File | Where-Object { $_.Name -match $desen })
     if ($yerel.Count -eq 0) { throw "Kopyalanacak yedek yok: $kaynak" }
-    Get-ChildItem -LiteralPath $hedef -File | Where-Object { $_.Name -match "^hrstudio-\d{8}-\d{6}\.parca$" } | Remove-Item -Force
+    Get-ChildItem -LiteralPath $hedef -File | Where-Object { $_.Name -match "^ttpersis-hrstudio-\d{8}-\d{6}\.parca$" } | Remove-Item -Force
     $uzak = @{}; foreach ($f in (Get-ChildItem -LiteralPath $hedef -File)) { if ($f.Name -match $desen) { $uzak[$f.Name] = $f.Length } }
-    $kalacak = @(Drive-Saklanacak @(@($yerel | ForEach-Object { $_.Name }) + @($uzak.Keys) | Sort-Object -Unique))
+    # Eski sistemin yedekleri de aynı biçimde adlandırılır ve bu klasörde durabilir: yalnız bu görevin koyduğu (kopyalar listesi) ya da burada aslı olan dosyalar bizimdir.
+    $kayitli = @(if ($onceki -and $onceki.hedef -eq $hedef) { $onceki.kopyalar })
+    $bizim = @($uzak.Keys | Where-Object { $kayitli -contains $_ -or $yerel.Name -contains $_ })
+    $d.kopyalar = $bizim
+    $kalacak = @(Drive-Saklanacak @(@($yerel | ForEach-Object { $_.Name }) + $bizim | Sort-Object -Unique))
     foreach ($f in ($yerel | Sort-Object Name)) {
       if ($kalacak -notcontains $f.Name -or ($uzak.ContainsKey($f.Name) -and $uzak[$f.Name] -eq $f.Length)) { continue }
-      $son = Join-Path $hedef $f.Name; $parca = $son -replace "\.hryedek$", ".parca"
+      $son = Join-Path $hedef $f.Name; $parca = Join-Path $hedef "ttpersis-$($f.BaseName).parca"
       Copy-Item -LiteralPath $f.FullName -Destination $parca -Force
       if ((Get-FileHash -LiteralPath $parca -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash) { Remove-Item -LiteralPath $parca -Force; throw "Kopya aslıyla aynı değil: $($f.Name)" }
       if (Test-Path -LiteralPath "$($f.FullName).sha256") { Copy-Item -LiteralPath "$($f.FullName).sha256" -Destination "$son.sha256" -Force }
       Move-Item -LiteralPath $parca -Destination $son -Force
+      $d.kopyalar = @(@($d.kopyalar) + $f.Name | Sort-Object -Unique)
       Write-Host "  Kopyalandı: $($f.Name)"
     }
-    # Eskiler yalnız bütün kopyalar tamamsa ve yalnız kendi yedek adlarımızdan silinir.
-    foreach ($a in @($uzak.Keys)) { if ($kalacak -notcontains $a) { Remove-Item -LiteralPath (Join-Path $hedef $a) -Force; Remove-Item -LiteralPath (Join-Path $hedef "$a.sha256") -Force -ErrorAction SilentlyContinue } }
-    $d.tamam = $true; $d.adet = $kalacak.Count; $d.sonYedek = ($yerel | Sort-Object Name | Select-Object -Last 1).Name
+    # Eskiler yalnız bütün kopyalar tamamsa ve yalnız bizim kopyalardan silinir.
+    foreach ($a in $bizim) { if ($kalacak -notcontains $a) { Remove-Item -LiteralPath (Join-Path $hedef $a) -Force; Remove-Item -LiteralPath (Join-Path $hedef "$a.sha256") -Force -ErrorAction SilentlyContinue } }
+    $d.kopyalar = $kalacak; $d.tamam = $true; $d.adet = $kalacak.Count; $d.sonYedek = ($yerel | Sort-Object Name | Select-Object -Last 1).Name
     $d.sonBasari = (Get-Date).ToUniversalTime().ToString("o")
-  } catch { $d.hata = $_.Exception.Message; Hata $d.hata }
+  } catch {
+    $d.hata = $_.Exception.Message; Hata $d.hata
+    if (@($d.kopyalar).Count -eq 0 -and $onceki -and $onceki.hedef) { $d.hedef = $onceki.hedef; $d.kopyalar = @($onceki.kopyalar | Where-Object { $_ }) }   # Drive kapalıyken liste unutulmaz
+  }
   $d.zaman = (Get-Date).ToUniversalTime().ToString("o")
   try { Dosya-Yaz (Join-Path $kaynak "drive-durum.json") ($d | ConvertTo-Json -Compress) } catch { Hata "Durum yazılamadı: $($_.Exception.Message)"; exit 1 }
   if (-not $d.tamam) { exit 1 }
@@ -1194,7 +1209,7 @@ function Drive-Kur {
   }
   if (-not $klasor) { $sorun += "Otomatik yedek açık değil. Önce menü 9 > 10." }
   elseif (@(Get-ChildItem -LiteralPath $klasor -Filter *.hryedek -File -ErrorAction SilentlyContinue).Count -eq 0) { $sorun += "Yedek klasöründe yedek yok: $klasor" }
-  if ($hedef -and -not [IO.Path]::IsPathRooted($hedef)) { $sorun += "TT_DRIVE_KLASOR tam yol olmalı (ör. G:\Drive'ım\TTPersis-Yedek)." }
+  if ($hedef -and -not [IO.Path]::IsPathRooted($hedef)) { $sorun += "TT_DRIVE_KLASOR tam yol olmalı (ör. G:\Drive'ım\db_backup\PG_Db)." }
   if ($sorun.Count -gt 0) {
     foreach ($s in $sorun) { Hata $s }
     Write-Host ""; Write-Host "YAPILMADI, hiçbir şey değişmedi. Yukarıdaki [HATA] satırlarını düzeltip yeniden çalıştırın." -ForegroundColor Red
@@ -1203,10 +1218,10 @@ function Drive-Kur {
   $klasor = $klasor.TrimEnd("\")
   Baslik "Yapılacaklar"
   Write-Host "  - Drive kullanıcısı: $kisi (yedek, bu kullanıcının Drive uygulamasında açık olan Google hesabına gider)"
-  Write-Host "  - Hedef: $(if ($hedef) { $hedef } else { 'Drive ana klasöründe TTPersis-Yedek' })"
+  Write-Host "  - Hedef: $(if ($hedef) { $hedef } else { "Google Drive içinde $($script:DriveKlasor)" })"
   Write-Host "  - Yalnız şifreli yedekler kopyalanır; parola kopyalanmaz."
   Write-Host "  - '$($script:DriveGorev)' görevi, $kisi oturumu açıkken 30 dakikada bir yeni yedek var mı bakar."
-  Write-Host "  - Drive'da son 14 günün ve son 8 haftanın birer yedeği kalır; eskileri silinir."
+  Write-Host "  - Drive'da son 14 günün ve son 8 haftanın birer yedeği kalır; daha eski kopyalar silinir. Klasördeki başka dosyalara dokunulmaz."
   Write-Host "  - $kisi yedek klasörünü okuyabilir hale gelir. Sunucu yeniden başlamaz."
   if (-not (Arg-Var "-Evet")) { $o = Read-Host "  Açılsın mı? (e/H)"; if ($o -ne "e") { Write-Host "  Vazgeçildi. Hiçbir şey değişmedi."; exit 0 } }
 
@@ -1250,7 +1265,7 @@ function Drive-Kur {
   }
   Write-Host ""
   Write-Host "GOOGLE DRIVE KOPYASI AÇIK: $($y.adet) yedek, $($y.hedef)" -ForegroundColor Green
-  Write-Host "  Son adım: tarayıcıdan drive.google.com'u açıp TTPersis-Yedek klasöründe $($y.sonYedek) dosyasını gördüğünüzü denetleyin."
+  Write-Host "  Son adım: tarayıcıdan drive.google.com'u açıp $(Split-Path -Leaf (Split-Path -Parent $y.hedef)) > $(Split-Path -Leaf $y.hedef) klasöründe $($y.sonYedek) dosyasını gördüğünüzü denetleyin."
   Write-Host "  (Bu araç dosyayı Drive klasörüne koyar; buluta yüklemeyi Drive uygulaması yapar.)"
   exit 0
 }

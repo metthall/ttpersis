@@ -1,6 +1,6 @@
 // Yedeklerin Google Drive kopyası (ops/ttpersis.ps1 `_drive-kopya`): uydurma dosyalarla, Drive yerine geçici klasör. Yalnız Windows'ta çalışır.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,8 +13,8 @@ describe.skipIf(process.platform !== "win32")("Google Drive kopyası", { timeout
   let kok: string, kaynak: string, drive: string, hedef: string;
   beforeEach(() => {
     kok = mkdtempSync(join(tmpdir(), "drive kopya-"));
-    kaynak = join(kok, "yedek"); drive = join(kok, "Drive'ım"); hedef = join(drive, "TTPersis-Yedek");
-    mkdirSync(kaynak); mkdirSync(drive);
+    kaynak = join(kok, "yedek"); drive = join(kok, "Drive'ım"); hedef = join(drive, "db_backup", "PG_Db");
+    mkdirSync(kaynak); mkdirSync(join(drive, "db_backup"), { recursive: true });
   });
   afterEach(() => rmSync(kok, { recursive: true, force: true }));
 
@@ -40,7 +40,7 @@ describe.skipIf(process.platform !== "win32")("Google Drive kopyası", { timeout
 
   it("yarım kalmış kopyayı yeniden alır, artığı temizler", () => {
     const a = yaz(kaynak, "20261229");
-    mkdirSync(hedef); writeFileSync(join(hedef, a), "yar"); writeFileSync(join(hedef, "hrstudio-20261229-200000.parca"), "yar");
+    mkdirSync(hedef); writeFileSync(join(hedef, a), "yar"); writeFileSync(join(hedef, "ttpersis-hrstudio-20261229-200000.parca"), "yar");
     expect(kopyala("-Deneme").status).toBe(0);
     expect(readFileSync(join(hedef, a), "utf8")).toBe("sifreli 20261229 200000");
     expect(readdirSync(hedef).some((f) => f.endsWith(".parca"))).toBe(false);
@@ -51,6 +51,8 @@ describe.skipIf(process.platform !== "win32")("Google Drive kopyası", { timeout
     // 2026-12-29 Salı'dan geriye 100 gün
     const gun = (n: number): string => new Date(Date.UTC(2026, 11, 29 - n)).toISOString().slice(0, 10).replaceAll("-", "");
     for (let i = 1; i < 100; i++) yaz(hedef, gun(i));
+    const kopyalar = yedekler();
+    writeFileSync(join(kaynak, "drive-durum.json"), JSON.stringify({ tamam: true, hedef, kopyalar }));
     writeFileSync(join(hedef, "notlarim.txt"), "x");
     yaz(kaynak, gun(0), "100000"); const son = yaz(kaynak, gun(0), "200000");
     expect(kopyala("-Deneme").status).toBe(0);
@@ -61,6 +63,30 @@ describe.skipIf(process.platform !== "win32")("Google Drive kopyası", { timeout
     expect(y.slice(0, 5).map((f) => f.slice(9, 17))).toEqual(["20261115", "20261122", "20261129", "20261206", "20261213"]);
     expect(existsSync(join(hedef, "notlarim.txt"))).toBe(true);
     expect(readdirSync(hedef).filter((f) => f.endsWith(".sha256")).length).toBe(19);
+  });
+
+  it("klasördeki eski sistem yedeklerine (aynı ad biçimi) dokunmaz, onları saklama sayısına katmaz", () => {
+    mkdirSync(hedef);
+    const eski = ["20250101", "20250102", "20261227", "20261229"].map((g) => yaz(hedef, g, "090000"));
+    writeFileSync(join(hedef, "hrstudio-20261229-090100.parca"), "eski sistemin süren kopyası");
+    const a = yaz(kaynak, "20261228"), b = yaz(kaynak, "20261229");
+    for (let i = 0; i < 2; i++) {
+      expect(kopyala("-Deneme").status).toBe(0);
+      expect(yedekler()).toEqual([...eski, a, b].sort());
+    }
+    expect(existsSync(join(hedef, "hrstudio-20261229-090100.parca"))).toBe(true);
+    expect(driveDurumuOku(kaynak)).toMatchObject({ adet: 2, kopyalar: [a, b] });
+  });
+
+  it("Drive bir süre kapalı kalınca kendi kopyalarının listesini unutmaz", () => {
+    const a = yaz(kaynak, "20261229", "100000");
+    expect(kopyala("-Deneme").status).toBe(0);
+    renameSync(drive, `${drive}-kapali`);
+    expect(kopyala("-Deneme").status).toBe(1);
+    renameSync(`${drive}-kapali`, drive);
+    rmSync(join(kaynak, a)); const b = yaz(kaynak, "20261229", "200000");
+    expect(kopyala("-Deneme").status).toBe(0);
+    expect(yedekler()).toEqual([b]); // aynı günün eski kopyası bizimdi, silindi
   });
 
   it("Drive kapalıysa klasör uydurmaz, hata yazar ve son başarıyı korur", () => {
