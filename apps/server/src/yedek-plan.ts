@@ -43,7 +43,7 @@ export function yedekKarari(simdi: Date, sonBasari: Date | null, saatler: { saat
 export interface YedekDurum { zaman?: string; sonBasari?: string; tamam?: boolean; hata?: string | null; kopyaVar?: boolean }
 
 /** Drive kopyalama görevinin (ops/ttpersis.ps1 `_drive-kopya`) yazdığı durum. */
-export interface DriveDurum { zaman?: string; sonBasari?: string | null; tamam?: boolean | null }
+export interface DriveDurum { zaman?: string; sonBasari?: string | null; tamam?: boolean | null; sonYedek?: string | null; adet?: number; hata?: string | null }
 
 /** Drive kopyası bu kadar saat yenilenmezse uyarılır (görev yalnız Drive kullanıcısının oturumu açıkken çalışır). */
 const DRIVE_ESKI_SAAT = 48;
@@ -68,7 +68,7 @@ export function yedekUyarilari(d: YedekDurum | null, simdi: Date, sunucuAcilis: 
   }
   if (opts.drive) {
     const son = opts.drive.sonBasari ? new Date(opts.drive.sonBasari).getTime() : NaN;
-    if (!(simdi.getTime() - son <= DRIVE_ESKI_SAAT * 3_600_000)) u.push("Yedekler 2 gündür Google Drive'a kopyalanmadı (ayrıntı: sunucuda ttpersis menüsü, 1 Durum).");
+    if (!(simdi.getTime() - son <= DRIVE_ESKI_SAAT * 3_600_000)) u.push("Yedekler 2 gündür Google Drive'a kopyalanmadı (ayrıntı: yönetim sayfası, Sunucu).");
   } else if (d.kopyaVar === false) u.push("İkinci kopya tanımlı değil; yedekler yalnız sunucu bilgisayarında.");
   return u;
 }

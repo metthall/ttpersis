@@ -12,7 +12,7 @@
 - **Sınır:** görev dosyayı Drive klasörüne koyar, buluta yüklemeyi Drive uygulaması yapar; yüklemenin bittiği buradan ölçülemez. İlk açılışta drive.google.com'dan gözle denetlenir.
 - **Durum:** `backups\drive-durum.json`. Kopya 48 saat yenilenmezse menü 1 ve programdaki genel durum uyarır.
 - NAS kopyası ertelendi. Yedek, NAS'taki İK/işe alım paylaşımlarına **konmaz**; ayrı paylaşım ve ayrı yedek kullanıcısı gerekirse sonra açılır.
-- Uyarı: son yedek çok eskiyse uyarı **yalnız ekranda** (menü 1 Durum, programdaki genel durum) görünür; e-posta/Telegram sonra (`baglantilar.md`).
+- Uyarı: son yedek çok eskiyse uyarı **yalnız ekranda** (menü 1 Durum, yönetim sayfası > Sunucu ve Genel durum) görünür; e-posta/Telegram sonra (`baglantilar.md`).
 
 ## Geri yükleme
 - Menü madde 5. Önce **mevcut durum için güvenlik yedeği** alınır, sonra seçilen paket açılır. Veritabanları silinmeden önce onay istenir.

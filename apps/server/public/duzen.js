@@ -8,6 +8,7 @@ function sekmeGoster(ad) {
   sekmeAktif = ad;
   for (const d of document.querySelectorAll(".sekme")) d.hidden = d.dataset.sekme !== ad;
   for (const b of document.querySelectorAll("#y-nav button")) b.setAttribute("aria-current", b.dataset.sekme === ad ? "page" : "false");
+  if (ad === "sunucu") sunucuYukle();
   if (location.hash !== `#${ad}`) history.replaceState(null, "", `#${ad}`);
 }
 

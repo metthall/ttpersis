@@ -165,3 +165,6 @@ Yalnız PG. `prim_gorev.prim_yuzdesi` (`NUMERIC(5,2) NOT NULL DEFAULT 100`, `0..
 
 ## 0073 icra_kesinti_gecmisi
 Yalnız PG. `icra_kesinti` (dosya × ay, elle/Excel ile girilen geçmiş kesinti), `icra_kapama_yazisi` (dosyaya yüklenen kapama yazısı, BYTEA) ve `v_icra_kesinti` görünümü eklendi. Görünüm, bordrodaki `girdi.icra` kesintileriyle `icra_kesinti` kayıtlarını birleştirir (aynı dosya-ayda bordro varsa o geçerlidir); kalan borç artık yalnız bu görünümden okunur.
+
+## 0074 metrics
+Yalnız PG. Sunucu izleme ölçümleri: sunucu açıkken dakikada bir satır (veritabanı yanıtı, işlemci, bellek, boş disk, istek ve hata sayısı), 30 gün saklanır. Kişisel veri içermez. Yazan ve okuyan: `apps/server/src/izleme.ts`.

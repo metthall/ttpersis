@@ -116,7 +116,7 @@ async function sonSatirlar(yol: string, adet: number): Promise<string[]> {
 
 // ── Yedekler ───────────────────────────────────────────────────────────
 const YEDEK_AD = /^hrstudio-\d{8}-\d{6}\.hryedek$/;
-async function yedekListesi(): Promise<Array<{ dosya: string; zaman: string; boyut: number }>> {
+export async function yedekListesi(): Promise<Array<{ dosya: string; zaman: string; boyut: number }>> {
   const klasor = process.env.TT_BACKUP_DIR?.trim();
   if (!klasor) return [];
   let adlar: string[] = [];

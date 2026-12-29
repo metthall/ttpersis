@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 const klasor = fileURLToPath(new URL("../public/", import.meta.url));
 const oku = (d: string) => readFileSync(`${klasor}${d}`, "utf8");
 const html = oku("index.html");
-const betikler = ["uygulama.js", "yetki.js", "genel.js", "duzen.js"];
+const betikler = ["uygulama.js", "yetki.js", "genel.js", "sunucu.js", "duzen.js"];
 
 describe("yönetim sayfası yapısı", () => {
   it("betiklerin aradığı her kimlik index.html'de var; kimlikler tekil", () => {
@@ -27,7 +27,7 @@ describe("yönetim sayfası yapısı", () => {
     const dugmeler = [...html.matchAll(/<button[^>]*data-sekme="(\w+)"/g)].map((m) => m[1]!).sort();
     const kutular = [...html.matchAll(/<div class="sekme" data-sekme="(\w+)" hidden>/g)].map((m) => m[1]!).sort();
     expect(dugmeler).toEqual(kutular);
-    expect(dugmeler).toEqual(["denetim", "firmalar", "genel", "kullanicilar", "parametre", "roller", "sistem"]);
+    expect(dugmeler).toEqual(["denetim", "firmalar", "genel", "kullanicilar", "parametre", "roller", "sistem", "sunucu"]);
   });
 
   it("etiketler dengeli (section/div/details)", () => {

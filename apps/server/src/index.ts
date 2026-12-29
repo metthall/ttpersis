@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { envYukle, havuzOlustur, migrasyonDosyalari, migrasyonUygula, pgOzet, uygulananlar } from "@bordro/db-pg";
 import { bekciBaslat } from "./bekci.mjs";
 import { hesapIsitmaBaslat } from "./bordro/isitma.js";
+import { izlemeBaslat } from "./izleme.js";
 import { kaynakZamanlayiciBaslat } from "./kaynak/motor.js";
 import { konsolLog as log } from "./log.js";
 import { sunucuOlustur } from "./sunucu.js";
@@ -49,6 +50,7 @@ if (process.env.TT_BEKCI === "1") bekciBaslat({ https: cfg.tls !== null, host: c
 
 const yedekZ = yedekZamanlayiciBaslat(log);
 const kaynakZ = kaynakZamanlayiciBaslat(havuz, log);
+const izleme = izlemeBaslat(havuz, log);
 const isitma = hesapIsitmaBaslat(havuz, log);
 let kapaniyor = false;
 async function kapat(sinyal: string): Promise<void> {
@@ -57,6 +59,7 @@ async function kapat(sinyal: string): Promise<void> {
   log("bilgi", "kapanıyor", { sinyal });
   yedekZ?.durdur();
   kaynakZ?.durdur();
+  izleme.durdur();
   isitma.durdur();
   await sunucu.durdur();
   await havuz.end();

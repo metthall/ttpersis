@@ -1,6 +1,6 @@
 # Sunucu mimarisi
 
-**Durum (29 Aralık 2026):** ayar düzeni, `TTPersisDb` ve `TTPersis` hizmet kurulumları yazıldı; 20:00 yedeği yazıldı (menü 9 > 10); `/admin` ve monitoring planlı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
+**Durum (29 Aralık 2026):** ayar düzeni, `TTPersisDb` ve `TTPersis` hizmet kurulumları yazıldı; 20:00 yedeği yazıldı (menü 9 > 10); yönetim sayfasının Sunucu bölümü ve izleme yazıldı, `/admin`'in kalan ekranları planlı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
 
 ## Üç ortam
 | Ortam | Yer | Veritabanı |
@@ -86,9 +86,19 @@ Menü eski sistemin görevlerine (`HRStudioSunucu`, `HRStudioSaglik`), `HR Studi
 - **Şirket bilgisayarında dokunulmayacaklar:** eski PostgreSQL (5432; bir ekip arkadaşı ağdan kullanıyor), `TamerTanca\IK-Yonetim`, `SunucuListesi`, `TalnexaRecruit` uygulamaları, `Monitoring` adlı zamanlanmış görev (sahibi bilinmiyor), SSH ve AnyDesk. SSH/AnyDesk/eski PostgreSQL'in ağa açık olması geçişten sonra ayrı bir güvenlik adımında ele alınacak.
 - Kullanılan portlar: 22 (ssh), 3034/3057/3060, 3443, 7070 (AnyDesk), 11434 (ollama), 445/139 (SMB). Yeni sistem yalnız 8444→8443 ve 5433'ü kullanır.
 
-## Sunucu konsolu `/admin` ve monitoring (planlı)
-Yönetim sayfası `/admin` (yalnız `kullanici.yonet`). Ekranlar: **Durum, Ayarlar, Yedekler, İşler, Modüller, Monitoring, Kayıtlar, Bağlantılar.**
-- **Monitoring:** bir toplayıcı belirli aralıkla ölçüm yazar (`metrics` tablosu, 30 gün saklanır); `/api/v1/health` ve `/api/v1/ready` uçları; gözcü (watchdog); eşik ve uyarılar sonra. Uyarılar şimdilik **yalnız ekranda**.
+## Sunucu konsolu `/admin` ve izleme
+Yönetim sayfası `/admin` (yalnız `kullanici.yonet`).
+
+### Sunucu bölümü (yazıldı)
+Durum, Yedekler ve Monitoring ekranları tek bölümde toplandı: **`/admin` > Sunucu.** Yalnız okur; 30 saniyede bir yenilenir. Uç: `GET /api/sunucu-durum?gun=1|7|30` (`rotalar/sunucu-durum.ts`); parola, anahtar ve klasör yolu dönmez.
+- **Üst satır:** her şey yolunda mı, değilse ne yapılacağı. Uyarı nedenleri: yedek kapalı, alınmamış ya da başarısız; Drive kopyası kapalı ya da 48 saattir yenilenmemiş; boş disk 20 GB'ın altında; HTTPS sertifikasının bitmesine 30 günden az kalmış.
+- **Kartlar:** hizmet, veritabanı, disk, son yedek, Google Drive kopyası, sertifika. Altında yedek listesi.
+- **İzleme:** sunucu açıkken dakikada bir ölçüm (`izleme.ts` → `metrics`, 30 gün): yanıt süresi, veritabanı yanıtı, işlemci, boş bellek, istek ve hata sayısı. Sağlık yoklamaları istek sayılmaz.
+- **Kesintiler:** eksik ölçümden bulunur (3 dakikadan uzun boşluk ya da sunucu sürecinin değişmesi). Sunucu kapalıyken ölçüm yazılmadığı için süre yaklaşıktır.
+- **Sınır:** sayfayı sunucunun kendisi verir. Sunucu ya da veritabanı kapalıyken sayfa yeniden açılamaz; açık duran sayfa hangisinin yanıt vermediğini yazar. O durumda sunucu makinede menü 1 (Durum) kullanılır.
+- Sağlık ucu `/api/saglik`tır (bekçi ve güncelleme kullanır); ayrıca `/api/v1/health` ve `/ready` açılmadı. Uyarılar **yalnız ekranda**dır; e-posta/Telegram sonra (`baglantilar.md`).
+
+### Kalan ekranlar (planlı): Ayarlar, İşler, Modüller, Kayıtlar, Bağlantılar
 - **Tehlikeli işlemler** (güncelleme, geri yükleme, yeniden başlatma) `/admin`'den yapılmaz; yalnız betik/menüden yapılır. `/admin` okur ve ayar değiştirir.
 - Ayarlar ekranı DB `settings` tablosunu yönetir: yedek saati (20:00), çalışma saatleri, bildirimler, özellik bayrakları.
 

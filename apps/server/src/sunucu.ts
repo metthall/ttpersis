@@ -16,12 +16,14 @@ import { firmaErisimi, HttpHatasi, izinVar, type Kimlik } from "./kimlik.js";
 import { WEB_CSP, webUygulamaYaniti } from "./web-uygulama.js";
 import { katalogEsitle } from "./yetki/katalog.js";
 import { oturumDogrula, VARSAYILAN_AYAR, type OturumAyari } from "./kimlik-servisi.js";
+import { istekSay } from "./izleme.js";
 import type { Log } from "./log.js";
 import { kimlikRotalari } from "./rotalar/kimlik.js";
 import { kilitRotalari } from "./rotalar/kilit.js";
 import { rpcRotasi } from "./rotalar/rpc.js";
 import { saglikRotasi } from "./rotalar/saglik.js";
 import { veriRotalari } from "./rotalar/veri.js";
+import { sunucuDurumRotasi } from "./rotalar/sunucu-durum.js";
 import { yonetimRotalari } from "./rotalar/yonetim.js";
 import { yetkiRotalari } from "./rotalar/yetki.js";
 import { CiktiKuyrugu } from "./cikti/kuyruk.js";
@@ -47,6 +49,7 @@ const STATIK: Record<string, { dosya: string; tur: string }> = {
   "/uygulama.js": { dosya: "uygulama.js", tur: "text/javascript; charset=utf-8" },
   "/yetki.js": { dosya: "yetki.js", tur: "text/javascript; charset=utf-8" },
   "/genel.js": { dosya: "genel.js", tur: "text/javascript; charset=utf-8" },
+  "/sunucu.js": { dosya: "sunucu.js", tur: "text/javascript; charset=utf-8" },
   "/duzen.js": { dosya: "duzen.js", tur: "text/javascript; charset=utf-8" },
   "/logo.svg": { dosya: "logo.svg", tur: "image/svg+xml" },
   "/favicon.ico": { dosya: "favicon.ico", tur: "image/x-icon" },
@@ -135,7 +138,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
   let katalogSozu: Promise<unknown> | null = null;
   const katalogHazir = (): Promise<unknown> => (katalogSozu ??= katalogEsitle(havuz).catch((e) => { katalogSozu = null; throw e; }));
   const rotalar: DerlenmisRota[] = [
-    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari,
+    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari,
   ].map((r) => ({ ...r, parcalar: r.desen.split("/") }));
 
   async function yonlendir(istek: IncomingMessage, yanit: ServerResponse): Promise<void> {
@@ -149,7 +152,11 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
     yanit.setHeader("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
     yanit.setHeader("referrer-policy", "no-referrer");
     if (https) yanit.setHeader("strict-transport-security", "max-age=31536000");
-    yanit.on("finish", () => log("bilgi", "istek", { istekId, yontem: istek.method, yol: yolAdi, durum: yanit.statusCode, ms: Date.now() - baslangic }));
+    yanit.on("finish", () => {
+      const ms = Date.now() - baslangic;
+      if (yolAdi !== "/api/saglik") istekSay(yanit.statusCode, ms); // bekçinin yoklamaları kullanım sayılmaz
+      log("bilgi", "istek", { istekId, yontem: istek.method, yol: yolAdi, durum: yanit.statusCode, ms });
+    });
 
     let kimlik: Kimlik | null = null;
     const ip = istek.socket.remoteAddress ?? null;
