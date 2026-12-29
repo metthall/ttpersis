@@ -1,6 +1,6 @@
 # Sunucu mimarisi
 
-**Durum (29 Aralık 2026):** ayar düzeni, `TTPersisDb` ve `TTPersis` hizmet kurulumları yazıldı; 20:00 yedeği yazıldı (menü 9 > 10); yönetim sayfasının Sunucu bölümü ve izleme yazıldı, `/admin`'in kalan ekranları planlı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
+**Durum (29 Aralık 2026):** ayar düzeni, `TTPersisDb` ve `TTPersis` hizmet kurulumları yazıldı; 20:00 yedeği yazıldı (menü 9 > 10); yönetim sayfasının Sunucu, Kayıtlar, Ayarlar, İşler, Modüller ve Bağlantılar bölümleri yazıldı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
 
 ## Üç ortam
 | Ortam | Yer | Veritabanı |
@@ -15,7 +15,7 @@ Proje henüz başlamadığı için şimdilik doğrudan `main`'de çalışılır 
 ```
 config\server.env          ortam ayarları (TT_ önekli, İngilizce, yorumlu)
 config\secrets\*           parolalar, anahtarlar (düz dosya, git dışı)
-DB: settings tablosu       çalışma anında değişen ayarlar (/admin'den)
+DB: ayar tablosu           çalışma anında değişen ayarlar (/admin'den)
 kod varsayılanları         en düşük öncelik
 ```
 Öncelik (düşükten yükseğe): **kod varsayılanı < server.env < işletim sistemi ortam değişkeni < veritabanı çalışma ayarı.** Ayrıntı: `config.md`.
@@ -106,9 +106,23 @@ Durum, Yedekler ve Monitoring ekranları tek bölümde toplandı: **`/admin` > S
 - Her okuma denetim izine yazılır (`SUNUCU_GUNLUGU_GORULDU`); ekran bu yüzden kendiliğinden yenilenmez.
 - **Sınır:** veritabanının ve WinSW'nin kendi günlükleri burada yoktur. Dosyalar 10 MB'ta döner; yoğun kullanımda eski kayıtlar 30 günden önce silinebilir, ekran okunan en eski kaydı yazar.
 
-### Kalan ekranlar (planlı): Ayarlar, İşler, Modüller, Bağlantılar
+### Ayarlar bölümü (yazıldı)
+**`/admin` > Ayarlar:** yedek saati, yerel saklama süresi ve açılışta telafi süresi değişir. Uç: `GET` / `PUT /api/sunucu-ayarlari` (`rotalar/sunucu-ayarlari.ts`); değiştirmek `yedek.yonet` ister, denetim izine yazılır (`SUNUCU_AYARI_DEGISTI`).
+- Değerler `ayar` tablosundadır (`calisma-ayari.ts`); sunucu dakikada bir okur, yeniden başlatma gerekmez. Bozuk değer yok sayılır, yedek durmaz.
+- Port, veritabanı, sertifika ve parolalar **yalnız gösterilir**; sunucuyu erişilemez yapabildikleri için dosyadan değişir. Parola ve anahtar için yalnız "Tanımlı" yazar, klasör yolu görünmez.
+- Çalışma saatleri ve bildirim ayarı yoktur: bunları kullanan kod henüz yazılmadı.
+
+### İşler bölümü (yazıldı)
+**`/admin` > İşler:** yedek, Drive kopyası, veri kaynaklarını okuma ve sunucu ölçümünün son çalışması ve durumu; veri kaynakları; çıktı kuyruğu (sürenler ve son 7 günün hataları). Uç: `GET /api/isler`. Tek eylem **Şimdi yedek al**dır (programdaki `uygulama:yedekAl`). Kaynak ve çıktılar yalnız kişinin yetkili olduğu firmalardan gelir; dosya adı görünmez.
+
+### Modüller bölümü (yazıldı)
+**`/admin` > Modüller:** sunucunun isteğe bağlı parçaları (açık/kapalı ve nasıl değiştiği), `plugins/` altındaki eklentiler ve program modüllerinin durumu. Uç: `GET /api/moduller`. Tek eylem Dış API'yi açıp kapatmaktır (`api.yonet`, tüm firmalar). Modül durumunun tek kaynağı `docs/moduller.md` "Durum özeti" tablosudur; sayfa onu okur. Program modülünü herkes için kapatma yoktur; ekranı kimin göreceği rollerden belirlenir.
+
+### Bağlantılar bölümü (yazıldı)
+**`/admin` > Bağlantılar:** Drive yedek kopyası, Google Workspace, Dış API ve veri kaynaklarının durumu ve son hatası; planlanan bağlantılar. Yalnız okur. Uç: `GET /api/baglantilar`. Parola, anahtar, belirteç ve adres dönmez.
+
+### Ortak kural
 - **Tehlikeli işlemler** (güncelleme, geri yükleme, yeniden başlatma) `/admin`'den yapılmaz; yalnız betik/menüden yapılır. `/admin` okur ve ayar değiştirir.
-- Ayarlar ekranı DB `settings` tablosunu yönetir: yedek saati (20:00), çalışma saatleri, bildirimler, özellik bayrakları.
 
 ## Tek giriş: `ttpersis.cmd` menüsü (yazıldı; Windows'ta yalnız salt okunur maddeler denendi)
 Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, kurulum ve güvenlik duvarı da aynı dosyadadır; eve alma `apps\server\scripts\` araçlarını çağırır; iki hizmetin kurulumu da kurulum maddesindedir. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).

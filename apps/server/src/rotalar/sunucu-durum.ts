@@ -7,12 +7,13 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { totalmem } from "node:os";
 import { join } from "node:path";
 import { migrasyonDosyalari, uygulananlar } from "@bordro/db-pg";
+import { saatYaz, yedekAyari } from "../calisma-ayari.js";
 import { jsonYanit } from "../http.js";
 import { ARALIKLAR, diskDurumu, olcumGecmisi, SUREC_ACILIS } from "../izleme.js";
 import { HttpHatasi } from "../kimlik.js";
 import { yedekListesi } from "../rpc/sistem.js";
 import type { Rota } from "../sunucu.js";
-import { saatleriCoz, yedekUyarilari } from "../yedek-plan.js";
+import { yedekUyarilari } from "../yedek-plan.js";
 import { driveDurumuOku, yedekDurumuOku } from "../yedek-zamanlayici.js";
 import { SURUM } from "./saglik.js";
 
@@ -20,7 +21,7 @@ import { SURUM } from "./saglik.js";
 const DISK_UYARI_MB = 20 * 1024;
 const SERTIFIKA_UYARI_GUN = 30;
 
-const yolsuz = (m: unknown): string | null => (typeof m === "string" && m ? m.replace(/(?:[A-Za-z]:\\|\\\\)[^\r\n"]*/g, "…") : null);
+export const yolsuz = (m: unknown): string | null => (typeof m === "string" && m ? m.replace(/(?:[A-Za-z]:\\|\\\\)[^\r\n"]*/g, "…") : null);
 
 function sertifikaBitis(): Date | null {
   const yol = process.env.TT_TLS_CERT?.trim();
@@ -58,7 +59,7 @@ export const sunucuDurumRotasi: Rota = {
     const simdi = new Date();
     const klasor = process.env.TT_BACKUP_DIR?.trim() || null;
     const yedekAcik = Boolean(klasor && process.env.TT_BACKUP_PASSWORD && process.env.TT_YEDEK_ZAMANLAYICI !== "0");
-    const saatler = saatleriCoz(process.env.TT_YEDEK_SAATLER);
+    const { saatler } = await yedekAyari(c.db);
     const y = klasor ? yedekDurumuOku(klasor) : null, d = klasor ? driveDurumuOku(klasor) : null;
     const [disk, sema, gecmis, dosyalar] = await Promise.all([diskDurumu(), uygulananlar(c.db), olcumGecmisi(c.db, gun), yedekListesi()]);
     const bitis = sertifikaBitis();
@@ -71,7 +72,7 @@ export const sunucuDurumRotasi: Rota = {
       sunucu: { hizmet: process.env.TT_BEKCI === "1", acilis: SUREC_ACILIS, surum: SURUM, node: process.version, bellekMb: Math.round(process.memoryUsage().rss / 1048576), toplamBellekMb: Math.round(totalmem() / 1048576) },
       veritabani: { ms: dbMs, boyut: vt.boyut, surum: vt.surum, sema: sema.length, beklenen: migrasyonDosyalari().length },
       yedek: {
-        acik: yedekAcik, suruyor: klasor ? kilitVar(klasor) : false, saatler: saatler.map((s) => `${String(s.saat).padStart(2, "0")}:${String(s.dk).padStart(2, "0")}`),
+        acik: yedekAcik, suruyor: klasor ? kilitVar(klasor) : false, saatler: saatler.map(saatYaz),
         sonBasari: y?.sonBasari ?? (y?.tamam ? y.zaman : null) ?? null, sonDeneme: y?.zaman ?? null, tamam: y?.tamam ?? null, hata: yolsuz(y?.hata), dosyalar,
       },
       drive: { acik: d !== null, sonBasari: d?.sonBasari ?? null, sonDeneme: d?.zaman || null, tamam: d?.tamam ?? null, sonYedek: d?.sonYedek ?? null, adet: d?.adet ?? null, hata: yolsuz(d?.hata) },
@@ -81,7 +82,7 @@ export const sunucuDurumRotasi: Rota = {
 };
 
 /** yedek.mjs çalışırken durur; 3 saatten eski kilit (kapanan bilgisayar) yok sayılır, betikteki kuralla aynı. */
-function kilitVar(klasor: string): boolean {
+export function kilitVar(klasor: string): boolean {
   const k = join(klasor, "yedek.kilit");
   try { return existsSync(k) && Date.now() - statSync(k).mtimeMs < 3 * 3_600_000; } catch { return false; }
 }

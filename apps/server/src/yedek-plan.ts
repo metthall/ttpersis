@@ -1,6 +1,6 @@
 /**
  * Yedek zamanlama kuralları (saf işlevler; test edilir).
- * Yedek HER GÜN 20:00'de alınır (TT_YEDEK_SAATLER ile değişir; virgülle birden çok saat yazılabilir). Hafta sonu ve mesai ayrımı yoktur.
+ * Yedek HER GÜN 20:00'de alınır (yönetim sayfası > Ayarlar ya da TT_YEDEK_SAATLER ile değişir; virgülle birden çok saat yazılabilir). Hafta sonu ve mesai ayrımı yoktur.
  * Kaçan saat atlanmış sayılmaz: son yedek saatinden sonra başarılı yedek yoksa (sunucu kapalıydı, yedek başarısız oldu) hemen alınır.
  * Ayrıca sunucu AÇILIRKEN son başarılı yedek 12 saatten (TT_YEDEK_ESKI_SAAT) eskiyse saat beklenmez.
  */
@@ -23,6 +23,12 @@ export function saatleriCoz(metin: string | undefined): { saat: number; dk: numb
 export function sonGecenSaat(simdi: Date, saatler: { saat: number; dk: number }[]): Date {
   const an = (gunFarki: number, s: { saat: number; dk: number }): Date => new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + gunFarki, s.saat, s.dk, 0, 0);
   return saatler.map((s) => an(0, s)).filter((t) => t.getTime() <= simdi.getTime()).at(-1) ?? an(-1, saatler.at(-1)!);
+}
+
+/** Sıradaki yedek saati (> simdi). */
+export function sonrakiSaat(simdi: Date, saatler: { saat: number; dk: number }[]): Date {
+  const an = (gun: number, s: { saat: number; dk: number }): Date => new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + gun, s.saat, s.dk, 0, 0);
+  return saatler.map((s) => an(0, s)).find((t) => t.getTime() > simdi.getTime()) ?? an(1, saatler[0]!);
 }
 
 export type YedekKarari = { al: false } | { al: true; neden: "telafi-eski" | "saat-geldi" | "ilk-yedek" };

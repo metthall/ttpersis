@@ -118,7 +118,7 @@ function Goster-Durum {
   else {
     $yd = Yedek-Durumu $yedekKlasor
     if ($yd -and -not $yd.tamam) { Uyari "Son yedek çalışması tamamlanamadı: $($yd.hata)" }
-    Write-Host "  Otomatik yedek saati: her gün $(if ($e['TT_YEDEK_SAATLER']) { $e['TT_YEDEK_SAATLER'] } else { '20:00' }) (sunucu hizmeti çalışırken)"
+    Write-Host "  Otomatik yedek açık (sunucu hizmeti çalışırken). Saati: yönetim sayfası > Ayarlar"
     $dd = Drive-Durumu $yedekKlasor
     if (-not $dd) { Uyari "Google Drive kopyası kapalı: yedekler yalnız bu bilgisayarda. Açmak için: menü 9 > 11 (yönetici)." }
     else {
@@ -1107,7 +1107,7 @@ function Yedek-Kur {
     Tamam "İlk yedek alındı ve doğrulandı: $($y.dosya)"
   } else { Tamam "Son yedek yeni ($($sonBasari.ToString('dd.MM.yyyy HH:mm'))); şimdi yenisi gerekmedi." }
   Write-Host ""
-  Write-Host "OTOMATİK YEDEK AÇIK: her gün $(if ($e['TT_YEDEK_SAATLER']) { $e['TT_YEDEK_SAATLER'] } else { '20:00' }), klasör $klasor." -ForegroundColor Green
+  Write-Host "OTOMATİK YEDEK AÇIK: klasör $klasor. Saati yönetim sayfası > Ayarlar bölümünde görünür ve oradan değişir (değiştirilmediyse 20:00)." -ForegroundColor Green
   Write-Host "  Son yedeği görmek için: menü 1) Durum."
   exit 0
 }

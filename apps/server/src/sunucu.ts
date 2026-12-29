@@ -23,7 +23,11 @@ import { kilitRotalari } from "./rotalar/kilit.js";
 import { rpcRotasi } from "./rotalar/rpc.js";
 import { saglikRotasi } from "./rotalar/saglik.js";
 import { veriRotalari } from "./rotalar/veri.js";
+import { baglantilarRotasi } from "./rotalar/baglantilar.js";
+import { islerRotasi } from "./rotalar/isler.js";
 import { kayitlarRotasi } from "./rotalar/kayitlar.js";
+import { modullerRotasi } from "./rotalar/moduller.js";
+import { sunucuAyarRotalari } from "./rotalar/sunucu-ayarlari.js";
 import { sunucuDurumRotasi } from "./rotalar/sunucu-durum.js";
 import { yonetimRotalari } from "./rotalar/yonetim.js";
 import { yetkiRotalari } from "./rotalar/yetki.js";
@@ -52,6 +56,10 @@ const STATIK: Record<string, { dosya: string; tur: string }> = {
   "/genel.js": { dosya: "genel.js", tur: "text/javascript; charset=utf-8" },
   "/sunucu.js": { dosya: "sunucu.js", tur: "text/javascript; charset=utf-8" },
   "/kayitlar.js": { dosya: "kayitlar.js", tur: "text/javascript; charset=utf-8" },
+  "/ayarlar.js": { dosya: "ayarlar.js", tur: "text/javascript; charset=utf-8" },
+  "/isler.js": { dosya: "isler.js", tur: "text/javascript; charset=utf-8" },
+  "/moduller.js": { dosya: "moduller.js", tur: "text/javascript; charset=utf-8" },
+  "/baglantilar.js": { dosya: "baglantilar.js", tur: "text/javascript; charset=utf-8" },
   "/duzen.js": { dosya: "duzen.js", tur: "text/javascript; charset=utf-8" },
   "/logo.svg": { dosya: "logo.svg", tur: "image/svg+xml" },
   "/sunucu-odasi.svg": { dosya: "sunucu-odasi.svg", tur: "image/svg+xml" },
@@ -141,7 +149,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
   let katalogSozu: Promise<unknown> | null = null;
   const katalogHazir = (): Promise<unknown> => (katalogSozu ??= katalogEsitle(havuz).catch((e) => { katalogSozu = null; throw e; }));
   const rotalar: DerlenmisRota[] = [
-    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari,
+    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari,
   ].map((r) => ({ ...r, parcalar: r.desen.split("/") }));
 
   async function yonlendir(istek: IncomingMessage, yanit: ServerResponse): Promise<void> {

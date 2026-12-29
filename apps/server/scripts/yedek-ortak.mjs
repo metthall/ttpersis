@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import pg from "pg";
 import { ayarliOrtam } from "../../../packages/db-pg/src/ayar-dosyasi.mjs";
 
 export const BASLIK = Buffer.from("HRYEDEK1");
@@ -89,6 +90,24 @@ export function coz(girisYol, cikisYol, parola) {
     d.pipe(cikis);
     d.end(tum.subarray(36, tum.length - 16));
   });
+}
+
+/**
+ * Yerel yedeklerin saklanacağı gün: yönetim sayfası > Ayarlar (`ayar` tablosu, src/calisma-ayari.ts ile aynı sınırlar) → TT_YEDEK_SAKLA → 7.
+ * Tablo okunamazsa null: süre bilinmeden yedek silinmez.
+ */
+export async function saklaGunuOku(env) {
+  const temel = Number(env.TT_YEDEK_SAKLA) >= 1 ? Number(env.TT_YEDEK_SAKLA) : 7;
+  const istemci = new pg.Client({
+    host: env.TT_DB_HOST || "127.0.0.1", port: Number(env.TT_DB_PORT || 5432), database: env.TT_DB_NAME, user: env.TT_DB_USER, password: env.TT_DB_PASSWORD,
+    connectionTimeoutMillis: 8000, query_timeout: 8000, ssl: env.TT_DB_SSL === "1" ? { rejectUnauthorized: true } : false, application_name: "ttpersis-yedek",
+  });
+  istemci.on("error", () => { /* aşağıdaki sorgu hatayı bildirir */ });
+  try {
+    await istemci.connect();
+    const n = Number((await istemci.query("SELECT deger FROM ayar WHERE anahtar = 'backup.keep_local_days'")).rows[0]?.deger);
+    return Number.isInteger(n) && n >= 7 && n <= 365 ? n : temel;
+  } catch (e) { return e.code === "42P01" ? temel : null; } finally { await istemci.end().catch(() => {}); }
 }
 
 /** Yedek klasöründeki dosya adlarından silinecekler: `gun` günden eski olanlar; en yeni 7 yedek yaşına bakılmadan kalır. Yalnız bizim yedek adlarımız. */

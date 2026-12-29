@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { envYukle, havuzOlustur, migrasyonDosyalari, migrasyonUygula, pgOzet, uygulananlar } from "@bordro/db-pg";
 import { bekciBaslat } from "./bekci.mjs";
 import { hesapIsitmaBaslat } from "./bordro/isitma.js";
+import { yedekAyari } from "./calisma-ayari.js";
 import { COKME_ILETISI } from "./gunluk.js";
 import { izlemeBaslat } from "./izleme.js";
 import { kaynakZamanlayiciBaslat } from "./kaynak/motor.js";
@@ -53,7 +54,7 @@ log("bilgi", "sunucu dinliyor", { adres: `${cfg.tls ? "https" : "http"}://${adre
 
 if (process.env.TT_BEKCI === "1") bekciBaslat({ https: cfg.tls !== null, host: cfg.host, port: adres.port }); // yalnız TTPersis hizmetinde
 
-const yedekZ = yedekZamanlayiciBaslat(log);
+const yedekZ = yedekZamanlayiciBaslat(log, process.env, undefined, async () => { const a = await yedekAyari(havuz); return { saatler: a.saatler, eskiSaat: a.telafiSaat.deger }; });
 const kaynakZ = kaynakZamanlayiciBaslat(havuz, log);
 const izleme = izlemeBaslat(havuz, log);
 const isitma = hesapIsitmaBaslat(havuz, log);

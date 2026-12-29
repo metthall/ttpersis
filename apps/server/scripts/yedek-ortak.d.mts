@@ -7,3 +7,4 @@ export function pgOrtami(env: NodeJS.ProcessEnv, veritabani?: string): NodeJS.Pr
 export function anahtarTuret(parola: string, tuz: Buffer): Buffer;
 export function sifrele(girisYol: string, cikisYol: string, parola: string): Promise<string>;
 export function coz(girisYol: string, cikisYol: string, parola: string): Promise<void>;
+export function saklaGunuOku(env: NodeJS.ProcessEnv): Promise<number | null>;

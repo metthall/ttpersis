@@ -1,6 +1,6 @@
 # Bağlantılar (connector)
 
-**Durum: planlı.** Sunucu iki yönde dış sistemlerle konuşur. Metin'e göre bağlantılar için veri kısıtı sorun değildir; yine de kişisel veri (TC, IBAN, ücret) bağlantıya **maskesiz** gönderilmez (KVKK hukuki görüşü AÇIK).
+**Durum:** Google Drive yedek kopyası, Google Workspace, veri kaynakları ve dış API/MCP (deneme) yazıldı; durumları `/admin` > Bağlantılar bölümünde görünür. Gmail uyarıları, Telegram, Notion, Miro, Craft ve Multinet **planlı**. Sunucu iki yönde dış sistemlerle konuşur. Metin'e göre bağlantılar için veri kısıtı sorun değildir; yine de kişisel veri (TC, IBAN, ücret) bağlantıya **maskesiz** gönderilmez (KVKK hukuki görüşü AÇIK).
 
 ## Yön 1: sunucu MCP sunucusu olur
 Dış bir yapay zekâ aracı (Claude vb.) sunucuyu **salt okunur** sorgular. İlk araçlar: `server.status`, `backup.list`, `jobs.failed`, `logs.errors`, `metrics.recent`. Varsayılan kapalıdır; yalnız Yönetici açar. Uç: `/api/v1/mcp` (deneme sürümü yazıldı, bkz. `apps/server/src/api/mcp.ts`). Kimlik anahtarla, her çağrı günlüğe yazılır. AÇIK: şirketin kendi imzaladığı sertifikasıyla bağlantı (`NODE_EXTRA_CA_CERTS` gerekebilir) denenmedi.
@@ -17,7 +17,7 @@ Dış bir yapay zekâ aracı (Claude vb.) sunucuyu **salt okunur** sorgular. İl
 | 3 | Multinet | Yemek kartı verisi |
 | 3 | Takvim / Sheets | Son tarihler, tablo çıktıları |
 
-Her bağlantı `integrations\` altında kendi ayarı ve durum dosyasıyla yaşar; anahtarları `config\secrets\integrations\` içindedir. `/admin > Bağlantılar` ekranı her bağlantının durumunu ve son hatasını gösterir; bağlantı kapatılınca sistem diğer işleyişini etkilemez (program bağlantısız eksiksiz çalışır).
+Planlanan bağlantılar `integrations\` altında kendi ayarı ve durum dosyasıyla yaşayacak; anahtarları `config\secrets\integrations\` içindedir. `/admin` > Bağlantılar her bağlantının durumunu ve son hatasını gösterir (yalnız okur, `rotalar/baglantilar.ts`); bağlantı kapatılınca sistem diğer işleyişini etkilemez (program bağlantısız eksiksiz çalışır).
 
 ## Ortak kurallar
 - Bağlantı **önerir ya da taşır**, bordro hesabı yapmaz ve bordroya yazmaz.

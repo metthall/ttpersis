@@ -1,14 +1,14 @@
 // Şifreli PostgreSQL yedeği: pg_dump (özel biçim) → AES-256-GCM → <TT_BACKUP_DIR>/hrstudio-YYYYMMDD-HHMMSS.hryedek (+ .sha256 düz dump özeti).
-// Kullanım: npm run yedek -w @bordro/server. Sunucu çalışırken zamanlanmış yedeği kendisi başlatır (TT_YEDEK_SAATLER, varsayılan her gün 20:00; src/yedek-zamanlayici.ts);
+// Kullanım: npm run yedek -w @bordro/server. Sunucu çalışırken zamanlanmış yedeği kendisi başlatır (yönetim sayfası > Ayarlar, varsayılan her gün 20:00; src/yedek-zamanlayici.ts);
 // sunucu kapalıyken zamanlanmış görev gerekmez, istenirse aynı komut elle/Görev Zamanlayıcı ile de çalıştırılabilir.
-// Ortam: TT_DB_* (bağlantı), TT_PG_BIN (pg_dump klasörü), TT_BACKUP_DIR (zorunlu), TT_BACKUP_PASSWORD (≥16 karakter), TT_YEDEK_KOPYA_KLASOR (ikinci kopya; Google Drive eşitleme klasörü olabilir), TT_YEDEK_SAKLA (gün; varsayılan 7. İkinci kopya en az 14 gün. En yeni 7 yedek hiç silinmez).
+// Ortam: TT_DB_* (bağlantı), TT_PG_BIN (pg_dump klasörü), TT_BACKUP_DIR (zorunlu), TT_BACKUP_PASSWORD (≥16 karakter), TT_YEDEK_KOPYA_KLASOR (ikinci kopya; Google Drive eşitleme klasörü olabilir), TT_YEDEK_SAKLA (gün; varsayılan 7; yönetim sayfası > Ayarlar üstündür. İkinci kopya en az 14 gün. En yeni 7 yedek hiç silinmez).
 // Yarım yedek geçerli sayılmaz: dosya önce `.parca` adıyla yazılır, çözülüp özeti doğrulanır, SON ADIMDA `.hryedek` adına taşınır. `.hryedek` adı = bütün ve doğrulanmış.
 // Anahtar/parola ikinci kopyaya ASLA yazılmaz: kopyalanan yalnız şifreli yedek + özet dosyasıdır.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { coz, ortam, pgBin, pgOrtami, sifrele, silinecekYedekler } from "./yedek-ortak.mjs";
+import { coz, ortam, pgBin, pgOrtami, saklaGunuOku, sifrele, silinecekYedekler } from "./yedek-ortak.mjs";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 
@@ -81,13 +81,14 @@ if (!process.exitCode) {
   onceki.sonBasari = new Date().toISOString();
   durumYaz({ tamam: !kopyaHata, dosya: `${ad}.hryedek`, kopyaVar: Boolean(kopyaKlasor), hata: kopyaHata });
   if (kopyaHata) process.exitCode = 3;
-  const sakla = Number(env.TT_YEDEK_SAKLA) >= 1 ? Number(env.TT_YEDEK_SAKLA) : 7;
+  const sakla = await saklaGunuOku(env);
   const temizle = (k, gun) => {
     const eskiler = silinecekYedekler(readdirSync(k), d, gun);
     for (const f of eskiler) { rmSync(join(k, f), { force: true }); rmSync(join(k, `${f}.sha256`), { force: true }); }
     return eskiler.length;
   };
-  const n = temizle(klasor, sakla);
-  if (kopyaKlasor && !kopyaHata) { try { temizle(kopyaKlasor, Math.max(sakla, 14)); } catch { /* kopya temizliği başarısızsa yedek yine geçerli */ } }
+  if (sakla === null) console.log("Saklama süresi veritabanından okunamadı; eski yedekler bu kez silinmedi.");
+  const n = sakla === null ? 0 : temizle(klasor, sakla);
+  if (sakla !== null && kopyaKlasor && !kopyaHata) { try { temizle(kopyaKlasor, Math.max(sakla, 14)); } catch { /* kopya temizliği başarısızsa yedek yine geçerli */ } }
   if (n) console.log(`${n} eski yedek silindi (${sakla} gün saklanır).`);
 }

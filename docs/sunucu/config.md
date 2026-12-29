@@ -1,6 +1,6 @@
 # Sunucu ayarları (config)
 
-**Durum:** `server.env`, `secrets\` ve başlangıç doğrulaması **yazıldı** (okuyucu: `packages/db-pg/src/ayar-dosyasi.mjs`; menü tarafı: `ops/ttpersis.ps1`). DB çalışma ayarları ve tabloda *planlı* yazan anahtarlar henüz kodda yok.
+**Durum:** `server.env`, `secrets\` ve başlangıç doğrulaması **yazıldı** (okuyucu: `packages/db-pg/src/ayar-dosyasi.mjs`; menü tarafı: `ops/ttpersis.ps1`). Yedek saati, saklama ve telafi süresi `/admin` > Ayarlar bölümünden değişir (`apps/server/src/calisma-ayari.ts`). Tabloda *planlı* yazan anahtarlar henüz kodda yok.
 
 ## Beş tür ayar
 | Tür | Nerede | Kim değiştirir | Örnek |
@@ -8,8 +8,8 @@
 | Varsayılan | Kod | Geliştirici | günlük düzeyi `info` |
 | Ortam ayarı | `config\server.env` | Yönetici (dosyadan) | port, veritabanı adresi, klasörler |
 | Gizli bilgi | `config\secrets\*` | Yönetici (dosyadan) | veritabanı parolası, yedek parolası |
-| Çalışma ayarı | DB `settings` tablosu | Yönetici (`/admin`) | yedek saati, çalışma saatleri, bildirimler |
-| Özellik bayrağı | DB `settings` | Yönetici (`/admin`) | dış API açık/kapalı |
+| Çalışma ayarı | DB `ayar` tablosu | Yönetici (`/admin` > Ayarlar) | yedek saati, saklama süresi |
+| Özellik bayrağı | DB `ayar` | Yönetici (`/admin` > Modüller) | dış API açık/kapalı |
 
 Öncelik: **kod varsayılanı < server.env < işletim sistemi ortam değişkeni < DB çalışma ayarı.**
 
@@ -60,19 +60,19 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 
 Gizli dosyalar düz dosyadır (kullanıcı kararı), yalnız sunucu hizmetinin hesabı (`NT SERVICE\TTPersis`) ve yöneticiler okuyabilir (izni kurulum maddeleri verir). Yedek parolası ve anahtarlar **yedek klasörüne ve Drive'a asla yazılmaz.**
 
-## DB çalışma ayarları (`/admin`) — planlı
-Bugün bunların yerini `server.env` içindeki `TT_YEDEK_SAATLER`, `TT_YEDEK_ESKI_SAAT`, `TT_YEDEK_SAKLA` (gün, varsayılan 7; en yeni 7 yedek hiç silinmez), `TT_YEDEK_KOPYA_KLASOR` tutar. Hiçbiri yazılmazsa aşağıdaki varsayılanlar geçerlidir.
+## DB çalışma ayarları (`/admin` > Ayarlar)
+`backup.time`, `backup.keep_local_days` ve `backup.catchup_hours` `ayar` tablosundadır. Sayfada değiştirilmemişse `server.env` içindeki `TT_YEDEK_SAATLER`, `TT_YEDEK_SAKLA`, `TT_YEDEK_ESKI_SAAT`, o da yoksa aşağıdaki varsayılan geçerlidir. En yeni 7 yedek hiç silinmez. İkinci klasör yalnız dosyadadır (`TT_YEDEK_KOPYA_KLASOR`).
 
 | Anahtar | Varsayılan | Anlamı |
 |---|---|---|
-| `backup.time` | `20:00` | Günlük yedek saati |
-| `backup.keep_local_days` | 7 | Yerel yedek saklama |
-| `backup.keep_drive_daily` / `backup.keep_drive_weekly` | 14 / 8 | Drive saklama |
-| `backup.catchup_hours` | 12 | Son başarılı yedek bu kadar saatten eskiyse açılışta hemen yedek al (bkz. aşağı) |
-| `work_hours.*` | hafta içi 08:30–18:00 | Çalışma saatleri (uyarıların hangi saatte anlamlı olduğu) |
-| `storage.mode` | `db` | Dosya depolama: `db` / `disk` (iki yönlü geçiş) |
-| `alerts.screen` | açık | Uyarılar ekrana |
-| `features.api` | kapalı | Dış API |
+| `backup.time` | `20:00` | Günlük yedek saati; en çok 4 saat, virgülle |
+| `backup.keep_local_days` | 7 | Yerel yedek saklama (7–365 gün) |
+| `backup.keep_drive_daily` / `backup.keep_drive_weekly` | 14 / 8 | Drive saklama; sabittir, sayfadan değiştirme planlı |
+| `backup.catchup_hours` | 12 | 1–168 saat. Son başarılı yedek bu kadar saatten eskiyse açılışta hemen yedek al (bkz. aşağı) |
+| `work_hours.*` | hafta içi 08:30–18:00 | *planlı* · Çalışma saatleri (uyarıların hangi saatte anlamlı olduğu) |
+| `storage.mode` | `db` | *planlı* · Dosya depolama: `db` / `disk` (iki yönlü geçiş) |
+| `alerts.screen` | açık | *planlı* · Uyarılar ekrana (bugün hep açık) |
+| `features.api` | kapalı | Dış API; `/admin` > Modüller ya da programda Yönetim > API (`ayar` tablosunda kendi anahtarıyla durur) |
 
 ### `catchup_hours` (eski `HR_YEDEK_ESKI_SAAT`) ne yapar
 Sunucu açılırken son **başarılı** yedeğin yaşına bakılır. Yaş bu değerden büyükse (varsayılan 12 saat) zamanlanmış saati beklemeden hemen bir yedek alınır. Kaçan 20:00 yedeği bu süreye bakılmadan zaten telafi edilir; sunucu açık kaldığı sürece bu kural çalışmaz. Kaynak: `apps/server/src/yedek-zamanlayici.ts`, `yedek-plan.ts`.

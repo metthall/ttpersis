@@ -110,7 +110,7 @@ const OLAY_ADLARI = {
   PRIM_PARAMETRE: "Prim parametreleri değişti", PRIM_KADRO: "Prim kadrosu bordrodan alındı", PRIM_DEGISIKLIK: "Prim elle değişti", PRIM_SEBEP: "Prim değişikliğinin sebebi yazıldı", PRIM_GOREV: "Prim görevi değişti",
   PRIM_ESLESTIRME: "Prim satırı eşleştirildi", PRIM_AKTARIM: "Prim dosyası alındı", PRIM_GONDERILDI: "Prim bordroya önerildi", PRIM_GERI_CEKILDI: "Prim önerisi geri çekildi",
   ONERI_ONAYLANDI: "Modül önerisi bordroya işlendi", ONERI_REDDEDILDI: "Modül önerisi reddedildi", ONERI_GERI_ALINDI: "Modül önerisi geri alındı",
-  MULTINET_KART: "Multinet kartı işlemi", MULTINET_EXCEL_INDIR: "Multinet Excel'i indirildi", LOKASYON_EXCEL_ONIZLEME: "Lokasyon Excel'i önizlendi", VERI_KONTROLU: "Veri kontrolü", SUNUCU_GUNLUGU_GORULDU: "Sunucu günlüğüne bakıldı",
+  MULTINET_KART: "Multinet kartı işlemi", MULTINET_EXCEL_INDIR: "Multinet Excel'i indirildi", LOKASYON_EXCEL_ONIZLEME: "Lokasyon Excel'i önizlendi", VERI_KONTROLU: "Veri kontrolü", SUNUCU_GUNLUGU_GORULDU: "Sunucu günlüğüne bakıldı", SUNUCU_AYARI_DEGISTI: "Sunucu ayarı değişti", YEDEK_ALINDI: "Yedek alındı", YEDEK_BASARISIZ: "Yedek alınamadı", API_ACILDI: "Dış API açıldı", API_KAPATILDI: "Dış API kapatıldı",
 };
 const ISLEM_ADLARI = { EKLE: "Eklendi", GUNCELLE: "Değiştirildi", "GÜNCELLE": "Değiştirildi", SIL: "Silindi", "SİL": "Silindi" };
 const TEHLIKE_OLAY = new Set(["GIRIS_BASARISIZ", "GIRIS_ENGELLENDI", "HESAP_KILITLENDI", "IZIN_YOK", "PAROLA_DEGISTIRME_BASARISIZ"]);
@@ -146,7 +146,7 @@ async function panelYukle() {
   if (yonetici) await kullanicilariYukle();
   $("yetki").hidden = !yonetici;
   $("genel").hidden = !yonetici;
-  $("sunucu").hidden = !yonetici;
+  for (const id of ["sunucu", "isler", "ayarlar", "moduller", "baglantilar"]) $(id).hidden = !yonetici;
   $("kayitlar").hidden = !yonetici || !ben.izinler.includes("sistem.gunluk");
   $("roller").hidden = !yonetici;
   if (yonetici) genelBaslat();

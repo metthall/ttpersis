@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { havuzOlustur, pgYapilandirmasi } from "@bordro/db-pg";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 const BETIK = fileURLToPath(new URL("../scripts/yedek.mjs", import.meta.url));
 const PG_BIN = process.env.TT_PG_BIN ?? "";
@@ -72,5 +73,21 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("yedek betiği — yarım yedek kor
     utimesSync(join(ana, "yedek.kilit"), eski, eski);
     expect(calistir().status).toBe(0);
     expect(existsSync(join(ana, "yedek.kilit"))).toBe(false);
+  });
+
+  it("saklama süresi veritabanından okunur; tablo okunamazsa hiçbir yedek silinmez", async () => {
+    const { saklaGunuOku } = await import(/* @vite-ignore */ "../scripts/yedek-ortak.mjs");
+    const h = havuzOlustur(pgYapilandirmasi()), sema = `t_skl_${Date.now().toString(36)}`;
+    try {
+      await h.query(`CREATE SCHEMA ${sema}`); await h.query(`CREATE TABLE ${sema}.ayar (anahtar TEXT PRIMARY KEY, deger TEXT NOT NULL)`);
+      vi.stubEnv("PGOPTIONS", `-c search_path=${sema}`);
+      const env = { ...process.env, TT_YEDEK_SAKLA: "9" };
+      expect(await saklaGunuOku(env)).toBe(9);
+      await h.query(`INSERT INTO ${sema}.ayar VALUES ('backup.keep_local_days', '30')`);
+      expect(await saklaGunuOku(env)).toBe(30);
+      await h.query(`UPDATE ${sema}.ayar SET deger = '1'`); // sınır dışı değer yok sayılır
+      expect(await saklaGunuOku(env)).toBe(9);
+      expect(await saklaGunuOku({ ...env, TT_DB_PASSWORD: "yanlis-uydurma", TT_DB_NAME: "olmayan_veritabani_uydurma" })).toBeNull();
+    } finally { vi.unstubAllEnvs(); await h.query(`DROP SCHEMA IF EXISTS ${sema} CASCADE`); await h.end(); }
   });
 });

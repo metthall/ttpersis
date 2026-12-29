@@ -6,7 +6,7 @@
 - Her eklenti kendi klasöründedir ve zorunlu bir `manifest.json` taşır. Manifesti yok, bozuk ya da izni verilmemiş eklenti **yüklenmez**.
 - Eklenti **önerir ya da taşır; bordroya yazmaz.** Veriye yalnız manifestinde istediği ve yöneticinin verdiği izinlerle erişir.
 - Parola ve anahtar eklentiye yazılmaz; `config\secrets\integrations\` altından okunur. Bağlantı ayarları ve durumları sunucuda `config\integrations\` altındadır, repoda değil.
-- Açma/kapama ve durum: `/admin > Modüller` (planlı).
+- `/admin` > Modüller klasördeki eklentileri listeler (yazıldı). Eklentiyi çalıştırma ve açma/kapama planlı.
 - Her dış çağrı kayıtlıdır; kişisel veri (TC, IBAN, ücret) maskesiz dışarı gönderilmez.
 
 ## Planlı eklentiler

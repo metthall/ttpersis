@@ -42,7 +42,7 @@ export function gunlukTemizle(satir: string): string {
 }
 
 /** Tek metin değeri: ayrıca klasör yolu ve veritabanı hatasının tırnak içinde yinelediği girdi (ör. `integer: "…"`) silinir. */
-const metinTemizle = (m: string): string =>
+export const metinTemizle = (m: string): string =>
   gunlukTemizle(m.replace(/(?:file:\/+)?(?:[A-Za-z]:[\\/]|\\\\)[^\r\n"]*/g, (y) => `…${/ E[A-Z]{4,}$/.exec(y)?.[0] ?? ""}`).replace(/(:\s*)"[^"]*"/g, '$1"…"')).slice(0, 600);
 
 export function gunlukKlasoru(env: NodeJS.ProcessEnv = process.env): string {

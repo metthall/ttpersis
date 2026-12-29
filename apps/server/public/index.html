@@ -61,6 +61,10 @@
         <button type="button" data-sekme="genel"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Genel durum</span></button>
         <button type="button" data-sekme="sunucu"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Sunucu</span></button>
         <button type="button" data-sekme="kayitlar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg><span>Kayıtlar</span></button>
+        <button type="button" data-sekme="isler"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>İşler</span></button>
+        <button type="button" data-sekme="ayarlar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span>Ayarlar</span></button>
+        <button type="button" data-sekme="moduller"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Modüller</span></button>
+        <button type="button" data-sekme="baglantilar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg><span>Bağlantılar</span></button>
         <button type="button" data-sekme="kullanicilar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7"/></svg><span>Kullanıcılar</span></button>
         <button type="button" data-sekme="roller"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Roller</span></button>
         <button type="button" data-sekme="firmalar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 8h1M14 8h1M9 12h1M14 12h1M10 21v-4h4v4"/></svg><span>Firmalar</span></button>
@@ -143,6 +147,72 @@
         <tbody id="l-liste"></tbody>
       </table>
       <p class="ipucu" id="l-not"></p>
+    </section>
+
+    </div>
+<div class="sekme" data-sekme="isler" hidden>
+    <section id="isler" hidden>
+      <div class="serit-ust baslik"><div><h2>İşler</h2><p class="ipucu" id="i-guncel"></p></div><button type="button" id="i-yenile" class="ikincil">Yenile</button></div>
+      <p class="hata" id="i-hata" role="alert"></p>
+      <div class="kart">
+        <div class="serit-ust baslik"><div><h3>Kendiliğinden çalışan işler</h3><p class="ipucu" id="i-yedek-durum" role="status">Sunucu açık olduğu sürece çalışırlar.</p></div><button type="button" id="i-yedek" hidden>Şimdi yedek al</button></div>
+        <table class="k-tablo"><thead><tr><th>İş</th><th>Durum</th><th>Son çalışma</th><th>Sıradaki</th><th>Not</th></tr></thead><tbody id="i-zamanli"></tbody></table>
+      </div>
+      <div class="kart"><h3>Veri kaynakları</h3>
+        <table class="k-tablo"><thead><tr><th>Kaynak</th><th>Tür</th><th>Sıklık</th><th>Durum</th><th>Son başarılı okuma</th></tr></thead><tbody id="i-kaynaklar"></tbody></table></div>
+      <div class="kart"><h3>Çıktılar</h3>
+        <p class="ipucu" id="i-cikti-ozet"></p>
+        <table class="k-tablo"><thead><tr><th>Çıktı</th><th>İsteyen</th><th>Durum</th><th>İstenme zamanı</th></tr></thead><tbody id="i-ciktilar"></tbody></table></div>
+    </section>
+
+    </div>
+<div class="sekme" data-sekme="ayarlar" hidden>
+    <section id="ayarlar" hidden>
+      <div class="serit-ust baslik"><div><h2>Ayarlar</h2><p class="ipucu">Yedek ayarları buradan değişir. Her değişiklik Denetim izi'ne yazılır.</p></div><button type="button" id="a-yenile" class="ikincil">Yenile</button></div>
+      <div class="kart"><h3>Yedek</h3>
+        <p class="uyari" id="a-kapali" hidden>Otomatik yedek kapalı. Bu ayarlar, yedek açılınca geçerli olur (sunucuda ttpersis menüsü, 9 &gt; 10).</p>
+        <form id="a-form" class="a-form" novalidate>
+          <label>Yedek saati<input id="a-saat" autocomplete="off" inputmode="numeric" maxlength="40"><small id="a-saat-k"></small><small>Her gün bu saatte alınır. Birden çok saat virgülle yazılır (ör. 12:30, 20:00). Seçtiğiniz saat bugün geçtiyse ve o saatten sonra yedek yoksa hemen yedek alınır.</small></label>
+          <label>Yedek kaç gün saklansın<input id="a-gun" type="number" min="7" max="365"><small id="a-gun-k"></small><small>Sunucu bilgisayarındaki yedekler içindir; en yeni 7 yedek hiç silinmez. Google Drive'da son 14 günün ve son 8 haftanın yedeği kalır.</small></label>
+          <label>Açılışta telafi süresi (saat)<input id="a-telafi" type="number" min="1" max="168"><small id="a-telafi-k"></small><small>Sunucu açılırken son yedek bu süreden eskiyse, saati beklemeden yedek alınır.</small></label>
+          <div class="a-dugme"><button type="submit" id="a-kaydet">Kaydet</button><button type="button" id="a-don" class="ikincil" hidden>Bu sayfadaki değişiklikleri kaldır</button></div>
+        </form>
+        <p class="hata" id="a-hata" role="alert"></p>
+        <p class="ipucu" id="a-tamam" role="status"></p>
+        <p class="ipucu" id="a-izin" hidden>Yedek ayarlarını değiştirme izniniz yok; yalnız görebilirsiniz.</p>
+      </div>
+      <div class="kart"><h3>Sunucu dosyasındaki ayarlar</h3>
+        <p class="ipucu">Yalnız gösterilir. Yanlış bir port, veritabanı ya da sertifika ayarı sunucuyu açılmaz hale getirebilir; bu yüzden yalnız sunucu bilgisayarındaki ayar dosyasından değişir. Parola ve anahtarlar burada görünmez.</p>
+        <div class="a-dosya" id="a-dosya"></div></div>
+    </section>
+
+    </div>
+<div class="sekme" data-sekme="moduller" hidden>
+    <section id="moduller" hidden>
+      <div class="serit-ust baslik"><div><h2>Modüller</h2><p class="ipucu">Sunucunun isteğe bağlı parçaları ve programdaki modüllerin durumu.</p></div><button type="button" id="m-yenile" class="ikincil">Yenile</button></div>
+      <p class="hata" id="m-hata" role="alert"></p>
+      <div class="kart"><h3>İsteğe bağlı parçalar</h3>
+        <table class="k-tablo"><thead><tr><th>Parça</th><th>Durum</th><th>Nasıl değişir</th></tr></thead><tbody id="m-parcalar"></tbody></table></div>
+      <div class="kart"><h3>Eklentiler</h3>
+        <table class="k-tablo"><thead><tr><th>Eklenti</th><th>Sürüm</th><th>Durum</th></tr></thead><tbody id="m-eklentiler"></tbody></table>
+        <p class="ipucu" id="m-eklenti-not" hidden>Eklenti çalıştırma henüz yazılmadı; kurulu eklentiler yalnız listelenir.</p></div>
+      <div class="kart"><h3>Program modülleri</h3>
+        <p class="ipucu">Bir ekranı kimin göreceği Roller bölümünden belirlenir.</p>
+        <table class="k-tablo"><thead><tr><th>Modül</th><th>Durum</th><th>Not</th></tr></thead><tbody id="m-moduller"></tbody></table></div>
+    </section>
+
+    </div>
+<div class="sekme" data-sekme="baglantilar" hidden>
+    <section id="baglantilar" hidden>
+      <div class="serit-ust baslik"><div><h2>Bağlantılar</h2><p class="ipucu">Dış sistemlerle bağlantıların durumu. Bağlantı kapalıyken program eksiksiz çalışır.</p></div><button type="button" id="c-yenile" class="ikincil">Yenile</button></div>
+      <p class="hata" id="ba-hata" role="alert"></p>
+      <div class="c-kartlar" id="c-kartlar"></div>
+      <div class="kart"><h3>Veri kaynakları</h3>
+        <table class="k-tablo"><thead><tr><th>Kaynak</th><th>Tür</th><th>Sıklık</th><th>Durum</th><th>Son başarılı okuma</th></tr></thead><tbody id="c-kaynaklar"></tbody></table>
+        <p class="ipucu">Ayarı: Programda Veri Aktarımı &gt; Veri Kaynakları</p></div>
+      <div class="kart"><h3>Planlanan bağlantılar</h3>
+        <table class="k-tablo"><thead><tr><th>Bağlantı</th><th>Ne için</th><th>Durum</th></tr></thead><tbody id="c-planli"></tbody></table></div>
+      <p class="ipucu">Bu sayfa yalnız gösterir. Parola, anahtar ve bağlantı adresleri burada görünmez.</p>
     </section>
 
     </div>
@@ -442,6 +512,10 @@
 <script src="/genel.js"></script>
 <script src="/sunucu.js"></script>
 <script src="/kayitlar.js"></script>
+<script src="/ayarlar.js"></script>
+<script src="/isler.js"></script>
+<script src="/moduller.js"></script>
+<script src="/baglantilar.js"></script>
 <script src="/duzen.js"></script>
 </body>
 </html>

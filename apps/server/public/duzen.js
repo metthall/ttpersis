@@ -10,6 +10,10 @@ function sekmeGoster(ad) {
   for (const b of document.querySelectorAll("#y-nav button")) b.setAttribute("aria-current", b.dataset.sekme === ad ? "page" : "false");
   if (ad === "sunucu") sunucuYukle();
   if (ad === "kayitlar") kayitlarYukle();
+  if (ad === "isler") islerYukle();
+  if (ad === "ayarlar") ayarlarYukle();
+  if (ad === "moduller") modullerYukle();
+  if (ad === "baglantilar") baglantilarYukle();
   if (location.hash !== `#${ad}`) history.replaceState(null, "", `#${ad}`);
 }
 
