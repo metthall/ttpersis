@@ -58,7 +58,7 @@ function kapaliYol(yol: string, kok: string): boolean {
   const duz = (s: string) => { const r = resolve(s); return (WIN ? r.toLowerCase() : r).replace(/[\\/]+$/, ""); };
   const y = duz(yol), altinda = (ust: string) => y === duz(ust) || y.startsWith(duz(ust) + sep);
   if (altinda(kok)) return false;
-  const e = process.env, kapali = [PROGRAM, join(sunucuKok(PROGRAM), "config"), e.TT_BACKUP_DIR, e.TT_TLS_KEY && dirname(e.TT_TLS_KEY), e.TT_KAYNAK_ANAHTAR_DOSYASI && dirname(e.TT_KAYNAK_ANAHTAR_DOSYASI), WIN ? e.SystemRoot ?? "C:\\Windows" : "/proc"];
+  const e = process.env, kapali = [PROGRAM, join(sunucuKok(PROGRAM), "config"), join(sunucuKok(PROGRAM), "data", "postgres"), e.TT_BACKUP_DIR, e.TT_TLS_KEY && dirname(e.TT_TLS_KEY), e.TT_KAYNAK_ANAHTAR_DOSYASI && dirname(e.TT_KAYNAK_ANAHTAR_DOSYASI), WIN ? e.SystemRoot ?? "C:\\Windows" : "/proc"];
   return kapali.some((x) => !!x && altinda(x)) || y.split(sep).some((x) => x.startsWith("."));
 }
 

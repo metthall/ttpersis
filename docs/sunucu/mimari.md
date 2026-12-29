@@ -1,6 +1,6 @@
 # Sunucu mimarisi
 
-**Durum: tasarım kararlaştırıldı, kod henüz yazılmadı (28 Aralık 2026).** Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
+**Durum (29 Aralık 2026):** ayar düzeni ve `TTPersisDb` kurulumu yazıldı; `TTPersis` hizmeti, `/admin`, monitoring ve 20:00 yedeği planlı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
 
 ## Üç ortam
 | Ortam | Yer | Veritabanı |
@@ -53,11 +53,23 @@ C:\Servers\TTPersis_Server\
 ## Depo klasörleri (kod tarafı)
 `ops/` (işletim betikleri), `plugins/` (eklentiler), `tests/smoke/` (duman testi), `templates/` (şablonlar), `seeds/` (örnek ve ilk kurulum verisi), `hooks/` (olay betikleri), `i18n/`, `docs/runbooks/`. Hepsi şimdilik yer tutucudur; her klasörün README'si durumunu söyler.
 
-## Windows hizmetleri (planlı)
+## Windows hizmetleri (`TTPersisDb` yazıldı, `TTPersis` planlı)
 | Hizmet | Ne | Not |
 |---|---|---|
 | `TTPersis` | Node sunucusu, WinSW ile gerçek Windows hizmeti | Hesap `svc_ttpersis`; zamanlanmış görev **değil** |
-| `TTPersisDb` | Yeni PostgreSQL hizmeti, port **5433**, yalnız `127.0.0.1` | Eski `postgresql-x64-19` (5432) **dokunulmaz** |
+| `TTPersisDb` | Yeni PostgreSQL 19 hizmeti, port **5433**, yalnız `127.0.0.1` | Eski `postgresql-x64-19` (5432) **dokunulmaz** |
+
+### `TTPersisDb` kurulumu
+Menü: `ttpersis.cmd` → 9) Kurulum → 7) denetim, 8) kur, 9) kaldır. **Hizmet kaydı adımı gerçek bir bilgisayarda henüz denenmedi**; geri kalanı geçici klasörde hizmetsiz denendi (29 Aralık 2026).
+- **Program dosyaları ortaktır, veri ayrıdır:** kurulu PostgreSQL 19'un `bin` klasörü kullanılır (`TT_PG_BIN`, `runtime\postgres`, Windows kurulumları sırasıyla aranır). O PostgreSQL kaldırılırsa `TTPersisDb` de çalışmaz.
+- Veri `data\postgres`, günlük `logs\database` altındadır. Hizmet kendi sanal hesabıyla (`NT SERVICE\TTPersisDb`) çalışır; bu iki klasöre yalnız o hesap, SYSTEM ve yöneticiler erişir.
+- Yönetici rolü `ttpersis_admin`; parolası kurulumda **bir kez ekranda** gösterilir, dosyaya yazılmaz. Uygulama rolü `ttpersis_app`, parolası `config\secrets\db-password`.
+- `config\server.env` yoksa örnekten oluşturulur (`TT_PORT=8444`); varsa yalnız veritabanı satırları ve `TT_PG_BIN` değişir, eski hali `server.env.onceki` olarak kalır.
+- Kurulum hata verirse kendi oluşturduğu kayıt ve yarım veriyi geri alır. Yarıda kesilirse aynı madde yeniden çalıştırılınca baştan yapar.
+- Kaldırma yalnız hizmet kaydını siler; veri kalır ve yeniden kurulumda aynı veriyle açılır.
+
+### Eski sistemle yan yana çalışma
+Menü eski sistemin görevlerine (`HRStudioSunucu`, `HRStudioSaglik`), `HR Studio` güvenlik duvarı kurallarına ve başka klasördeki sunucu süreçlerine dokunmaz. Yeni görevlerin adı `TTPersisSunucu` ve `TTPersisSaglik`'tır.
 
 - Sunucu geçici olarak **8444**'te açılır, geçişin son günü **8443**'e alınır.
 - Eski `HRStudioSunucu` görevi silinmez, **devre dışı** bırakılır. Sağlık kontrolü (hizmeti yeniden başlatma) hizmetin içine yazılır; eski `HRStudioSaglik` görevi gerekmez.
@@ -71,7 +83,7 @@ Yönetim sayfası `/admin` (yalnız `kullanici.yonet`). Ekranlar: **Durum, Ayarl
 - Ayarlar ekranı DB `settings` tablosunu yönetir: yedek saati (20:00), çalışma saatleri, bildirimler, özellik bayrakları.
 
 ## Tek giriş: `ttpersis.cmd` menüsü (yazıldı; Windows'ta yalnız salt okunur maddeler denendi)
-Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, kurulum, sağlık kontrolü ve güvenlik duvarı da aynı dosyadadır; eve alma `apps\server\scripts\` araçlarını çağırır; WinSW hizmetleri planlıdır. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).
+Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, kurulum, sağlık kontrolü ve güvenlik duvarı da aynı dosyadadır; eve alma `apps\server\scripts\` araçlarını çağırır; veritabanı hizmeti kurulum maddesindedir, `TTPersis` (WinSW) hizmeti planlıdır. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).
 | # | Madde |
 |---|---|
 | 1 | Durum |

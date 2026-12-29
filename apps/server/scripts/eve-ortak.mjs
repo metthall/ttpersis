@@ -280,7 +280,7 @@ export async function pgUyumunuDenetle(env, kimlik, hedefCfg) {
 }
 
 // ---------------------------------------------------------------------------------------------------- sunucu görevi (Windows Görev Zamanlayıcı)
-export const GOREV = "HRStudioSunucu";
+export const GOREV = "TTPersisSunucu"; // ops/ttpersis.ps1 GorevAdi ile aynı; eski sistemin HRStudioSunucu görevine dokunulmaz
 const portAcik = (port) => new Promise((ok) => { const s = net.connect({ host: "127.0.0.1", port }); s.once("connect", () => { s.destroy(); ok(true); }); s.once("error", () => ok(false)); s.setTimeout(2000, () => { s.destroy(); ok(false); }); });
 export const gorevVarMi = () => process.platform === "win32" && spawnSync("schtasks", ["/query", "/tn", GOREV], { stdio: "ignore" }).status === 0;
 export async function sunucuDurdur(env, b) {

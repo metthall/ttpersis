@@ -3,7 +3,7 @@
   Kullanım: menü için çift tıklayın (ttpersis.cmd). Komut satırı: ttpersis durum | log [satir] [-f] | ayar | ozel [ad] | yardim
 
   Durum: Windows'ta yalnız OKUMA maddeleri denendi (durum, log, ayar, özel betik listesi).
-  Tüm menü maddeleri yazıldı; güncelleme, eve alma ve kurulum bu dosyadadır (otomatik başlatma Görev Zamanlayıcı ile; WinSW hizmetleri hâlâ planlı).
+  Tüm menü maddeleri yazıldı; güncelleme, eve alma ve kurulum bu dosyadadır (sunucu Görev Zamanlayıcı ile başlar, WinSW hizmeti hâlâ planlı; veritabanı TTPersisDb hizmetidir).
   Kural: parola betiğe yazılmaz; ayarlar config\server.env (yoksa .env.local) dosyasından okunur ve ekranda maskelenir.
 #>
 param(
@@ -330,8 +330,12 @@ function Kurulum {
   Write-Host "  3) HTTPS sertifikası üret"
   Write-Host "  4) Güvenlik duvarı kuralını aç   5) Güvenlik duvarı kuralını kaldır"
   Write-Host "  6) Otomatik başlatmayı KALDIR (yönetici gerekir)"
+  Write-Host "  7) Veritabanı hizmeti (TTPersisDb): denetim (hiçbir şey değişmez)"
+  Write-Host "  8) Veritabanı hizmetini kur (yönetici gerekir)"
+  Write-Host "  9) Veritabanı hizmetini kaldır, veriler kalır (yönetici gerekir)"
   Write-Host "  q) Geri"
-  Write-Host "  Not: WinSW hizmeti (TTPersis, TTPersisDb) henüz yazılmadı; şimdilik Görev Zamanlayıcı ile kurulur." -ForegroundColor DarkGray
+  Write-Host "  Not: sunucunun kendi Windows hizmeti (TTPersis) henüz yazılmadı; şimdilik Görev Zamanlayıcı ile başlar." -ForegroundColor DarkGray
+  if (Get-ScheduledTask -TaskName "HRStudioSunucu", "HRStudioSaglik" -ErrorAction SilentlyContinue) { Write-Host "  Eski sistemin zamanlanmış görevi bu bilgisayarda var; bu menü ona dokunmaz." -ForegroundColor DarkGray }
   $s = Read-Host "  Seçim"
   switch ($s) {
     "1" { Alt-Surec "_kur" @("-SadeceKontrol") }
@@ -343,13 +347,17 @@ function Kurulum {
     "4" { Guvenlik-Duvari "ac" }
     "5" { Guvenlik-Duvari "kaldir" }
     "6" { if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir."; return }; Alt-Surec "_kaldir" }
+    "7" { Alt-Surec "_db-kur" @("-SadeceKontrol") }
+    "8" { Alt-Surec "_db-kur" }
+    "9" { Alt-Surec "_db-kaldir" }
     default { }
   }
 }
 
 # ---------------------------------------------------------------- Eski hizmet betiklerinden taşınan işler (tek dosya)
-$script:GorevAdi = "HRStudioSunucu"   # AÇIK: görev adları TTPersis olarak yeniden adlandırılacak
-$script:SaglikGorevAdi = "HRStudioSaglik"
+# Eski canlı sistemin görevleri (HRStudioSunucu, HRStudioSaglik) aynı bilgisayarda çalışıyor olabilir: bu menü onlara HİÇ dokunmaz.
+$script:GorevAdi = "TTPersisSunucu"
+$script:SaglikGorevAdi = "TTPersisSaglik"
 
 function Env-Deger([string]$depo, [string]$ad) {
   return ([string](Env-Oku $depo)[$ad]).Trim()
@@ -372,6 +380,13 @@ function Port-Dinleyen([int]$port) {
   try { return Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction Stop | Select-Object -First 1 } catch { return $null }
 }
 
+# Komut satırı bu depo klasöründeki bir programı mı gösteriyor? (tsx yolu file:///D:/...%20... biçiminde de geçer)
+function Bizim-Surec([string]$komut, [string]$depo) {
+  if (-not $komut) { return $false }
+  $k = [Uri]::UnescapeDataString($komut) -replace "/", "\"
+  return $k.IndexOf(($depo -replace "/", "\").TrimEnd("\") + "\", [StringComparison]::OrdinalIgnoreCase) -ge 0
+}
+
 # Görev durdurulunca portu hâlâ tutan, DEPO klasörüne ait artık süreç varsa (görevin kendi çocuğu) sonlandırır. Başkasının sürecine dokunmaz.
 function Sunucuyu-Durdur([string]$depo, [int]$port) {
   $g = Get-ScheduledTask -TaskName $script:GorevAdi -ErrorAction SilentlyContinue
@@ -381,7 +396,7 @@ function Sunucuyu-Durdur([string]$depo, [int]$port) {
   $d = Port-Dinleyen $port
   if ($d) {
     $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($d.OwningProcess)" -ErrorAction SilentlyContinue
-    if ($p -and $p.Name -like "node*" -and $p.CommandLine -like "*$depo*") {
+    if ($p -and $p.Name -like "node*" -and (Bizim-Surec $p.CommandLine $depo)) {
       Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
       Start-Sleep -Seconds 2
     }
@@ -437,12 +452,10 @@ function Guvenlik-Duvari($islem) {
     Write-Host "  Eklenecek kural: gelen TCP, port $port; YALNIZ Etki alanı/Özel ağ profilleri ve YALNIZ yerel alt ağdan gelenler. İnternete AÇILMAZ."
     $o = Read-Host "  Kural eklensin mi? (e/H)"
     if ($o -ne "e") { Write-Host "  Vazgeçildi."; return }
-    & netsh advfirewall firewall delete rule name="HR Studio ($port)" 2>&1 | Out-Null
     & netsh advfirewall firewall delete rule name="TT Persis ($port)" 2>&1 | Out-Null
     & netsh advfirewall firewall add rule name="TT Persis ($port)" dir=in action=allow protocol=TCP localport=$port profile=domain,private remoteip=localsubnet
     if ($LASTEXITCODE -eq 0) { Tamam "Kural eklendi. Ağ türü 'Genel' ise kural işe yaramaz: bağlantıyı 'Özel ağ' yapın." } else { Hata "Kural eklenemedi." }
   } else {
-    & netsh advfirewall firewall delete rule name="HR Studio ($port)" 2>&1 | Out-Null
     & netsh advfirewall firewall delete rule name="TT Persis ($port)"
   }
 }
@@ -571,7 +584,7 @@ function Guncelle-Calistir {
     $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($dinleyen.OwningProcess)" -ErrorAction SilentlyContinue
     # Yönetici olmayan bir pencere başka hesabın (SYSTEM / yönetici) sürecinin komut satırını göremez: "yabancı program" DEĞİL, yükseltip yeniden bakılır.
     if (-not $yonetici -and (-not $p -or -not $p.CommandLine)) { Yukselt "Port $port'u dinleyen programın ne olduğu bu pencereden görülemiyor (yönetici izni gerekiyor)." }
-    if ($p -and ($p.CommandLine -like "*$DepoKlasoru*" -or $p.CommandLine -like "*tsx*" -or $p.CommandLine -like "*apps\server*")) { $elleSunucu = $p; Tamam "Sunucu elle çalışıyor (işlem $($p.ProcessId)); güncellemede kapatılıp yeniden açılacak." }
+    if ($p -and (Bizim-Surec $p.CommandLine $DepoKlasoru)) { $elleSunucu = $p; Tamam "Sunucu elle çalışıyor (işlem $($p.ProcessId)); güncellemede kapatılıp yeniden açılacak." }
     else { Dur "Port $port başka bir program tarafından kullanılıyor: $($dinleyen.OwningProcess) numaralı işlem ($($p.Name)); onu kapatmadım. Hiçbir şey değiştirilmedi. Bu sunucunun kendisiyse, hangi yolla başlatıldığını (komut satırı) yazıp bildirin." }
   }
   else { Tamam "Sunucu şu an çalışmıyor; güncellemeden sonra yeniden açılacak." }
@@ -585,7 +598,7 @@ function Guncelle-Calistir {
   # Yedek ayarları: eksikse ne yazılacağını açıkça söyle (hiçbir şey değişmeden dur)
   $eksikAyar = @()
   $ykl = EnvOku "TT_BACKUP_DIR"; $ypr = EnvOku "TT_BACKUP_PASSWORD"; $pgb = EnvOku "TT_PG_BIN"
-  if (-not $ykl) { $eksikAyar += "TT_BACKUP_DIR=D:\HRStudioYedek    (yedeklerin yazılacağı klasör; mümkünse ayrı bir disk)" }
+  if (-not $ykl) { $eksikAyar += "TT_BACKUP_DIR=D:\TTPersisYedek    (yedeklerin yazılacağı klasör; mümkünse ayrı bir disk)" }
   if (-not $ypr -or $ypr.Length -lt 16) { $eksikAyar += "config\secrets\backup-password dosyası    (tek satır: en az 16 karakterlik uzun bir parola; yedekleri şifreler, kaybederseniz yedekler açılamaz, güvenli bir yere not edin)" }
   $pgDump = $null
   if ($pgb) { $pgDump = Join-Path $pgb "pg_dump.exe"; if (-not (Test-Path $pgDump)) { $eksikAyar += "TT_PG_BIN=C:\Program Files\PostgreSQL\17\bin    (şu an yazılan klasörde pg_dump.exe yok: $pgb)" } }
@@ -811,7 +824,7 @@ function Otomatik-Baslatma-Kur {
       try {
         $sur = [System.IO.DriveInfo]::new($kopya.Substring(0, 1))
         if ($sur.DriveType -eq "Network") { Dikkat "İkinci yedek kopyası eşlenmiş ağ sürücüsünde ($kopya). Sürücü eşlemeleri oturuma özeldir, SYSTEM göremez: UNC yolunu (\\sunucu\paylaşım) kullanın."; $kopyaSorunlu = $true }
-        elseif ($sur.IsReady -and $sur.VolumeLabel -like "*Google*") { Dikkat "İkinci yedek kopyası Google Drive sürücüsünde ($kopya). Bu sürücü yalnız oturum açmış kullanıcının programında vardır; SYSTEM erişemez. Çözüm: kopya klasörünü yerel bir klasör yapın (ör. D:\HRStudioKopya) ve Google Drive'a o klasörü eşitleyin (docs/sunucu/yedek-guncelleme.md §5b)."; $kopyaSorunlu = $true }
+        elseif ($sur.IsReady -and $sur.VolumeLabel -like "*Google*") { Dikkat "İkinci yedek kopyası Google Drive sürücüsünde ($kopya). Bu sürücü yalnız oturum açmış kullanıcının programında vardır; SYSTEM erişemez. Çözüm: kopya klasörünü yerel bir klasör yapın (ör. D:\TTPersisKopya) ve Google Drive'a o klasörü eşitleyin (docs/sunucu/yedek-guncelleme.md §5b)."; $kopyaSorunlu = $true }
       } catch { }
       if (-not $kopyaSorunlu -and $kopya -like "*\Google Drive*") { Dikkat "İkinci yedek kopyası Google Drive klasöründe görünüyor ($kopya); SYSTEM erişemeyebilir. Yerel klasör + Drive eşitleme önerilir (docs/sunucu/yedek-guncelleme.md §5b)." }
       if (-not $kopyaSorunlu -and (Test-Path $kopya) -and -not (Sistem-Erisimi $kopya $true)) { Dikkat "SYSTEM hesabı ikinci kopya klasörüne yazamıyor ($kopya)." }
@@ -893,7 +906,7 @@ function Saglik-Kontrol {
   $ErrorActionPreference = "Continue"
   # Zamanlanmış görev 5 dakikada bir çağırır (`_saglik`): sunucu HTTPS'te yanıt vermezse yeniden başlatır, olayı Windows olay günlüğüne yazar.
   $DepoKlasoru = Arg-Deger "-DepoKlasoru" $script:Repo
-  $kaynak = "HRStudioSaglik"
+  $kaynak = "TTPersisSaglik"
   if (-not [System.Diagnostics.EventLog]::SourceExists($kaynak)) { New-EventLog -LogName Application -Source $kaynak }
   $g = Get-ScheduledTask -TaskName $script:GorevAdi -ErrorAction SilentlyContinue
   if (-not $g) { exit 0 }
@@ -939,6 +952,307 @@ function Otomatik-Baslatma-Kaldir {
   if ($g) { $bos = Sunucuyu-Durdur $DepoKlasoru $port; Unregister-ScheduledTask -TaskName $script:GorevAdi -Confirm:$false; if (-not $bos) { Write-Host "UYARI: Port $port hâlâ dolu; sunucu süreci elle kapatılmalı." -ForegroundColor Yellow } }
   Write-Host "Kaldırıldı. Sunucu artık Windows açılışında başlamaz (elle 'npm run server' ile açabilirsiniz). Güvenlik duvarı kuralı için Kurulum > güvenlik duvarı kaldır." -ForegroundColor Green
 
+}
+
+# ---------------------------------------------------------------- TTPersisDb: programın kendi PostgreSQL hizmeti
+$script:DbHizmet = "TTPersisDb"
+$script:DbYonetici = "ttpersis_admin"
+
+function Pg19-Bul {
+  # PostgreSQL 19 programlarının klasörü: ayardaki TT_PG_BIN, kök\runtime\postgres, Windows'taki kurulumlar. Yalnız program dosyaları kullanılır.
+  $aday = @()
+  $a = (Env-Oku)["TT_PG_BIN"]; if ($a) { $aday += $a }
+  $aday += @(Get-ChildItem -Path (Join-Path (Sunucu-Kok) "runtime\postgres\*\bin") -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+  foreach ($k in @(Get-ChildItem "HKLM:\SOFTWARE\PostgreSQL\Installations" -ErrorAction SilentlyContinue)) {
+    $t = $k.GetValue("Base Directory"); if ($t) { $aday += (Join-Path $t "bin") }
+  }
+  if ($env:ProgramFiles) { $aday += (Join-Path $env:ProgramFiles "PostgreSQL\19\bin") }
+  foreach ($b in $aday) {
+    $tam = $true
+    foreach ($p in "initdb", "pg_ctl", "postgres", "psql", "pg_isready") { if (-not (Test-Path -LiteralPath (Join-Path $b "$p.exe"))) { $tam = $false } }
+    if (-not $tam) { continue }
+    $s = (& (Join-Path $b "postgres.exe") --version 2>$null | Out-String)
+    if ($s -match "\)\s+19[.\s]") { return $b }
+  }
+  return $null
+}
+
+function Db-HizmetBilgi {
+  # Hizmet kayıtlıysa bilgisini, bu kurulumun veri klasörünü kullanıp kullanmadığıyla döndürür.
+  $h = Get-CimInstance Win32_Service -Filter "Name='$($script:DbHizmet)'" -ErrorAction SilentlyContinue
+  if (-not $h) { return $null }
+  $veri = (Join-Path (Sunucu-Kok) "data\postgres").TrimEnd("\")
+  $bizim = (([string]$h.PathName) -replace "/", "\").IndexOf("`"$veri`"", [StringComparison]::OrdinalIgnoreCase) -ge 0
+  return @{ Durum = $h.State; Yol = $h.PathName; Bizim = $bizim }
+}
+
+function Parola-Uret {
+  $b = New-Object byte[] 24
+  $r = [Security.Cryptography.RandomNumberGenerator]::Create(); try { $r.GetBytes($b) } finally { $r.Dispose() }
+  return -join ($b | ForEach-Object { $_.ToString("x2") })
+}
+
+function Dosya-Yaz([string]$yol, [string]$metin) { [IO.File]::WriteAllText($yol, $metin, (New-Object Text.UTF8Encoding($false))) }
+
+function Klasor-Kilitle([string]$yol, [string[]]$hesaplar) {
+  # Devralınan izinleri kaldırır; yalnız Yöneticiler, SYSTEM ve verilen hesaplar erişir. (SID: Türkçe Windows'ta grup adları farklıdır.)
+  $izin = @("*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F") + @($hesaplar | ForEach-Object { "${_}:(OI)(CI)F" })
+  $c = (& icacls.exe $yol /inheritance:r /grant:r @izin 2>&1 | Out-String)
+  if ($LASTEXITCODE -ne 0) { throw "Klasör izni verilemedi ($yol): $($c.Trim())" }
+}
+
+function Ayar-Yaz([string]$dosya, $degerler) {
+  # server.env içindeki satırları yerinde değiştirir (başında # olan örnek satır dahil), olmayanı sona ekler.
+  $satirlar = New-Object Collections.Generic.List[string]
+  foreach ($s in [IO.File]::ReadAllLines($dosya)) { $satirlar.Add($s) }
+  foreach ($ad in $degerler.Keys) {
+    $i = $satirlar.FindIndex([Predicate[string]] { param($x) $x -match "^\s*$ad\s*=" })
+    if ($i -lt 0) { $i = $satirlar.FindIndex([Predicate[string]] { param($x) $x -match "^\s*#\s*$ad\s*=" }) }
+    if ($i -ge 0) { $satirlar[$i] = "$ad=$($degerler[$ad])" } else { $satirlar.Add("$ad=$($degerler[$ad])") }
+  }
+  Dosya-Yaz $dosya (($satirlar -join "`r`n") + "`r`n")
+}
+
+function Db-Kur {
+  # Ayrı veri klasörü (kök\data\postgres), yalnız 127.0.0.1, port 5433. Kurulu başka PostgreSQL hizmetine, verisine ve ayarına dokunmaz.
+  # -SadeceKontrol: yalnız denetler. -HizmetsizDeneme: Windows hizmeti kaydetmeden dener (TT_ROOT ile geçici bir klasör ister).
+  $ErrorActionPreference = "Continue"
+  $kontrol = Arg-Var "-SadeceKontrol"; $deneme = Arg-Var "-HizmetsizDeneme"; $evet = Arg-Var "-Evet"
+  $env:LC_ALL = "C"
+  $kok = (Sunucu-Kok).TrimEnd("\")
+  $veri = Join-Path $kok "data\postgres"; $gunluk = Join-Path $kok "logs\database"; $config = Join-Path $kok "config"
+  $yarim = Join-Path $kok "data\.ttpersisdb-yarim"
+  $parolaDosyasi = Join-Path $config "secrets\db-password"; $envDosya = Join-Path $config "server.env"
+  $ben = "*" + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  $sorun = @()
+
+  Baslik "TTPersisDb: denetim (hiçbir şey değişmez)"
+  Write-Host "  Kök klasör: $kok"
+  if ($deneme -and -not $env:TT_ROOT) { Hata "-HizmetsizDeneme yalnız TT_ROOT ile geçici bir klasörde çalışır."; exit 1 }
+  if (-not $deneme -and -not (Yonetici-Mi)) {
+    $m = "Yönetici izni yok. Bu pencereyi kapatın, ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır' deyin."
+    if ($kontrol) { Uyari $m } else { $sorun += $m }
+  }
+
+  $bin = Pg19-Bul
+  if ($bin) { Tamam "PostgreSQL 19 programları: $bin" }
+  else { $sorun += "PostgreSQL 19 programları bulunamadı. Kuruluysa bin klasörünü config\server.env içine TT_PG_BIN=... olarak yazın; kurulu değilse PostgreSQL 19'u kurun." }
+
+  $e = Env-Oku
+  $port = 5433
+  $ad = "ttpersis_main"; $kullanici = "ttpersis_app"
+  if ($e["TT_DB_NAME"] -and $e["TT_DB_NAME"] -ne "ttpersis_dev") { $ad = $e["TT_DB_NAME"] }
+  if ($e["TT_DB_USER"]) { $kullanici = $e["TT_DB_USER"] }
+  foreach ($x in $ad, $kullanici) { if ($x -cnotmatch "^[a-z][a-z0-9_]{0,62}$") { $sorun += "Ayardaki '$x' adı kullanılamaz (küçük harf, rakam ve alt çizgi olmalı): $(Env-Dosyasi)" } }
+  if ($kullanici -in "postgres", $script:DbYonetici) { $sorun += "TT_DB_USER '$kullanici' olamaz; uygulama yönetici hesabıyla bağlanmaz. ttpersis_app yazın." }
+
+  $h = Db-HizmetBilgi
+  $yarimVar = Test-Path -LiteralPath $yarim
+  $dolu = (Test-Path -LiteralPath $veri) -and @(Get-ChildItem -LiteralPath $veri -Force -ErrorAction SilentlyContinue).Count -gt 0
+  $mevcutVeri = $false
+  if ($h -and -not $h.Bizim) { $sorun += "'$($script:DbHizmet)' adlı hizmet başka bir klasörü kullanıyor; dokunmadım: $($h.Yol)" }
+  elseif ($h -and -not $yarimVar) {
+    if ($h.Durum -eq "Running") { Tamam "$($script:DbHizmet) zaten kurulu ve çalışıyor; yapılacak bir şey yok."; exit 0 }
+    Uyari "$($script:DbHizmet) kurulu ama çalışmıyor (durum: $($h.Durum))."
+    if ($kontrol) { exit 1 }
+    if ($sorun.Count -eq 0) {
+      try { Start-Service -Name $script:DbHizmet -ErrorAction Stop; Tamam "$($script:DbHizmet) başlatıldı."; exit 0 }
+      catch { $sorun += "Hizmet başlamadı: $($_.Exception.Message) Günlük: $gunluk" }
+    }
+  }
+  if ($yarimVar) { Uyari "Önceki kurulum yarıda kalmış. Kurulum başlarsa yarım veri klasörü silinip baştan yapılır: $veri" }
+  elseif ($dolu) {
+    $surum = Join-Path $veri "PG_VERSION"
+    if ((Test-Path -LiteralPath $surum) -and ([IO.File]::ReadAllText($surum).Trim() -eq "19")) {
+      $mevcutVeri = $true
+      Tamam "Veri klasöründe mevcut bir veritabanı var; SİLİNMEZ, hizmet ona bağlanır: $veri"
+      $oto = Join-Path $veri "postgresql.auto.conf"
+      if ((Test-Path -LiteralPath $oto) -and ([IO.File]::ReadAllText($oto) -match "(?m)^\s*port\s*=\s*'?(\d+)")) { $port = [int]$Matches[1] }
+    } else { $sorun += "Veri klasörü boş değil ve PostgreSQL 19 verisi değil; dokunmadım: $veri" }
+  } else { Tamam "Veri klasörü boş: $veri" }
+
+  $d = Port-Dinleyen $port
+  if ($d -and -not ($yarimVar -and $h)) { $sorun += "Port $port dolu (işlem $($d.OwningProcess)). O programı ben kapatmam; ne olduğunu öğrenmek için: Get-Process -Id $($d.OwningProcess)" }
+  elseif (-not $d) { Tamam "Port $port boş." }
+
+  $eskiEnv = Test-Path -LiteralPath $envDosya
+  if (-not $eskiEnv -and -not (Test-Path -LiteralPath (Join-Path $script:Repo "config\server.env.example"))) { $sorun += "config\server.env.example bulunamadı; depo eksik klonlanmış olabilir." }
+  if (-not $eskiEnv -and (Test-Path -LiteralPath (Join-Path $script:Repo ".env.local"))) { Uyari ".env.local bulundu. Kurulum config\server.env oluşturur ve ondan sonra .env.local okunmaz." }
+
+  if ($sorun.Count -gt 0) {
+    foreach ($s in $sorun) { Hata $s }
+    Write-Host ""; Write-Host "KURULUM YAPILMADI, hiçbir şey değişmedi. Yukarıdaki [HATA] satırlarını düzeltip yeniden çalıştırın." -ForegroundColor Red
+    exit 1
+  }
+  if ($kontrol) { Write-Host ""; Write-Host "Denetim tamam; hiçbir şey kurulmadı." -ForegroundColor Green; exit 0 }
+
+  Baslik "Yapılacaklar"
+  Write-Host "  - Windows hizmeti '$($script:DbHizmet)': bilgisayar açılınca başlar, yalnız bu bilgisayardan erişilir (127.0.0.1:$port)."
+  if (-not $mevcutVeri) {
+    Write-Host "  - Veritabanı '$ad' ve uygulama kullanıcısı '$kullanici' oluşturulur."
+    Write-Host "  - Uygulama parolası $parolaDosyasi dosyasına yazılır."
+    Write-Host "  - $envDosya $(if ($eskiEnv) { 'içindeki veritabanı satırları değişir (eski hali server.env.onceki olarak kalır)' } else { 'örnekten oluşturulur (sunucu portu 8444)' })."
+  }
+  Write-Host "  - Kurulu diğer PostgreSQL hizmetlerine, verilerine ve güvenlik duvarına DOKUNULMAZ."
+  if (-not $evet) { $o = Read-Host "  Kurulsun mu? (e/H)"; if ($o -ne "e") { Write-Host "  Vazgeçildi. Hiçbir şey değişmedi."; exit 0 } }
+
+  $psql = Join-Path $bin "psql.exe"; $pgctl = Join-Path $bin "pg_ctl.exe"
+  $script:dbKaydettim = [bool]($yarimVar -and $h); $script:dbVeriBizim = $yarimVar; $script:dbParolaBizim = $false
+
+  function DbDurdur {
+    if ($script:dbKaydettim) {
+      Stop-Service -Name $script:DbHizmet -Force -ErrorAction SilentlyContinue
+      & $pgctl unregister -N $script:DbHizmet 2>&1 | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw "'$($script:DbHizmet)' hizmet kaydı silinemedi." }
+      $script:dbKaydettim = $false
+    } elseif ($deneme -and (Test-Path -LiteralPath (Join-Path $veri "postmaster.pid"))) { & $pgctl -D $veri -m fast -w stop 2>&1 | Out-Null }
+  }
+  function DbGeriAl {
+    # Yalnız BU kurulumun oluşturduklarını geri alır.
+    DbDurdur
+    if ($script:dbVeriBizim) {
+      if (Test-Path -LiteralPath $veri) { Remove-Item -LiteralPath $veri -Recurse -Force -ErrorAction Stop }
+      Remove-Item -LiteralPath $yarim -Force -ErrorAction SilentlyContinue
+      $script:dbVeriBizim = $false
+    }
+    if ($script:dbParolaBizim) { Remove-Item -LiteralPath $parolaDosyasi -Force -ErrorAction SilentlyContinue; $script:dbParolaBizim = $false }
+  }
+  function Sql([string]$metin, [string]$kim, [string]$parola, [string]$db) {
+    $env:PGPASSWORD = $parola
+    try { $c = ($metin | & $psql -X -q -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p $port -U $kim -d $db 2>&1 | Out-String).Trim(); $k = $LASTEXITCODE }
+    finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
+    if ($k -ne 0) { throw "Veritabanı komutu başarısız: $c" }
+    return $c
+  }
+
+  $adim = ""
+  try {
+    if ($yarimVar) { $adim = "Yarım kurulumu temizleme"; DbGeriAl }
+
+    $adim = "Klasörler"
+    foreach ($k in (Split-Path $veri), $gunluk, (Split-Path $parolaDosyasi)) { New-Item -ItemType Directory -Force $k -ErrorAction Stop | Out-Null }
+    Klasor-Kilitle (Join-Path $config "secrets") @($ben)
+
+    if (-not $mevcutVeri) {
+      $adim = "Parolalar"
+      $uygParola = ""
+      if (Test-Path -LiteralPath $parolaDosyasi) { $uygParola = [IO.File]::ReadAllText($parolaDosyasi).Trim() }
+      if (-not $uygParola) { $uygParola = Parola-Uret; Dosya-Yaz $parolaDosyasi $uygParola; $script:dbParolaBizim = $true }
+      if ($uygParola -match "['\\\r\n]" -or $uygParola -match "[^\x20-\x7e]") { throw "db-password dosyasındaki parola tırnak, ters bölü ya da Türkçe karakter içeriyor. Dosyayı silip yeniden çalıştırın; yeni parola üretilir." }
+      $yonParola = Parola-Uret
+      Write-Host ""
+      Write-Host "  VERİTABANI YÖNETİCİ PAROLASI (yalnız şimdi gösterilir, hiçbir dosyaya yazılmaz):" -ForegroundColor Yellow
+      Write-Host "    kullanıcı: $($script:DbYonetici)"
+      Write-Host "    parola   : $yonParola"
+      Write-Host "  Parola yöneticinize kaydedin. Geri yükleme ve bakım işlerinde gerekir."
+      if (-not $evet) { Read-Host "  Kaydettikten sonra Enter" | Out-Null }
+
+      $adim = "Veri klasörünü hazırlama (initdb)"
+      Dosya-Yaz $yarim "kurulum suruyor"
+      $script:dbVeriBizim = $true
+      New-Item -ItemType Directory -Force $veri -ErrorAction Stop | Out-Null
+      Klasor-Kilitle $veri @($ben)
+      $pw = Join-Path $config "secrets\.initdb"
+      Dosya-Yaz $pw $yonParola
+      try { $c = (& (Join-Path $bin "initdb.exe") -D $veri -U $script:DbYonetici "--pwfile=$pw" --auth=scram-sha-256 --encoding=UTF8 --locale=C 2>&1 | Out-String); $k = $LASTEXITCODE }
+      finally { Remove-Item -LiteralPath $pw -Force -ErrorAction SilentlyContinue }
+      if ($k -ne 0) { throw "initdb çıkış kodu ${k}: $($c.Trim())" }
+      $ayar = @(
+        "listen_addresses = '127.0.0.1'", "port = $port", "password_encryption = 'scram-sha-256'", "timezone = 'Europe/Istanbul'", "log_timezone = 'Europe/Istanbul'",
+        "logging_collector = on", "log_directory = '$(($gunluk -replace '\\', '/') -replace "'", "''")'", "log_filename = 'postgres-%a.log'", "log_truncate_on_rotation = on", "log_rotation_age = '1d'", "log_rotation_size = 0"
+      )
+      Dosya-Yaz (Join-Path $veri "postgresql.auto.conf") (($ayar -join "`n") + "`n")
+      Tamam "Veri klasörü hazır."
+    }
+
+    if ($deneme) {
+      $adim = "Başlatma (hizmetsiz deneme)"
+      Start-Process -FilePath $pgctl -ArgumentList "-D", "`"$veri`"", "-W", "start" -WindowStyle Hidden
+    } else {
+      $adim = "Windows hizmetini kaydetme"
+      # Hizmete özel sanal hesap: parolası yoktur, eski PostgreSQL'in hesabıyla (NetworkService) ortak hakkı olmaz.
+      $hesap = "NT SERVICE\$($script:DbHizmet)"
+      $c = (& $pgctl register -N $script:DbHizmet -U $hesap -D $veri -S auto -w 2>&1 | Out-String)
+      if ($LASTEXITCODE -ne 0) { throw "Hizmet kaydedilemedi: $($c.Trim())" }
+      $script:dbKaydettim = $true
+      Klasor-Kilitle $veri @($hesap)
+      Klasor-Kilitle $gunluk @($hesap)
+      & sc.exe failure $script:DbHizmet reset= 86400 actions= restart/60000/restart/60000/restart/300000 2>&1 | Out-Null
+      if ($LASTEXITCODE -ne 0) { Uyari "Çökünce yeniden başlatma ayarı yazılamadı; hizmet yine de çalışır." }
+      $adim = "Hizmeti başlatma"
+      Start-Service -Name $script:DbHizmet -ErrorAction Stop
+    }
+    $hazir = $false
+    for ($i = 0; $i -lt 60 -and -not $hazir; $i++) {
+      & (Join-Path $bin "pg_isready.exe") -q -h 127.0.0.1 -p $port 2>&1 | Out-Null
+      if ($LASTEXITCODE -eq 0) { $hazir = $true } else { Start-Sleep -Seconds 1 }
+    }
+    if (-not $hazir) { throw "Veritabanı 60 saniyede yanıt vermedi." }
+    Tamam "Veritabanı çalışıyor: 127.0.0.1:$port"
+
+    if (-not $mevcutVeri) {
+      $adim = "Kullanıcı ve veritabanı oluşturma"
+      Sql "CREATE ROLE $kullanici LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '$uygParola';`nCREATE DATABASE $ad OWNER $kullanici;" $script:DbYonetici $yonParola "postgres" | Out-Null
+      $adim = "Uygulama kullanıcısıyla bağlantı denemesi"
+      $s = Sql "SELECT current_user || ' / ' || current_database() || ' / ' || current_setting('server_version');" $kullanici $uygParola $ad
+      Tamam "Bağlantı denendi: $s"
+      Remove-Item -LiteralPath $yarim -Force -ErrorAction Stop
+      $script:dbVeriBizim = $false; $script:dbParolaBizim = $false
+    }
+  } catch {
+    $neden = $_.Exception.Message
+    Write-Host ""; Hata "$adim adımında durdu: $neden"
+    $son = Get-ChildItem -LiteralPath $gunluk -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($son) { Write-Host "  Veritabanı günlüğünün son satırları ($($son.FullName)):"; Get-Content -LiteralPath $son.FullName -Tail 5 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $_" } }
+    try {
+      DbGeriAl
+      Write-Host "  Bu denemede oluşturulan hizmet kaydı ve yarım veri geri alındı. Mevcut veriye ve diğer PostgreSQL'e dokunulmadı." -ForegroundColor Yellow
+      Write-Host "  Ne yapmalı: yukarıdaki nedeni giderip aynı maddeyi yeniden çalıştırın. Çözülmezse bu ekranın görüntüsünü Claude'a gönderin (yönetici parolası görünüyorsa kapatın)." -ForegroundColor Yellow
+    } catch {
+      Hata "Geri alma tamamlanamadı: $($_.Exception.Message)"
+      Write-Host "  Ne yapmalı: bilgisayarı yeniden başlatıp aynı maddeyi yeniden çalıştırın; yarım kurulumu kendisi temizler." -ForegroundColor Yellow
+    }
+    exit 1
+  }
+
+  if (-not $mevcutVeri) {
+    $yeni = [ordered]@{ TT_DB_HOST = "127.0.0.1"; TT_DB_PORT = "$port"; TT_DB_NAME = $ad; TT_DB_USER = $kullanici; TT_PG_BIN = $bin }
+    try {
+      if ($eskiEnv) { Copy-Item -LiteralPath $envDosya "$envDosya.onceki" -Force -ErrorAction Stop }
+      else { Copy-Item -LiteralPath (Join-Path $script:Repo "config\server.env.example") $envDosya -ErrorAction Stop; $yeni["TT_PORT"] = "8444" }
+      Ayar-Yaz $envDosya $yeni
+      Tamam "Ayarlar yazıldı: $envDosya"
+    } catch {
+      Hata "Veritabanı kuruldu ama ayar dosyası yazılamadı: $($_.Exception.Message)"
+      Write-Host "  Ne yapmalı: $envDosya dosyasına şu satırları elle yazın:" -ForegroundColor Yellow
+      foreach ($k in $yeni.Keys) { Write-Host "    $k=$($yeni[$k])" }
+      exit 1
+    }
+  }
+  Write-Host ""
+  Write-Host "KURULUM TAMAM: $($script:DbHizmet) (127.0.0.1:$port, veritabanı $ad)." -ForegroundColor Green
+  Write-Host "  Sıradaki: $($script:Repo) klasöründe 'npm ci' ve 'npm run db:migrate' (tabloları oluşturur)."
+  exit 0
+}
+
+function Db-Kaldir {
+  # Yalnız hizmet kaydını kaldırır; veri klasörü, yedekler ve ayarlar kalır.
+  $ErrorActionPreference = "Continue"
+  Baslik "TTPersisDb hizmetini kaldır"
+  if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir (ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır')."; exit 1 }
+  $h = Db-HizmetBilgi
+  if (-not $h) { Write-Host "  $($script:DbHizmet) kurulu değil; yapılacak bir şey yok."; exit 0 }
+  if (-not $h.Bizim) { Hata "'$($script:DbHizmet)' başka bir klasörü kullanıyor; dokunmadım: $($h.Yol)"; exit 1 }
+  Write-Host "  Veritabanı durur; program çalışıyorsa herkes bağlantısını kaybeder." -ForegroundColor Yellow
+  Write-Host "  Veriler SİLİNMEZ: $(Join-Path (Sunucu-Kok) 'data\postgres'). Kurulumu yeniden çalıştırınca aynı veriyle devam eder."
+  $o = Read-Host "  Kaldırılsın mı? (e/H)"
+  if ($o -ne "e") { Write-Host "  Vazgeçildi."; exit 0 }
+  try { if ($h.Durum -ne "Stopped") { Stop-Service -Name $script:DbHizmet -Force -ErrorAction Stop } }
+  catch { Hata "Hizmet durdurulamadı: $($_.Exception.Message) Programı kapatıp yeniden deneyin; hiçbir şey kaldırılmadı."; exit 1 }
+  $c = (& sc.exe delete $script:DbHizmet 2>&1 | Out-String)
+  if ($LASTEXITCODE -ne 0) { Hata "Hizmet kaydı silinemedi: $($c.Trim())"; exit 1 }
+  Tamam "$($script:DbHizmet) kaldırıldı; veri klasörü yerinde."
+  exit 0
 }
 
 # ---------------------------------------------------------------- Menü
@@ -1018,6 +1332,8 @@ switch ($Komut.ToLowerInvariant()) {
   "_kur" { Otomatik-Baslatma-Kur }
   "_kaldir" { Otomatik-Baslatma-Kaldir }
   "_saglik" { Saglik-Kontrol }
+  "_db-kur" { Db-Kur }
+  "_db-kaldir" { Db-Kaldir }
   "_sunucu" { Sunucu-Calistir }
   "eve-al" { Eve-Alma }
   "kur" { Kurulum }
