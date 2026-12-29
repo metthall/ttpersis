@@ -3,7 +3,7 @@
  * `mesai:excelOku/excelOnizle/excelKaydet/excelSil`, `mesai:onayla/onayGeriAl` (packages/db/src/mesai.ts ile aynı kurallar).
  * Excel tarayıcıdan `POST /api/yukle?amac=excel` ile yüklenir, kanala `yukleme:<kimlik>` olarak verilir; Python `excel.oku` okur.
  * Onay, bordrodaki "FAZLA MESAİ" ödeme kalemini yazar (ay bitmiş ve bordro kilitli değilse); geri alınabilir; her adım denetim izinde.
- * Fark: masaüstü onay öncesi otomatik dosya yedeği alır; sunucuda zamanlanmış yedek (12:30/17:30) esastır, onay öncesi ayrı yedek AÇIK.
+ * Fark: masaüstü onay öncesi otomatik dosya yedeği alır; sunucuda zamanlanmış yedek (her gün 20:00) esastır, onay öncesi ayrı yedek AÇIK.
  */
 import { type Havuz, type Istemci, islem } from "@bordro/db-pg";
 import { bosMu, hucreCoz, sade, type AlanTanimi } from "@bordro/db/ice-alanlar";

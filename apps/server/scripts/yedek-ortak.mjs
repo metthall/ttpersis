@@ -90,3 +90,10 @@ export function coz(girisYol, cikisYol, parola) {
     d.end(tum.subarray(36, tum.length - 16));
   });
 }
+
+/** Yedek klasöründeki dosya adlarından silinecekler: `gun` günden eski olanlar; en yeni 7 yedek yaşına bakılmadan kalır. Yalnız bizim yedek adlarımız. */
+export function silinecekYedekler(adlar, simdi, gun) {
+  const sinir = simdi.getTime() - (gun >= 1 ? gun : 7) * 86_400_000;
+  const zaman = (f) => { const [, y, a, g, s, d, sn] = /^hrstudio-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(f).map(Number); return new Date(y, a - 1, g, s, d, sn).getTime(); };
+  return adlar.filter((f) => /^hrstudio-\d{8}-\d{6}\.hryedek$/.test(f)).sort().reverse().slice(7).filter((f) => zaman(f) < sinir);
+}

@@ -10,6 +10,7 @@
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { pgYapilandirmasi, type PgYapilandirmasi } from "@bordro/db-pg";
+import { saatleriCoz } from "./yedek-plan.js";
 
 export class SunucuYapilandirmaHatasi extends Error {}
 
@@ -63,6 +64,7 @@ export function sunucuYapilandirmasi(env: NodeJS.ProcessEnv = process.env): Sunu
 function yedekAyariDenetle(env: NodeJS.ProcessEnv): void {
   const klasor = env.TT_BACKUP_DIR?.trim(), parola = env.TT_BACKUP_PASSWORD ?? "";
   if (!klasor && !parola) return;
+  saatleriCoz(env.TT_YEDEK_SAATLER);
   if (!klasor) throw new SunucuYapilandirmaHatasi("Yedek parolası var ama TT_BACKUP_DIR (yedek klasörü) yazılmamış");
   if (parola.length < 16) throw new SunucuYapilandirmaHatasi("TT_BACKUP_DIR yazılı ama yedek parolası yok ya da 16 karakterden kısa (config/secrets/backup-password)");
   try { mkdirSync(klasor, { recursive: true }); } catch (e) {

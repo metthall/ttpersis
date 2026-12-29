@@ -1,6 +1,6 @@
 import { denetimSuz } from "../rpc/kayit.js";
 import { yedekDurumuOku } from "../yedek-zamanlayici.js";
-import { mesaiCoz, yedekUyarilari } from "../yedek-plan.js";
+import { saatleriCoz, yedekUyarilari } from "../yedek-plan.js";
 import { islem, uygulananlar } from "@bordro/db-pg";
 import { arindir, denetimYaz } from "../denetim.js";
 import { jsonYanit, sayiParam } from "../http.js";
@@ -172,7 +172,7 @@ export const yonetimRotalari: Rota[] = [
       if (!klasor) yedek = { tanimli: false, zaman: null, tamam: false, uyari: "Yedek klasörü tanımlı değil; yedek alınmıyor olabilir.", kopyaVar: null };
       else {
         const d = yedekDurumuOku(klasor);
-        const uyarilar = yedekUyarilari(d, new Date(), sunucuAcilis, { graceDk: Number(process.env.TT_YEDEK_UYARI_BEKLEME_DK ?? 20), mesai: mesaiCoz(process.env.TT_MESAI_GUNLERI, process.env.TT_MESAI_SAATLERI) });
+        const uyarilar = yedekUyarilari(d, new Date(), sunucuAcilis, { graceDk: Number(process.env.TT_YEDEK_UYARI_BEKLEME_DK ?? 20), saatler: saatleriCoz(process.env.TT_YEDEK_SAATLER) });
         yedek = { tanimli: true, zaman: d?.sonBasari ?? d?.zaman ?? null, tamam: uyarilar.length === 0, uyari: uyarilar.join(" ") || null, kopyaVar: d?.kopyaVar ?? null };
       }
       const aylar = (await c.db.query(
@@ -191,12 +191,12 @@ export const yonetimRotalari: Rota[] = [
     },
   },
   {
-    // Son yedeğin durumu (betik yedek-durum.json yazar). 36 saatten eski, başarısız ya da hiç yoksa uyarı döner. Yedek dosyası/parolası asla dönmez.
+    // Son yedeğin durumu (betik yedek-durum.json yazar). Zamanı gelen yedek alınmadıysa, başarısızsa ya da hiç yoksa uyarı döner. Yedek dosyası/parolası asla dönmez.
     yontem: "GET", desen: "/api/yedek-durum", izin: "yedek.yonet",
     async yurut(c) {
       const klasor = process.env.TT_BACKUP_DIR?.trim();
       if (!klasor) return jsonYanit(c.yanit, 200, { uyari: "Yedek klasörü tanımlı değil; yedek alınmıyor olabilir.", tamam: false });
-      const uyarilar = yedekUyarilari(yedekDurumuOku(klasor), new Date(), sunucuAcilis, { graceDk: Number(process.env.TT_YEDEK_UYARI_BEKLEME_DK ?? 20), mesai: mesaiCoz(process.env.TT_MESAI_GUNLERI, process.env.TT_MESAI_SAATLERI) });
+      const uyarilar = yedekUyarilari(yedekDurumuOku(klasor), new Date(), sunucuAcilis, { graceDk: Number(process.env.TT_YEDEK_UYARI_BEKLEME_DK ?? 20), saatler: saatleriCoz(process.env.TT_YEDEK_SAATLER) });
       const d = yedekDurumuOku(klasor);
       jsonYanit(c.yanit, 200, { zaman: d?.sonBasari ?? d?.zaman ?? null, tamam: uyarilar.length === 0, uyari: uyarilar.join(" ") || null });
     },

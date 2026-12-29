@@ -114,6 +114,12 @@ function Goster-Durum {
       if ($yas -gt 36) { Uyari $metin } else { Tamam $metin }
     } else { Uyari "Yedek klasörü boş: $yedekKlasor" }
   } else { Uyari "Yedek klasörü yok: $yedekKlasor" }
+  if (-not $e["TT_BACKUP_DIR"]) { Uyari "Otomatik yedek kapalı. Açmak için: menü 9 > 10 (yönetici)." }
+  else {
+    $yd = Yedek-Durumu $yedekKlasor
+    if ($yd -and -not $yd.tamam) { Uyari "Son yedek çalışması tamamlanamadı: $($yd.hata)" }
+    Write-Host "  Otomatik yedek saati: her gün $(if ($e['TT_YEDEK_SAATLER']) { $e['TT_YEDEK_SAATLER'] } else { '20:00' }) (sunucu hizmeti çalışırken)"
+  }
 
   Baslik "Disk"
   $sur = (Split-Path -Qualifier $kok)
@@ -173,6 +179,11 @@ function Ozel-Betikler([string]$Ad = "") {
 }
 $script:PSScriptRootOps = $PSScriptRoot
 
+function Yedek-Durumu([string]$klasor) {
+  # yedek.mjs'nin yazdığı son durum (tamam, sonBasari, hata, zaman); yoksa $null.
+  try { return ([IO.File]::ReadAllText((Join-Path $klasor "yedek-durum.json")) | ConvertFrom-Json) } catch { return $null }
+}
+
 function Yedek-Al {
   # Şifreli yedeği apps\server\scripts\yedek.mjs alır (pg_dump + AES-256-GCM + doğrulama + saklama + varsa ikinci kopya).
   $e = Env-Oku
@@ -181,7 +192,7 @@ function Yedek-Al {
   if (-not $e["TT_BACKUP_DIR"]) { $eksik += "TT_BACKUP_DIR" }
   if (-not $e["TT_BACKUP_PASSWORD"] -or $e["TT_BACKUP_PASSWORD"].Length -lt 16) { $eksik += "TT_BACKUP_PASSWORD (en az 16 karakter)" }
   if (-not $e["TT_DB_USER"] -or -not $e["TT_DB_PASSWORD"]) { $eksik += "TT_DB_USER / TT_DB_PASSWORD" }
-  if ($eksik.Count -gt 0) { Hata "Ayar eksik: $($eksik -join ', '). Ayar dosyası: $(Env-Dosyasi)"; return }
+  if ($eksik.Count -gt 0) { Hata "Ayar eksik: $($eksik -join ', '). Ayar dosyası: $(Env-Dosyasi). İkisini birden hazırlayan madde: menü 9 > 10."; return }
   $node = Get-Command node -ErrorAction SilentlyContinue
   if (-not $node) { Hata "Node.js bulunamadı (PATH)."; return }
   if (-not $e["TT_YEDEK_KOPYA_KLASOR"]) { Uyari "TT_YEDEK_KOPYA_KLASOR tanımlı değil: yedek yalnız bu bilgisayarda kalacak (ikinci kopya yok)." }
@@ -331,8 +342,9 @@ function Kurulum {
   Write-Host "  7) Veritabanı hizmeti (TTPersisDb): denetim (hiçbir şey değişmez)"
   Write-Host "  8) Veritabanı hizmetini kur (yönetici gerekir)"
   Write-Host "  9) Veritabanı hizmetini kaldır, veriler kalır (yönetici gerekir)"
+  Write-Host "  10) Otomatik yedeği aç: her gün 20:00 (yönetici gerekir)"
   Write-Host "  q) Geri"
-  Write-Host "  İlk kurulumda sıra: 7, 8 (veritabanı), 3 (sertifika), 1, 2 (sunucu)." -ForegroundColor DarkGray
+  Write-Host "  İlk kurulumda sıra: 7, 8 (veritabanı), 3 (sertifika), 1, 2 (sunucu), 10 (yedek)." -ForegroundColor DarkGray
   if (Get-ScheduledTask -TaskName "HRStudioSunucu", "HRStudioSaglik" -ErrorAction SilentlyContinue) { Write-Host "  Eski sistemin zamanlanmış görevi bu bilgisayarda var; bu menü ona dokunmaz." -ForegroundColor DarkGray }
   $s = Read-Host "  Seçim"
   switch ($s) {
@@ -345,6 +357,7 @@ function Kurulum {
     "7" { Alt-Surec "_db-kur" @("-SadeceKontrol") }
     "8" { Alt-Surec "_db-kur" }
     "9" { Alt-Surec "_db-kaldir" }
+    "10" { Alt-Surec "_yedek-kur" }
     default { }
   }
 }
@@ -522,7 +535,7 @@ function Guncelle-Calistir {
   elseif (-not (Get-Command pg_dump -ErrorAction SilentlyContinue)) { $eksikAyar += "TT_PG_BIN=C:\Program Files\PostgreSQL\17\bin    (PostgreSQL'in bin klasörü, içinde pg_dump.exe olan; sürüm numarasını kendi kurulumunuza göre yazın)" }
   if ($eksikAyar.Count -gt 0) {
     Write-Host ""
-    Write-Host "Yedek almadan güncelleme yapmam. Ayar dosyasını ($(Join-Path (Sunucu-Kok $DepoKlasoru) 'config\server.env')) Not Defteri ile açıp şunları tamamlayın:" -ForegroundColor Yellow
+    Write-Host "Yedek almadan güncelleme yapmam. En kolayı: menü 9 > 10) Otomatik yedeği aç. Elle yapmak için ayar dosyasını ($(Join-Path (Sunucu-Kok $DepoKlasoru) 'config\server.env')) Not Defteri ile açıp şunları tamamlayın:" -ForegroundColor Yellow
     foreach ($e in $eksikAyar) { Write-Host "   $e" -ForegroundColor Yellow }
     Dur "Yedek ayarları eksik. Dosyayı kaydedip bu aracı yeniden çalıştırın. Hiçbir şey değiştirilmedi."
   }
@@ -798,7 +811,7 @@ function Sunucu-Kur {
   if ($port -eq 8443 -and (Get-ScheduledTask -TaskName "HRStudioSunucu" -ErrorAction SilentlyContinue)) { $sorun += "TT_PORT=8443 eski sistemin portudur. Geçiş gününe kadar config\server.env içinde TT_PORT=8444 olmalı." }
 
   # 5) kurulumu engellemeyen eksikler
-  if (-not $e["TT_BACKUP_DIR"]) { Uyari "Yedek ayarlı değil (TT_BACKUP_DIR); sunucu çalışır ama yedek almaz. Gerçek veri girmeden önce ayarlanmalı."; $dikkat++ }
+  if (-not $e["TT_BACKUP_DIR"]) { Uyari "Otomatik yedek kapalı (TT_BACKUP_DIR yok); sunucu çalışır ama yedek almaz. Gerçek veri girmeden önce menüden 9 > 10 ile açın."; $dikkat++ }
   $venv = Join-Path $depo "python\.venv\pyvenv.cfg"
   if (-not (Test-Path -LiteralPath $venv)) { Uyari "Python yardımcı programı kurulu değil; Excel/PDF/PDKS işlemleri çalışmaz. Kurmak için: node apps\server\scripts\python-kur.mjs"; $dikkat++ }
   elseif ((Get-Content -LiteralPath $venv | Where-Object { $_ -match "^home\s*=" }) -like "*$(Join-Path $env:SystemDrive 'Users')\*") { Uyari "Python bir kullanıcının klasöründe kurulu; hizmet hesabı orayı okuyamaz, Excel/PDF/PDKS işlemleri çalışmaz. Düzeltmek için: node apps\server\scripts\python-kur.mjs"; $dikkat++ }
@@ -971,6 +984,115 @@ function Sunucu-Kaldir {
   $klasor = Join-Path (Sunucu-Kok).TrimEnd("\") "runtime\service"
   foreach ($u in "exe", "xml") { Remove-Item -LiteralPath (Join-Path $klasor "$ad.$u") -Force -ErrorAction SilentlyContinue }
   Tamam "$ad kaldırıldı; program, veriler ve günlükler yerinde."
+  exit 0
+}
+
+function Yedek-Kur {
+  # Her gün 20:00 yedeğini açar: klasör, şifreleme parolası, klasör izni, ayar satırı; hizmeti yeniden başlatır ve İLK YEDEĞİ HİZMETİN almasını bekler.
+  # Zamanlamayı sunucunun kendisi yapar (apps\server\src\yedek-zamanlayici.ts); Windows zamanlanmış görevi oluşturulmaz.
+  $ErrorActionPreference = "Continue"
+  $evet = Arg-Var "-Evet"; $ad = Arg-Deger "-HizmetAdi" $script:SunucuHizmet
+  $kok = (Sunucu-Kok).TrimEnd("\"); $e = Env-Oku
+  $envDosya = Join-Path $kok "config\server.env"; $parolaDosyasi = Join-Path $kok "config\secrets\backup-password"
+  $klasor = if ($e["TT_BACKUP_DIR"]) { $e["TT_BACKUP_DIR"] } else { Join-Path $kok "backups" }
+  $hesap = "NT SERVICE\$ad"; $sorun = @()
+
+  Baslik "Otomatik yedek (her gün 20:00): denetim"
+  if (-not (Yonetici-Mi)) { $sorun += "Yönetici izni yok. ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır' deyin." }
+  if (-not (Test-Path -LiteralPath $envDosya)) { $sorun += "Ayar dosyası yok: $envDosya" }
+  $h = Sunucu-HizmetBilgi $ad
+  if (-not $h) { $sorun += "$ad hizmeti kurulu değil. Önce 9 > 2) Sunucu hizmetini kur." }
+  elseif (-not $h.Bizim) { $sorun += "'$ad' adlı hizmet başka bir programı çalıştırıyor; dokunmadım: $($h.Yol)" }
+  $pgDump = if ($e["TT_PG_BIN"]) { Join-Path $e["TT_PG_BIN"] "pg_dump.exe" } else { $null }
+  if (-not $pgDump -or -not (Test-Path -LiteralPath $pgDump)) { $sorun += "pg_dump.exe bulunamadı. $envDosya içindeki TT_PG_BIN, PostgreSQL 19'un bin klasörünü göstermeli." }
+  $parolaVar = Test-Path -LiteralPath $parolaDosyasi
+  if ($parolaVar -and ([string]$e["TT_BACKUP_PASSWORD"]).Length -lt 16) { $sorun += "Yedek parolası 16 karakterden kısa: $parolaDosyasi" }
+  if ($sorun.Count -gt 0) {
+    foreach ($s in $sorun) { Hata $s }
+    Write-Host ""; Write-Host "YAPILMADI, hiçbir şey değişmedi. Yukarıdaki [HATA] satırlarını düzeltip yeniden çalıştırın." -ForegroundColor Red
+    exit 1
+  }
+
+  Baslik "Yapılacaklar"
+  Write-Host "  - Yedek klasörü: $klasor"
+  Write-Host "  - Yedek parolası: $(if ($parolaVar) { 'zaten var, DEĞİŞMEZ' } else { "üretilir, $parolaDosyasi dosyasına yazılır ve bir kez gösterilir" })."
+  Write-Host "  - Sunucu yeniden başlar; programdaki herkesin bağlantısı kısa süre kesilir."
+  Write-Host "  - Yedek her gün 20:00'de alınır, 7 gün saklanır. Bilgisayar o saatte kapalıysa açılınca alınır."
+  Write-Host "  - Veritabanındaki verilere ve eski sisteme DOKUNULMAZ."
+  if (-not $evet) { $o = Read-Host "  Açılsın mı? (e/H)"; if ($o -ne "e") { Write-Host "  Vazgeçildi. Hiçbir şey değişmedi."; exit 0 } }
+
+  $eskiMetin = [IO.File]::ReadAllText($envDosya); $parolaBizim = $false; $ayarBizim = $false; $durdu = $false
+  $adim = ""
+  try {
+    $adim = "Yedek klasörü"
+    $klasorYeni = -not (Test-Path -LiteralPath $klasor)
+    New-Item -ItemType Directory -Force $klasor -ErrorAction Stop | Out-Null
+    # Yeni klasörü yalnız yöneticiler, bu kullanıcı ve hizmet görür; var olan klasörün izinleri daraltılmaz.
+    if ($klasorYeni) { Klasor-Kilitle $klasor @("*" + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) }
+    $c = (& icacls.exe $klasor /grant "${hesap}:(OI)(CI)M" /Q 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw "Klasör izni verilemedi: $($c.Trim())" }
+    Tamam "Klasör hazır: $klasor"
+
+    if (-not $parolaVar) {
+      $adim = "Yedek parolası"
+      $parola = Parola-Uret
+      Dosya-Yaz $parolaDosyasi $parola; $parolaBizim = $true
+      Write-Host ""
+      Write-Host "  YEDEK PAROLASI (yalnız şimdi gösterilir):" -ForegroundColor Yellow
+      Write-Host "    $parola"
+      Write-Host "  Bu bilgisayarın DIŞINDA bir yere (parola yöneticisi) kaydedin. Bilgisayar bozulursa yedekler yalnız bu parolayla açılır; kaybolursa AÇILAMAZ." -ForegroundColor Yellow
+      if (-not $evet) { Read-Host "  Kaydettikten sonra Enter" | Out-Null }
+    }
+    $adim = "Ayarı yazma"
+    if (-not $e["TT_BACKUP_DIR"]) { Ayar-Yaz $envDosya ([ordered]@{ TT_BACKUP_DIR = $klasor }); $ayarBizim = $true }
+
+    $adim = "Sunucuyu yeniden başlatma"
+    $basla = Get-Date; $onceki = Yedek-Durumu $klasor
+    $durdu = $true
+    if ($h.Durum -ne "Stopped" -and -not (Hizmet-Durdur $ad (Port-Bul $e))) { throw "Hizmet durdu ama port $(Port-Bul $e) hâlâ dolu." }
+    Start-Service -Name $ad -ErrorAction Stop
+    Write-Host "  Sunucunun yanıt vermesi bekleniyor (en çok 2 dakika)..."
+    $s = Saglik-Bekle $script:Repo 120 $ad
+    if (-not $s.ok) { throw "Sunucu sağlıklı yanıt vermedi: $($s.mesaj)" }
+    Tamam "Sunucu çalışıyor."
+  } catch {
+    Write-Host ""; Hata "$adim adımında durdu: $($_.Exception.Message)"
+    # Bu parolayla şifrelenmiş yedek oluştuysa parola SİLİNMEZ.
+    $yedekVar = @(Get-ChildItem -LiteralPath $klasor -Filter *.hryedek -ErrorAction SilentlyContinue).Count -gt 0
+    if ($parolaBizim -and $yedekVar) { Uyari "Bu parolayla yedek alınmış; ayarlar yerinde bırakıldı." }
+    else {
+      try {
+        if ($ayarBizim) { Dosya-Yaz $envDosya $eskiMetin }
+        if ($parolaBizim) { Remove-Item -LiteralPath $parolaDosyasi -Force -ErrorAction Stop }
+        if ($durdu) { Stop-Service -Name $ad -Force -ErrorAction SilentlyContinue; Start-Service -Name $ad -ErrorAction Stop }
+        Write-Host "  Ayarlar eski haline döndü$(if ($parolaBizim) { '; gösterilen parola geçersizdir, silin' })." -ForegroundColor Yellow
+      } catch { Hata "Geri alma tamamlanamadı: $($_.Exception.Message)" }
+    }
+    Write-Host "  Ne yapmalı: bu ekranın görüntüsünü (parola görünüyorsa kapatarak) Claude'a gönderin." -ForegroundColor Yellow
+    exit 1
+  }
+
+  # İlk yedeği hizmetin kendisi alır; böylece izinler ve pg_dump gerçek hesapla denenmiş olur.
+  $sonBasari = if ($onceki -and $onceki.sonBasari) { ([datetime]$onceki.sonBasari).ToLocalTime() } else { $null }
+  $y = $null
+  if (-not $sonBasari -or $sonBasari -lt $basla.AddHours(-12)) {
+    Write-Host "  Hizmetin ilk yedeği alması bekleniyor (en çok 5 dakika)..."
+    $bitis = (Get-Date).AddMinutes(5)
+    while ((Get-Date) -lt $bitis) {
+      $y = Yedek-Durumu $klasor
+      if ($y -and ([datetime]$y.zaman).ToLocalTime() -ge $basla) { break }
+      $y = $null; Start-Sleep -Seconds 3
+    }
+    if (-not $y -or -not $y.sonBasari -or ([datetime]$y.sonBasari).ToLocalTime() -lt $basla) {
+      Hata "Otomatik yedek açıldı ama ilk yedek alınamadı$(if ($y) { ": $($y.hata)" } else { ' (5 dakikada sonuç gelmedi)' }). Sunucu 15 dakikada bir yeniden dener."
+      Write-Host "  Ne yapmalı: menü 7 (günlükler) ekranının görüntüsünü Claude'a gönderin." -ForegroundColor Yellow
+      exit 1
+    }
+    Tamam "İlk yedek alındı ve doğrulandı: $($y.dosya)"
+  } else { Tamam "Son yedek yeni ($($sonBasari.ToString('dd.MM.yyyy HH:mm'))); şimdi yenisi gerekmedi." }
+  Write-Host ""
+  Write-Host "OTOMATİK YEDEK AÇIK: her gün $(if ($e['TT_YEDEK_SAATLER']) { $e['TT_YEDEK_SAATLER'] } else { '20:00' }), klasör $klasor." -ForegroundColor Green
+  Write-Host "  Son yedeği görmek için: menü 1) Durum."
   exit 0
 }
 
@@ -1353,6 +1475,7 @@ switch ($Komut.ToLowerInvariant()) {
   "_sunucu-kur" { Sunucu-Kur }
   "_sunucu-kaldir" { Sunucu-Kaldir }
   "_db-kur" { Db-Kur }
+  "_yedek-kur" { Yedek-Kur }
   "_db-kaldir" { Db-Kaldir }
   "eve-al" { Eve-Alma }
   "kur" { Kurulum }

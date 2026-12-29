@@ -1,14 +1,15 @@
 # Yedek, geri yükleme, güncelleme
 
-**Durum: tasarım kararlı; menüde `ttpersis yedek` ve `ttpersis geri-yukle` (prova) çalışır, 20:00 zamanlaması ve Drive kopyası planlıdır.** Mevcut eski betikler (`yedek.mjs`, `geri-koy.mjs`, `guncelle.ps1`) davranış olarak temel alınır, yeni düzene göre yeniden yazılır.
+**Durum: 20:00 zamanlaması yazıldı (menü 9 > 10 açar; server makinede henüz açılmadı), `ttpersis yedek` ve `ttpersis geri-yukle` (prova) çalışır; Drive kopyası planlıdır.** Mevcut eski betikler (`yedek.mjs`, `geri-koy.mjs`, `guncelle.ps1`) davranış olarak temel alınır, yeni düzene göre yeniden yazılır.
 
 ## Yedek
-- **Ne zaman:** her gün **20:00**. Yedek geceye ya da mesai saatine bağlı değildir. Sunucu kapalıyken kaçan yedek açılışta telafi edilir (`backup.catchup_hours`, bkz. `config.md`).
-- **Ne içerir:** veritabanı dökümü (`pg_dump`) + `files\` + `config` birlikte, tek paket. Paket `backup-password` ile **şifrelenir**. Parola ve anahtarlar pakete ve Drive'a yazılmaz.
-- **Nerede:** önce yerel `backups\` (7 gün saklanır). İkinci kopya Google Drive (`G:\Drive'ım\TTPersis-Yedek`; 14 günlük + 8 haftalık saklanır).
+- **Ne zaman:** her gün **20:00**, hafta sonu dahil. Zamanlamayı sunucu hizmetinin kendisi yapar (`apps/server/src/yedek-zamanlayici.ts`); Windows zamanlanmış görevi yoktur. Sunucu kapalıyken kaçan yedek açılışta telafi edilir, başarısız yedek 15 dakikada bir yeniden denenir. Kurallar: `yedek-plan.ts`, ayarlar: `config.md`.
+- **Açmak:** menü 9 > 10 (yönetici). Klasörü, izinleri ve `backup-password` dosyasını hazırlar, hizmeti yeniden başlatır ve ilk yedeği hizmetin almasını bekler.
+- **Ne içerir:** bugün yalnız veritabanı dökümü (`pg_dump`); yüklenen dosyalar da veritabanında durduğu için içindedir. `files\` (disk modu) ve `config` eklenmesi planlı. Paket `backup-password` ile **şifrelenir**. Parola ve anahtarlar pakete ve Drive'a yazılmaz.
+- **Nerede:** önce yerel `backups\` (7 gün saklanır; en yeni 7 yedek yaşına bakılmadan kalır). İkinci kopya Google Drive (`G:\Drive'ım\TTPersis-Yedek`; 14 günlük + 8 haftalık saklanır).
 - **Drive kopyası ayrı görev:** `G:` yalnız `IK GENEL` oturumunda bağlı olduğu için `TTPersis-DriveCopy` zamanlanmış görevi o kullanıcıyla çalışır ve yerel yedeği Drive klasörüne taşır. Hizmet (`NT SERVICE\TTPersis`) Drive'a yazmaz.
 - NAS kopyası ertelendi. Yedek, NAS'taki İK/işe alım paylaşımlarına **konmaz**; ayrı paylaşım ve ayrı yedek kullanıcısı gerekirse sonra açılır.
-- Uyarı: son yedek çok eskiyse uyarı **yalnız ekranda** (Durum / Monitoring) görünür; e-posta/Telegram sonra (`baglantilar.md`).
+- Uyarı: son yedek çok eskiyse uyarı **yalnız ekranda** (menü 1 Durum, programdaki genel durum) görünür; e-posta/Telegram sonra (`baglantilar.md`).
 
 ## Geri yükleme
 - Menü madde 5. Önce **mevcut durum için güvenlik yedeği** alınır, sonra seçilen paket açılır. Veritabanları silinmeden önce onay istenir.

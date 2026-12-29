@@ -1,6 +1,5 @@
 /**
- * Sunucu içi yedek zamanlayıcı: sunucu AÇIKKEN her dakika kontrol eder; ayarlı saat geldiyse, saat kaçtıysa ya da
- * son başarılı yedek eskiyse yedek betiğini (scripts/yedek.mjs) ayrı süreçte çalıştırır. Sunucu kapalıysa bir şey çalışmaz;
+ * Sunucu içi yedek zamanlayıcı: sunucu AÇIKKEN her dakika kontrol eder; yedek saati (her gün 20:00) geldiyse ya da kaçtıysa yedek betiğini (scripts/yedek.mjs) ayrı süreçte çalıştırır. Sunucu kapalıysa bir şey çalışmaz;
  * açıldığında telafi eder (yedekKarari). Betik kendi kilidiyle eşzamanlı çalışmayı engeller.
  * TT_YEDEK_ZAMANLAYICI=0 ile kapatılır (dış zamanlayıcı kullanılıyorsa).
  */
@@ -9,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Log as LogFn } from "./log.js";
-import { mesaiCoz, saatleriCoz, yedekKarari, type YedekDurum } from "./yedek-plan.js";
+import { saatleriCoz, yedekKarari, type YedekDurum } from "./yedek-plan.js";
 
 export function yedekDurumuOku(klasor: string): YedekDurum | null {
   try { return JSON.parse(readFileSync(join(klasor, "yedek-durum.json"), "utf8")) as YedekDurum; } catch { return null; }
@@ -25,14 +24,15 @@ export function yedekZamanlayiciBaslat(log: LogFn, env: NodeJS.ProcessEnv = proc
   }
   const saatler = saatleriCoz(env.TT_YEDEK_SAATLER);
   const eskiSaat = Number(env.TT_YEDEK_ESKI_SAAT || 12);
-  const mesai = mesaiCoz(env.TT_MESAI_GUNLERI, env.TT_MESAI_SAATLERI);
   let calisiyor = false;
+  let acilis = true; // "son yedek eski" kuralı yalnız açılışta, gerekiyorsa yedek başarılana dek
   let sonDeneme = 0;
   const kontrol = (): void => {
     if (calisiyor) return;
     const d = yedekDurumuOku(klasor);
     const sonBasari = d?.sonBasari ? new Date(d.sonBasari) : d?.tamam && d.zaman ? new Date(d.zaman) : null;
-    const k = yedekKarari(new Date(), sonBasari, saatler, eskiSaat, mesai);
+    const k = yedekKarari(new Date(), sonBasari, saatler, acilis ? eskiSaat : undefined);
+    if (!k.al) acilis = false;
     // Başarısız yedeği saniyede bir denemeyiz: en az 15 dakika ara.
     if (!k.al || Date.now() - sonDeneme < 15 * 60_000) return;
     calisiyor = true; sonDeneme = Date.now();
@@ -67,7 +67,8 @@ export async function onayOncesiYedekAl(log: LogFn, env: NodeJS.ProcessEnv = pro
 function betigiCalistir(): Promise<number> {
   const betik = fileURLToPath(new URL("../scripts/yedek.mjs", import.meta.url));
   return new Promise((coz) => {
-    const p = spawn(process.execPath, [betik], { stdio: ["ignore", "ignore", "ignore"] });
+    // Betiğin iletileri sunucu günlüğüne düşer (başarısızlığın nedeni orada okunur); betik parola yazmaz.
+    const p = spawn(process.execPath, [betik], { stdio: ["ignore", "inherit", "inherit"] });
     p.on("exit", (kod) => coz(kod ?? 1)); p.on("error", () => coz(1));
   });
 }

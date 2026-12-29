@@ -43,6 +43,7 @@ describe("acilisAyarlari", () => {
       expect(() => acilisAyarlari({ ...tam, TT_BACKUP_PASSWORD: "u".repeat(16) })).toThrow(/TT_BACKUP_DIR/);
       writeFileSync(join(yer, "dosya"), "");
       expect(() => acilisAyarlari({ ...tam, TT_BACKUP_DIR: join(yer, "dosya", "alt"), TT_BACKUP_PASSWORD: "u".repeat(16) })).toThrow(/klasörü açılamadı/);
+      expect(() => acilisAyarlari({ ...tam, TT_BACKUP_DIR: yer, TT_BACKUP_PASSWORD: "u".repeat(16), TT_YEDEK_SAATLER: "20.00" })).toThrow(/TT_YEDEK_SAATLER geçersiz/);
       expect(acilisAyarlari({ ...tam, TT_BACKUP_DIR: yer, TT_BACKUP_PASSWORD: "u".repeat(16) }).pg.user).toBe("u");
     } finally { rmSync(yer, { recursive: true, force: true }); }
   });

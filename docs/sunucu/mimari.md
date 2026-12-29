@@ -1,6 +1,6 @@
 # Sunucu mimarisi
 
-**Durum (29 Aralık 2026):** ayar düzeni, `TTPersisDb` ve `TTPersis` hizmet kurulumları yazıldı; `/admin`, monitoring ve 20:00 yedeği planlı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
+**Durum (29 Aralık 2026):** ayar düzeni, `TTPersisDb` ve `TTPersis` hizmet kurulumları yazıldı; 20:00 yedeği yazıldı (menü 9 > 10); `/admin` ve monitoring planlı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
 
 ## Üç ortam
 | Ortam | Yer | Veritabanı |

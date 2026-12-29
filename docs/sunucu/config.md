@@ -60,7 +60,7 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 Gizli dosyalar düz dosyadır (kullanıcı kararı), yalnız sunucu hizmetinin hesabı (`NT SERVICE\TTPersis`) ve yöneticiler okuyabilir (izni kurulum maddeleri verir). Yedek parolası ve anahtarlar **yedek klasörüne ve Drive'a asla yazılmaz.**
 
 ## DB çalışma ayarları (`/admin`) — planlı
-Bugün bunların yerini `server.env` içindeki `TT_YEDEK_SAATLER`, `TT_YEDEK_ESKI_SAAT`, `TT_YEDEK_SAKLA`, `TT_YEDEK_KOPYA_KLASOR`, `TT_MESAI_GUNLERI`, `TT_MESAI_SAATLERI` tutar.
+Bugün bunların yerini `server.env` içindeki `TT_YEDEK_SAATLER`, `TT_YEDEK_ESKI_SAAT`, `TT_YEDEK_SAKLA` (gün, varsayılan 7; en yeni 7 yedek hiç silinmez), `TT_YEDEK_KOPYA_KLASOR` tutar. Hiçbiri yazılmazsa aşağıdaki varsayılanlar geçerlidir.
 
 | Anahtar | Varsayılan | Anlamı |
 |---|---|---|
@@ -74,7 +74,7 @@ Bugün bunların yerini `server.env` içindeki `TT_YEDEK_SAATLER`, `TT_YEDEK_ESK
 | `features.api` | kapalı | Dış API |
 
 ### `catchup_hours` (eski `HR_YEDEK_ESKI_SAAT`) ne yapar
-Sunucu açılırken son **başarılı** yedeğin yaşına bakılır. Yaş bu değerden büyükse (varsayılan 12 saat) zamanlanmış saati beklemeden hemen bir yedek alınır. Böylece bilgisayar yedek saatinde kapalıysa ya da hizmet çökmüşse açılışta telafi edilir. Kaynak: `apps/server/src/yedek-zamanlayici.ts`, `yedek-plan.ts`.
+Sunucu açılırken son **başarılı** yedeğin yaşına bakılır. Yaş bu değerden büyükse (varsayılan 12 saat) zamanlanmış saati beklemeden hemen bir yedek alınır. Kaçan 20:00 yedeği bu süreye bakılmadan zaten telafi edilir; sunucu açık kaldığı sürece bu kural çalışmaz. Kaynak: `apps/server/src/yedek-zamanlayici.ts`, `yedek-plan.ts`.
 
 ## Eski anahtarlardan eşleme
 | Eski | Yeni |
