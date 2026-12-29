@@ -1,4 +1,5 @@
 /** Asistan uçları: gerçek PostgreSQL, sahte model. Gerçek yapay zekâ servisine istek GİTMEZ. */
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SaglayiciHatasi, type Ajan, type AjanIstegi, type Blok, type Durma, type ModelIstegi, type Saglayici } from "@bordro/ai";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
@@ -148,7 +149,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     expect(g).toContain("[TC gizlendi] ve [IBAN gizlendi]"); expect(g).not.toContain(TC); expect(g).toContain("# Bordro denetimi"); expect(g).toContain("Örnek Firma X");
     const id = y.json[0].id;
     expect(JSON.stringify(await sql("SELECT m.icerik, m.metin, s.baslik FROM ai_mesaj m JOIN ai_sohbet s ON s.id = m.sohbet_id"))).not.toContain(TC);
-    expect((await http("GET", `/api/ai/sohbetler/${id}`, admin)).json.mesajlar).toEqual([{ rol: "user", metin: "/denetle [TC gizlendi] ve [IBAN gizlendi] için bak", araclar: [] }, { rol: "assistant", metin: "tamam", araclar: [] }]);
+    expect((await http("GET", `/api/ai/sohbetler/${id}`, admin)).json.mesajlar).toEqual([{ rol: "user", metin: "/denetle [TC gizlendi] ve [IBAN gizlendi] için bak", araclar: [], gorseller: [], goruntuler: [] }, { rol: "assistant", metin: "tamam", araclar: [], gorseller: [], goruntuler: [] }]);
   });
 
   it("sohbet sürer: geçmiş bayt bayt aynı kalır, yönerge ve araç listesi değişmez", async () => {
@@ -236,6 +237,59 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     await expect.poll(async () => (await sql("SELECT durum FROM ai_kayit WHERE sohbet_id = $1 ORDER BY id DESC LIMIT 1", [id]))[0].durum).toBe("durduruldu");
     expect((await sor(admin, { metin: "devam", sohbetId: id })).durum).toBe(200);
   });
+
+  it("grafik: Ankara mağazaları, yatayda aylar, her mağaza ayrı seri; o ayın lokasyonu ve kullanıcının firmaları", async () => {
+    const lok = async (kod: string, ad: string, il: string) => Number((await sql("INSERT INTO lokasyon (firma_id, kod, ad, birim, il) VALUES ($1,$2,$3,'MAĞAZA',$4) RETURNING id", [fX, kod, ad, il]))[0].id);
+    const a = await lok("A1", "Ankara Kızılay", "Ankara"), b = await lok("A2", "Ankara Çankaya", "Ankara"), c = await lok("I1", "İzmir Alsancak", "İzmir");
+    // Kart bugün İzmir'de; geçmiş aylar satırda saklı lokasyona yazılır.
+    await sql("UPDATE personel SET lokasyon_id = $2 WHERE id = $1", [pX, c]);
+    const bordro = async (firma: number, kisi: number, ay: number, l: number | null, tutar: number) => {
+      const sube = (await sql("SELECT id FROM sube WHERE firma_id = $1", [firma]))[0].id;
+      const d = (await sql("INSERT INTO bordro_donemi (sube_id, yil, ay, durum) SELECT $1,2026,$2,'TASLAK' WHERE NOT EXISTS (SELECT 1 FROM bordro_donemi WHERE sube_id=$1 AND yil=2026 AND ay=$2) RETURNING id", [sube, ay]))[0]?.id ?? (await sql("SELECT id FROM bordro_donemi WHERE sube_id=$1 AND yil=2026 AND ay=$2", [sube, ay]))[0].id;
+      await sql("INSERT INTO bordro_satiri (donem_id, personel_id, girdi, sonuc, brut_toplam_kurus, net_odenecek_kurus, gv_matrahi_kurus, devir_sonra_kurus, au_devir_sonra_kurus) VALUES ($1,$2,$3,$4,0,0,0,0,0)", [d, kisi, JSON.stringify({ lokasyonId: l }), JSON.stringify({ toplamMaliyet: String(tutar) })]);
+    };
+    const pZ = Number((await sql("INSERT INTO personel (firma_id, sube_id, ad, soyad, ise_giris, ucret_kurus) SELECT $1, id, 'Zeynep', 'Örnek', '2024-01-10', 1 FROM sube WHERE firma_id = $1 RETURNING id", [fX]))[0].id);
+    for (const ay of [1, 2, 3]) { await bordro(fX, pX, ay, ay < 3 ? a : c, 100 + ay); await bordro(fX, pZ, ay, b, 200 + ay); }
+    await bordro(fY, pY, 1, a, 9999);
+    const sorgu = { kaynak: "bordro", boyutlar: ["bordro.donem"], sutunlar: ["bordro.lokasyon"], olculer: [{ alan: "bordro.maliyet", toplama: "toplam" }], filtreler: [{ alan: "bordro.donem", op: "arasinda", deger: ["2026-01", "2026-11"] }, { alan: "bordro.lokasyonIl", op: "esit", deger: "Ankara" }] };
+    const bosSorgu = { ...sorgu, filtreler: [{ alan: "bordro.lokasyonIl", op: "esit", deger: "Mars" }] };
+    const y = await kullanici("ai.grafik", "BORDRO_SORUMLUSU", [fX], true);
+    model.adimlar = [["arac", arac("grafik_goster", { baslik: "Ankara", tur: "cizgi", firmaId: null, sorgu }), arac("grafik_goster", { baslik: "boş", tur: "cizgi", firmaId: null, sorgu: bosSorgu }), arac("grafik_goster", { baslik: "pay", tur: "pasta", firmaId: null, sorgu }), arac("veri_modeli_hazirla", { baslik: "Ekran", gorunum: "line", firmaId: null, sorgu }), arac("veri_modeli_hazirla", { baslik: "yetkisiz", gorunum: "line", firmaId: fY, sorgu })], ["bitti", metin("ok")]];
+    const r = await sor(y, { metin: "çiz" });
+    expect(JSON.parse(sonuclar()[0]!)).toEqual({ gosterildi: true, kolonlar: ["Dönem (YYYY-AA)", "Ankara Çankaya", "Ankara Kızılay"], satirlar: [["2026-01", 201, 101], ["2026-02", 202, 102], ["2026-03", 203, null]] });
+    expect(sonuclar()[1]).toContain("kayıt yok"); expect(sonuclar()[2]).toContain("tek ölçü");
+    const beklenen = [{ tur: "grafik", baslik: "Ankara", gorunum: "cizgi", firmaId: null, sorgu: { ...sorgu, limit: 5000 } }, { tur: "ekran", baslik: "Ekran", gorunum: "line", firmaId: null, sorgu }];
+    const gelen = r.json.filter((o: any) => o.t === "gorsel").map((o: any) => o.gorsel);
+    expect(gelen).toHaveLength(2); expect(gelen).toEqual(expect.arrayContaining(beklenen));
+    expect((await http("GET", `/api/ai/sohbetler/${r.json[0].id}`, y)).json.mesajlar.flatMap((m: any) => m.gorseller)).toEqual(beklenen);
+  });
+
+  it("açık ekranın sorgusu ve hatası iletilir, TC ve IBAN süzülür; bozuk ekran bilgisi soruyu engellemez", async () => {
+    const ekran = { sekme: "kesfet", gorunum: "line", tumFirmalar: true, hata: `Hata: ${TC}`, sorgu: { kaynak: "bordro", boyutlar: ["bordro.donem"], olculer: [], filtreler: [{ alan: "personel.adSoyad", op: "icinde", deger: [IBAN, Number(TC), ...Array.from({ length: 60 }, (_, i) => `Kişi-${i}`)] }] } };
+    await sor(admin, { metin: "bu ne", sayfa: "veriModeli", ekran });
+    const g = String(model.istekler[0]!.mesajlar[0]!.content[0]!.text);
+    expect(g).toContain('"kaynak":"bordro"'); expect(g).toContain("Hata: [TC gizlendi]"); expect(g).toContain("Kişi-20"); expect(g).not.toContain("Kişi-40"); expect(g).toContain("62 değerin ilk 30");
+    for (const x of [TC, IBAN]) expect(g).not.toContain(x);
+    expect((await sor(admin, { metin: "bu ne", ekran: { sekme: 5, sorgu: "x" } })).durum).toBe(200);
+    expect(String(model.istekler[1]!.mesajlar[0]!.content[0]!.text)).not.toContain('"ekran"');
+  });
+
+  it("ekran görüntüsü karartılıp gider, saklanır, sonraki uzun işe de verilir; başkasının görüntüsü kullanılamaz", async () => {
+    const png = readFileSync(new URL("fikstur/asistan-goruntu.png", import.meta.url));
+    const yukle = async (b: string, govde: Buffer) => { const r = await fetch(`${taban}/api/ai/goruntu`, { method: "POST", headers: { authorization: `Bearer ${b}`, "content-type": "image/png" }, body: new Uint8Array(govde) }); return { durum: r.status, json: await r.json() as any }; };
+    const y = await yukle(admin, png);
+    expect(y.durum).toBe(200); expect(y.json.gizlenen).toBeGreaterThan(3); expect(Buffer.from(y.json.veri, "base64").readUInt16BE(0)).toBe(0xffd8);
+    const baska = await kullanici("ai.goruntu", "FIRMA_GORUNTULEYICI", [fX], true), izinsiz = await kullanici("ai.goruntusuz", "HUKUK", [fX], false);
+    expect((await sor(baska, { metin: "x", goruntuler: [y.json.id] })).durum).toBe(422);
+    expect((await yukle(izinsiz, png)).durum).toBe(403); expect((await yukle(admin, Buffer.from("bozuk"))).durum).toBe(422);
+    const r = await sor(admin, { metin: "buna bak", goruntuler: [y.json.id] }), id = r.json[0].id;
+    const blok = { type: "image", source: { type: "base64", media_type: "image/jpeg", data: y.json.veri } };
+    expect(model.istekler[0]!.mesajlar[0]!.content.slice(1)).toEqual([blok, metin("buna bak")]);
+    expect((await sor(admin, { metin: "yine", goruntuler: [y.json.id] })).durum).toBe(422);
+    expect((await http("GET", `/api/ai/sohbetler/${id}`, admin)).json.mesajlar[0].goruntuler).toEqual([y.json.veri]);
+    await sor(admin, { metin: "uzun", sohbetId: id, bicim: "ajan" });
+    expect(model.ajan.istekler[0]!.oncekiGoruntuler).toEqual([blok]);
+  }, 60_000);
 
   it("sohbet yalnız sahibinindir; silme denetim izine yazılır", async () => {
     const id = (await sor(admin, { metin: "gizli konu" })).json[0].id;

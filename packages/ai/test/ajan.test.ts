@@ -87,6 +87,18 @@ describe("Claude Agent", () => {
     expect(istekler.at(-1).messages.some((m: any) => JSON.stringify(m.content).includes(uzun))).toBe(true);
   }, 60_000);
 
+  it("görüntüler modele gider ve araçlar çalışmayı sürdürür", async () => {
+    const g = (data: string) => ({ type: "image", source: { type: "base64", media_type: "image/png", data } });
+    // 1x1 PNG
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    yanitla = (i) => (JSON.stringify(i.messages).includes("sonuc") ? [{ type: "text", text: "gördüm" }] : [{ type: "tool_use", name: "mcp__ttpersis__ay_ozeti", input: { ay: 11 } }]);
+    const once = klasorler(), y = await calistir({ ileti: [g(png), { type: "text", text: "buna bak" }], oncekiGoruntuler: [g(png)] });
+    expect(y.mesajlar.at(-1)!.content[0]!.text).toBe("gördüm");
+    const ana = istekler.find((i) => JSON.stringify(i.messages).includes("buna bak"));
+    expect(JSON.stringify(ana.messages).match(/"type":"image"/g)).toHaveLength(2);
+    expect(klasorler()).toEqual(once);
+  }, 60_000);
+
   it("üyelik belirteciyle bağlanır, API anahtarı göndermez", async () => {
     yanitla = () => [{ type: "text", text: "tamam" }];
     await calistir({}, { uyelik: "sahte-belirtec" });
