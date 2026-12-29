@@ -14,7 +14,7 @@ import { kullaniciIzinleri } from "../moduller";
 import { DurumRozeti } from "./yanhaklar/YanHaklarOrtak";
 import { useVeriTazele } from "@/lib/tazele";
 
-const MODUL_ADI: Record<string, string> = { prim: "Prim" };
+const MODUL_ADI: Record<string, string> = { prim: "Prim", otomasyon: "Otomasyon" };
 const DURUM = { onerildi: ["Onay bekliyor", "uyari"], onaylandi: ["Onaylandı", "yesil"], reddedildi: ["Reddedildi", "tehlike"], geri_alindi: ["Geri alındı", "notr"], dustu: ["Düştü", "notr"] } as const;
 
 export function ModulOnerileri({ firmaId, firmaKod, yil, ay, donemEtiketi, kilitli, saltOkunur, degisti }: { firmaId: number; firmaKod?: string; yil: number; ay: number; donemEtiketi: string; kilitli: boolean; saltOkunur: boolean; degisti: () => Promise<unknown> | void }) {

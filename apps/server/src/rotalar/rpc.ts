@@ -158,13 +158,25 @@ export const KANALLAR: Record<string, Kanal> = {
   "alan:takvimSil": (c, a) => takvimKanallari.takvimSil(c.db, c.kimlik!, a),
   "studyo:ac": (c, a) => belgeStudyoKanallari.ac(c, a),
   "studyo:kaydet": (c, a) => belgeStudyoKanallari.kaydet(c, a),
-  "otomasyon:kurallar": (c, a) => otomasyonKanallari.kurallar(c, a),
-  "otomasyon:kuralKaydet": (c, a) => otomasyonKanallari.kuralKaydet(c, a),
-  "otomasyon:kuralSil": (c, a) => otomasyonKanallari.kuralSil(c, a),
+  "otomasyon:akislar": (c) => otomasyonKanallari.akislar(c),
+  "otomasyon:akis": (c, a) => otomasyonKanallari.akis(c, a),
+  "otomasyon:akisSurum": (c, a) => otomasyonKanallari.akisSurum(c, a),
+  "otomasyon:akisKaydet": (c, a) => otomasyonKanallari.akisKaydet(c, a),
+  "otomasyon:akisYayimla": (c, a) => otomasyonKanallari.akisYayimla(c, a),
+  "otomasyon:akisAc": (c, a) => otomasyonKanallari.akisAc(c, a),
+  "otomasyon:akisSil": (c, a) => otomasyonKanallari.akisSil(c, a),
+  "otomasyon:calistir": (c, a) => otomasyonKanallari.calistir(c, a),
+  "otomasyon:dene": (c, a) => otomasyonKanallari.dene(c, a),
+  "otomasyon:alanBul": (c, a) => otomasyonKanallari.alanBul(c, a),
+  "otomasyon:calismalar": (c, a) => otomasyonKanallari.calismalar(c, a),
+  "otomasyon:calisma": (c, a) => otomasyonKanallari.calisma(c, a),
+  "otomasyon:surdur": (c, a) => otomasyonKanallari.surdur(c, a),
+  "otomasyon:calismaDurdur": (c, a) => otomasyonKanallari.calismaDurdur(c, a),
+  "otomasyon:secenekler": (c) => otomasyonKanallari.secenekler(c),
   "otomasyon:oneriler": (c, a) => otomasyonKanallari.oneriler(c, a),
-  "otomasyon:acikSayisi": (c, a) => otomasyonKanallari.acikSayisi(c, a),
-  "otomasyon:ornekDegerler": (c, a) => otomasyonKanallari.ornekDegerler(c, a),
+  "otomasyon:acikSayisi": (c) => otomasyonKanallari.acikSayisi(c),
   "otomasyon:karar": (c, a) => otomasyonKanallari.karar(c, a),
+  "otomasyon:topluKarar": (c, a) => otomasyonKanallari.topluKarar(c, a),
   "takvim:ofis": (c, a) => ofisTakvimKanallari.ofis(c.db, c.kimlik!, a),
   "takvim:ofisKaydet": (c, a) => ofisTakvimKanallari.ofisKaydet(c.db, c.kimlik!, a),
   "takvim:ofisSil": (c, a) => ofisTakvimKanallari.ofisSil(c.db, c.kimlik!, a),
@@ -425,7 +437,7 @@ export const KANALLAR: Record<string, Kanal> = {
   "odeme:eksiCoz": (c, a) => bordroKanallari.odemeEksiCoz(c.db, c.kimlik!, a, c.ip),
 };
 
-// Otomasyon kancası: asıl işlem başarıyla bitince en iyi çabayla öneri üretir (hata yutulur, asıl işlem etkilenmez).
+// Otomasyon kancası: asıl işlem başarıyla bitince olayı bekleyen akışlar başlar (hata yutulur, asıl işlem etkilenmez).
 for (const kanal of OTOMASYON_KANCALARI) {
   const asil = KANALLAR[kanal];
   if (asil) KANALLAR[kanal] = async (c, a) => { const s = await asil(c, a); await otomasyonOlayi(c, kanal, a, s); return s; };

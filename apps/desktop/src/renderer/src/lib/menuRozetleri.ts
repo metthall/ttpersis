@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { useCalisma } from "../calisma";
+import { islemIzni } from "./alan-izin";
 import { useKadroOnerileri } from "@/components/KadroOneri";
 import { useVeriTazele } from "@/lib/tazele";
 
@@ -15,6 +16,15 @@ export function useMenuRozetleri(): Record<string, MenuRozeti> {
   const [ibanEksik, setIbanEksik] = useState(0);
   const [surum, setSurum] = useState(0);
   useVeriTazele(() => setSurum((n) => n + 1));
+  const [otomasyon, setOtomasyon] = useState({ bekliyor: 0, hatali: 0 });
+  // Akışlar kendiliğinden çalışır; onay bekleyen iş, başka ekrandayken de bir dakikada bir bakılır.
+  useEffect(() => {
+    if (!islemIzni("otomasyon.oku")) return;
+    const bak = () => { if (!document.hidden) void window.api["otomasyon:acikSayisi"]().then(setOtomasyon, () => undefined); };
+    bak();
+    const t = setInterval(bak, 60_000);
+    return () => clearInterval(t);
+  }, [surum]);
   const firmaId = firma?.id;
   useEffect(() => {
     if (!firmaId) { setIbanEksik(0); return; }
@@ -30,5 +40,7 @@ export function useMenuRozetleri(): Record<string, MenuRozeti> {
   const sonuc: Record<string, MenuRozeti> = {};
   if (kadro.length) sonuc.normKadro = { adet: kadro.length, ipucu: `${kadro.length} kadro lokasyonu değişikliği onay bekliyor` };
   if (ibanEksik) sonuc.personel = { adet: ibanEksik, ipucu: `${ibanEksik} kartta IBAN eksik` };
+  const otomasyonAdet = otomasyon.bekliyor + otomasyon.hatali;
+  if (otomasyonAdet) sonuc.otomasyon = { adet: otomasyonAdet, ipucu: [otomasyon.bekliyor && `${otomasyon.bekliyor} iş onay bekliyor`, otomasyon.hatali && `${otomasyon.hatali} çalışma hatalı`].filter(Boolean).join(", ") };
   return sonuc;
 }

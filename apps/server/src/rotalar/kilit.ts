@@ -37,7 +37,8 @@ export async function kilitSahibiMi(db: Havuz, k: Kimlik, firmaId: number, yil: 
   return r.rowCount === 1;
 }
 
-async function al(c: Ctx, yenileme: boolean, d: { firmaId: number; yil: number; ay: number }): Promise<void> {
+/** Kilidi alır ya da süresini uzatır; başkasındaysa 409. */
+export async function donemKilidiAl(c: Ctx, yenileme: boolean, d: { firmaId: number; yil: number; ay: number }): Promise<{ bitis: Date; sureDk: number }> {
   c.firmaKontrol(d.firmaId);
   const sureDk = await kilitAyari(c.db, c.ayar.kilitSureDk);
   const k = c.kimlik!;
@@ -54,17 +55,17 @@ async function al(c: Ctx, yenileme: boolean, d: { firmaId: number; yil: number; 
     throw new HttpHatasi(409, "donem-kilitli", "Dönem başka bir kullanıcı tarafından düzenleniyor (salt okunur)", { sahip: s?.kullanici_adi, bitis: s?.bitis });
   }
   if (!yenileme) await denetimYaz(c.db, { kullanici: k.kullaniciAdi, tablo: "donem_kilidi", olay: "DONEM_KILIDI_ALINDI", yeni: d, ip: c.ip });
-  jsonYanit(c.yanit, 200, { bitis: r.rows[0]!.bitis, sureDk });
+  return { bitis: r.rows[0]!.bitis, sureDk };
 }
 
 export const kilitRotalari: Rota[] = [
-  { yontem: "POST", desen: "/api/kilit", izin: "bordro.yaz", yurut: async (c) => al(c, false, donemParam(await c.govde())) },
+  { yontem: "POST", desen: "/api/kilit", izin: "bordro.yaz", yurut: async (c) => jsonYanit(c.yanit, 200, await donemKilidiAl(c, false, donemParam(await c.govde()))) },
   {
     yontem: "PUT", desen: "/api/kilit", izin: "bordro.yaz",
     async yurut(c) {
       const d = donemParam(await c.govde());
       if (!(await kilitSahibiMi(c.db, c.kimlik!, d.firmaId, d.yil, d.ay))) throw new HttpHatasi(409, "kilit-yok", "Kilit süresi dolmuş veya size ait değil; yeniden alın");
-      await al(c, true, d);
+      jsonYanit(c.yanit, 200, await donemKilidiAl(c, true, d));
     },
   },
   {

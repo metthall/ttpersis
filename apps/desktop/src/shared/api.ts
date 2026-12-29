@@ -17,7 +17,7 @@ import type {
   YemekEkSatiri, YemekEkGirdi, YemekEkTuru, MultinetSiparisGirdi, MultinetSiparisOzeti, MultinetBakiyeRaporu, YanHakTarifeGirdi,
 } from "@bordro/db/tipler";
 import type { BordroCiktiTasarimi } from "@bordro/db/tipler";
-import type { OneriKarari, OtomasyonKuralGirdi, OtomasyonKurali, OtomasyonOnerisi, TetikKodu } from "@bordro/db/otomasyon-hesap";
+import type { AkisCizimi, AkisDetayi, AkisGirdisi, AkisKarari, AkisOnerisi, AkisOzeti, AkisSecenekleri, Alan, CalismaDetayi, CalismaOzeti, DenemeSonucu, Deger, KararSonucu } from "@bordro/db/akis";
 import type { Avans, Izin, KayitTablolari, TabloAdi } from "./tablolar";
 
 export type { AnaOzet, AnaOzetAyrinti, AylikTrendSatiri, FirmaAyOzeti, SubeAyOzeti, AnaOzetHareket, AnaOzetIzinHareketi, IceTur, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, OzlukBelgesi, SablonBilgisi, RaporGrafik, RaporKolonu, RaporKpi, RaporSablonu, RaporTablosu, BordroDonemi, BordroSatiri, PersonelBordroOzeti, CikisGirdi, MuhsgkVerisi, CikisHesabi, DonemDurumu, PuantajGirdi, PuantajKaydi, SemaBilgisi, SemaNesnesi, SorguSonucu, MarkaAyari, ZirveEslesme, ZirveExcelDosyaOzeti, ZirveOkumaSecenegi, ZirveSablon } from "@bordro/db/tipler";
@@ -564,14 +564,26 @@ export interface Api {
   "studyo:ac": (id: number) => { id: number; firmaId: number | null; ad: string; tur: string; aciklama: string | null; kaynak: unknown };
   /** Kaynaktan Word şablonu üretip kaydeder (id yoksa yeni). `bilinmeyen` = sözlükte olmayan üst düzey alan adları (uyarı). */
   "studyo:kaydet": (girdi: { id?: number; firmaId: number | null; ad: string; tur: string; aciklama?: string | null; kaynak: unknown; sayfa?: { kenarMm?: number; yazi?: string; boyutPt?: number } }) => { id: number; degiskenler: string[]; bilinmeyen: string[] };
-  /** Otomasyon (yalnız sunucu): kural → öneri. Hesap yapmaz, kendiliğinden kayda yazmaz; öneriyi kullanıcı onaylar. */
-  "otomasyon:kurallar": (firmaId: number) => OtomasyonKurali[];
-  "otomasyon:kuralKaydet": (girdi: OtomasyonKuralGirdi) => number;
-  "otomasyon:kuralSil": (id: number) => void;
-  "otomasyon:oneriler": (firmaId: number, sadeceAcik?: boolean) => OtomasyonOnerisi[];
-  "otomasyon:acikSayisi": (firmaId: number) => { bekliyor: number; yapilacak: number };
-  "otomasyon:ornekDegerler": (firmaId: number, tetik: TetikKodu, personelId: number | null) => Record<string, string>;
-  "otomasyon:karar": (id: number, karar: OneriKarari) => { durum: OtomasyonOnerisi["durum"]; sonuc: string | null; baglanti?: string };
+  /** Otomasyon akışları (yalnız sunucu; apps/server/src/rpc/otomasyon.ts). Akış yayımlayanın, onaylanan iş onaylayanın yetkisiyle yapılır. */
+  "otomasyon:akislar": () => AkisOzeti[];
+  "otomasyon:akis": (id: number) => AkisDetayi;
+  "otomasyon:akisSurum": (id: number, no: number) => AkisCizimi;
+  "otomasyon:akisKaydet": (girdi: AkisGirdisi) => number;
+  "otomasyon:akisYayimla": (id: number) => { surum: number };
+  "otomasyon:akisAc": (id: number, acik: boolean) => void;
+  "otomasyon:akisSil": (id: number) => void;
+  "otomasyon:calistir": (id: number, girdiler?: Record<string, Deger>) => number | null;
+  "otomasyon:dene": (g: { cizim: AkisCizimi; firmaId: number | null; girdiler?: Record<string, Deger>; sonra?: string }) => DenemeSonucu;
+  "otomasyon:alanBul": (g: { tur: "rapor" | "sorgu"; ayar: Record<string, unknown>; firmaId: number | null }) => Alan[];
+  "otomasyon:calismalar": (g?: { akisId?: number | null; durum?: string | null; once?: number | null }) => CalismaOzeti[];
+  "otomasyon:calisma": (id: number) => CalismaDetayi;
+  "otomasyon:surdur": (id: number) => void;
+  "otomasyon:calismaDurdur": (id: number) => void;
+  "otomasyon:secenekler": () => AkisSecenekleri;
+  "otomasyon:oneriler": (sadeceAcik?: boolean) => AkisOnerisi[];
+  "otomasyon:acikSayisi": () => { bekliyor: number; hatali: number };
+  "otomasyon:karar": (id: number, karar: AkisKarari, ek?: { secenek?: number; not?: string }) => KararSonucu;
+  "otomasyon:topluKarar": (idler: number[], karar: "onayla" | "reddet") => { tamam: number; hatalar: Array<{ id: number; mesaj: string }>; baglantilar: string[] };
   /** Şablonu personel(ler) için doldurur; klasör sorar. ozluk = üretileni personelin özlük dosyasına da ekler. */
   "belge:uret": (istek: BelgeIstegi) => { klasor: string; dosyalar: string[]; hatalar: string[] } | null;
   "ozluk:liste": (personelId: number) => OzlukBelgesi[];
@@ -973,7 +985,7 @@ export const KANALLAR: readonly Kanal[] = [
   "motor:hesapla", "motor:parametreler", "kayit:liste", "kayit:ekle", "kayit:guncelle", "kayit:sil", "bordro:getir", "bordro:gecmis", "ozet:ana", "ozet:ayrinti", "bordro:puantajKaydet", "bordro:kilitle", "bordro:kilidiAc", "bordro:yilKilidi", "bordro:kisiKilitleri", "bordro:kisiKilidi", "bordro:cikti", "denetim:son", "denetim:kayit",
   "aktarim:dosyaOku", "aktarim:onizle", "aktarim:uygula", "aktarim:eslesmeler", "aktarim:eslesmeKaydet", "aktarim:eslesmeSil",
   "zirve:dosyaOku", "zirve:oku", "zirve:karsilastir", "zirve:puantajAktar", "personel:yenidenGiris",
-  "takvim:ofisKaydet", "takvim:ofisSil", "studyo:kaydet", "otomasyon:kuralKaydet", "otomasyon:kuralSil", "otomasyon:karar", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaSil", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:kanalKaydet", "alan:mesajGonder", "alan:takvimKaydet", "alan:takvimSil", "alan:tuvalKaydet", "alan:tuvalSil", "alan:ogeKaydet", "alan:ogeSil",
+  "takvim:ofisKaydet", "takvim:ofisSil", "studyo:kaydet", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:karar", "otomasyon:topluKarar", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaSil", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:kanalKaydet", "alan:mesajGonder", "alan:takvimKaydet", "alan:takvimSil", "alan:tuvalKaydet", "alan:tuvalSil", "alan:ogeKaydet", "alan:ogeSil",
   "kisi:liste", "kisi:tcAra", "kisi:kaydet", "kisi:sil", "kisi:istihdamlar", "kisi:ozlukListe", "kisi:ozlukEkle",
   "personel:iseGiris", "personel:nakil", "personel:gecmis", "personel:gecis", "personel:gecmisEkle", "personel:gecmisSil",
   "uygulama:veriKontrol", "uygulama:gunluk", "uygulama:gunlukGoster", "uygulama:temaModu", "uygulama:geriYukle", "izin:liste", "avans:liste", "izin:yillik", "izin:gunOner", "db:sema", "db:sorgu",
@@ -1014,7 +1026,7 @@ export const KANALLAR: readonly Kanal[] = [
   "muhasebe:aylikExcel", "muhasebe:yillikExcel",
   "python:ping", "python:excelOzet", "python:betikCalistir", "python:betikBicimle", "python:tabloOku", "dosya:excelSec", "dosya:excellerSec", "dosya:tabloSec", "dosya:icraSec", "dosya:kapamaSec", "dosya:klasorSec", "maas:oku", "maas:yaz", "maas:modulVeri",
   "dokuman:liste", "dokuman:surumler", "dokuman:yukle", "dokuman:surumYukle", "dokuman:geriAl", "dokuman:guncelle", "dokuman:sil", "dokuman:indir",
-  "takvim:ofis", "takvim:ofisKaydet", "takvim:ofisSil", "studyo:ac", "studyo:kaydet", "otomasyon:kurallar", "otomasyon:kuralKaydet", "otomasyon:kuralSil", "otomasyon:oneriler", "otomasyon:acikSayisi", "otomasyon:ornekDegerler", "otomasyon:karar", "alan:liste", "alan:kullanicilar", "alan:ac", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notGetir", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaAl", "alan:dosyaSil", "alan:icerik", "alan:formSonuc", "alan:takvimKaydet", "alan:takvimSil", "alan:kanalListe", "alan:mesajListe", "alan:takvim", "alan:kanalKaydet", "alan:mesajGonder", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:tuvalListe", "alan:tuvalAc", "alan:ogeListe", "alan:ogeKaydet", "alan:ogeSil", "alan:tuvalKaydet", "alan:tuvalSil",
+  "takvim:ofis", "takvim:ofisKaydet", "takvim:ofisSil", "studyo:ac", "studyo:kaydet", "otomasyon:akislar", "otomasyon:akis", "otomasyon:akisSurum", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:dene", "otomasyon:alanBul", "otomasyon:calismalar", "otomasyon:calisma", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:secenekler", "otomasyon:oneriler", "otomasyon:acikSayisi", "otomasyon:karar", "otomasyon:topluKarar", "alan:liste", "alan:kullanicilar", "alan:ac", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notGetir", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaAl", "alan:dosyaSil", "alan:icerik", "alan:formSonuc", "alan:takvimKaydet", "alan:takvimSil", "alan:kanalListe", "alan:mesajListe", "alan:takvim", "alan:kanalKaydet", "alan:mesajGonder", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:tuvalListe", "alan:tuvalAc", "alan:ogeListe", "alan:ogeKaydet", "alan:ogeSil", "alan:tuvalKaydet", "alan:tuvalSil",
   "model:tanim", "model:sorgula", "model:degerler", "model:olculer", "model:olcuKaydet", "model:olcuSil", "model:sorgular", "model:sorguCalistir", "model:sorguKaydet", "model:sorguSil", "model:panolar", "model:panoKaydet", "model:panoSil",
   "google:durum", "google:yonetimOzet", "google:ayarKaydet", "google:baglantiBaslat", "google:baglantiKes", "google:test",
   "google:gmailGonder", "google:driveListe", "google:driveDokumanAktar", "google:takvimListe", "google:takvimEtkinlikler",

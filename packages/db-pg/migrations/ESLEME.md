@@ -180,3 +180,6 @@ Yalnız PG. `ai_kayit.bicim`: asistanın çalışma biçimi (`hizli` ya da `ajan
 
 ## 0078 ai_baglanti
 Yalnız PG. AI > Modeller ekranından eklenen model bağlantıları (Claude API, OpenAI API, yerel model). `anahtar` sütunu şifrelidir ve Database ekranının okuma rolüne kapalıdır. Kullanan: `apps/server/src/ai/modeller.ts`, `rotalar/ai-modeller.ts`.
+
+## 0079 otomasyon_akisi
+Yalnız PG. Otomasyon akış motoru: `otomasyon_akisi` (taslak çizim, yayımlanan sürüm, sahip), `otomasyon_surumu`, `otomasyon_calismasi` ve `otomasyon_adimi` (adım başına giren/çıkan ilk 50 kayıt; ücret içerebilir, ikisi de Database ekranının okuma rolüne kapalı), `otomasyon_gorulen` (aynı olay iki kez işlenmesin). `otomasyon_onerisi` onay ve soru kayıtlarını da tutar. Eski `otomasyon_kurali` satırları sunucu açılışında akışa çevrilir. Kullanan: `apps/server/src/otomasyon/`.
