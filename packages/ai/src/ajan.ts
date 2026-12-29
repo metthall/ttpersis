@@ -16,7 +16,7 @@ import type { AracCagrisi, AracSonucu } from "./dongu.js";
 import { SaglayiciHatasi, type Blok, type Durma, type Kullanim, type Mesaj } from "./saglayici.js";
 
 type Sekil = SdkMcpToolDefinition["inputSchema"];
-export interface AjanAraci { ad: string; aciklama: string; /** zod alanları */ sekil: Sekil }
+export interface AjanAraci { ad: string; aciklama: string; /** zod alanları (Claude Agent) */ sekil: Sekil; /** JSON Schema (ChatGPT) */ girdi: Record<string, unknown> }
 export interface AjanIstegi {
   sistem: string;
   araclar: AjanAraci[];
@@ -54,11 +54,13 @@ Sana verilen parçayı incele ve sonucu görevi verene bildir. Rakamları, kişi
 export type AjanKimligi = { anahtar: string } | { uyelik: string };
 
 /** Alt sürece yalnız çalışması için gerekenler gider; veritabanı parolası ve TT_ ayarları GİTMEZ. */
-export function ajanOrtami(kimlik: AjanKimligi, klasor: string, env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+export function temelOrtam(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const gecen = /^(path|pathext|systemroot|systemdrive|windir|comspec|lang|https?_proxy|no_proxy|node_extra_ca_certs|ssl_cert_file|number_of_processors|processor_architecture)$/i;
-  const temel = Object.fromEntries(Object.entries(env).filter((x): x is [string, string] => gecen.test(x[0]) && x[1] !== undefined));
+  return Object.fromEntries(Object.entries(env).filter((x): x is [string, string] => gecen.test(x[0]) && x[1] !== undefined));
+}
+export function ajanOrtami(kimlik: AjanKimligi, klasor: string, env: NodeJS.ProcessEnv = process.env): Record<string, string> {
   return {
-    ...temel, ...("anahtar" in kimlik ? { ANTHROPIC_API_KEY: kimlik.anahtar } : { CLAUDE_CODE_OAUTH_TOKEN: kimlik.uyelik }),
+    ...temelOrtam(env), ...("anahtar" in kimlik ? { ANTHROPIC_API_KEY: kimlik.anahtar } : { CLAUDE_CODE_OAUTH_TOKEN: kimlik.uyelik }),
     CLAUDE_CONFIG_DIR: join(klasor, "ayar"), HOME: klasor, USERPROFILE: klasor, APPDATA: klasor, LOCALAPPDATA: klasor, TMPDIR: klasor, TEMP: klasor, TMP: klasor,
     CLAUDE_AGENT_SDK_CLIENT_APP: "tt-persis", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
     // Alt görevler arka plana atılırsa ana yanıt onları beklemeden bitebilir.

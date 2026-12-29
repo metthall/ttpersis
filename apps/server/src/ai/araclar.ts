@@ -289,8 +289,8 @@ export const ARAC_TANIMLARI: AracTanimi[] = Object.entries(ARACLAR).map(([ad, a]
   return { ad, aciklama: a.aciklama, girdi };
 });
 
-/** Aynı liste, Claude Agent için. */
-export const AJAN_ARACLARI: AjanAraci[] = Object.entries(ARACLAR).map(([ad, a]) => ({ ad, aciklama: a.aciklama, sekil: a.girdi.shape }));
+/** Aynı liste, Claude Agent ve ChatGPT üyeliği için. */
+export const AJAN_ARACLARI: AjanAraci[] = Object.entries(ARACLAR).map(([ad, a]) => ({ ad, aciklama: a.aciklama, sekil: a.girdi.shape, girdi: ARAC_TANIMLARI.find((x) => x.ad === ad)!.girdi }));
 
 const EN_UZUN = 150_000;
 export async function aracYurut(c: Ctx, skiller: readonly Skill[], cagri: AracCagrisi): Promise<AracSonucu> {

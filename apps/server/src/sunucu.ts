@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { createServer as httpSunucu, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as httpsSunucu } from "node:https";
 import type { AddressInfo } from "node:net";
-import type { Saglayici } from "@bordro/ai";
+import type { ChatgptUyeligi, Saglayici } from "@bordro/ai";
 import type { Havuz } from "@bordro/db-pg";
 import { API_KOKU, apiIstegi } from "./api/kapi.js";
 import { denetimYaz } from "./denetim.js";
@@ -25,7 +25,9 @@ import { kilitRotalari } from "./rotalar/kilit.js";
 import { rpcRotasi } from "./rotalar/rpc.js";
 import { saglikRotasi } from "./rotalar/saglik.js";
 import { veriRotalari } from "./rotalar/veri.js";
-import { aiRotalari, ortamSaglayicisi } from "./rotalar/ai.js";
+import { chatgptUyeligi, ortamSaglayicisi } from "./ai/modeller.js";
+import { aiRotalari } from "./rotalar/ai.js";
+import { aiModelRotalari } from "./rotalar/ai-modeller.js";
 import { baglantilarRotasi } from "./rotalar/baglantilar.js";
 import { cihazRotalari } from "./rotalar/cihaz.js";
 import { islerRotasi } from "./rotalar/isler.js";
@@ -86,8 +88,10 @@ export interface SunucuBagimliliklari {
   ayar?: Partial<OturumAyari>;
   /** Python işçisi (test için sahte verilebilir); verilmezse gerçek işçi ihtiyaç anında başlar */
   isci?: Isci;
-  /** Yapay zekâ sağlayıcısı (test için sahte verilebilir); verilmezse ortamdaki anahtardan kurulur, null: asistan kapalı */
+  /** Yapay zekâ sağlayıcısı (test için sahte verilebilir); verilmezse ortamdaki anahtardan kurulur, null: dosyada anahtar yok */
   ai?: Saglayici | null;
+  /** Kişisel ChatGPT üyeliği (test için sahte verilebilir); süreç ilk kullanımda başlar */
+  chatgpt?: ChatgptUyeligi;
 }
 
 /** "1.2.3" biçimli sürüm `en az` değerine eşit veya büyük mü? Geçersiz/eksik sürüm yetersizdir. */
@@ -115,6 +119,7 @@ export interface Ctx {
   kuyruk: CiktiKuyrugu;
   isci: Isci;
   ai: Saglayici | null;
+  chatgpt: ChatgptUyeligi;
   /** `id`: isteği gönderen onaylı cihaz (yoksa null); `kendisi`: istek sunucu bilgisayarından mı */
   cihaz: { kapi: CihazKapisi; id: number | null; kendisi: boolean };
   govde<T = Record<string, unknown>>(): Promise<T>;
@@ -161,13 +166,14 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
   const kuyruk = new CiktiKuyrugu(havuz, isci, log);
   const kapi = new CihazKapisi();
   const ai = bag.ai === undefined ? ortamSaglayicisi() : bag.ai;
+  const chatgpt = bag.chatgpt ?? chatgptUyeligi();
   const ayar: OturumAyari = { ...VARSAYILAN_AYAR, ...bag.ayar };
   const https = cfg.tls !== null;
   // Yetki kataloğu ilk istekte (süreç başına bir kez) veritabanına eşitlenir; başarısızsa sonraki istekte yeniden denenir.
   let katalogSozu: Promise<unknown> | null = null;
   const katalogHazir = (): Promise<unknown> => (katalogSozu ??= katalogEsitle(havuz).catch((e) => { katalogSozu = null; throw e; }));
   const rotalar: DerlenmisRota[] = [
-    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, ...cihazRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari, ...aiRotalari,
+    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, ...cihazRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari, ...aiRotalari, ...aiModelRotalari,
   ].map((r) => ({ ...r, parcalar: r.desen.split("/") }));
 
   async function yonlendir(istek: IncomingMessage, yanit: ServerResponse): Promise<void> {
@@ -275,7 +281,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
       yanit.once("close", () => { if (!yanit.writableFinished) iptal.abort(); });
       const istekIsci: Isci = { cagir: (y, p, ms, s) => isci.cagir(y, p, ms, { signal: iptal.signal, ...s }), durdur: () => isci.durdur() };
       const c: Ctx = {
-        istek, yanit, istekId, sorgu: url.searchParams, params, kimlik, ip, db: havuz, ayar, https, log, kuyruk, isci: istekIsci, ai, cihaz,
+        istek, yanit, istekId, sorgu: url.searchParams, params, kimlik, ip, db: havuz, ayar, https, log, kuyruk, isci: istekIsci, ai, chatgpt, cihaz,
         govde: <T>() => jsonGovde<T>(istek) as Promise<T>,
         firmaKontrol(firmaId) {
           if (!kimlik || !firmaErisimi(kimlik, firmaId)) throw new HttpHatasi(403, "firma-izni-yok", "Bu firmaya erişim izniniz yok", { firmaId });
@@ -325,6 +331,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
     durdur: () => new Promise<void>((coz) => {
       kuyruk.durdur();
       kapi.durdur();
+      chatgpt.kapat();
       server.close(() => coz());
       server.closeIdleConnections();
       setTimeout(() => server.closeAllConnections(), 5_000).unref();

@@ -9,6 +9,7 @@ Dış bir yapay zekâ aracı (Claude vb.) sunucuyu **salt okunur** sorgular. İl
 | Öncelik | Bağlantı | Ne için |
 |---|---|---|
 | 1 | Claude (Anthropic) | Program içi asistan (yazıldı; API anahtarı `integrations\anthropic-api-key` ya da yalnız üyelik sahibi için `integrations\claude-oauth-token`) |
+| 1 | ChatGPT, OpenAI, yerel model | Asistanın modelleri; AI > Modeller ekranından eklenir |
 | 1 | Google Drive | Yedek ikinci kopyası |
 | 1 | Gmail | Uyarı e-postası (sonra; şimdilik uyarılar ekranda) |
 | 2 | Telegram | Anlık uyarı |

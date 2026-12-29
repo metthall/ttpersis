@@ -177,3 +177,6 @@ Yalnız PG. Yapay zekâ asistanı: `ai_sohbet`, `ai_mesaj` (`icerik` bilerek `JS
 
 ## 0077 ai_bicim
 Yalnız PG. `ai_kayit.bicim`: asistanın çalışma biçimi (`hizli` ya da `ajan` = Claude Agent).
+
+## 0078 ai_baglanti
+Yalnız PG. AI > Modeller ekranından eklenen model bağlantıları (Claude API, OpenAI API, yerel model). `anahtar` sütunu şifrelidir ve Database ekranının okuma rolüne kapalıdır. Kullanan: `apps/server/src/ai/modeller.ts`, `rotalar/ai-modeller.ts`.

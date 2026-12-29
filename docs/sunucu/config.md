@@ -47,7 +47,8 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `TT_MIN_CLIENT` | En düşük istemci sürümü; eskisi 426 alır | `0.2.0` |
 | `TT_PYTHON` | Python işçisi yolu (boşsa otomatik bulunur) | — |
 | `TT_AI_MODEL` | Asistanın kullandığı Claude modeli; boşsa `claude-opus-5-6` | — |
-| `TT_AI_UYELIK_KULLANICI` | Claude üyeliğinin sahibi olan program hesabı; üyelik belirteci yalnız onun isteklerinde kullanılır | `admin` |
+| `TT_AI_UYELIK_KULLANICI` | Claude ve ChatGPT üyeliklerinin sahibi olan program hesabı; üyelikler yalnız onun isteklerinde kullanılır | `admin` |
+| `TT_CHATGPT_KLASOR` | ChatGPT oturumunun klasörü; boşsa `config\secrets\integrations\chatgpt` | — |
 | `TT_BEKCI` | `1`: takılan sunucuyu sonlandıran bekçiyi açar; yalnız hizmet tanımında (`TTPersis.xml`) verilir | `1` |
 | `TT_DEV_HTTP` | Yalnız geliştirme: düz HTTP; yalnız `127.0.0.1` için çalışır | `1` |
 
@@ -59,8 +60,11 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `backup-password` | Yedek şifresi (≥ 16 karakter) |
 | `integrations\google-client-secret` | Google bağlantısının gizli anahtarı |
 | `integrations\anthropic-api-key` | Asistanın Claude API anahtarı; `ai.kullan` izni olan herkesin istekleri bununla gider. Yazıldıktan sonra hizmet yeniden başlatılır |
-| `integrations\claude-oauth-token` | Kişisel Claude üyeliğinin belirteci (`claude setup-token` üretir, bir yıl geçerli). Yalnız `TT_AI_UYELIK_KULLANICI` hesabının Claude Agent istekleri bununla gider: Anthropic, başkalarının isteklerini kişisel üyelikten geçirmeyi yasaklar. API anahtarı da bu belirteç de yoksa asistan kapalıdır, program etkilenmez |
+| `integrations\claude-oauth-token` | Kişisel Claude üyeliğinin belirteci (`claude setup-token` üretir, bir yıl geçerli). Yalnız `TT_AI_UYELIK_KULLANICI` hesabının Claude Agent istekleri bununla gider: Anthropic, başkalarının isteklerini kişisel üyelikten geçirmeyi yasaklar. Tanımlı hiçbir model yoksa asistan kapalıdır, program etkilenmez |
+| `integrations\chatgpt\` | ChatGPT üyeliğinin oturumu. AI > Modeller ekranından bağlanınca program yazar ve yeniler; elle dosya konmaz. Hizmetin buraya yazma izni gerekir (menü 9 > 2 verir) |
 | `session-secret` (planlı) | Oturum imzası |
+
+Ekrandan eklenen model anahtarları (AI > Modeller) dosyada değil, veritabanında şifreli durur; şifre çözme anahtarı `.kaynak-anahtari` dosyasındadır.
 
 Gizli dosyalar düz dosyadır (kullanıcı kararı), yalnız sunucu hizmetinin hesabı (`NT SERVICE\TTPersis`) ve yöneticiler okuyabilir (izni kurulum maddeleri verir). Yedek parolası ve anahtarlar **yedek klasörüne ve Drive'a asla yazılmaz.**
 

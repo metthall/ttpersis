@@ -864,7 +864,7 @@ function Sunucu-Kur {
 
   Baslik "Yapılacaklar"
   Write-Host "  - Windows hizmeti '$ad': bilgisayar açılınca oturum açılmasa da başlar, çökerse ya da takılırsa kendiliğinden yeniden başlar."
-  Write-Host "  - Hesap '$hesap': yalnız bu hizmete ait, parolası yok. Programı ve ayarları okur; günlük, geçici ve yedek klasörlerine yazar. Mevcut klasör izinleri daraltılmaz."
+  Write-Host "  - Hesap '$hesap': yalnız bu hizmete ait, parolası yok. Programı ve ayarları okur; günlük, geçici, yedek ve ChatGPT oturum klasörlerine yazar. Mevcut klasör izinleri daraltılmaz."
   Write-Host "  - WinSW $($script:WinswSurum) (hizmeti çalıştıran küçük program) $klasor altına indirilir ve doğrulanır."
   Write-Host "  - Günlükler: $gunluk (10 MB'ta döner, 5 dosya)."
   Write-Host "  - Eski sistemin görevlerine, veritabanı verilerine ve güvenlik duvarına DOKUNULMAZ."
@@ -967,7 +967,10 @@ function Sunucu-Kur {
     Izin-Ver $envDosya "R"
     Izin-Ver (Join-Path $kok "config\secrets") "(OI)(CI)RX"
     foreach ($y in $cert, $key, $kaynakAnahtar) { Izin-Ver $y "R" }
-    foreach ($y in $gunluk, $gecici) { Izin-Ver $y "(OI)(CI)M" }
+    # ChatGPT üyeliği (AI > Modeller) oturumunu kendisi yeniler; hizmet config\secrets altında yalnız bu klasöre yazar.
+    $chatgpt = Join-Path $kok "config\secrets\integrations\chatgpt"
+    New-Item -ItemType Directory -Force $chatgpt -ErrorAction Stop | Out-Null
+    foreach ($y in $gunluk, $gecici, $chatgpt) { Izin-Ver $y "(OI)(CI)M" }
     if ($e["TT_BACKUP_DIR"]) { New-Item -ItemType Directory -Force $e["TT_BACKUP_DIR"] -ErrorAction Stop | Out-Null; Izin-Ver $e["TT_BACKUP_DIR"] "(OI)(CI)M" }
     Tamam "Hesap ve klasör izinleri hazır."
 

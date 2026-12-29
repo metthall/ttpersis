@@ -195,6 +195,9 @@ ekran("Raporlar", "Rapor Merkezi", [
 ekran("Yapay zekâ", "Asistan", [
   ["ai.kullan", "Asistanı kullanma", "Program içinde soru sorar. Asistan yalnız kullanıcının kendi yetkisiyle okur; ad ve ücret yapay zekâ servisine gider, TC ve IBAN gitmez."],
 ]);
+ekran("Yapay zekâ", "Modeller", [
+  ["ai.yonet", "Model bağlantılarını yönetme", "Asistanın kullanacağı servisleri, anahtarları ve yerel modelleri ekler, değiştirir, kaldırır. Kayıtlı anahtar görünmez. Varsayılan yalnız Yönetici."],
+]);
 // ── Yönetim ───────────────────────────────────────────────────────────────
 ekran("Yönetim", "Kullanıcı ve yetki", [
   ["kullanici.yonet", "Kullanıcı yönetimi", "Kullanıcı açma/kapama, parola sıfırlama, firma yetkisi, oturum sonlandırma."],
