@@ -619,7 +619,7 @@ function Guncelle-Calistir {
     $uvYol = (Get-Command uv -ErrorAction SilentlyContinue).Source
     if (-not $uvYol) { foreach ($a in @((Join-Path $DepoKlasoru ".araclar\uv\uv.exe"), (Join-Path $env:USERPROFILE ".local\bin\uv.exe"))) { if (Test-Path $a) { $uvYol = $a; break } } }
     if ($uvYol -and (Test-Path (Join-Path $DepoKlasoru "python\uv.lock"))) {
-      $arac = Join-Path $DepoKlasoru ".araclar\python"; if (Test-Path $arac) { $env:UV_PYTHON_INSTALL_DIR = $arac }
+      $arac = Join-Path $DepoKlasoru ".araclar\python"; if (Test-Path $arac) { $env:UV_PYTHON_INSTALL_DIR = $arac; $env:UV_PYTHON_PREFERENCE = "only-managed"; $env:UV_LINK_MODE = "copy" }
       Push-Location (Join-Path $DepoKlasoru "python"); & $uvYol sync --frozen 2>&1 | Out-Host; $uvKod = $LASTEXITCODE; Pop-Location
       if ($uvKod -eq 0) { Tamam "Python kütüphaneleri güncel (uv sync)." } else { Uyari "Python kütüphaneleri güncellenemedi (uv sync). Güncelleme sürüyor; Excel/PDF için gerekirse python-kur.cmd dosyasını çalıştırın." }
     } else { Tamam "Python yardımcı programı kurulu." }
@@ -801,7 +801,7 @@ function Sunucu-Kur {
   if (-not $e["TT_BACKUP_DIR"]) { Uyari "Yedek ayarlı değil (TT_BACKUP_DIR); sunucu çalışır ama yedek almaz. Gerçek veri girmeden önce ayarlanmalı."; $dikkat++ }
   $venv = Join-Path $depo "python\.venv\pyvenv.cfg"
   if (-not (Test-Path -LiteralPath $venv)) { Uyari "Python yardımcı programı kurulu değil; Excel/PDF/PDKS işlemleri çalışmaz. Kurmak için: node apps\server\scripts\python-kur.mjs"; $dikkat++ }
-  elseif ((Get-Content -LiteralPath $venv | Where-Object { $_ -match "^home\s*=" }) -like "*$(Join-Path $env:SystemDrive 'Users')\*") { Uyari "Python bir kullanıcının klasöründe kurulu; hizmet hesabı orayı okuyamaz, Excel/PDF/PDKS işlemleri çalışmaz. python\.venv klasörünü silip şunu çalıştırın: node apps\server\scripts\python-kur.mjs"; $dikkat++ }
+  elseif ((Get-Content -LiteralPath $venv | Where-Object { $_ -match "^home\s*=" }) -like "*$(Join-Path $env:SystemDrive 'Users')\*") { Uyari "Python bir kullanıcının klasöründe kurulu; hizmet hesabı orayı okuyamaz, Excel/PDF/PDKS işlemleri çalışmaz. Düzeltmek için: node apps\server\scripts\python-kur.mjs"; $dikkat++ }
 
   if ($sorun.Count -gt 0) {
     foreach ($s in $sorun) { Hata $s }

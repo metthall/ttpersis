@@ -3,9 +3,9 @@
 //   node python-kur.mjs --kontrol  → hiçbir şey kurmaz/çalıştırmaz; {"ok":true|false,"neden":"..."} yazar (güncelleme ve sağlık denetimi için).
 // Tarama/indirme yalnızca resmi uv kurucusundan (astral.sh) ve uv'nin kendi Python indirmesinden yapılır. Parola/anahtar ile ilgisi yoktur.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const KOK = fileURLToPath(new URL("../../..", import.meta.url));
@@ -21,7 +21,9 @@ const uvBul = () => {
   return uvAdaylari().find((p) => existsSync(p)) ?? null;
 };
 const yaz = (m = "") => console.log(m);
-const env = () => ({ ...process.env, UV_PYTHON_INSTALL_DIR: join(ARAC, "python"), PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" });
+// only-managed: bilgisayarda kurulu Python (çoğu zaman bir kullanıcının klasöründe) seçilmez, depo içine indirilir; hizmet hesabı başka kullanıcının klasörünü okuyamaz.
+// copy: dosyalar kullanıcının uv önbelleğine bağlanmaz, kopyalanır; klasörün kendi izinlerini alır.
+const env = () => ({ ...process.env, UV_PYTHON_INSTALL_DIR: join(ARAC, "python"), UV_PYTHON_PREFERENCE: "only-managed", UV_LINK_MODE: "copy", PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" });
 
 if (process.argv.includes("--kontrol")) {
   const ok = existsSync(venvPy) || uvBul() !== null;
@@ -67,6 +69,12 @@ async function calis() {
     if (k.status !== 0 || !uv) throw new Error("uv indirilemedi/kurulamadı. İnternet bağlantısını ve güvenlik duvarını (astral.sh) kontrol edip tekrar deneyin.");
   } else yaz("\n[1/3] uv zaten kurulu.");
   yaz("\n[2/3] Python ve kütüphaneler kuruluyor (python klasöründe 'uv sync'; ilk seferde birkaç dakika, internet gerekir)...");
+  const cfg = join(PY, ".venv", "pyvenv.cfg");
+  const ev = existsSync(cfg) ? /^home\s*=\s*(.+)$/m.exec(readFileSync(cfg, "utf8"))?.[1].trim() : null;
+  if (ev && !resolve(ev).toLowerCase().startsWith(resolve(ARAC).toLowerCase())) {
+    yaz(`Eski sanal ortam depo dışındaki bir Python'u kullanıyor (${ev}); silinip yeniden kuruluyor.`);
+    rmSync(join(PY, ".venv"), { recursive: true, force: true });
+  }
   const s = spawnSync(uv, ["sync", "--frozen"], { cwd: PY, stdio: "inherit", env: env() });
   if (s.status !== 0 || !existsSync(venvPy)) throw new Error("Kütüphaneler kurulamadı (yukarıdaki iletiye bakın). İnternet bağlantısını kontrol edip tekrar deneyin.");
   yaz("\n[3/3] Yardımcı program deneniyor (küçük bir Excel dosyası okutuluyor)...");

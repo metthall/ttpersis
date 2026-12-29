@@ -69,7 +69,7 @@ Menü: `ttpersis.cmd` → 9) Kurulum → 7) denetim, 8) kur, 9) kaldır. Server 
 - Kaldırma yalnız hizmet kaydını siler; veri kalır ve yeniden kurulumda aynı veriyle açılır.
 
 ### `TTPersis` kurulumu
-Menü: `ttpersis.cmd` → 9) Kurulum → 1) denetim, 2) kur / onar, 6) kaldır. Şirketteki geliştirme bilgisayarında geçici adla (`TTPersisDeneme`) kurulup denendi ve silindi (29 Aralık 2026); server makinede henüz kurulmadı.
+Menü: `ttpersis.cmd` → 9) Kurulum → 1) denetim, 2) kur / onar, 6) kaldır. Şirketteki geliştirme bilgisayarında geçici adla (`TTPersisDeneme`) kurulup denendi ve silindi (29 Aralık 2026); server makinede kuruldu ve çalışıyor (29 Aralık 2026); bilgisayar yeniden başlatılarak henüz denenmedi.
 - **Ön koşullar (denetim söyler):** `TTPersisDb` çalışıyor, tablolar güncel, web arayüzü derlenmiş, HTTPS sertifikası üretilmiş (9 > 3), port boş.
 - **WinSW 2.15.0** (`WinSW.NET462.exe`) resmî GitHub sayfasından indirilir; SHA-256 değeri betikte sabittir, uymazsa kullanılmaz. Dosyalar `runtime\service\` altındadır; bu klasörü yalnız yöneticiler değiştirebilir. `TTPersis.xml` dosyasını kurulum yazar, elle değiştirilmez.
 - **Hesap `NT SERVICE\TTPersis`:** Windows'un yalnız bu hizmete verdiği parolasız hesap (karar: Metin, 29 Aralık 2026; önceki `svc_ttpersis` kararının yerine). Programı, ayarları ve parolaları okur; `logs\server`, `tmp\server` ve yedek klasörüne yazar. Kurulum mevcut klasör izinlerini daraltmaz: `app\` klasörüne bu bilgisayarda oturum açabilen herkes yazabiliyorsa öyle kalır (AÇIK, güvenlik adımında ele alınacak).
