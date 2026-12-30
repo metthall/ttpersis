@@ -1,9 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
 import { PythonIsci } from "../src/cikti/isci.js";
 import { sessizLog } from "../src/log.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
 import { sunucuOlustur } from "../src/sunucu.js";
+
+// Bugün sabit: bant, süre ve not beklentileri takvim ilerledikçe değişmesin.
+vi.mock("../src/rpc/gorev-anahtar.js", async (asil) => ({ ...(await asil<object>()), bugun: () => "2026-12-15" }));
 
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
@@ -13,7 +16,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Kademe, performans, kariyer ve yed
   const isci = new PythonIsci();
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", ikX = "";
   const sema = `t_kariyer_${Date.now().toString(36)}`;
-  let fX = 0, fY = 0, sX = 0, sY = 0, pA = 0, pB = 0, pC = 0, pM = 0, pY = 0, muhasebe = "";
+  let fX = 0, fY = 0, sX = 0, sY = 0, pA = 0, pB = 0, pC = 0, pM = 0, pY = 0, pK = 0, muhasebe = "", ucretsiz = "";
   type Y = { durum: number; json: any };
   async function http(yontem: string, yol: string, bearer?: string, govde?: unknown): Promise<Y> {
     const h: Record<string, string> = {};
@@ -54,16 +57,24 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Kademe, performans, kariyer ve yed
     pC = await kisi(fX, sX, "Personel C", "2025-11-15", 4_000_000, "Satış Danışmanı");
     pM = await kisi(fX, sX, "Müdür M", "2019-01-05", 7_000_000, "Mağaza Müdürü");
     pY = await kisi(fY, sY, "Personel Y", "2020-01-05", 5_000_000, "Satış Danışmanı");
+    pK = await kisi(fY, sY, "Yarım K", "2020-01-05", 2_000_000, "Satış Danışmanı");
+    await sql("UPDATE personel SET sozlesme_turu = 'KISMİ SÜRELİ' WHERE id = $1", [pK]);
     await kisi(fX, sX, "Ayrılan I", "2026-02-01", 3_000_000, "Satış Danışmanı", { cikis: "2026-03-15", neden: "03" });
     await kisi(fX, sX, "Ayrılan J", "2020-02-01", 3_000_000, "Satış Danışmanı", { cikis: "2026-04-15", neden: "4" });
     await kisi(fX, sX, "Ayrılan K", "2020-02-01", 3_000_000, "Mağaza Müdürü", { cikis: "2026-04-20", neden: "08" });
     await kisi(fX, sX, "Nakil N", "2020-02-01", 3_000_000, "Satış Danışmanı", { cikis: "2026-05-10", neden: "16" });
-    await sql("INSERT INTO personel_gecmis (personel_id, tarih, tur, eski_deger, yeni_deger, kaynak, kullanici) VALUES ($1,'2026-06-01','GÖREV','Satış / Stajyer','Satış / Satış Danışmanı','SİSTEM','test'), ($2,'2026-11-01','GÖREV','Depo / Satış Danışmanı','Satış / Satış Danışmanı','SİSTEM','test')", [pB, pA]);
+    await sql("INSERT INTO personel_gecmis (personel_id, tarih, tur, eski_deger, yeni_deger, kaynak, kullanici) VALUES ($1,'2026-06-01','GÖREV','Satış / Stajyer','Satış / Satış Danışmanı','SİSTEM','test'), ($2,'2026-11-01','GÖREV','Depo / Satış Danışmanı','Satış / Satış Danışmanı','SİSTEM','test'), ($2,'2026-11-05','GÖREV','Satış / SATIŞ  DANIŞMANI','Satış / Satış Danışmanı','SİSTEM','test')", [pB, pA]);
     const ilk = await ilkYoneticiOlustur(havuz, AYAR);
     const g = await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: ilk!.parola });
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: ilk!.parola, yeni: PAROLA });
     admin = (await http("POST", "/api/oturum", undefined, { kullaniciAdi: "admin", parola: PAROLA })).json.belirtec;
     ikX = await kullanici("kariyer.x", "BORDRO_SORUMLUSU", [fX]);
+    // Kariyeri görür, ücreti görmez
+    await sql("INSERT INTO rol (kod, ad, sistem) VALUES ('UCRETSIZ','Ücretsiz',FALSE)");
+    const grup = (await sql("INSERT INTO izin_grubu (kod, ad) VALUES ('G_UCRETSIZ','Ücretsiz') RETURNING id"))[0].id;
+    await sql("INSERT INTO izin_grubu_izin (grup_id, izin_kod, durum) SELECT $1, k, 'ver' FROM unnest(ARRAY['firma.oku','personel.oku','kariyer.oku','denetim.oku']) k", [grup]);
+    await sql("INSERT INTO rol_grup (rol_kod, grup_id) VALUES ('UCRETSIZ',$1)", [grup]);
+    ucretsiz = await kullanici("kariyer.u", "UCRETSIZ", [fX]);
     muhasebe = await kullanici("kariyer.m", "GORUNTULEYICI", [fX]);
   });
   afterAll(async () => {
@@ -89,9 +100,12 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Kademe, performans, kariyer ve yed
     await hata(admin, "ucret:gorevKademe", 422, "Olmayan Görev", g1);
     await hata(admin, "ucret:kademeSil", 409, g1);
     for (const x of ["ucret:kademeKaydet", "ucret:bantKaydet", "ucret:gorevKademe", "ucret:kademeSil", "kariyer:notKaydet", "kariyer:adimKaydet", "kariyer:kritikKaydet", "kariyer:adayKaydet"]) await hata(muhasebe, x, 403, 1);
+    // Bütün firmaları etkileyen kayıt, tek firmaya yetkili kullanıcıya kapalıdır.
+    for (const [x, ...a] of [["ucret:kademeKaydet", { kod: "G9", ad: "x", sira: 9 }], ["ucret:bantKaydet", g1, "2026-01-01", "NET", null], ["ucret:gorevKademe", "Mağaza Müdürü", null], ["ucret:kademeSil", g1], ["kariyer:adimKaydet", { kaynak: "Satış Danışmanı", hedef: "Mağaza Müdürü", minAy: 1, minHarf: null, sart: null }], ["kariyer:adimSil", 1]] as [string, ...unknown[]][])
+      expect((await hata(ikX, x, 403, ...a)).hata?.kod ?? "firma-izni-yok", x).toBe("firma-izni-yok");
     const y = await tamam(admin, "ucret:yapi");
     expect(y.kademeler.map((k: any) => [k.kod, k.bantlar.length])).toEqual([["G1", 2], ["G5", 1]]);
-    expect(y.gorevler).toEqual([{ anahtar: "SATIŞ DANIŞMANI", ad: expect.any(String), kisi: 4, kademeId: g1 }, { anahtar: "MAĞAZA MÜDÜRÜ", ad: "Mağaza Müdürü", kisi: 1, kademeId: g2 }]);
+    expect(y.gorevler).toEqual([{ anahtar: "SATIŞ DANIŞMANI", ad: expect.any(String), kisi: 5, kademeId: g1 }, { anahtar: "MAĞAZA MÜDÜRÜ", ad: "Mağaza Müdürü", kisi: 1, kademeId: g2 }]);
     expect((await tamam(ikX, "ucret:yapi")).gorevler[0].kisi).toBe(3);
     expect(Number((await sql("SELECT count(*) n FROM denetim_izi WHERE tablo IN ('ucret_kademesi','ucret_bandi','gorev_kademesi')"))[0].n)).toBe(9);
   });
@@ -118,6 +132,26 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Kademe, performans, kariyer ve yed
     await hata(admin, "ucret:kararKaydet", 422, "Bozuk", { ...girdi, ayar: { ...girdi.ayar, matris: { A: satir("30") } } });
   });
 
+  it("nota göre taslak: not izni olmayan ayrıntıyı görmez, not değişince uygulanmaz", async () => {
+    const [t] = (await tamam(admin, "ucret:kararlar")) as any[];
+    expect((await tamam(ikX, "ucret:karar", t.id)).satirlar).toHaveLength(4);
+    await hata(muhasebe, "ucret:karar", 403, t.id);
+    expect((await tamam(muhasebe, "ucret:personel", "2027-01-01")).kisiler.every((x: any) => !x.harf)).toBe(true);
+    await tamam(admin, "kariyer:notKaydet", 2026, [{ personelId: pA, harf: "D", aciklama: null }]);
+    expect(JSON.stringify(await hata(admin, "ucret:kararUygula", 409, t.id, t.surum))).toContain("Personel A Örnek");
+    await tamam(admin, "kariyer:notKaydet", 2026, [{ personelId: pA, harf: "A", aciklama: null }]);
+  });
+
+  it("görevi kalmayan kademe bağı görünür ve kaldırılır", async () => {
+    const g = (await tamam(admin, "ucret:kademeKaydet", { kod: "GX", ad: "Eski", sira: 9 })).id;
+    const id = Number((await sql("INSERT INTO personel (firma_id, sube_id, ad, soyad, ise_giris, ucret_kurus, gorev) VALUES ($1,$2,'Geçici','Örnek','2026-12-01',3000000,'Eski Görev') RETURNING id", [fX, sX]))[0].id);
+    await tamam(admin, "ucret:gorevKademe", "Eski Görev", g);
+    await sql("DELETE FROM personel WHERE id = $1", [id]);
+    expect((await tamam(admin, "ucret:yapi")).gorevler.find((x: any) => x.kademeId === g)).toMatchObject({ ad: "Eski Görev", kisi: 0 });
+    await tamam(admin, "ucret:gorevKademe", "Eski Görev", null);
+    await tamam(admin, "ucret:kademeSil", g);
+  });
+
   it("kariyer basamağı ve adaylar: süre, not, hedef bant; ücret izni olmayan tutar görmez", async () => {
     await hata(admin, "kariyer:adimKaydet", 422, { kaynak: "Satış Danışmanı", hedef: "SATIŞ danışmanı", minAy: 1, minHarf: null, sart: null });
     const adim = await tamam(admin, "kariyer:adimKaydet", { kaynak: "Satış Danışmanı", hedef: "Mağaza Müdürü", minAy: 36, minHarf: "B", sart: "Eğitim" });
@@ -128,6 +162,11 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Kademe, performans, kariyer ve yed
     expect(al(pA)).toMatchObject({ gorevBaslangic: "2020-01-05", eksikler: [], risk: true, sart: "Eğitim", ucret: { aylikKurus: 3_000_000, hedefAltKurus: 8_000_000, oneriKurus: 8_000_000, bantOrani: 0.75 } });
     expect(al(pB)).toMatchObject({ gorevBaslangic: "2026-06-01", eksikler: ["SURE", "NOT_DUSUK"], risk: false });
     expect(al(pC).eksikler).toEqual(["SURE", "NOT_YOK"]);
+    // Kısmi süreli: tam zamanlı bant kullanılmaz (hedef bant altı 80.000 önerilmez, risk çıkmaz)
+    expect((await tamam(admin, "kariyer:adaylar")).find((x: any) => x.personelId === pK)).toMatchObject({ kismi: true, risk: false, ucret: { hedefAltKurus: null, oneriKurus: 2_300_000, bantOrani: null } });
+    const u = await tamam(ucretsiz, "kariyer:adaylar");
+    expect(u).toHaveLength(3);
+    expect(u.every((x: any) => x.ucret === null && x.risk === false)).toBe(true);
     await tamam(admin, "kariyer:adimSil", adim.id);
     expect(await tamam(admin, "kariyer:adimlar")).toEqual([]);
   });
@@ -145,8 +184,24 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Kademe, performans, kariyer ve yed
     expect(x.adaylar.map((a: any) => [a.ad, a.hazirlik, a.aciklama, a.harf])).toEqual([["Başka firmadan aday", "HAZIR", null, null], ["Personel A Örnek", "GELISIYOR", "2027 eğitim", "A"]]);
     expect((await tamam(admin, "kariyer:yedekler"))[0].adaylar[0]).toMatchObject({ ad: "Personel Y Örnek", aciklama: "gizli not", ayrildi: false });
     await tamam(admin, "kariyer:adayKaydet", kritik, pY, null);
+    // Aday terfi edince kendine yedek sayılmaz
+    await tamam(ikX, "kariyer:adayKaydet", kritik, pA, "HAZIR");
+    await sql("UPDATE personel SET gorev = 'Mağaza Müdürü' WHERE id = $1", [pA]);
+    expect((await tamam(ikX, "kariyer:yedekler"))[0].adaylar[0]).toMatchObject({ hazirlik: "HAZIR", gorevde: true });
+    await sql("UPDATE personel SET gorev = 'Satış Danışmanı' WHERE id = $1", [pA]);
     await tamam(admin, "kariyer:kritikSil", kritik);
     expect(await tamam(admin, "kariyer:yedekler")).toEqual([]);
+  });
+
+  it("denetim izinde not ve bant, izni olmayandan gizlenir", async () => {
+    await tamam(admin, "kariyer:notKaydet", 2026, [{ personelId: pB, harf: "C", aciklama: "yazılı değerlendirme" }]);
+    const izi = async (kim: string, tablo: string, id: number) => JSON.stringify(await tamam(kim, "denetim:kayit", tablo, id));
+    expect(await izi(admin, "performans_notu", pB)).toContain("yazılı değerlendirme");
+    expect(await izi(admin, "ucret_bandi", g1)).toContain("ortaKurus");
+    expect(await izi(ucretsiz, "ucret_bandi", g1)).not.toMatch(/(alt|orta|ust)Kurus/);
+    await sql("DELETE FROM izin_grubu_izin WHERE izin_kod = 'kariyer.oku' AND grup_id = (SELECT id FROM izin_grubu WHERE kod = 'G_UCRETSIZ')");
+    const yeni = await kullanici("kariyer.d", "UCRETSIZ", [fX]);
+    expect(await izi(yeni, "performans_notu", pB)).not.toMatch(/yazılı değerlendirme|harf/);
   });
 
   it("işten ayrılma oranı: nakil sayılmaz, nedenler ve ilk 90 gün ayrılır", async () => {
@@ -157,7 +212,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Kademe, performans, kariyer ve yed
     expect(al("AY", "2026-04")).toMatchObject({ ayrilan: 2, bas: 7 });
     expect(l.filter((x: any) => x.tur === "GOREV").map((x: any) => [x.ad.trim().toLocaleLowerCase("tr").replace(/\s+/g, " "), x.ayrilan])).toEqual([["satış danışmanı", 2], ["mağaza müdürü", 1]]);
     expect(al("LOKASYON")).toMatchObject({ ad: "Lokasyonu yok", firmaKod: "UX" });
-    expect((await tamam(admin, "kariyer:ayrilma", "2026-10", fY)).find((x: any) => x.tur === "TOPLAM")).toMatchObject({ bas: 1, son: 1, ayrilan: 0 });
+    expect((await tamam(admin, "kariyer:ayrilma", "2026-10", fY)).find((x: any) => x.tur === "TOPLAM")).toMatchObject({ bas: 2, son: 2, ayrilan: 0 });
     await hata(ikX, "kariyer:ayrilma", 403, "2026-10", fY);
     await hata(admin, "kariyer:ayrilma", 422, "2026-13");
   });

@@ -17,7 +17,8 @@ function kume() {
   const MAAS_ALANLARI = new Set(["alan.ucret", "alan.iban", "alan.bes", "alan.icra"]);
   const OKUMA_TURU = (k: string) => k.endsWith(".oku") || k === "motor.hesapla" || k === "rapor.indir" || k === "muhasebe.indir" || k.startsWith("cikti.");
   const MAAS_GORUNEN = new Set(["finans.oku", "muhasebe.oku", "muhasebe.indir", "odeme.oku", "bordro.oku", "prim.oku", "hukuk.oku", "rapor.oku", "rapor.indir", "multinet.oku", "cikis.oku", "beyanname.oku"]);
-  const SADECE_OKUMA = tum.filter((k) => OKUMA_TURU(k) && !YONETIM.has(k) && !SISTEM(k) && k !== "denetim.oku");
+  // Performans notu ve yedekleme planı genel "okuma" sayılmaz: yalnız personeli yöneten rollere açıkça verilir.
+  const SADECE_OKUMA = tum.filter((k) => OKUMA_TURU(k) && !YONETIM.has(k) && !SISTEM(k) && k !== "denetim.oku" && k !== "kariyer.oku");
   const MAAS_GIZLI = SADECE_OKUMA.filter((k) => !MAAS_GORUNEN.has(k) && !k.startsWith("cikti."));
   const IS_YAZMA = (onek: string[]) => tum.filter((k) => onek.some((o) => k === o || k.startsWith(`${o}.`)));
   return { tum, SADECE_OKUMA, ALAN_GORME, ALAN_YAZMA, MAAS_GIZLI, MAAS_ALANLARI, YONETIM, SISTEM, IS_YAZMA };
@@ -31,7 +32,7 @@ export function hazirRoller(): HazirRol[] {
   { kod: "HAZIR_BORDRO_GIRISI", ad: "Bordro girişi", aciklama: "Personel, izin, avans, puantaj, mesai, bordro girişi ve çıktılar; silme, kilitleme, parametre ve finans yok.",
     izinler: [...new Set([...SADECE_OKUMA, ...ALAN_GORME, ...ALAN_YAZMA.filter((k) => !k.includes("icra")),
       "personel.yaz", "personel.ekle", "personel.guncelle", "personel.iseGiris", "personel.nakil", "kisi.kaydet",
-      "izin.ekle", "izin.guncelle", "avans.ekle", "avans.guncelle", "puantaj.yaz", "mesai.onayla", "eksikgun.onayla", "bordro.yaz", "bordro.donemAc", "odeme.yaz", "cikis.yaz", "rapor.sablon"])] },
+      "izin.ekle", "izin.guncelle", "avans.ekle", "avans.guncelle", "puantaj.yaz", "mesai.onayla", "eksikgun.onayla", "bordro.yaz", "bordro.donemAc", "odeme.yaz", "cikis.yaz", "rapor.sablon", "kariyer.oku", "kariyer.yaz"])] },
   { kod: "HAZIR_MUHASEBE", ad: "Muhasebe", aciklama: "Maliyet, finans, Multinet, raporlar ve çıktılar; personel kartında yalnız görme.",
     izinler: [...new Set([...SADECE_OKUMA, ...ALAN_GORME, ...IS_YAZMA(["muhasebe", "finans", "multinet"]), "odeme.yaz", "rapor.sablon"])] },
   { kod: "HAZIR_YALNIZ_GORUNTULE", ad: "Yalnız görüntüleme", aciklama: "Her ekranı görür ve çıktı alır; hiçbir kaydı değiştiremez.",

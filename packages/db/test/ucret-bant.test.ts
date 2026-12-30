@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adimEksikleri, ayrilmaOrani, yedekGucu, type KritikGorev } from "../src/kariyer.js";
+import { adimEksikleri, ayrilmaOrani, notlariOku, yedekGucu, type KritikGorev, type PerformansSatiri } from "../src/kariyer.js";
 import { bantKonumu, bantOner, bantOrani, gecerliBant, ORNEK_MATRIS, terfiOnerisi } from "../src/ucret-bant.js";
 import { zamHesapla, type UcretKisi, type ZamAyari } from "../src/ucret-zam.js";
 
@@ -38,6 +38,11 @@ describe("nota göre zam", () => {
     expect(bantsiz.uyarilar).toContain("BANT_YOK");
     expect(notsuz.uyarilar).toContain("NOT_YOK");
   });
+  it("kısmi süreli tam zamanlı bantla karşılaştırılmaz: orta sütun ve görünür uyarı", () => {
+    const k = zam({ harf: "A", bantOnce: bant, ucretKurus: 2_000_000, sozlesme: "KISMİ SÜRELİ" });
+    expect(k.yeniKurus).toBe(2_640_000);   // %32; %38 olsaydı 2.760.000
+    expect(k.uyarilar).toEqual(["KISMI_BANT", "KISMI"]);
+  });
   it("asgari ücretli: notu varsa karşılığını alır, tabanın altına inmez; notu yoksa tabana geçer", () => {
     const a = { ucretKurus: 2_800_000, ucretTipi: "ASGARİ" as const };
     expect(zam({ ...a, harf: "A" })).toMatchObject({ yeniKurus: 3_696_000, yeniTipi: "DİĞER" });
@@ -62,9 +67,16 @@ describe("kariyer", () => {
     expect([terfiOnerisi(4_000_010, null), terfiOnerisi(4_000_000, 5_000_000)]).toEqual([4_600_100, 5_000_000]);
   });
   it("yedek gücü ayrılmış adayı saymaz; oran ortalama çalışana bölünür", () => {
-    const k = (ayrildi: boolean, hazirlik: "HAZIR" | "GELISIYOR") => ({ adaylar: [{ ayrildi, hazirlik }] }) as unknown as KritikGorev;
+    const k = (ayrildi: boolean, hazirlik: "HAZIR" | "GELISIYOR", gorevde = false) => ({ adaylar: [{ ayrildi, hazirlik, gorevde }] }) as unknown as KritikGorev;
     expect(yedekGucu([k(false, "HAZIR"), k(true, "HAZIR"), k(false, "GELISIYOR"), k(false, "HAZIR")])).toBe(50);
+    expect(yedekGucu([k(false, "HAZIR", true)])).toBe(0);
     expect(yedekGucu([])).toBeNull();
     expect([ayrilmaOrani({ bas: 50, son: 70 }, 9), ayrilmaOrani({ bas: 0, son: 0 }, 1)]).toEqual([15, null]);
+  });
+  it("Excel'den not: ayırıcılar, küçük harf, hatalı satırlar", () => {
+    const k = (personelId: number, sicilNo: string | null) => ({ personelId, sicilNo, aciklama: personelId === 1 ? "eski" : null }) as PerformansSatiri;
+    const r = notlariOku("1001\tA\n1002;b\r\n\n1003, C\n1002\tA\n9999\tA\n7\tB\n1001\tE\nyalnız", [k(1, "1001"), k(2, " 1002 "), k(3, "1003"), k(4, "7"), k(5, "7"), k(6, null)]);
+    expect(r.notlar).toEqual([{ personelId: 1, harf: "A", aciklama: "eski" }, { personelId: 2, harf: "B", aciklama: null }, { personelId: 3, harf: "C", aciklama: null }]);
+    expect(r.hatalar.map((x) => x.split(":")[0])).toEqual(["5. satır", "6. satır", "7. satır", "8. satır", "9. satır"]);
   });
 });

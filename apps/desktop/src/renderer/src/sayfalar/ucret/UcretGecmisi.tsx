@@ -8,10 +8,13 @@ import { hataMesaji } from "@/lib/bicim";
 import { useVeriTazele } from "@/lib/tazele";
 import { useCalisma } from "../../calisma";
 import { BilgiSeridi, DurumRozeti, FiltreCubugu, OrnekTablo } from "../yanhaklar/YanHaklarOrtak";
-import { kurusTl } from "./ZamSekmesi";
+import { kurusOku, kurusTl } from "./ZamSekmesi";
 
 const buAy = (): string => `${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }).slice(0, 7)}-01`;
 const tarih = (t: string): string => t.slice(0, 10).split("-").reverse().join(".");
+
+/** "28530,00 ₺ (NET / AYLIK)" → tutar ve biçim. Elle girilen kayıtta biçim yoksa null. */
+const ayir = (s: string | null): { kurus: number; bicim: string } | null => { const m = /^([\d.,]+)\s*₺?\s*\((.+)\)$/.exec(s?.trim() ?? ""), k = m && kurusOku(m[1]!); return m && k ? { kurus: k, bicim: m[2]! } : null; };
 
 export function UcretGecmisi() {
   const { firma } = useCalisma();
@@ -36,9 +39,9 @@ export function UcretGecmisi() {
       {k && gecmis && (
         <OrnekTablo baslik={`${k.ad} ${k.soyad}: ücret değişiklikleri`} basliklar={[{ ad: "Yürürlük" }, { ad: "Önce" }, { ad: "Sonra" }, { ad: "Artış", sag: true }, { ad: "Neden" }, { ad: "Yapan" }]}>
           {!gecmis.length && <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Kayıtlı ücret değişikliği yok.</td></tr>}
-          {gecmis.map((g, i) => {
-            // Bir önceki kaydın tutarı yalnız ardışık kayıtlardan bilinir; ilk kayıtta oran gösterilmez.
-            const once = gecmis[i + 1]?.ucret_kurus, artis = once && g.ucret_kurus ? (g.ucret_kurus / once - 1) * 100 : null;
+          {gecmis.map((g) => {
+            // Netten brüte ya da günlükten aylığa geçişte iki tutar karşılaştırılamaz: oran gösterilmez.
+            const once = ayir(g.eski_deger), sonra = ayir(g.yeni_deger), artis = once && sonra && once.bicim === sonra.bicim ? (sonra.kurus / once.kurus - 1) * 100 : null;
             return (
               <tr key={g.id} className="hover:bg-accent/40">
                 <td className="px-3 py-1.5 tabular">{tarih(g.tarih)}</td><td className="px-3 py-1.5 tabular text-muted-foreground">{g.eski_deger ?? "—"}</td><td className="px-3 py-1.5 font-medium tabular">{g.yeni_deger ?? (g.ucret_kurus ? kurusTl(g.ucret_kurus) : "—")}</td>

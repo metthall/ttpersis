@@ -40,7 +40,7 @@ const eksikMetni = (e: EksikGunler): string | null => Object.entries(e).filter((
 const onAlti = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(01|16)$/).describe("Fatura döneminin ilk günü: ayın 1'i ya da 16'sı (YYYY-AA-GG)");
 
 /** SQL'de adı geçmesi yasak kolonlar: sonuç adı değiştirilip süzgeçten kaçmasın. */
-const GIZLI_SQL = /tc_?(kimlik|no)|\btckn?\b|iban|sgk_?sicil|kart_?no|u&["']/i;
+const GIZLI_SQL = /tc_?(kimlik|no)|\btckn?\b|iban|sgk_?sicil|kart_?no|not_?aciklamasi|u&["']/i;
 
 export const MODUL_ARACLARI: Record<string, Arac> = {
   puantaj_tablosu: arac({
@@ -399,9 +399,10 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
     aciklama: "Denetim izi: kim, ne zaman, neyi değiştirdi; eski ve yeni değerleriyle. tablo ve kayitId ile tek kaydın geçmişi, verilmezse programdaki son değişiklikler.",
     async yurut(c, g) {
       if (Boolean(g.tablo) !== Boolean(g.kayitId)) throw hatali("tablo ve kayitId birlikte verilmeli");
-      const coz = (v: unknown): unknown => { if (typeof v !== "string") return v; try { return JSON.parse(v); } catch { return v; } };
+      // Performans ve halef açıklaması yazılı değerlendirmedir, modele gitmez.
+      const coz = (v: unknown): unknown => { try { return JSON.parse(typeof v === "string" ? v : JSON.stringify(v ?? null), (a, x) => (a === "notAciklamasi" ? undefined : x)); } catch { return v; } };
       const l = await (g.tablo ? kanal<Kayit[]>(c, "denetim:kayit", g.tablo, g.kayitId) : kanal<Kayit[]>(c, "denetim:son", g.adet ?? 50));
-      return suz(l, { metin: g.metin }).slice(0, 300).map((s) => ({ ...s, eski: coz(s.eski), yeni: coz(s.yeni) }));
+      return suz(l.map((s) => ({ ...s, eski: coz(s.eski), yeni: coz(s.yeni) })), { metin: g.metin }).slice(0, 300);
     },
   }),
   veri_kaynaklari: arac({
@@ -427,7 +428,7 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
     modul: "Database", etiket: "SQL sorgusu", sayfa: null, girdi: z.object({ sql: z.string().min(1).max(20_000), sinir: z.number().int().min(1).max(1000).optional().describe("En çok satır; varsayılan 200") }),
     aciklama: "Başka hiçbir araç yetmediğinde PostgreSQL'de tek bir SELECT çalıştırır (salt okunur, yalnız Database ekranı yetkisi olan kullanıcı). Önce veritabani_semasi ile kolonlara bak. Para kolonları kuruştur; sonuç kolonunun adı _kurus ile bitmeli ki TL'ye çevrilsin. TC, IBAN, SGK sicil ve kart numarası kolonları kullanılamaz.",
     async yurut(c, g) {
-      if (GIZLI_SQL.test(g.sql)) throw hatali("TC, IBAN, SGK sicil ve kart numarası kolonları asistana kapalıdır; bu kolonlar olmadan yaz.");
+      if (GIZLI_SQL.test(g.sql)) throw hatali("TC, IBAN, SGK sicil ve kart numarası ile yazılı değerlendirme kolonları asistana kapalıdır; bu kolonlar olmadan yaz.");
       const r = await kanal<{ kolonlar: string[]; satirlar: unknown[][]; kesildi: boolean }>(c, "db:sorgu", g.sql, {}, g.sinir ?? 200);
       return { kesildi: r.kesildi, ...liste(r.satirlar.map((s) => Object.fromEntries(r.kolonlar.map((k, i) => [k, GIZLI_SQL.test(k) ? null : s[i]]))), {}, 1000) };
     },

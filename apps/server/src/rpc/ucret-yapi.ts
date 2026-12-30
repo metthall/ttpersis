@@ -5,12 +5,16 @@ import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
 import { firmaSuzgeci, HttpHatasi } from "../kimlik.js";
 import type { Ctx } from "../sunucu.js";
-import { bugun, gorevBul, GOREVLER_SQL } from "./gorev-anahtar.js";
+import { anahtarSql, bugun, gorevBul, GOREVLER_SQL } from "./gorev-anahtar.js";
 import { dogrula, idT, kurusT, yururlukT } from "./ucret.js";
 
 const kademeT = z.object({ id: idT.optional(), kod: z.string().trim().min(1, "Kademe kodu girin").max(20), ad: z.string().trim().min(1, "Kademe adı girin").max(120), sira: z.number().int().min(0).max(999) }).strict();
 const bantT: z.ZodType<UcretBandi> = z.object({ altKurus: kurusT, ortaKurus: kurusT, ustKurus: kurusT }).strict().refine((b) => b.altKurus <= b.ortaKurus && b.ortaKurus <= b.ustKurus, "Alt, orta ve üst küçükten büyüğe olmalı");
 
+/** Kademe, bant ve basamaklar bütün firmaların zam oranını ve terfi önerisini etkiler. */
+export function grupYetkisi(c: Ctx): void {
+  if (!c.kimlik!.tumFirmalar) throw new HttpHatasi(403, "firma-izni-yok", "Bu kayıt bütün firmaları etkiler; tüm firmalara yetkili kullanıcı gerekir");
+}
 async function kademeVar(q: Sorgulayici, id: number): Promise<{ kod: string; ad: string; sira: number }> {
   const r = (await q.query<{ kod: string; ad: string; sira: number }>("SELECT kod, ad, sira FROM ucret_kademesi WHERE id = $1 FOR UPDATE", [id])).rows[0];
   if (!r) throw new HttpHatasi(404, "bulunamadi", "Kademe bulunamadı");
@@ -24,7 +28,8 @@ export const ucretYapiKanallari = {
       (await c.db.query<{ kademe_id: number; yururluk: string; t: BantKaydi["tahakkukSekli"]; alt: string; orta: string; ust: string }>(
         "SELECT kademe_id, to_char(yururluk,'YYYY-MM-DD') AS yururluk, tahakkuk_sekli AS t, alt_kurus::text AS alt, orta_kurus::text AS orta, ust_kurus::text AS ust FROM ucret_bandi ORDER BY ucret_bandi.yururluk DESC, tahakkuk_sekli DESC")).rows,
       (await c.db.query<{ anahtar: string; ad: string; kisi: number; kademe_id: number | null }>(
-        `SELECT x.anahtar, x.ad, x.kisi, gk.kademe_id FROM (${GOREVLER_SQL}) x LEFT JOIN gorev_kademesi gk ON gk.gorev_anahtar = x.anahtar ORDER BY x.kisi DESC, x.ad COLLATE "tr-TR-x-icu"`, [firmaSuzgeci(c.kimlik!), bugun()])).rows,
+        `SELECT COALESCE(x.anahtar, gk.gorev_anahtar) AS anahtar, COALESCE(x.ad, gk.gorev_ad) AS ad, COALESCE(x.kisi, 0) AS kisi, gk.kademe_id
+           FROM (${GOREVLER_SQL}) x FULL JOIN gorev_kademesi gk ON gk.gorev_anahtar = x.anahtar ORDER BY 3 DESC, COALESCE(x.ad, gk.gorev_ad) COLLATE "tr-TR-x-icu"`, [firmaSuzgeci(c.kimlik!), bugun()])).rows,
     ];
     return {
       kademeler: k.map((x) => ({ ...x, id: Number(x.id), bantlar: b.filter((y) => Number(y.kademe_id) === Number(x.id)).map((y) => ({ yururluk: y.yururluk, tahakkukSekli: y.t, altKurus: Number(y.alt), ortaKurus: Number(y.orta), ustKurus: Number(y.ust) })) })),
@@ -33,6 +38,7 @@ export const ucretYapiKanallari = {
   },
 
   async kademeKaydet(c: Ctx, a: unknown[]): Promise<{ id: number }> {
+    grupYetkisi(c);
     const g = dogrula(kademeT, a[0]), kullanici = c.kimlik!.kullaniciAdi, yeni = { kod: g.kod, ad: g.ad, sira: g.sira };
     return islem(c.db, async (q) => {
       const eski = g.id ? await kademeVar(q, g.id) : null;
@@ -44,6 +50,7 @@ export const ucretYapiKanallari = {
   },
 
   async kademeSil(c: Ctx, a: unknown[]): Promise<null> {
+    grupYetkisi(c);
     const id = dogrula(idT, a[0]);
     await islem(c.db, async (q) => {
       const eski = await kademeVar(q, id);
@@ -58,6 +65,7 @@ export const ucretYapiKanallari = {
 
   /** bant null: o yürürlükteki bant silinir. */
   async bantKaydet(c: Ctx, a: unknown[]): Promise<null> {
+    grupYetkisi(c);
     const id = dogrula(idT, a[0]), yururluk = dogrula(yururlukT, a[1]), t = dogrula(z.enum(["NET", "BRÜT"]), a[2]), bant = a[3] == null ? null : dogrula(bantT, a[3]);
     await islem(c.db, async (q) => {
       await kademeVar(q, id);
@@ -73,9 +81,12 @@ export const ucretYapiKanallari = {
   },
 
   async gorevKademe(c: Ctx, a: unknown[]): Promise<null> {
+    grupYetkisi(c);
     const ad = dogrula(z.string().min(1).max(200), a[0]), kademeId = a[1] == null ? null : dogrula(idT, a[1]);
     await islem(c.db, async (q) => {
-      const g = await gorevBul(q, ad);
+      // Bağ kaldırılırken görev artık hiçbir kartta olmayabilir (son çalışan ayrılmış, adı değişmiş): kayıttaki anahtar yeter.
+      const g = kademeId !== null ? await gorevBul(q, ad) : (await q.query<{ anahtar: string; ad: string }>(`SELECT gorev_anahtar AS anahtar, gorev_ad AS ad FROM gorev_kademesi WHERE gorev_anahtar = ${anahtarSql("$1::text")}`, [ad])).rows[0];
+      if (!g) return;
       const eski = (await q.query<{ kademe_id: number }>("SELECT kademe_id FROM gorev_kademesi WHERE gorev_anahtar = $1 FOR UPDATE", [g.anahtar])).rows[0];
       if (kademeId === null) await q.query("DELETE FROM gorev_kademesi WHERE gorev_anahtar = $1", [g.anahtar]);
       else {

@@ -31,7 +31,7 @@ CREATE TABLE performans_notu (
   personel_id BIGINT NOT NULL REFERENCES personel(id),
   yil         INTEGER NOT NULL CHECK (yil BETWEEN 2000 AND 2100),
   harf        TEXT NOT NULL CHECK (harf IN ('A', 'B', 'C', 'D')),
-  aciklama    TEXT CHECK (length(aciklama) <= 1000),
+  not_aciklamasi TEXT CHECK (length(not_aciklamasi) <= 1000),
   kaydeden    TEXT NOT NULL,
   zaman       TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (personel_id, yil)
@@ -64,7 +64,7 @@ CREATE TABLE halef_adayi (
   kritik_gorev_id BIGINT NOT NULL REFERENCES kritik_gorev(id) ON DELETE CASCADE,
   personel_id     BIGINT NOT NULL REFERENCES personel(id),
   hazirlik        TEXT NOT NULL CHECK (hazirlik IN ('HAZIR', 'GELISIYOR')),
-  aciklama        TEXT CHECK (length(aciklama) <= 1000),
+  not_aciklamasi  TEXT CHECK (length(not_aciklamasi) <= 1000),
   PRIMARY KEY (kritik_gorev_id, personel_id)
 );
 CREATE INDEX ix_halef_adayi_personel ON halef_adayi (personel_id);

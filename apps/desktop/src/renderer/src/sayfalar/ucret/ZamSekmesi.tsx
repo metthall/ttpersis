@@ -2,7 +2,7 @@
  * Zam ve sıkışma: gerçek personel kartlarıyla toplu zam önizlemesi. Hesap `@bordro/db/ucret-zam` içindedir ve ekranda anında çalışır;
  * kayıtta sunucu aynı fonksiyonla yeniden hesaplar. Bu sekme ücret değiştirmez, yalnız taslak karar kaydeder.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Save } from "lucide-react";
 import { toast } from "sonner";
 import { zamHesapla, ZAM_UYARILARI, type UcretKarari, type UcretPersoneli, type ZamGirdisi, type ZamSatiri, type ZamUyarisi } from "@bordro/db/ucret-zam";
@@ -21,7 +21,7 @@ import { BilgiSeridi, DurumRozeti, FiltreCubugu, KpiKart, OrnekTablo, type Rozet
 const SAYFA = 200;
 const TON: Record<ZamUyarisi, RozetTon> = {
   UCRET_YOK: "tehlike", TABAN_ALTI: "tehlike", DUSUS: "tehlike", SIKISMA: "uyari", YENIDEN_DUSUK: "uyari", SON_KARAR: "uyari", COK_KART: "notr",
-  TABANA_CEKILDI: "bilgi", SIKISMA_DUZELTILDI: "yesil", KISMI: "notr", TABAN_DISI: "notr",
+  TABANA_CEKILDI: "bilgi", SIKISMA_DUZELTILDI: "yesil", KISMI: "notr", KISMI_BANT: "notr", TABAN_DISI: "notr",
   NOT_YOK: "uyari", BANT_YOK: "notr", BANT_ALTI: "uyari", BANT_USTU: "bilgi",
 };
 const SUZGECLER = Object.keys(ZAM_UYARILARI) as ZamUyarisi[];
@@ -55,7 +55,10 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
   const [elle, setElle] = useState<Record<string, number>>(ilk?.elle ?? {});
   const [haric, setHaric] = useState<Set<number>>(() => new Set(ilk?.haric ?? []));
   /** Ekranda yazılan metinler; geçerliyse hesaba girer. */
-  const [matris, setMatris] = useState<ZamMatrisi | null>(ilk?.ayar.matris ?? null);
+  const [tablo, setTablo] = useState<ZamMatrisi>(() => structuredClone(ilk?.ayar.matris ?? ORNEK_MATRIS));
+  /** Yöntem ayrı tutulur: tek orana geçip dönünce yazılan tablo kaybolmaz. */
+  const [nota, setNota] = useState(!!ilk?.ayar.matris);
+  const matris = nota ? tablo : null;
   const [dagilim, setDagilim] = useState<"" | "firma" | "departman" | "gorev">("");
   const [veri, setVeri] = useState<UcretPersoneli | null>(null);
   const [ara, setAra] = useState("");
@@ -80,13 +83,17 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
     for (const h of HARFLER) for (const k of KONUMLAR) { const o = oranOku(m[h][k]); if (o === null) return undefined; m[h][k] = o; }
     return m;
   }, [matris]);
+  // Bir hücre boşken önizleme sessizce tek orana dönmesin: son geçerli tablo kullanılır, kayıt kapalı kalır.
+  const sonTablo = useRef<ZamMatrisi | null>(ilk?.ayar.matris ?? ORNEK_MATRIS);
+  if (matrisS) sonTablo.current = matrisS;
+  const hesapTablosu = matrisS === undefined ? sonTablo.current : matrisS;
   const girdi = useMemo<ZamGirdisi>(() => ({
     ayar: {
-      yururluk, oran: oranS ?? "0", tabanNetKurus: netK ?? 0, tabanBrutKurus: brutK ?? 0, tamTl, sikismaDuzelt: duzelt, ...(matrisS ? { matris: matrisS } : {}),
+      yururluk, oran: oranS ?? "0", tabanNetKurus: netK ?? 0, tabanBrutKurus: brutK ?? 0, tamTl, sikismaDuzelt: duzelt, ...(hesapTablosu ? { matris: hesapTablosu } : {}),
       sikismaYuzde: Math.min(100, Math.max(0, Math.trunc(Number(esik) || 0))), kidemAy: Math.min(120, Math.max(1, Math.trunc(Number(kidem) || 12))),
     },
     kapsam: { firmaId: firma?.id ?? null, departman: departman || null, gorev: gorev || null }, elle, haric: [...haric],
-  }), [yururluk, oranS, netK, brutK, tamTl, duzelt, esik, kidem, matrisS, firma, departman, gorev, elle, haric]);
+  }), [yururluk, oranS, netK, brutK, tamTl, duzelt, esik, kidem, hesapTablosu, firma, departman, gorev, elle, haric]);
   const sonuc = useMemo(() => (veri ? zamHesapla(veri.kisiler, girdi) : null), [veri, girdi]);
   const sayilar = useMemo(() => {
     const m = new Map<ZamUyarisi, number>();
@@ -107,7 +114,7 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
   const degisen = sonuc.satirlar.filter((s) => !s.haric && s.farkKurus !== 0).length;
 
   const oranYaz = (t: { eskiAylik: number; fark: number }): string => (t.eskiAylik ? `%${((t.fark / t.eskiAylik) * 100).toFixed(1).replace(".", ",")}` : "%0");
-  const matrisYaz = (h: keyof ZamMatrisi, k: keyof ZamMatrisi["A"], v: string) => setMatris((m) => m && ({ ...m, [h]: { ...m[h], [k]: v } }));
+  const matrisYaz = (h: keyof ZamMatrisi, k: keyof ZamMatrisi["A"], v: string) => setTablo((m) => ({ ...m, [h]: { ...m[h], [k]: v } }));
   const dagilimSatirlari = (() => {
     if (!dagilim) return [];
     const m = new Map<string, { ad: string; kisi: number; net: number; netFark: number; brut: number; brutFark: number }>();
@@ -142,7 +149,7 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
     <>
       <FiltreCubugu>
         <label className="flex items-center gap-1">Yürürlük <Input type="month" className="h-7 w-40 text-xs" value={ay} onChange={(e) => { if (e.target.value) setAy(e.target.value); }} /></label>
-        {(islemIzni("kariyer.oku") || matris) && <select aria-label="Zam yöntemi" className={cn(sec, "max-w-none")} value={matris ? "not" : "tek"} onChange={(e) => setMatris(e.target.value === "not" ? structuredClone(ORNEK_MATRIS) : null)}><option value="tek">Herkese tek oran</option><option value="not">Performans notuna göre</option></select>}
+        {(islemIzni("kariyer.oku") || matris) && <select aria-label="Zam yöntemi" className={cn(sec, "max-w-none")} value={matris ? "not" : "tek"} onChange={(e) => setNota(e.target.value === "not")}><option value="tek">Herkese tek oran</option><option value="not">Performans notuna göre</option></select>}
         <label className="flex items-center gap-1">{matris ? "Notu olmayana %" : "Zam %"} <Input className="h-7 w-16 text-right text-xs tabular" inputMode="decimal" value={oran} onChange={(e) => setOran(e.target.value)} aria-invalid={!!oran && !oranS} /></label>
         <label className="flex items-center gap-1">Yeni asgari net <Input className="h-7 w-28 text-right text-xs tabular" inputMode="decimal" value={net} onChange={(e) => setNet(e.target.value)} aria-invalid={!!net && !netK} /></label>
         <label className="flex items-center gap-1">brüt <Input className="h-7 w-28 text-right text-xs tabular" inputMode="decimal" value={brut} onChange={(e) => setBrut(e.target.value)} aria-invalid={!!brut && !brutK} /></label>
@@ -163,12 +170,12 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
           </table>
           <div className="max-w-md space-y-1 text-muted-foreground">
             <p>Ortalama artış: <b className="text-foreground">net {oranYaz(tn)}{tb.kisi ? `, brüt ${oranYaz(tb)}` : ""}</b></p>
-            <p>Bandın yeri, zamdan önceki ücret ve o gün geçerli bantla bulunur. Bandı olmayan kişi orta sütunun oranını alır. Asgari ücret tabanı herkese uygulanır.</p>
+            <p>Bandın yeri, zamdan önceki ücret ve o gün geçerli bantla bulunur. Bandı olmayan ve kısmi süreli çalışan kişi orta sütunun oranını alır. Asgari ücret tabanı herkese uygulanır.</p>
             <p>Tablodaki ilk oranlar araştırma raporunun örneğidir; kendi oranlarınızı yazın. Notlar Personel &gt; Kariyer ve Yedekleme ekranında girilir.</p>
           </div>
         </div>
       )}
-      {(eksik || hatali) && <BilgiSeridi>{hatali ?? `Girilmesi gereken: ${eksik}. Asgari ücret girilmeden taban ve sıkışma denetlenmez.`}</BilgiSeridi>}
+      {(eksik || hatali) && <BilgiSeridi>{hatali ?? `Girilmesi gereken: ${eksik}. Asgari ücret girilmeden taban ve sıkışma denetlenmez.${matrisS === undefined ? " Aşağıdaki tutarlar son geçerli tabloyla hesaplandı." : ""}`}</BilgiSeridi>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiKart etiket="Net ücretliler, aylık artış" deger={`${kurusTl(tn.fark)} ₺`} alt={`${tn.kisi} kişi · ${kurusTl(tn.eskiAylik)} → ${kurusTl(tn.yeniAylik)}`} />
@@ -201,6 +208,7 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
         </div>
       )}
 
+      <div className="flex max-h-[75vh] shrink-0 flex-col">
       <OrnekTablo
         baslik="Zam önizlemesi"
         basliklar={[{ ad: "Dahil" }, { ad: "Personel" }, { ad: "Firma" }, { ad: "Görev" }, { ad: "Lokasyon" }, { ad: "Kıdem", sag: true }, ...(matris ? [{ ad: "Not" }, { ad: "Bant" }] : []), { ad: "Biçim" }, { ad: "Şimdi (₺)", sag: true }, { ad: "Yeni (₺)", sag: true }, { ad: "Artış", sag: true }, { ad: "Asgariden", sag: true }, { ad: "Uyarı" }]}
@@ -216,7 +224,7 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
             <td className="px-3 py-1.5 text-muted-foreground">{s.kisi.lokasyonAd ?? s.kisi.subeAd ?? "—"}</td>
             <td className="px-3 py-1.5 text-right tabular">{s.kidemAy < 12 ? `${s.kidemAy} ay` : `${Math.floor(s.kidemAy / 12)} yıl${s.kidemAy % 12 ? ` ${s.kidemAy % 12} ay` : ""}`}</td>
             {matris && <><td className="px-3 py-1.5 font-medium">{s.kisi.harf ?? "—"}</td>
-              <td className="px-3 py-1.5 text-muted-foreground">{s.kisi.kademeKod ?? "—"}{s.kisi.bantOnce && s.eskiKurus > 0 ? ` · ${bantOrani(s.eskiAylik, s.kisi.bantOnce).toLocaleString("tr-TR")} ${{ ALT: "alt", ORTA: "orta", UST: "üst" }[bantKonumu(s.eskiAylik, s.kisi.bantOnce)]}` : ""}</td></>}
+              <td className="px-3 py-1.5 text-muted-foreground">{s.kisi.kademeKod ?? "—"}{s.kisi.bantOnce && s.eskiKurus > 0 && s.kisi.sozlesme !== "KISMİ SÜRELİ" ? ` · ${bantOrani(s.eskiAylik, s.kisi.bantOnce).toLocaleString("tr-TR")} ${{ ALT: "alt", ORTA: "orta", UST: "üst" }[bantKonumu(s.eskiAylik, s.kisi.bantOnce)]}` : ""}</td></>}
             <td className="px-3 py-1.5">{s.kisi.tahakkukSekli === "NET" ? "Net" : "Brüt"}{s.kisi.ucretSekli === "GÜNLÜK" ? ", günlük" : ""}{s.yeniTipi === "ASGARİ" ? ", asgari" : ""}</td>
             <td className="px-3 py-1.5 text-right tabular">{kurusTl(s.eskiKurus)}</td>
             <td className="px-3 py-1.5 text-right">
@@ -231,6 +239,7 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
           </tr>
         ))}
       </OrnekTablo>
+      </div>
 
       {!saltOkunur && (
         <div className="flex flex-wrap items-center justify-end gap-2">

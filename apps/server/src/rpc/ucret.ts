@@ -43,7 +43,7 @@ const girdiT: z.ZodType<ZamGirdisi> = z.object({
 const notGorur = (k: Kimlik): boolean => izinVar(k, "kariyer.oku");
 const bantJson = (t: string): string => `CASE WHEN ${t}.alt_kurus IS NOT NULL THEN json_build_object('altKurus', ${t}.alt_kurus, 'ortaKurus', ${t}.orta_kurus, 'ustKurus', ${t}.ust_kurus) END`;
 const SAYILAR = ["personelId", "kisiId", "firmaId", "ucretKurus"] as const;
-async function personelOku(q: Sorgulayici, k: Kimlik, yururluk: string, kararId: number | null): Promise<UcretKisi[]> {
+async function personelOku(q: Sorgulayici, k: Kimlik, yururluk: string, kararId: number | null, notOku = notGorur(k)): Promise<UcretKisi[]> {
   const r = await q.query<Record<string, unknown>>(
     `SELECT p.id AS "personelId", p.kisi_id AS "kisiId", p.firma_id AS "firmaId", f.kod AS "firmaKod", p.ad, p.soyad, p.sicil_no AS "sicilNo", s.ad AS "subeAd", l.ad AS "lokasyonAd",
             p.departman, ${GOREV_ADI} AS gorev, p.grup, p.sozlesme_turu AS sozlesme, to_char(COALESCE(p.kidem_baslangic, p.ise_giris),'YYYY-MM-DD') AS "kidemBaslangic",
@@ -57,7 +57,7 @@ async function personelOku(q: Sorgulayici, k: Kimlik, yururluk: string, kararId:
        ${bantSql("bo", "gk.kademe_id", "$1::date - 1")} ${bantSql("by", "gk.kademe_id", "$1::date")}
        LEFT JOIN performans_notu n ON $4 AND n.personel_id = p.id AND n.yil = EXTRACT(YEAR FROM $1::date) - 1
       WHERE p.ise_giris <= $1::date AND (p.isten_cikis IS NULL OR p.isten_cikis >= $1::date) AND ($2::bigint[] IS NULL OR p.firma_id = ANY($2::bigint[]))
-      ORDER BY f.kod, p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`, [yururluk, firmaSuzgeci(k), kararId, notGorur(k)]);
+      ORDER BY f.kod, p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`, [yururluk, firmaSuzgeci(k), kararId, notOku]);
   return r.rows.map((x) => { for (const a of SAYILAR) if (x[a] != null) x[a] = Number(x[a]); return x as unknown as UcretKisi; });
 }
 
@@ -113,6 +113,21 @@ async function bordroKapisi(q: Istemci, kararId: number, yururluk: string, geriA
   if (eksik.length) throw new HttpHatasi(409, "onceki-ay-acik", `${ayAdi(oncekiYil, oncekiAy)} bordrosu henüz yapılmamış: ${eksik.slice(0, 5).join(", ")}. Önce o ayı hesaplayıp kilitleyin.`);
 }
 
+/** Nota göre hazırlanan taslak, sonradan değişen not ya da bantla farklı sonuç veriyorsa uygulanmaz. */
+async function notlarAyniMi(q: Istemci, k: Kimlik, karar: KararKaydi): Promise<void> {
+  const satirlar = zamHesapla(await personelOku(q, k, karar.yururluk, karar.id, true), karar.girdi).satirlar, simdi = new Map(satirlar.map((s) => [s.kisi.personelId, s.yeniKurus]));
+  // Kartı değişmiş ya da ayrılmış kişiyi kartlaraYaz kendi iletisiyle söyler.
+  const farkli = (await q.query<{ id: number; yeni: string; ad: string }>(
+    `SELECT u.personel_id AS id, u.yeni_kurus::text AS yeni, p.ad || ' ' || p.soyad AS ad FROM ucret_karari_satiri u JOIN personel p ON p.id = u.personel_id
+      WHERE u.karar_id = $1 AND p.ucret_kurus = u.eski_kurus AND p.ucret_sekli = u.ucret_sekli AND p.tahakkuk_sekli = u.tahakkuk_sekli ORDER BY 3`, [karar.id])).rows
+    .filter((s) => simdi.has(Number(s.id)) && simdi.get(Number(s.id)) !== Number(s.yeni)).map((s) => s.ad);
+  // Taslakta zam almayan (ör. D, %0) ama yeni notuyla alacak olanlar
+  const karardaki = (await q.query<{ p: number; f: number }>("SELECT personel_id AS p, firma_id AS f FROM ucret_karari_satiri WHERE karar_id = $1", [karar.id])).rows;
+  const kisiler = new Set(karardaki.map((x) => Number(x.p))), firmalar = new Set(karardaki.map((x) => Number(x.f)));
+  farkli.push(...satirlar.filter((s) => !s.haric && s.farkKurus !== 0 && s.kisi.harf && !kisiler.has(s.kisi.personelId) && firmalar.has(s.kisi.firmaId)).map((s) => `${s.kisi.ad} ${s.kisi.soyad}`));
+  if (farkli.length) throw new HttpHatasi(409, "hesap-degismis", `Taslaktan sonra performans notu, bant ya da kart değişmiş; ${farkli.length} kişinin zammı artık farklı: ${farkli.slice(0, 5).join(", ")}${farkli.length > 5 ? "…" : ""}. Taslağı açıp yeniden kaydedin.`);
+}
+
 /** Kararı kartlara yazar. `ileri`: eski → yeni; değilse geri alma. Kart karardan sonra değiştiyse hiçbir şey yazılmaz. */
 async function kartlaraYaz(c: Ctx, q: Istemci, karar: KararKaydi, ileri: boolean): Promise<number> {
   const k = c.kimlik!;
@@ -149,6 +164,8 @@ export const ucretKanallari = {
     const r = (await c.db.query<Record<string, unknown>>(`${OZET} WHERE k.id = $1 GROUP BY k.id HAVING $2::bigint[] IS NULL OR bool_and(s.firma_id = ANY($2::bigint[]))`, [id, firmaSuzgeci(c.kimlik!)])).rows[0];
     if (!r) throw new HttpHatasi(404, "bulunamadi", "Ücret kararı bulunamadı");
     const girdi = (await c.db.query<{ girdi: ZamGirdisi }>("SELECT girdi FROM ucret_karari WHERE id = $1", [id])).rows[0]!.girdi;
+    // Tablo ile eski/yeni ücretin yan yana gelmesi kişinin notunu ele verir.
+    if (girdi.ayar.matris && !notGorur(c.kimlik!)) throw new HttpHatasi(403, "izin-yok", "Bu karar performans notuna göre hazırlanmış; ayrıntısı için performans notlarını görme izni gerekir");
     const satirlar = (await c.db.query<Record<string, unknown>>(
       `SELECT u.personel_id AS "personelId", f.kod AS "firmaKod", p.ad, p.soyad, COALESCE(g.ad, p.gorev) AS gorev, u.ucret_sekli AS "ucretSekli", u.tahakkuk_sekli AS "tahakkukSekli",
               u.eski_kurus AS "eskiKurus", u.yeni_kurus AS "yeniKurus", u.uyarilar
@@ -207,6 +224,7 @@ export const ucretKanallari = {
       if (e.surum !== surum) throw new HttpHatasi(409, "surum-cakismasi", "Taslak başkası tarafından değiştirilmiş; yeniden açın", { guncelSurum: e.surum });
       const alti = (await q.query<{ ad: string }>("SELECT p.ad || ' ' || p.soyad AS ad FROM ucret_karari_satiri u JOIN personel p ON p.id = u.personel_id WHERE u.karar_id = $1 AND 'TABAN_ALTI' = ANY(u.uyarilar) ORDER BY 1", [id])).rows;
       if (alti.length) throw new HttpHatasi(422, "asgari-alti", `${alti.length} kişinin yeni ücreti asgari ücretin altında: ${alti.slice(0, 5).map((x) => x.ad).join(", ")}. Taslakta düzeltin ya da hariç tutun.`);
+      if (e.girdi.ayar.matris) await notlarAyniMi(q, k, e);
       await bordroKapisi(q, id, e.yururluk, false);
       return e;
     };

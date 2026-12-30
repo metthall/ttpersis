@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClipboardPaste } from "lucide-react";
 import { toast } from "sonner";
-import type { PerformansGirdisi, PerformansSatiri } from "@bordro/db/kariyer";
+import { notlariOku, type PerformansGirdisi, type PerformansSatiri } from "@bordro/db/kariyer";
 import { HARF_ADI, HARFLER, type Harf } from "@bordro/db/ucret-bant";
+import { Onay } from "@/components/Onay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { hataMesaji } from "@/lib/bicim";
@@ -16,23 +17,6 @@ const SAYFA = 200;
 const sec = "h-7 rounded-md border bg-background px-2 text-xs";
 const buYil = (): number => Number(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }).slice(0, 4));
 
-/** "sicil <sekme|;|,|boşluk> harf" satırları; sicili listede bir kez bulunmayan satır hatalı sayılır. */
-export function notlariOku(metin: string, kisiler: readonly PerformansSatiri[]): { notlar: PerformansGirdisi[]; hatalar: string[] } {
-  const sicil = new Map<string, PerformansSatiri[]>();
-  for (const k of kisiler) if (k.sicilNo?.trim()) sicil.set(k.sicilNo.trim(), [...(sicil.get(k.sicilNo.trim()) ?? []), k]);
-  const notlar = new Map<number, PerformansGirdisi>(), hatalar: string[] = [];
-  metin.split(/\r?\n/).forEach((s, i) => {
-    if (!s.trim()) return;
-    const m = /^\s*(.+?)[\t;, ]+([A-Da-d])\s*$/.exec(s), l = m ? sicil.get(m[1]!.trim()) : undefined, no = `${i + 1}. satır`;
-    if (!m) hatalar.push(`${no}: "sicil not" biçiminde değil`);
-    else if (!l) hatalar.push(`${no}: ${m[1]!.trim()} sicili bulunamadı`);
-    else if (l.length > 1) hatalar.push(`${no}: ${m[1]!.trim()} sicili ${l.length} kişide var, üstten firmayı seçin`);
-    else if (notlar.has(l[0]!.personelId)) hatalar.push(`${no}: ${m[1]!.trim()} sicili ikinci kez yazılmış`);
-    else notlar.set(l[0]!.personelId, { personelId: l[0]!.personelId, harf: m[2]!.toUpperCase() as Harf, aciklama: l[0]!.aciklama });
-  });
-  return { notlar: [...notlar.values()], hatalar };
-}
-
 export function NotSekmesi() {
   const { firma } = useCalisma();
   const saltOkunur = useSaltOkunur();
@@ -41,6 +25,8 @@ export function NotSekmesi() {
   const [ara, setAra] = useState("");
   const [suz, setSuz] = useState<"" | "YOK" | Harf>("");
   const [sinir, setSinir] = useState(SAYFA);
+  /** Notu kaldırılırken yazılı açıklaması da silinecek kişi */
+  const [notSil, setNotSil] = useState<PerformansSatiri | null>(null);
   const [yapistir, setYapistir] = useState<string | null>(null);
   const yukle = useCallback(async () => { setListe(await window.api["kariyer:notlar"](yil)); }, [yil]);
   useEffect(() => { yukle().catch((e) => toast.error(hataMesaji(e))); }, [yukle]);
@@ -89,13 +75,15 @@ export function NotSekmesi() {
         {gorunen.slice(0, sinir).map((k) => (
           <tr key={k.personelId} className="hover:bg-accent/40">
             <td className="px-3 py-1 font-medium">{k.ad} {k.soyad}</td><td className="px-3 py-1 tabular text-muted-foreground">{k.sicilNo ?? "—"}</td><td className="px-3 py-1 text-muted-foreground">{k.firmaKod}</td><td className="px-3 py-1">{k.gorev ?? "—"}</td><td className="px-3 py-1 text-muted-foreground">{k.lokasyonAd ?? "—"}</td><td className="px-3 py-1">{k.oncekiHarf ?? "—"}</td>
-            <td className="px-3 py-1"><select aria-label={`${k.ad} ${k.soyad} notu`} disabled={saltOkunur} className="h-6 rounded border bg-background px-1 text-xs font-semibold" value={k.harf ?? ""} onChange={(e) => void kaydet([{ personelId: k.personelId, harf: (e.target.value || null) as Harf | null, aciklama: k.aciklama }])}><option value="">—</option>{HARFLER.map((h) => <option key={h}>{h}</option>)}</select></td>
+            <td className="px-3 py-1"><select aria-label={`${k.ad} ${k.soyad} notu`} disabled={saltOkunur} className="h-6 rounded border bg-background px-1 text-xs font-semibold" value={k.harf ?? ""} onChange={(e) => { const harf = (e.target.value || null) as Harf | null; if (!harf && k.aciklama) setNotSil(k); else void kaydet([{ personelId: k.personelId, harf, aciklama: k.aciklama }]); }}><option value="">—</option>{HARFLER.map((h) => <option key={h}>{h}</option>)}</select></td>
             <td className="px-3 py-1"><input key={k.aciklama ?? ""} aria-label={`${k.ad} ${k.soyad} açıklama`} disabled={saltOkunur || !k.harf} maxLength={1000} className="h-6 w-full min-w-48 rounded border border-transparent bg-transparent px-1 text-xs hover:border-border" defaultValue={k.aciklama ?? ""} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
               onBlur={(e) => { const v = e.currentTarget.value.trim() || null; if (v !== k.aciklama) void kaydet([{ personelId: k.personelId, harf: k.harf, aciklama: v }]); }} /></td>
           </tr>
         ))}
       </OrnekTablo>
       <BilgiSeridi>Nota göre zam bu notları kullanır: {buYil() + 1} zammı {buYil()} notlarına bakar. Notlar kişisel veridir; yalnız bu ekrana izni olanlar görür ve her değişiklik denetim izine yazılır.</BilgiSeridi>
+      <Onay acik={!!notSil} kapat={() => setNotSil(null)} baslik="Not silinsin mi?" aciklama={notSil ? `${notSil.ad} ${notSil.soyad} için ${yil} notu (${notSil.harf}) ve yazılı açıklaması silinecek.` : ""}
+        onayla={async () => { if (notSil) await kaydet([{ personelId: notSil.personelId, harf: null, aciklama: null }]); }} />
     </>
   );
 }

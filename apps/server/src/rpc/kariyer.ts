@@ -11,8 +11,9 @@ import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
 import { firmaErisimi, firmaSuzgeci, HttpHatasi, izinVar } from "../kimlik.js";
 import type { Ctx } from "../sunucu.js";
-import { bantSql, bugun, GOREV_ADI, GOREV_ANAHTARI, gorevBul, GOREVLER_SQL } from "./gorev-anahtar.js";
+import { anahtarSql, bantSql, bugun, GOREV_ADI, GOREV_ANAHTARI, gorevBul, GOREVLER_SQL } from "./gorev-anahtar.js";
 import { dogrula, idT } from "./ucret.js";
+import { grupYetkisi } from "./ucret-yapi.js";
 
 const harfT = z.enum(HARFLER), yilT = z.number().int().min(2000).max(2100);
 const aciklamaT = z.string().max(1000).nullable().transform((x) => x?.trim() || null);
@@ -45,7 +46,7 @@ export const kariyerKanallari = {
     const yil = dogrula(yilT, a[0]), gun = bugun();
     // Geçmiş yıl: o yıl çalışmış ve hâlâ çalışan herkes; yıl içinde ayrılanlar listelenmez.
     return (await c.db.query<PerformansSatiri>(
-      `SELECT ${KISI}, n.harf, n.aciklama, o.harf AS "oncekiHarf" FROM ${KISI_KAYNAK}
+      `SELECT ${KISI}, n.harf, n.not_aciklamasi AS aciklama, o.harf AS "oncekiHarf" FROM ${KISI_KAYNAK}
          LEFT JOIN performans_notu n ON n.personel_id = p.id AND n.yil = $3 LEFT JOIN performans_notu o ON o.personel_id = p.id AND o.yil = $3 - 1
         WHERE ${CALISAN} AND EXTRACT(YEAR FROM COALESCE(p.kidem_baslangic, p.ise_giris)) <= $3 ORDER BY ${SIRA}`, [firmaSuzgeci(c.kimlik!), gun, yil])).rows;
   },
@@ -56,15 +57,15 @@ export const kariyerKanallari = {
     if (new Set(notlar.map((n) => n.personelId)).size !== notlar.length) throw new HttpHatasi(422, "gecersiz-girdi", "Aynı kişi listede birden çok kez var");
     return islem(c.db, async (q) => {
       const eski = new Map((await q.query<{ id: number; firma_id: number; harf: string | null; aciklama: string | null }>(
-        "SELECT p.id, p.firma_id, n.harf, n.aciklama FROM personel p LEFT JOIN performans_notu n ON n.personel_id = p.id AND n.yil = $2 WHERE p.id = ANY($1::bigint[]) ORDER BY p.id FOR SHARE OF p", [notlar.map((n) => n.personelId), yil])).rows.map((r) => [Number(r.id), r]));
+        "SELECT p.id, p.firma_id, n.harf, n.not_aciklamasi AS aciklama FROM personel p LEFT JOIN performans_notu n ON n.personel_id = p.id AND n.yil = $2 WHERE p.id = ANY($1::bigint[]) ORDER BY p.id FOR SHARE OF p", [notlar.map((n) => n.personelId), yil])).rows.map((r) => [Number(r.id), r]));
       let degisen = 0;
       for (const n of notlar) {
         const e = eski.get(n.personelId);
         if (!e || !firmaErisimi(k, Number(e.firma_id))) throw new HttpHatasi(404, "bulunamadi", "Personel bulunamadı");
         const aciklama = n.harf ? n.aciklama : null;
         if (e.harf === n.harf && (e.aciklama ?? null) === aciklama) continue;
-        if (n.harf) await q.query(`INSERT INTO performans_notu (personel_id, yil, harf, aciklama, kaydeden) VALUES ($1,$2,$3,$4,$5)
-          ON CONFLICT (personel_id, yil) DO UPDATE SET harf=$3, aciklama=$4, kaydeden=$5, zaman=now()`, [n.personelId, yil, n.harf, aciklama, k.kullaniciAdi]);
+        if (n.harf) await q.query(`INSERT INTO performans_notu (personel_id, yil, harf, not_aciklamasi, kaydeden) VALUES ($1,$2,$3,$4,$5)
+          ON CONFLICT (personel_id, yil) DO UPDATE SET harf=$3, not_aciklamasi=$4, kaydeden=$5, zaman=now()`, [n.personelId, yil, n.harf, aciklama, k.kullaniciAdi]);
         else await q.query("DELETE FROM performans_notu WHERE personel_id=$1 AND yil=$2", [n.personelId, yil]);
         await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "performans_notu", kayitId: n.personelId, islem: !n.harf ? "SİL" : e.harf ? "GÜNCELLE" : "EKLE",
           ...(e.harf ? { eski: { yil, harf: e.harf, notAciklamasi: e.aciklama } } : {}), ...(n.harf ? { yeni: { yil, harf: n.harf, notAciklamasi: aciklama } } : {}), ip: c.ip });
@@ -79,6 +80,7 @@ export const kariyerKanallari = {
   },
 
   async adimKaydet(c: Ctx, a: unknown[]): Promise<{ id: number }> {
+    grupYetkisi(c);
     const g = dogrula(adimT as z.ZodType<KariyerAdimGirdisi>, a[0]);
     return islem(c.db, async (q) => {
       const kaynak = await gorevBul(q, g.kaynak), hedef = await gorevBul(q, g.hedef);
@@ -96,6 +98,7 @@ export const kariyerKanallari = {
   },
 
   async adimSil(c: Ctx, a: unknown[]): Promise<null> {
+    grupYetkisi(c);
     const id = dogrula(idT, a[0]);
     await islem(c.db, async (q) => {
       const eski = (await q.query<Record<string, unknown>>(`DELETE FROM kariyer_adimi a WHERE a.id = $1 RETURNING ${ADIM}`, [id])).rows[0];
@@ -111,17 +114,18 @@ export const kariyerKanallari = {
     const r = (await c.db.query<Record<string, any>>(
       `SELECT ${KISI}, a.id::int AS "adimId", a.hedef_ad AS "hedefAd", a.min_ay, a.min_harf, a.sart, n.harf, n.yil AS "harfYil",
               to_char(GREATEST(COALESCE(p.kidem_baslangic, p.ise_giris), COALESCE(gd.tarih, p.kidem_baslangic, p.ise_giris)),'YYYY-MM-DD') AS "gorevBaslangic",
-              p.tahakkuk_sekli AS tahakkuk, (p.ucret_kurus * CASE p.ucret_sekli WHEN 'GÜNLÜK' THEN 30 ELSE 1 END)::text AS aylik, hb.alt_kurus::text AS hedef_alt,
+              p.sozlesme_turu = 'KISMİ SÜRELİ' AS kismi, p.tahakkuk_sekli AS tahakkuk, (p.ucret_kurus * CASE p.ucret_sekli WHEN 'GÜNLÜK' THEN 30 ELSE 1 END)::text AS aylik, hb.alt_kurus::text AS hedef_alt,
               kb.alt_kurus::text AS alt, kb.orta_kurus::text AS orta, kb.ust_kurus::text AS ust
          FROM ${KISI_KAYNAK} JOIN kariyer_adimi a ON a.kaynak_anahtar = ${GOREV_ANAHTARI} ${SON_NOT}
          LEFT JOIN LATERAL (SELECT max(x.tarih) AS tarih FROM personel_gecmis x WHERE x.personel_id = p.id AND x.tur = 'GÖREV' AND x.tarih <= $2::date
-              AND regexp_replace(COALESCE(x.eski_deger,''), '^.* / ', '') IS DISTINCT FROM regexp_replace(COALESCE(x.yeni_deger,''), '^.* / ', '') AND COALESCE(x.eski_deger,'') <> '') gd ON TRUE
+              AND ${anahtarSql("regexp_replace(COALESCE(x.eski_deger,''), '^.* / ', '')")} IS DISTINCT FROM ${anahtarSql("regexp_replace(COALESCE(x.yeni_deger,''), '^.* / ', '')")} AND COALESCE(x.eski_deger,'') <> '') gd ON TRUE
          LEFT JOIN gorev_kademesi hk ON hk.gorev_anahtar = a.hedef_anahtar ${bantSql("hb", "hk.kademe_id", "$2::date")}
          LEFT JOIN gorev_kademesi gk ON gk.gorev_anahtar = a.kaynak_anahtar ${bantSql("kb", "gk.kademe_id", "$2::date")}
         WHERE ${CALISAN} ORDER BY ${SIRA}, a.hedef_ad`, [firmaSuzgeci(k), gun])).rows;
     return r.map(({ min_ay, min_harf, tahakkuk, aylik: am, hedef_alt, alt, orta, ust, ...x }) => {
       const gorevAy = tamAy(x.gorevBaslangic, gun), aylik = Number(am);
-      const bant = orta ? { altKurus: Number(alt), ortaKurus: Number(orta), ustKurus: Number(ust) } : null, hedefAlt = hedef_alt ? Number(hedef_alt) : null;
+      // Kısmi sürelinin ücreti orantılıdır; tam zamanlı bantla karşılaştırılmaz.
+      const bant = orta && !x.kismi ? { altKurus: Number(alt), ortaKurus: Number(orta), ustKurus: Number(ust) } : null, hedefAlt = hedef_alt && !x.kismi ? Number(hedef_alt) : null;
       return {
         ...x, gorevAy, eksikler: adimEksikleri({ gorevAy, harf: x.harf }, { minAy: min_ay, minHarf: min_harf }),
         ucret: ucretGorur && aylik > 0 ? { tahakkukSekli: tahakkuk, aylikKurus: aylik, hedefAltKurus: hedefAlt, oneriKurus: terfiOnerisi(aylik, hedefAlt), bantOrani: bant ? bantOrani(aylik, bant) : null } : null,
@@ -141,13 +145,14 @@ export const kariyerKanallari = {
         WHERE $1::bigint[] IS NULL OR kg.firma_id = ANY($1::bigint[]) ORDER BY f.kod, kg.gorev_ad COLLATE "tr-TR-x-icu", l.ad`, [firmalar, gun])).rows;
     // Aday başka firmada olabilir; o firmaya erişimi olmayan kullanıcı kişinin kim olduğunu görmez ama yedeğin var olduğunu görür.
     const adaylar = (await c.db.query<HalefAdayi & { kritik: number; gorur: boolean }>(
-      `SELECT h.kritik_gorev_id::int AS kritik, ${KISI}, p.ad || ' ' || p.soyad AS ad, h.hazirlik, h.aciklama, n.harf, (p.isten_cikis IS NOT NULL AND p.isten_cikis < $2::date) AS ayrildi,
+      `SELECT h.kritik_gorev_id::int AS kritik, ${KISI}, p.ad || ' ' || p.soyad AS ad, h.hazirlik, h.not_aciklamasi AS aciklama, n.harf, (p.isten_cikis IS NOT NULL AND p.isten_cikis < $2::date) AS ayrildi,
+              (p.firma_id = kg.firma_id AND (kg.lokasyon_id IS NULL OR p.lokasyon_id = kg.lokasyon_id) AND ${GOREV_ANAHTARI} IS NOT DISTINCT FROM kg.gorev_anahtar) AS gorevde,
               ($1::bigint[] IS NULL OR p.firma_id = ANY($1::bigint[])) AS gorur
          FROM halef_adayi h JOIN kritik_gorev kg ON kg.id = h.kritik_gorev_id JOIN ${KISI_KAYNAK} ON p.id = h.personel_id ${SON_NOT}
         WHERE $1::bigint[] IS NULL OR kg.firma_id = ANY($1::bigint[]) ORDER BY h.hazirlik DESC, ${SIRA}`, [firmalar, gun])).rows;
     return gorevler.map((x) => ({ ...x, adaylar: adaylar.filter((h) => h.kritik === x.id).map((h): HalefAdayi => (h.gorur
-      ? { personelId: h.personelId, ad: h.ad, firmaKod: h.firmaKod, gorev: h.gorev, lokasyonAd: h.lokasyonAd, hazirlik: h.hazirlik, aciklama: h.aciklama, harf: h.harf, ayrildi: h.ayrildi }
-      : { personelId: h.personelId, ad: "Başka firmadan aday", firmaKod: h.firmaKod, gorev: null, lokasyonAd: null, hazirlik: h.hazirlik, aciklama: null, harf: null, ayrildi: h.ayrildi })) }));
+      ? { personelId: h.personelId, ad: h.ad, firmaKod: h.firmaKod, gorev: h.gorev, lokasyonAd: h.lokasyonAd, hazirlik: h.hazirlik, aciklama: h.aciklama, harf: h.harf, ayrildi: h.ayrildi, gorevde: h.gorevde }
+      : { personelId: h.personelId, ad: "Başka firmadan aday", firmaKod: h.firmaKod, gorev: null, lokasyonAd: null, hazirlik: h.hazirlik, aciklama: null, harf: null, ayrildi: h.ayrildi, gorevde: h.gorevde })) }));
   },
 
   async kritikKaydet(c: Ctx, a: unknown[]): Promise<{ id: number }> {
@@ -169,7 +174,7 @@ export const kariyerKanallari = {
     const id = dogrula(idT, a[0]);
     await islem(c.db, async (q) => {
       const eski = await kritikKilitle(q, c, id);
-      const adaylar = (await q.query("SELECT personel_id, hazirlik, aciklama FROM halef_adayi WHERE kritik_gorev_id = $1", [id])).rows;
+      const adaylar = (await q.query('SELECT personel_id, hazirlik, not_aciklamasi AS "notAciklamasi" FROM halef_adayi WHERE kritik_gorev_id = $1', [id])).rows;
       await q.query("DELETE FROM kritik_gorev WHERE id = $1", [id]);
       await denetimYaz(q, { kullanici: c.kimlik!.kullaniciAdi, tablo: "kritik_gorev", kayitId: id, islem: "SİL", eski: { ...eski, adaylar }, ip: c.ip });
     });
@@ -186,11 +191,11 @@ export const kariyerKanallari = {
       if (!p || !firmaErisimi(k, Number(p.firma_id))) throw new HttpHatasi(404, "bulunamadi", "Personel bulunamadı");
       if (hazirlik && p.cikti) throw new HttpHatasi(422, "gecersiz-girdi", "İşten ayrılmış kişi aday olamaz");
       if (hazirlik && (await q.query(`SELECT 1 FROM personel p LEFT JOIN org_gorev g ON g.id = p.org_gorev_id JOIN kritik_gorev x ON x.id = $2 WHERE p.id = $1 AND p.firma_id = $3 AND ($4::bigint IS NULL OR p.lokasyon_id = $4) AND ${GOREV_ANAHTARI} = x.gorev_anahtar`, [personelId, id, kg.firma_id, kg.lokasyon_id])).rowCount) throw new HttpHatasi(422, "zaten-gorevde", "Bu kişi zaten bu görevde; yedeği başka biri olmalı");
-      const eski = (await q.query("SELECT hazirlik, aciklama FROM halef_adayi WHERE kritik_gorev_id=$1 AND personel_id=$2", [id, personelId])).rows[0];
+      const eski = (await q.query('SELECT hazirlik, not_aciklamasi AS "notAciklamasi" FROM halef_adayi WHERE kritik_gorev_id=$1 AND personel_id=$2', [id, personelId])).rows[0];
       if (!hazirlik && !eski) return;
-      if (hazirlik) await q.query("INSERT INTO halef_adayi (kritik_gorev_id, personel_id, hazirlik, aciklama) VALUES ($1,$2,$3,$4) ON CONFLICT (kritik_gorev_id, personel_id) DO UPDATE SET hazirlik=$3, aciklama=$4", [id, personelId, hazirlik, aciklama]);
+      if (hazirlik) await q.query("INSERT INTO halef_adayi (kritik_gorev_id, personel_id, hazirlik, not_aciklamasi) VALUES ($1,$2,$3,$4) ON CONFLICT (kritik_gorev_id, personel_id) DO UPDATE SET hazirlik=$3, not_aciklamasi=$4", [id, personelId, hazirlik, aciklama]);
       else await q.query("DELETE FROM halef_adayi WHERE kritik_gorev_id=$1 AND personel_id=$2", [id, personelId]);
-      await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "halef_adayi", kayitId: id, islem: !hazirlik ? "SİL" : eski ? "GÜNCELLE" : "EKLE", ...(eski ? { eski: { personelId, ...eski } } : {}), ...(hazirlik ? { yeni: { personelId, hazirlik, aciklama } } : {}), ip: c.ip });
+      await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "halef_adayi", kayitId: id, islem: !hazirlik ? "SİL" : eski ? "GÜNCELLE" : "EKLE", ...(eski ? { eski: { personelId, ...eski } } : {}), ...(hazirlik ? { yeni: { personelId, hazirlik, notAciklamasi: aciklama } } : {}), ip: c.ip });
     });
     return null;
   },

@@ -8,7 +8,7 @@ import { Onay } from "@/components/Onay";
 import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { islemIzni } from "@/lib/alan-izin";
+import { grupYetkisi, islemIzni } from "@/lib/alan-izin";
 import { hataMesaji } from "@/lib/bicim";
 import { useVeriTazele } from "@/lib/tazele";
 import { useCalisma } from "../../calisma";
@@ -21,7 +21,7 @@ const sure = (ay: number): string => (ay < 12 ? `${ay} ay` : `${Math.floor(ay / 
 
 export function BasamakSekmesi() {
   const { firma } = useCalisma();
-  const saltOkunur = useSaltOkunur(), ucretGorur = islemIzni("alan.ucret");
+  const saltOkunur = useSaltOkunur() || !grupYetkisi(), ucretGorur = islemIzni("alan.ucret");
   const [adimlar, setAdimlar] = useState<KariyerAdimi[] | null>(null);
   const [adaylar, setAdaylar] = useState<KariyerAdayi[]>([]);
   const [gorevler, setGorevler] = useState<{ ad: string; kisi: number }[]>([]);
@@ -87,13 +87,13 @@ export function BasamakSekmesi() {
             <tr key={`${k.personelId}-${k.adimId}`} className="hover:bg-accent/40">
               <td className="px-3 py-1.5 font-medium">{k.ad} {k.soyad}</td><td className="px-3 py-1.5 text-muted-foreground">{k.firmaKod}</td><td className="px-3 py-1.5">{k.gorev}</td><td className="px-3 py-1.5 text-muted-foreground">{k.lokasyonAd ?? "—"}</td>
               <td className="px-3 py-1.5 text-right tabular" title={`Başlangıç ${k.gorevBaslangic.split("-").reverse().join(".")}`}>{sure(k.gorevAy)}</td><td className="px-3 py-1.5">{k.harf ? `${k.harf} (${k.harfYil})` : "—"}</td><td className="px-3 py-1.5 font-medium">{k.hedefAd}</td>
-              <td className="px-3 py-1.5"><div className="flex flex-wrap gap-1">{k.eksikler.length ? k.eksikler.map((e) => <DurumRozeti key={e} ton="notr">{EKSIK_ADI[e]}</DurumRozeti>) : <DurumRozeti ton="yesil">Süre ve not tamam</DurumRozeti>}{k.sart && !k.eksikler.length && <DurumRozeti ton="bilgi">Kontrol edin: {k.sart}</DurumRozeti>}{k.risk && <DurumRozeti ton="uyari">Ayrılma riski</DurumRozeti>}</div></td>
-              {ucretGorur && <><td className="px-3 py-1.5 text-right tabular">{k.ucret ? kurusTl(k.ucret.aylikKurus) : "—"}</td><td className="px-3 py-1.5 text-right font-semibold tabular" title={k.ucret?.hedefAltKurus ? `Yeni bandın altı ${kurusTl(k.ucret.hedefAltKurus)} ₺` : "Sonraki görevin bandı yok"}>{k.ucret ? kurusTl(k.ucret.oneriKurus) : "—"}</td></>}
+              <td className="px-3 py-1.5"><div className="flex flex-wrap gap-1">{k.eksikler.length ? k.eksikler.map((e) => <DurumRozeti key={e} ton="notr">{EKSIK_ADI[e]}</DurumRozeti>) : <DurumRozeti ton="yesil">Süre ve not tamam</DurumRozeti>}{k.sart && !k.eksikler.length && <DurumRozeti ton="bilgi">Kontrol edin: {k.sart}</DurumRozeti>}{k.kismi && <DurumRozeti ton="notr">Kısmi süreli</DurumRozeti>}{k.risk && <DurumRozeti ton="uyari">Ayrılma riski</DurumRozeti>}</div></td>
+              {ucretGorur && <><td className="px-3 py-1.5 text-right tabular">{k.ucret ? kurusTl(k.ucret.aylikKurus) : "—"}</td><td className="px-3 py-1.5 text-right font-semibold tabular" title={k.ucret?.hedefAltKurus ? `Yeni bandın altı ${kurusTl(k.ucret.hedefAltKurus)} ₺` : k.kismi ? "Kısmi süreli: bant kullanılmadı, yalnız artış oranı" : "Sonraki görevin bandı yok"}>{k.ucret ? kurusTl(k.ucret.oneriKurus) : "—"}</td></>}
             </tr>
           ))}
         </OrnekTablo>
       </>}
-      <BilgiSeridi>Terfi burada yapılmaz: görev personel kartında, ücret Ücretlendirme ekranında değiştirilir. {ucretGorur && `Terfi önerisi, ücretin %${TERFI_ARTIS} fazlası ile sonraki görevin bant altından yüksek olanıdır. `}Görevdeki süre kartın geçmişindeki son görev değişikliğinden, kayıt yoksa kıdem başlangıcından sayılır.</BilgiSeridi>
+      <BilgiSeridi>Terfi burada yapılmaz: görev personel kartında, ücret Ücretlendirme ekranında değiştirilir. {ucretGorur && `Terfi önerisi, ücretin %${TERFI_ARTIS} fazlası ile sonraki görevin bant altından yüksek olanıdır; kısmi sürelide bant kullanılmaz. `}Görevdeki süre kartın geçmişindeki son görev değişikliğinden, kayıt yoksa kıdem başlangıcından sayılır.</BilgiSeridi>
       <Onay acik={!!sil} kapat={() => setSil(null)} baslik="Basamak silinsin mi?" aciklama={sil ? `${sil.kaynakAd} görevinden ${sil.hedefAd} görevine giden basamak silinecek.` : ""}
         onayla={async () => { if (!sil) return; try { await window.api["kariyer:adimSil"](sil.id); await yukle(); } catch (e) { toast.error(hataMesaji(e)); } }} />
     </>

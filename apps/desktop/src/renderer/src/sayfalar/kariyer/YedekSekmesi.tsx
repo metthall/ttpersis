@@ -47,7 +47,7 @@ export function YedekSekmesi() {
         <KpiKart etiket="Yedek gücü" deger={guc === null ? "—" : `%${guc}`} ton={guc === null ? "normal" : guc >= 80 ? "yesil" : guc >= 50 ? "uyari" : "tehlike"} alt="Şimdi hazır en az bir adayı olan kritik görevler" />
         <KpiKart etiket="Kritik görev" deger={String(kapsam.length)} alt={`${acikta} görevin hazır yedeği yok`} />
         <KpiKart etiket="Boş görev" deger={String(kapsam.filter((k) => !k.gorevdekiler.length).length)} ton={kapsam.some((k) => !k.gorevdekiler.length) ? "uyari" : "normal"} alt="Şu an bu görevde çalışan yok" />
-        <KpiKart etiket="Aday" deger={String(new Set(kapsam.flatMap((k) => k.adaylar.filter((a) => !a.ayrildi).map((a) => a.personelId))).size)} alt="Birden çok göreve aday olan bir kez sayılır" />
+        <KpiKart etiket="Aday" deger={String(new Set(kapsam.flatMap((k) => k.adaylar.filter((a) => !a.ayrildi && !a.gorevde).map((a) => a.personelId))).size)} alt="Birden çok göreve aday olan bir kez sayılır" />
       </div>
       {!saltOkunur && (
         <FiltreCubugu>
@@ -72,7 +72,7 @@ export function YedekSekmesi() {
             <ul className="space-y-1">
               {k.adaylar.map((a) => (
                 <li key={a.personelId} className="flex flex-wrap items-center gap-2 rounded-md border px-2 py-1">
-                  <span className="font-medium">{a.ad}</span><span className="text-muted-foreground">{[a.firmaKod, a.gorev, a.lokasyonAd].filter(Boolean).join(" · ")}</span>{a.harf && <DurumRozeti>Not {a.harf}</DurumRozeti>}{a.ayrildi && <DurumRozeti ton="tehlike">İşten ayrıldı</DurumRozeti>}{a.aciklama && <span className="text-muted-foreground">{a.aciklama}</span>}
+                  <span className="font-medium">{a.ad}</span><span className="text-muted-foreground">{[a.firmaKod, a.gorev, a.lokasyonAd].filter(Boolean).join(" · ")}</span>{a.harf && <DurumRozeti>Not {a.harf}</DurumRozeti>}{a.ayrildi && <DurumRozeti ton="tehlike">İşten ayrıldı</DurumRozeti>}{a.gorevde && !a.ayrildi && <DurumRozeti ton="uyari">Artık bu görevde</DurumRozeti>}{a.aciklama && <span className="text-muted-foreground">{a.aciklama}</span>}
                   <span className="ml-auto flex items-center gap-1">
                     {saltOkunur || a.gorev === null && a.ad === "Başka firmadan aday" ? <DurumRozeti ton={a.hazirlik === "HAZIR" ? "yesil" : "bilgi"}>{HAZIRLIK_ADI[a.hazirlik]}</DurumRozeti> : <>
                       <select aria-label={`${a.ad} hazırlık`} disabled={a.ayrildi} className="h-6 rounded border bg-background px-1" value={a.hazirlik} onChange={(e) => void yap(() => window.api["kariyer:adayKaydet"](k.id, a.personelId, e.target.value as Hazirlik, a.aciklama))}>{(Object.keys(HAZIRLIK_ADI) as Hazirlik[]).map((h) => <option key={h} value={h}>{HAZIRLIK_ADI[h]}</option>)}</select>
@@ -85,7 +85,7 @@ export function YedekSekmesi() {
           </div>
         ))}
       </div>
-      <BilgiSeridi>Görevde çalışanları program personel kartlarından bulur. Yeni aday "1-2 yılda hazır" olarak eklenir; hazır olduğunda değiştirin. İşten ayrılan aday yedek gücüne sayılmaz.</BilgiSeridi>
+      <BilgiSeridi>Görevde çalışanları program personel kartlarından bulur. Yeni aday "1-2 yılda hazır" olarak eklenir; hazır olduğunda değiştirin. İşten ayrılan ya da artık bu görevde çalışan aday yedek gücüne sayılmaz.</BilgiSeridi>
       <Onay acik={!!sil} kapat={() => setSil(null)} baslik="Kritik görev silinsin mi?" aciklama={sil ? `${sil.gorevAd} (${sil.lokasyonAd ?? sil.firmaKod}) ve ${sil.adaylar.length} adayı listeden silinecek.` : ""} onayla={() => sil && yap(() => window.api["kariyer:kritikSil"](sil.id))} />
     </>
   );

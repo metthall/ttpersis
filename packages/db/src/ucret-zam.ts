@@ -3,7 +3,7 @@
  * Bordro hesabı DEĞİLDİR: yalnız karttaki ücret tutarı üzerinde çalışır; net/brüt çevirisi ve işveren maliyeti yapmaz.
  * Oran tektir ya da performans notu × bant konumu tablosundan (matris) gelir.
  * Sıra: zam → yuvarlama → asgari ücret tabanı → (istenirse) sıkışma düzeltmesi. Elle girilen tutar hepsinin yerine geçer.
- * AÇIK: ay ortası zam, geriye dönük fark, yuvarlama tercihi (kuruş / tam TL), kısmi süreliye taban oranı.
+ * AÇIK: ay ortası zam, geriye dönük fark, yuvarlama tercihi (kuruş / tam TL), kısmi süreliye taban oranı, kısmi süreliye nota göre zamda hangi sütun (şimdi orta).
  */
 import { D, Decimal } from "@bordro/motor";
 import { bantKonumu, type Harf, type UcretBandi, type ZamMatrisi } from "./ucret-bant.js";
@@ -49,6 +49,7 @@ export const ZAM_UYARILARI = {
   YENIDEN_DUSUK: "Yeni girenin altında",
   SIKISMA_DUZELTILDI: "Sıkışma giderildi",
   KISMI: "Kısmi süreli: taban denetlenmedi",
+  KISMI_BANT: "Kısmi süreli: bant kullanılmadı, orta oran",
   TABAN_DISI: "Grup nedeniyle taban denetlenmedi",
   COK_KART: "Birden çok kartı var",
   SON_KARAR: "Son 6 ayda zam almış",
@@ -122,9 +123,10 @@ export function zamHesapla(kisiler: readonly UcretKisi[], g: ZamGirdisi): ZamSon
     else if (!disarida) {
       // Asgari ücretli kart yüzdeyle değil, yeni asgari ücretle değişir (taban girilmediyse yüzde uygulanır).
       // Nota göre zamda notu olan asgari ücretli de notunun karşılığını alır; tabana aşağıda çekilir.
-      const notlu = ayar.matris && k.harf ? ayar.matris[k.harf][k.bantOnce ? bantKonumu(k.ucretKurus * kat, k.bantOnce) : "ORTA"] : null;
+      const notlu = ayar.matris && k.harf ? ayar.matris[k.harf][k.bantOnce && !kismi ? bantKonumu(k.ucretKurus * kat, k.bantOnce) : "ORTA"] : null;
       if (ayar.matris && !k.harf) uyarilar.push("NOT_YOK");
-      if (notlu !== null && !k.bantOnce) uyarilar.push("BANT_YOK");
+      // Kısmi sürelinin ücreti orantılıdır; tam zamanlı bantla karşılaştırılırsa hep "alt kısım" görünüp en yüksek oranı alırdı.
+      if (notlu !== null && kismi) uyarilar.push("KISMI_BANT"); else if (notlu !== null && !k.bantOnce) uyarilar.push("BANT_YOK");
       const zamli = yuvarla(D(k.ucretKurus).times(D(notlu ?? ayar.oran).div(100).plus(1)), ayar.tamTl);
       yeni = k.ucretTipi === "ASGARİ" && taban && notlu === null ? taban : zamli;
       if (taban && yeni * kat < tabanAylik) { yeni = taban; uyarilar.push("TABANA_CEKILDI"); }
