@@ -241,6 +241,8 @@ export function TuiKabuk({ aktif, git: modulGit, sayfa, alt }: { aktif: string; 
       const h = e.target as HTMLElement | null;
       // Eski terminal paneli açıkken yazı ona gider
       if (h?.closest?.("[data-terminal-panel]")) return;
+      // Dosya kaynağı menüsü (web/DosyaKaynagi.tsx) açıkken tuşlar onundur
+      if (document.querySelector("[data-dosya-kaynagi]")) return;
       // Klasik görünümdeyken yalnız kabuğun kendi tuşları alınır
       if (klasikRef.current && !enUst()?.pencere && !["F1", "F6", "F9", "F10"].includes(e.key)) return;
       if (tusRef.current({ key: e.key, ctrl: e.ctrlKey && !altGr, shift: e.shiftKey })) { e.preventDefault(); e.stopPropagation(); }

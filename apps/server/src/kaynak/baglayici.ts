@@ -87,7 +87,7 @@ function nesnelerden(satirlar: Array<Record<string, unknown>>, sutunlar?: string
   return { sutunlar: s, satirlar: satirlar.slice(0, ENCOK_SATIR).map((x) => s.map((k) => x[k])) };
 }
 /** Kaydedilen klasör yazımına uygun ayraçla alt yol. */
-const altYol = (k: string, ad: string): string => (/[\\/]$/.test(k) ? k + ad : `${k}${k.includes("\\") ? "\\" : "/"}${ad}`);
+export const altYol = (k: string, ad: string): string => (/[\\/]$/.test(k) ? k + ad : `${k}${k.includes("\\") ? "\\" : "/"}${ad}`);
 const csvTablo = (b: Buffer, baslik = 1) => { const t = csvCoz(b); return { ham: t[baslik - 1] ?? [], satirlar: t.slice(baslik) }; };
 
 interface Bulunan { ad: string; yol: string; boyut: number; ms: number }
@@ -247,7 +247,7 @@ const pydan = (p: PyTablo): Cekim => {
 };
 const epostaParametre = (a: Ayar<"EPOSTA_IMAP">, gizli: string | null) => ({ sunucu: a.sunucu, port: a.port ?? 993, kullanici: a.kullanici, parola: gizli, klasor: a.klasor || "INBOX", gonderen: a.gonderen || null, konu: a.konu || null,
   ek_deseni: a.desen || null, alim_modu: a.mod, son_gun: a.sonGun, sayfa: a.sayfa || null, baslik_satiri: a.baslikSatiri });
-const nasParametre = (a: Ayar<"SYNOLOGY_DSM">, gizli: string | null) => ({ url: a.url, kullanici: a.kullanici, parola: gizli, ssl_yoksay: a.sslYoksay });
+export const nasParametre = (a: Ayar<"SYNOLOGY_DSM">, gizli: string | null) => ({ url: a.url, kullanici: a.kullanici, parola: gizli, ssl_yoksay: a.sslYoksay });
 
 /** Kullanıcıya gösterilecek hata: parola metinden silinir, uzun sürücü mesajı kısaltılır. */
 export function hataMetni(e: unknown, gizli: string | null): string {

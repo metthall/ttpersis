@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { hataMesaji } from "@/lib/bicim";
+import { dosyaSec } from "@/lib/dosya-sec";
 import { kullaniciIzinleri } from "../../moduller";
 import { istek } from "../../web/api-istemci";
 import { Bos } from "../prim/ortak";
@@ -26,7 +27,7 @@ export default function Skiller() {
 
 type Acik = { id: number | null; asil: AiSkillGirdisi; t: AiSkillGirdisi };
 function Icerik() {
-  const g = useGelistirme(), { v, hata } = g, [ad, setAd] = useState<string | null>(null), [yeni, setYeni] = useState<Acik | null>(null), [q, setQ] = useState(""), [kur, setKur] = useState(false), dosya = useRef<HTMLInputElement>(null);
+  const g = useGelistirme(), { v, hata } = g, [ad, setAd] = useState<string | null>(null), [yeni, setYeni] = useState<Acik | null>(null), [q, setQ] = useState(""), [kur, setKur] = useState(false);
   const secili = v?.skiller.find((s) => s.ad === ad) ?? (yeni ? null : v?.skiller[0] ?? null);
   const [t, setT] = useState<AiSkillGirdisi | null>(null), asil = yeni ? yeni.asil : secili ? girdi(secili) : null, kirli = Boolean(t && asil && !ayni(t, asil)), { gec, pencere } = useGecis(kirli);
   useEffect(() => { setT(yeni ? yeni.t : secili ? girdi(secili) : null); }, [yeni, secili?.ad, secili?.surum, secili?.kaynak]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -38,8 +39,7 @@ function Icerik() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="flex items-center gap-2 text-lg font-semibold"><BookOpenText className="size-5 text-primary" /> Skill'ler</h1>
         <p className="mr-auto text-sm text-muted-foreground">Bir işin sizin istediğiniz gibi nasıl yapılacağını yazarsınız; asistan ve agentlar uygun işte okuyup uygular.</p>
-        <input ref={dosya} type="file" accept=".md,text/markdown" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void dosyaAl(f); }} />
-        <Button size="sm" variant="outline" onClick={() => dosya.current?.click()}><FileUp /> Dosyadan al</Button>
+        <Button size="sm" variant="outline" onClick={() => void dosyaSec(".md", false).then(([f]) => { if (f) void dosyaAl(f); })}><FileUp /> Dosyadan al</Button>
         <Button size="sm" variant="outline" onClick={() => gec(() => setKur(true))}><Wand2 /> Yazıyla kur</Button>
         <Button size="sm" onClick={() => gec(() => yeniAc())}><Plus /> Yeni skill</Button>
       </div>

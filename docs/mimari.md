@@ -44,6 +44,7 @@ PostgreSQL (packages/db-pg)  ← tek veri kaynağı
 8. Kişisel veri buluta maskesiz gitmez (KVKK hukuki görüşü AÇIK).
 
 ## Arayüz notları
+- **Dosya seçme tek kapıdandır:** `lib/dosya-sec.ts`. Web sürümünde her "Excel seç / Dosya seç / Yükle" düğmesi "Dosya nereden alınsın?" menüsünü açar (`web/DosyaKaynagi.tsx`): bu bilgisayar ya da bağlı veri kaynakları. Yeni ekran `<input type="file">` yazmaz. Asistana görüntü ekleme bunun dışındadır.
 - **Ortak şerit ve sağ panel:** `components/Serit.tsx` (sekmeli şerit) ve `components/SagPanel.tsx` (Ctrl+J). Yeni modül kendi `SeritSekme[]` ve `PanelSekme[]` tanımını verir. Uygulandığı modüller: Maaş Çalışması, Personel, Aylık Bordro, Puantaj, Finans, Rapor Merkezi, Primler.
 - **Terminal arayüzü (önizleme):** klasik arayüzün seçilebilir alternatifi (`renderer/src/tui/`). Her modül için `tui/ekranlar/` altında metin tanımı olmalı; olmayan modül klasik görünümüyle açılır. Aylık bordro puantaj yazma kuralı hem `tui/puantajYaz.ts` hem `sayfalar/Bordro.tsx` içindedir; biri değişince diğeri de değişir.
 - AG Grid **Community** kullanılır (hücre aralığı seçimi, pano ve Excel dışa aktarım ücretli olduğu için kendi kodumuzla). `postSortRows`, `getRowId`, `defaultColDef` sabit olmalı; her çizimde yenilenirse ilk tıkta hücre düzenlenemez.
