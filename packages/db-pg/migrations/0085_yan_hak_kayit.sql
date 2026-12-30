@@ -1,4 +1,4 @@
--- 0082: Yan Haklar (Multinet dışı): araç ve GSM varlıkları, zimmet, giderler; yol, sağlık, lojman hakları; sağlık zeyilleri; hediye, giyim ve özel gün
+-- 0085: Yan Haklar (Multinet dışı): araç ve GSM varlıkları, zimmet, giderler; yol, sağlık, lojman hakları; sağlık zeyilleri; hediye, giyim ve özel gün
 -- destekleri; hak kuralları. Para BIGINT kuruş. Bordroya yazmaz: nakit haklar modul_onerisi ile önerilir (kaynak_modul 'yanhak').
 -- Alan adları packages/db/src/yan-hak-kayit.ts içindeki tanımla aynıdır.
 CREATE TABLE yanhak_varlik (

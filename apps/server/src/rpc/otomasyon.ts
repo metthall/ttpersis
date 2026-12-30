@@ -7,6 +7,7 @@ import {
   akisiDenetle, dugumAdi, dugumTanimi, gerekenIzinler, istanbulTarihi, ogeleriBirlestir, olayBul, siralama, tetikDugumu, TARIH_KONULARI,
   type AdimKaydi, type AkisCizimi, type AkisDetayi, type AkisOnerisi, type AkisOzeti, type AkisSecenekleri, type CalismaDetayi, type CalismaDurumu, type CalismaHali, type CalismaOzeti,
   type DenemeAdimi, type DenemeSonucu, type GorunenOge, type Girdi, type IsOnizlemesi, type KararSonucu, type Oge, type OneriDurumu,
+  sutunlariBilinmez,
 } from "@bordro/db/akis";
 import { islem, type Havuz } from "@bordro/db-pg";
 import { z } from "zod";
@@ -14,7 +15,8 @@ import { denetimYaz } from "../denetim.js";
 import { firmaErisimi, HttpHatasi, izinVar, type Kimlik } from "../kimlik.js";
 import { adimCalistir, durMesaji, hataMetni, tamAyarli } from "../otomasyon/adim.js";
 import { eskiEylem, uygula } from "../otomasyon/eylemler.js";
-import { alanlariBul } from "../otomasyon/kaynaklar.js";
+import { baglantilar } from "../baglanti/depo.js";
+import { alanlariBul, kaynakMi } from "../otomasyon/kaynaklar.js";
 import { anOgesi, ilerlet, siradakiIs, tetikSutunlari, yayimla } from "../otomasyon/motor.js";
 import { ALAN_KOSULU, cikisOlayi, girisOlayi, icraOlayi, izinOlayi, kilitOlaylari, olayOrnegi, yaklasanlar } from "../otomasyon/olaylar.js";
 import { gerek, type Ortam } from "../otomasyon/ortak.js";
@@ -251,11 +253,11 @@ export const otomasyonKanallari = {
   },
   /** Rapor ya da sorgu adımının sütunları (ayar panelindeki "Alanları getir"). */
   async alanBul(c: Ctx, a: unknown[]) {
-    const g = dogrula(z.object({ tur: z.enum(["rapor", "sorgu"]), ayar: z.record(z.string(), z.unknown()), firmaId: idT.nullable() }), a[0]);
+    const g = dogrula(z.object({ tur: z.string().refine((t) => kaynakMi(t) && sutunlariBilinmez(t), "Bu adımın alanları zaten belli"), ayar: z.record(z.string(), z.unknown()), firmaId: idT.nullable(), ornek: z.record(z.string().max(60), z.string().max(500)).optional() }), a[0]);
     if (g.firmaId !== null && !firmaErisimi(c.kimlik!, g.firmaId)) throw new HttpHatasi(403, "firma-izni-yok", "Bu firmaya erişim izniniz yok");
-    const s = await adimCalistir({ c, akisFirma: g.firmaId, bugun: istanbulTarihi(new Date()) }, { id: "x", data: { tur: g.tur, ayar: g.ayar } }, [anOgesi()], { deneme: true, akisAdi: "" });
+    const s = await adimCalistir({ c, akisFirma: g.firmaId, bugun: istanbulTarihi(new Date()) }, { id: "x", data: { tur: g.tur, ayar: g.ayar } }, [{ ...g.ornek, ...anOgesi() }], { deneme: true, akisAdi: "" });
     if (s.hatalar.length) throw hata422(s.hatalar[0]!.mesaj);
-    const once = new Set(Object.keys(anOgesi()));
+    const once = new Set([...Object.keys(anOgesi()), ...Object.keys(g.ornek ?? {})]);
     const l = alanlariBul(s.cikan.cikis ?? []).filter((x) => x.ad === "donem" || !once.has(x.ad));
     if (!l.length) throw hata422("Hiç satır gelmedi; alanlar öğrenilemedi");
     return l;
@@ -303,7 +305,9 @@ export const otomasyonKanallari = {
     const kisiler = await l(`SELECT id, ad_soyad AS ad FROM kullanici WHERE aktif ORDER BY ad_soyad COLLATE "tr-TR-x-icu"`), kullanicilar: AkisSecenekleri["kullanicilar"] = [];
     for (const x of kisiler) { const z = await acikIzinKumesi(c.db, x.id); if (z.has("otomasyon.oku")) kullanicilar.push({ ...x, onaylar: z.has("otomasyon.onayla") }); }
     const kalemler = (await c.db.query<{ ad: string }>("SELECT DISTINCT ad FROM odeme_tanimi WHERE net_mi AND (firma_id IS NULL OR $1 OR firma_id = ANY($2)) ORDER BY ad", kapi(k).slice(1))).rows.map((x) => x.ad);
+    const dis = izinVar(k, "baglanti.kullan") ? (await baglantilar(c.db)).filter((b) => b.acik) : [];
     return {
+      baglantilar: dis.map((b) => ({ id: b.id, ad: b.ad, tur: b.tur, araclar: b.araclar.map((x) => ({ ad: x.ad, baslik: x.baslik, aciklama: x.aciklama.slice(0, 300), girdiler: Object.keys((x.sema?.properties ?? {}) as object).map((ad) => ({ ad, zorunlu: ((x.sema?.required ?? []) as string[]).includes(ad) })) })), sohbetler: (b.ayar.sohbetler ?? []).filter((x) => x.izinli).map((x) => ({ id: x.id, ad: x.ad })) })),
       kalemler, akislar: (await otomasyonKanallari.akislar(c)).map((x) => ({ id: x.id, ad: x.ad, tetik: x.tetik })), kullanicilar,
       sablonlar: await l(`SELECT s.id, s.ad || COALESCE(' (' || f.kod || ')', '') AS ad FROM belge_sablonu s LEFT JOIN firma f ON f.id = s.firma_id WHERE s.aktif AND (s.firma_id IS NULL OR $1 OR s.firma_id = ANY($2)) ORDER BY 2`, kapi(k).slice(1)),
       calismaAlanlari: izinVar(k, "calisma.oku") ? await l(`SELECT a.id, a.ad FROM calisma_alani a WHERE ${ALAN_KOSULU("$1")} AND NOT a.arsivde ORDER BY a.ad`, [k.kullaniciId]) : [],

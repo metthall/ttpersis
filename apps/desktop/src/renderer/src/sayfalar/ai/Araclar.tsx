@@ -74,7 +74,7 @@ function Kullananlar({ v, a }: { v: AiGelistirme; a: AiAraci }) {
 function HazirArac({ g, v, a, uyarla }: { g: GelistirmeVerisi; v: AiGelistirme; a: AiAraci; uyarla: () => void }) {
   return (
     <div className="space-y-4 p-4">
-      <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-base font-semibold">{a.etiket} {a.yazan && YAZAN}</h2>{a.kaynak === "program" && <Button size="sm" variant="ghost" onClick={uyarla}><Plus /> Buradan araç üret</Button>}<AcKapat g={g} a={a} /></div>
+      <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-base font-semibold">{a.etiket} {a.yazan && YAZAN}</h2>{a.kaynak === "program" && !a.dis && <Button size="sm" variant="ghost" onClick={uyarla}><Plus /> Buradan araç üret</Button>}<AcKapat g={g} a={a} /></div>
       {a.kapali && <Uyari>Bu araç herkese kapalı: aşağıda işaretli olsa da kimse kullanamaz.</Uyari>}
       <p className="text-sm text-muted-foreground">{a.aciklama}</p>
       <p className="text-xs text-muted-foreground">{a.modul} · <span className="font-mono">{a.ad}</span> · son 30 günde {a.kullanim} kez kullanıldı</p>

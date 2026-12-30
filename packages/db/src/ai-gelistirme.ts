@@ -41,7 +41,7 @@ export const kisiIster = (t: Extract<AracTarifi, { tur: "veri" }>): "zorunlu" | 
 export interface AracGirdiOzeti { ad: string; tip: "metin" | "sayi" | "evet" | "secim" | "karisik"; zorunlu: boolean; aciklama: string; secenekler?: string[] }
 /** kaynak: program (hazır) · eylem (yazan, yalnız agentlara) · kendi */
 export interface AiAraci {
-  ad: string; etiket: string; modul: string; aciklama: string; sayfa: string | null; kaynak: "program" | "eylem" | "kendi"; yazan: boolean; kapali: boolean; girdiler: AracGirdiOzeti[];
+  ad: string; etiket: string; modul: string; aciklama: string; sayfa: string | null; kaynak: "program" | "eylem" | "kendi"; /** Dış bağlantıdan geliyor (AI > Bağlantılar) */ dis?: boolean; yazan: boolean; kapali: boolean; girdiler: AracGirdiOzeti[];
   id?: number; tanim?: AracTarifi; surum?: number;
   /** Kullanılamıyorsa nedeni (ör. dayandığı akış silinmiş) */
   sorun?: string;
