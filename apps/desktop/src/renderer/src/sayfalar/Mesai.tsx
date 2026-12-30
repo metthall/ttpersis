@@ -5,13 +5,14 @@ import { AramaIkonu } from "@/components/AramaIkonu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColDef } from "ag-grid-community";
 import { toast } from "sonner";
-import { Building2, Check, Timer, ChevronLeft, ChevronRight, FileClock, FileSpreadsheet, SlidersHorizontal, Undo2, User, X } from "lucide-react";
+import { Building2, Check, Timer, ChevronLeft, ChevronRight, FileClock, FileSpreadsheet, Lock, LockOpen, SlidersHorizontal, Undo2, User, X } from "lucide-react";
 import { dkMetni } from "@bordro/db/puantaj-hesap";
 import type { Firma, MesaiAyi, MesaiKurallari, MesaiSatiri } from "../../../shared/api";
 import { FirmaSecimPenceresi } from "@/components/FirmaSecimPenceresi";
 import { useYerSuzgeci } from "@/components/YerSuzgeci";
 import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,7 @@ import { useCalisma } from "../calisma";
 import { firmalardan, firmayla, topla, useHedefFirmalar, type FirmaBilgisi } from "@/lib/coklu-firma";
 import { useSaltOkunur } from "../uygulama";
 import { ExcelYukle } from "./mesai/ExcelYukle";
+import { OzelKuralPenceresi, ozelKuralMetni } from "./mesai/OzelKuralPenceresi";
 import { OnayPenceresi } from "./mesai/OnayPenceresi";
 import { useVeriTazele } from "@/lib/tazele";
 import { PanelKabuk, useSagPanel } from "@/components/SagPanel";
@@ -77,6 +79,7 @@ function MahsupPenceresi({ satir, kapat, kaydet }: { satir: MesaiSatiri; kapat: 
 function CarpanPenceresi({ kurallar, kapat, kaydet }: { kurallar: MesaiKurallari; kapat: () => void; kaydet: (k: MesaiKurallari) => Promise<void> }) {
   const [fazla, setFazla] = useState(carpanMetni(kurallar.fazlaSaatYuzde));
   const [tatil, setTatil] = useState(carpanMetni(kurallar.resmiTatilYuzde));
+  const [otomatik, setOtomatik] = useState(kurallar.tatilOtomatik ?? false);
   const coz = (s: string) => {
     const n = Number(s.trim().replace(",", "."));
     return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : -1;
@@ -87,7 +90,7 @@ function CarpanPenceresi({ kurallar, kapat, kaydet }: { kurallar: MesaiKurallari
     if (fazlaSaatYuzde < 1 || fazlaSaatYuzde > 500 || resmiTatilYuzde < 1 || resmiTatilYuzde > 500) {
       return void toast.error("Çarpan 0,01 ile 5,00 arasında olmalı (ör. 1,5 ve 1,0)");
     }
-    await kaydet({ fazlaSaatYuzde, resmiTatilYuzde });
+    await kaydet({ fazlaSaatYuzde, resmiTatilYuzde, tatilOtomatik: otomatik });
   };
   return (
     <Dialog open onOpenChange={(a) => !a && kapat()}>
@@ -106,6 +109,12 @@ function CarpanPenceresi({ kurallar, kapat, kaydet }: { kurallar: MesaiKurallari
             <Input id="tatil-carpan" className="h-8" value={tatil} onChange={(e) => setTatil(e.target.value)} />
           </div>
         </div>
+        <label className="flex items-start gap-2 text-xs">
+          <Checkbox className="mt-0.5" checked={otomatik} onCheckedChange={(v) => setOtomatik(v === true)} />
+          <span>Resmi tatil saatini PDKS'den al
+            <span className="block text-muted-foreground">Tatil günü çalışılan saat günlük norma kadar tatil saati sayılır; normu aşan kısım fazla saattir. Kapalıyken yalnız Excel'den gelir.</span>
+          </span>
+        </label>
         <DialogFooter>
           <Button variant="outline" onClick={kapat}>Vazgeç</Button>
           <Button onClick={() => void gonder()}>Kaydet</Button>
@@ -115,8 +124,9 @@ function CarpanPenceresi({ kurallar, kapat, kaydet }: { kurallar: MesaiKurallari
   );
 }
 
-type Satir = MesaiSatiri & FirmaBilgisi & { kilitli: boolean };
-type Ay = Omit<MesaiAyi, "satirlar"> & { satirlar: Satir[]; kilitliFirmalar: string[] };
+/** kilitli: bordro kilitli ya da mesai ayı kapalı (yazma yok); kapali: yalnız mesai ayı kapanışı */
+type Satir = MesaiSatiri & FirmaBilgisi & { kilitli: boolean; kapali: boolean };
+type Ay = Omit<MesaiAyi, "satirlar"> & { satirlar: Satir[]; kilitliFirmalar: string[]; kapaliFirmalar: string[] };
 const satirYeri = (s: Satir) => ({ sgk: s.subeAd, kadro: s.lokasyon ?? s.kartLokasyonAd });
 
 export default function Mesai() {
@@ -135,11 +145,13 @@ export default function Mesai() {
   const [excelAcik, setExcelAcik] = useState(false);
   const [onayAcik, setOnayAcik] = useState(false);
   const [carpanAcik, setCarpanAcik] = useState(false);
+  const [ozel, setOzel] = useState<Satir | null>(null);
+  const [kapanisSor, setKapanisSor] = useState(false);
   // Tüm firmalar'da tek firmaya yazan işlemler (Excel yükleme, bordroya onay) firmayı işlemin içinde sorar
   const [islemFirma, setIslemFirma] = useState<Firma | null>(null);
   const [firmaSorulan, setFirmaSorulan] = useState<"excel" | "onay" | null>(null);
   const etkinFirma = firma ?? islemFirma;
-  const etkinKilitli = !etkinFirma ? false : firma ? (veri?.bordroKilitli ?? false) : (veri?.kilitliFirmalar ?? []).includes(etkinFirma.kod);
+  const etkinKilitli = !etkinFirma ? false : [...(veri?.kilitliFirmalar ?? []), ...(veri?.kapaliFirmalar ?? [])].includes(etkinFirma.kod);
 
   const yukle = useCallback(async () => {
     if (!hedefler.length) return;
@@ -156,13 +168,14 @@ export default function Mesai() {
       ...aylar[0]!.veri,
       bordroKilitli: aylar.every((x) => x.veri.bordroKilitli),
       kilitliFirmalar: aylar.filter((x) => x.veri.bordroKilitli).map((x) => x.firma.kod),
+      kapaliFirmalar: aylar.filter((x) => x.veri.kapanis).map((x) => x.firma.kod),
       excelAdet: topla(aylar, (x) => x.veri.excelAdet),
-      satirlar: aylar.flatMap((x) => firmayla(x.firma, x.veri.satirlar).map((s) => ({ ...s, kilitli: x.veri.bordroKilitli }))),
+      satirlar: aylar.flatMap((x) => firmayla(x.firma, x.veri.satirlar).map((s) => ({ ...s, kilitli: x.veri.bordroKilitli || !!x.veri.kapanis, kapali: !!x.veri.kapanis }))),
     });
   }, [hedefler, donem]);
   useEffect(() => { void yukle().catch((e) => toast.error(hataMesaji(e))); }, [yukle]);
   useVeriTazele(yukle);
-  useEffect(() => { setMahsup(null); setExcelAcik(false); setOnayAcik(false); setIslemFirma(null); setFirmaSorulan(null); }, [firma]);
+  useEffect(() => { setMahsup(null); setOzel(null); setKapanisSor(false); setExcelAcik(false); setOnayAcik(false); setIslemFirma(null); setFirmaSorulan(null); }, [firma]);
 
   const yer = useYerSuzgeci(useMemo(() => (veri?.satirlar ?? []).map(satirYeri), [veri]), "w-full");
   const satirlar = useMemo(() => (veri?.satirlar ?? []).filter((s) => yer.gecer(satirYeri(s))), [veri, yer.gecer]);
@@ -173,11 +186,11 @@ export default function Mesai() {
   const degisenSayisi = onaylilar.filter((s) => s.onay!.degisti).length;
 
   const tumu = veri?.satirlar ?? [];
-  const yazilacak = tumu.filter((s) => s.personelId !== null && !s.eksikBasim && s.eksiDk !== s.depoEksiDk);
-  const atlanacak = tumu.filter((s) => s.personelId !== null && s.eksikBasim > 0 && s.eksiDk !== s.depoEksiDk).length;
+  const yazilacak = tumu.filter((s) => !s.kapali && s.personelId !== null && !s.eksikBasim && s.eksiDk !== s.depoEksiDk);
+  const atlanacak = tumu.filter((s) => !s.kapali && s.personelId !== null && s.eksikBasim > 0 && s.eksiDk !== s.depoEksiDk).length;
   const bekleyenKirpma = tumu.reduce((t, s) => t + s.bekleyenKirpma, 0);
   const eksikBasimli = tumu.filter((s) => s.eksikBasim > 0).length;
-  const onaylanabilir = tumu.some((s) => s.personelId !== null && !s.uyarilar.includes("Bu ayın bordrosunda yok") && (s.tutarKurus > 0 || s.onay !== null));
+  const onaylanabilir = tumu.some((s) => !s.kilitli && s.personelId !== null && !s.uyarilar.includes("Bu ayın bordrosunda yok") && (s.tutarKurus > 0 || s.onay !== null));
 
   const calistir = useCallback(async (is: () => Promise<void>) => {
     try {
@@ -188,7 +201,12 @@ export default function Mesai() {
     }
   }, [yukle]);
 
-  const kilitli = veri?.bordroKilitli ?? false;
+  const hepsiKapali = !!veri && hedefler.length > 0 && veri.kapaliFirmalar.length === hedefler.length;
+  const bordroKilitli = veri?.bordroKilitli ?? false;
+  const kilitli = bordroKilitli || hepsiKapali;
+  // Kapatmadan önce gösterilir; kapatmayı engellemez
+  const onaysiz = tumu.filter((s) => !s.kapali && s.personelId !== null && s.tutarKurus > 0 && !s.onay).length;
+  const degisen = tumu.filter((s) => !s.kapali && s.onay?.degisti).length;
   const kolonlar = useMemo<ColDef<Satir>[]>(() => {
     const sure = (headerName: string, field: keyof MesaiSatiri, ek: ColDef<Satir> = {}): ColDef<Satir> => ({
       headerName, field, width: 84, type: "rightAligned", cellClass: "tabular ag-right-aligned-cell", valueFormatter: (p) => saat(p.value as number), ...ek,
@@ -270,7 +288,7 @@ export default function Mesai() {
         headerName: "", colId: "mahsup", width: 88, ...ISLEM_KOLONU,
         cellRenderer: (p: { data: Satir }) => {
           const s = p.data;
-          if (saltOkunur || s.bicim !== "ÜCRET" || s.kaynak === "EXCEL" || !(s.mahsupDk > 0 || (s.mesaiDk > 0 && s.bakiyeDk > 0))) return null;
+          if (saltOkunur || s.kapali || s.bicim !== "ÜCRET" || s.kaynak === "EXCEL" || !(s.mahsupDk > 0 || (s.mesaiDk > 0 && s.bakiyeDk > 0))) return null;
           return <Button size="sm" variant="outline" className="h-6 px-2" onClick={() => setMahsup(s)}>Mahsup</Button>;
         },
       },
@@ -284,6 +302,7 @@ export default function Mesai() {
             s.bekleyenKirpma ? `${s.bekleyenKirpma} gün kırpma bekliyor` : "",
             s.htDk ? `hafta tatili ${dkMetni(s.htDk)} hesap dışı` : "",
             s.kaynak === "PDKS" && s.bicim === "İZİN" && s.mesaiDk > 0 ? "izin olarak (ödenmez)" : "",
+            s.bicim === "ÖZEL" ? (s.ozelKural ? `özel: ${ozelKuralMetni(s.ozelKural)}` : "özel hesap kuralı girilmedi (tutar 0)") : "",
             s.excelTutarMi ? "Excel net tutar" : "",
             s.onay?.degisti ? `onaylanan ${kurusMetni(s.onay.tutarKurus)} → değişti` : "",
           ].filter(Boolean).join(" · ");
@@ -296,7 +315,7 @@ export default function Mesai() {
   const depoyaYaz = () => calistir(async () => {
     // Her firmanın deposu kendi firmasına yazılır
     let yazilan = 0, atlanan = 0;
-    for (const f of hedefler) { const r = await window.api["mesai:depoyaYaz"](f.id, veri!.yil, veri!.ay); yazilan += r.yazilan; atlanan += r.atlanan; }
+    for (const f of hedefler) { if (veri!.kapaliFirmalar.includes(f.kod)) continue; const r = await window.api["mesai:depoyaYaz"](f.id, veri!.yil, veri!.ay); yazilan += r.yazilan; atlanan += r.atlanan; }
     toast.success(`${yazilan} kişinin deposu güncellendi${atlanan ? `, ${atlanan} kişi eksik basım yüzünden atlandı` : ""}`);
   });
 
@@ -327,6 +346,9 @@ export default function Mesai() {
         <Button size="sm" variant="outline" disabled={saltOkunur || yazilacak.length === 0} onClick={() => setDepoOnayi(true)}>
           Eksileri depoya yaz ({yazilacak.length})
         </Button>
+        <Button size="sm" variant="outline" disabled={saltOkunur || !veri?.bitti} onClick={() => setKapanisSor(true)} data-mesai-kapanis>
+          {hepsiKapali ? <><LockOpen /> Ayı yeniden aç</> : <><Lock /> Ayı kapat</>}
+        </Button>
         <Button size="sm" disabled={saltOkunur || !veri?.bitti || kilitli || !onaylanabilir} onClick={() => (firma ? setOnayAcik(true) : setFirmaSorulan("onay"))}>
           <Check /> Onayla → bordroya
         </Button>
@@ -345,8 +367,10 @@ export default function Mesai() {
           {" "}(fazla ×{carpanMetni(veri.kurallar.fazlaSaatYuzde)}, tatil ×{carpanMetni(veri.kurallar.resmiTatilYuzde)}).
           {onaylilar.length > 0 && <span className="text-emerald-700 dark:text-emerald-400"> {onaylilar.length} kişi onaylı ({kurusMetni(onayliTutar)}).</span>}
           {degisenSayisi > 0 && <span className="text-amber-700 dark:text-amber-400"> {degisenSayisi} kişide onaydan sonra değişiklik var.</span>}
-          {kilitli && <span className="text-red-700 dark:text-red-400"> Bordro kilitli; onay ve Excel düzenlemesi kapalı.</span>}
-          {!firma && !kilitli && veri.kilitliFirmalar.length > 0 && <span className="text-red-700 dark:text-red-400"> Bordrosu kilitli: {veri.kilitliFirmalar.join(", ")}.</span>}
+          {hepsiKapali && <span> Mesai ayı kapalı{veri.kapanis && firma ? ` (${veri.kapanis.kullanici}, ${veri.kapanis.zaman.slice(0, 16)})` : ""}; değişiklik yapılamaz.</span>}
+          {!hepsiKapali && veri.kapaliFirmalar.length > 0 && <span> Mesai ayı kapalı: {veri.kapaliFirmalar.join(", ")}.</span>}
+          {bordroKilitli && <span className="text-red-700 dark:text-red-400"> Bordro kilitli; onay ve Excel düzenlemesi kapalı.</span>}
+          {!firma && !bordroKilitli && veri.kilitliFirmalar.length > 0 && <span className="text-red-700 dark:text-red-400"> Bordrosu kilitli: {veri.kilitliFirmalar.join(", ")}.</span>}
           {bekleyenKirpma > 0 && <span className="text-amber-700 dark:text-amber-400"> {bekleyenKirpma} gün kırpma onayı bekliyor.</span>}
           {eksikBasimli > 0 && <span className="text-amber-700 dark:text-amber-400"> {eksikBasimli} kişide eksik basım var.</span>}
         </p>
@@ -368,7 +392,7 @@ export default function Mesai() {
         onCellClicked={(e) => { if (e.data && !e.node.rowPinned) { setOdak(e.data.anahtar); panel.satirdan(); } }}
         overlayNoRowsTemplate={veri?.bitti ? "Kayıt yok" : " "}
         satirMenusu={({ satir }) => [
-          ...(!saltOkunur && satir.bicim === "ÜCRET" && satir.kaynak !== "EXCEL" && (satir.mahsupDk > 0 || (satir.mesaiDk > 0 && satir.bakiyeDk > 0)) ? [{
+          ...(!saltOkunur && !satir.kapali && satir.bicim === "ÜCRET" && satir.kaynak !== "EXCEL" && (satir.mahsupDk > 0 || (satir.mesaiDk > 0 && satir.bakiyeDk > 0)) ? [{
             etiket: "Mahsup",
             ikon: SlidersHorizontal,
             onClick: () => setMahsup(satir),
@@ -388,6 +412,11 @@ export default function Mesai() {
               await window.api["mesai:onayGeriAl"](satir.firmaId, veri!.yil, veri!.ay, [satir.personelId!]);
               toast.success("Onay geri alındı");
             }),
+          }] : []),
+          ...(!saltOkunur && satir.bicim === "ÖZEL" && satir.personelId !== null ? [{
+            etiket: "Kişiye özel hesap…",
+            ikon: SlidersHorizontal,
+            onClick: () => setOzel(satir),
           }] : []),
           ...(satir.personelId !== null ? [{
             etiket: "Personel kartını aç",
@@ -409,6 +438,36 @@ export default function Mesai() {
           toast.success("Mesai çarpanları kaydedildi");
           setCarpanAcik(false);
         })} />
+      )}
+      {ozel && veri && (
+        <OzelKuralPenceresi satir={ozel} donem={donem!} kapat={() => setOzel(null)} islem={(is, ileti) => calistir(async () => { await is(); toast.success(ileti); setOzel(null); })} />
+      )}
+      {kapanisSor && veri && (
+        <Dialog open onOpenChange={(a) => !a && setKapanisSor(false)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{hepsiKapali ? "Mesai ayını yeniden aç" : "Mesai ayını kapat"}</DialogTitle>
+              <DialogDescription>
+                {donemAdi(donem!)} · {firma?.kod ?? (hepsiKapali ? "tüm firmalar" : hedefler.filter((f) => !veri.kapaliFirmalar.includes(f.kod)).map((f) => f.kod).join(", "))}.{" "}
+                {hepsiKapali ? "Açılınca Excel, onay, depo ve mahsup yeniden değiştirilebilir." : "Kapalı ayda Excel, onay, depo ve mahsup değiştirilemez; bordro etkilenmez. Ay sonradan yeniden açılabilir."}
+              </DialogDescription>
+            </DialogHeader>
+            {!hepsiKapali && (onaysiz > 0 || degisen > 0 || yazilacak.length > 0) && (
+              <ul className="list-disc space-y-0.5 pl-4 text-xs text-amber-700 dark:text-amber-400">
+                {onaysiz > 0 && <li>{onaysiz} kişinin mesai tutarı bordroya onaylanmadı.</li>}
+                {degisen > 0 && <li>{degisen} kişide onaydan sonra değişiklik var.</li>}
+                {yazilacak.length > 0 && <li>{yazilacak.length} kişinin eksi saati depoya yazılmadı.</li>}
+              </ul>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setKapanisSor(false)}>Vazgeç</Button>
+              <Button onClick={() => { setKapanisSor(false); void calistir(async () => {
+                for (const f of hedefler) if (hepsiKapali || !veri.kapaliFirmalar.includes(f.kod)) await window.api[hepsiKapali ? "mesai:ac" : "mesai:kapat"](f.id, veri.yil, veri.ay);
+                toast.success(hepsiKapali ? "Mesai ayı açıldı" : "Mesai ayı kapatıldı");
+              }); }}>{hepsiKapali ? "Yeniden aç" : "Kapat"}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
       {firmaSorulan && (
         <FirmaSecimPenceresi firmalar={firmalar} baslik={firmaSorulan === "excel" ? "Mesai Excel'i hangi firma için?" : "Hangi firmanın mesaisi bordroya işlensin?"}
@@ -464,9 +523,10 @@ function MesaiPanelIcerik({ s }: { s: Satir }) {
   return (
     <>
       {s.uyarilar.map((u) => <PUyari key={u}>{u}</PUyari>)}
-      {s.kilitli && <PUyari>Bu ayın bordrosu kilitli.</PUyari>}
+      {s.kilitli && <PUyari>{s.kapali ? "Bu mesai ayı kapalı." : "Bu ayın bordrosu kilitli."}</PUyari>}
       <PSatir a="Kaynak" b={s.kaynak === "EXCEL" ? "Excel" : "PDKS"} />
       <PSatir a="Mesai biçimi" b={s.bicim ? BICIM[s.bicim] : "—"} />
+      {s.bicim === "ÖZEL" && <PSatir a="Özel hesap" b={s.ozelKural ? ozelKuralMetni(s.ozelKural) : "Girilmedi"} />}
       <PSatir a="Lokasyon" b={s.lokasyon ?? s.kartLokasyonAd ?? "—"} />
       <PBaslik>Süre (puantaj)</PBaslik>
       <PSatir a="Çalışılan gün" b={s.cg} />

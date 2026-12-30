@@ -17,7 +17,7 @@ import { kilitSahibiMi, kilitYokHatasi } from "../rotalar/kilit.js";
 import { geciciDosya } from "../rotalar/yukleme.js";
 import type { Ctx } from "../sunucu.js";
 import { onayOncesiYedekAl } from "../yedek-zamanlayici.js";
-import { FM_ODEMESI, ayBitti, kurallariOku, mesaiAyiHesapla, mesaiTutari, netAylik } from "./mesai.js";
+import { FM_ODEMESI, ayBitti, kurallariOku, mesaiAyiAcik, mesaiAyiHesapla, mesaiTutari, netAylik } from "./mesai.js";
 import { yuklemeKimligi } from "./pdks.js";
 
 const dogrula = <T>(s: z.ZodType<T>, v: unknown): T => {
@@ -190,6 +190,7 @@ export const mesaiExcelKanallari = {
     firmaKapisi(k, firmaId);
     if (!ayBitti(yil, ay, bugun)) throw new HttpHatasi(409, "ay-bitmedi", "Ay bitmeden mesai işlenemez");
     await bordroKilitliDegil(c.db, firmaId, yil, ay);
+    await mesaiAyiAcik(c.db, firmaId, yil, ay);
     const kaynak = getir(k.kullaniciId, anahtar);
     const on = await onizle(c.db, firmaId, yil, ay, kaynak, eslesme);
     if (on.genelHatalar.length) throw new HttpHatasi(422, "gecersiz-girdi", on.genelHatalar[0]!);
@@ -218,6 +219,7 @@ export const mesaiExcelKanallari = {
     const k = c.kimlik!;
     firmaKapisi(k, firmaId);
     await bordroKilitliDegil(c.db, firmaId, yil, ay);
+    await mesaiAyiAcik(c.db, firmaId, yil, ay);
     const sec = secim ? new Set(secim) : null;
     return islem(c.db, async (q) => {
       const tumu = (await q.query<{ id: number; personel_id: number }>(
@@ -242,6 +244,7 @@ export const mesaiExcelKanallari = {
     const tekil = [...new Set(secim)];
     if (!tekil.length) return { onaylanan: 0, toplamKurus: 0, yedek: "" };
     await kilitGerekli(c.db, k, firmaId, yil, ay);
+    await mesaiAyiAcik(c.db, firmaId, yil, ay);
     // Masaüstündeki güvence: bordroya yazmadan ÖNCE şifreli yedek (ayarlıysa; alınamazsa işlem yapılmaz)
     let yedekDurumu = "Yedek ayarlı olmadığı için işlem öncesi yedek alınmadı";
     try {
@@ -296,6 +299,7 @@ export const mesaiExcelKanallari = {
     const tekil = [...new Set(secim)];
     if (!tekil.length) return { geriAlinan: 0 };
     await kilitGerekli(c.db, k, firmaId, yil, ay);
+    await mesaiAyiAcik(c.db, firmaId, yil, ay);
     return islem(c.db, async (q) => {
       const bordro = await bordroGetir(q, firmaId, yil, ay);
       if (bordro.durum === "KİLİTLİ") throw new HttpHatasi(409, "ay-kilitli", "Bu ayın bordrosu kilitli; önce kilidi açın");

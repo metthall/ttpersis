@@ -34,7 +34,7 @@ export type {
 } from "@bordro/db/tipler";
 export type {
   MesaiAyi, MesaiBicimi, MesaiExcelEslesme, MesaiExcelOnizleme, MesaiExcelOnizlemeSatiri, MesaiKaynagi,
-  MesaiKurallari, MesaiOnayBilgisi, MesaiSatiri,
+  MesaiKurallari, MesaiOnayBilgisi, MesaiOzelKural, MesaiSatiri,
 } from "@bordro/db/tipler";
 export type {
   BankaOdemeTuru, EksiKararTuru, OdemeAyi, OdemeEksiKarar, OdemeKalemDurumu, OdemeSatiri, OdemeSirasi,
@@ -68,7 +68,7 @@ import type {
   LokasyonEslesmeExcelOnizleme, LokasyonEslesmeExcelSonuc, LokasyonEslesmeTablosu,
   LokasyonGrupDetay, LokasyonGrupGirdi, LokasyonKatalogSatiri, LokasyonKaynak, LokasyonTipi, LokasyonTipiGirdi, MaasListesiVerisi,
   MaliyetTicariGirdi, MaliyetTicariSatiri, MaliyetYanHakGirdi, MaliyetYanHakSatiri, MesaiAyi, MesaiExcelEslesme,
-  MesaiExcelOnizleme, MesaiKurallari, OdemeAyi, OdemeSirasi, ReelMaliyetDagilimi, ReelMaliyetVerisi, TahakkukKesintiVerisi,
+  MesaiExcelOnizleme, MesaiKurallari, MesaiOzelKural, OdemeAyi, OdemeSirasi, ReelMaliyetDagilimi, ReelMaliyetVerisi, TahakkukKesintiVerisi,
   YillikMaliyetVerisi,
 } from "@bordro/db/tipler";
 export type {
@@ -320,6 +320,12 @@ export interface Api {
   "mesai:depoyaYaz": (firmaId: number, yil: number, ay: number) => { yazilan: number; atlanan: number };
   /** Elle mahsup (dakika; 0 = geri al). */
   "mesai:mahsup": (firmaId: number, personelId: number, yil: number, ay: number, dk: number) => void;
+  /** Mesai biçimi "Kişiye özel" olan personelin hesap kuralı; `baslangic` ayından (YYYY-AA) itibaren geçerli */
+  "mesai:ozelKuralKaydet": (firmaId: number, personelId: number, kural: MesaiOzelKural) => void;
+  "mesai:ozelKuralSil": (firmaId: number, personelId: number, baslangic: string) => void;
+  /** Kapalı mesai ayında Excel, onay, depo ve mahsup değişmez */
+  "mesai:kapat": (firmaId: number, yil: number, ay: number) => void;
+  "mesai:ac": (firmaId: number, yil: number, ay: number) => void;
   "mesai:excelOku": (yol: string, sayfa?: string, baslikSatiri?: number) => MesaiExcelDosyaOzeti;
   "mesai:excelOnizle": (firmaId: number, yil: number, ay: number, anahtar: string, eslesme: MesaiExcelEslesme) => MesaiExcelOnizleme;
   "mesai:excelKaydet": (firmaId: number, yil: number, ay: number, anahtar: string, eslesme: MesaiExcelEslesme, personelIdler?: number[]) => { yazilan: number; atlanan: number };
@@ -1039,7 +1045,7 @@ export const KANALLAR: readonly Kanal[] = [
   "lokasyon:katalog", "lokasyon:tipListe", "lokasyon:tipKaydet", "lokasyon:tipSil", "lokasyon:grupListe", "lokasyon:grupKaydet", "lokasyon:grupSil", "lokasyon:grupUyeleri",
   "lokasyon:kaynakListe", "lokasyon:kaynakKaydet", "lokasyon:kaynakSil", "lokasyon:eslesmeTablo", "lokasyon:eslesmeHucreKaydet", "lokasyon:eslesmeSablon", "lokasyon:eslesmeExcelOku", "lokasyon:eslesmeTopluKaydet",
   "puantaj:ay", "puantaj:donemler", "puantaj:kurallarKaydet", "puantaj:duzelt", "puantaj:duzeltmeSil", "puantaj:kirpmaKarar", "eksikGun:ay", "puantaj:normKadro", "puantaj:normKadroAta", "puantaj:izinOnerileri", "puantaj:izinKarar", "puantaj:kadroOnerileri", "puantaj:kadroKarar", "eksikGun:onayla", "eksikGun:geriAl",
-  "mesai:ay", "mesai:donemler", "mesai:kurallarKaydet", "mesai:depoyaYaz", "mesai:mahsup",
+  "mesai:ay", "mesai:donemler", "mesai:kurallarKaydet", "mesai:depoyaYaz", "mesai:mahsup", "mesai:ozelKuralKaydet", "mesai:ozelKuralSil", "mesai:kapat", "mesai:ac",
   "mesai:excelOku", "mesai:excelOnizle", "mesai:excelKaydet", "mesai:excelSil", "mesai:onayla", "mesai:onayGeriAl",
   "yemek:tarife", "yemek:donemler", "yemek:yukleme", "yemek:mahsup", "yemek:onayla", "yemek:onayGeriAl", "yemek:maliyeteAktar", "yemek:defter",
   "yemek:ekler", "yemek:ekEkle", "yemek:ekSil", "yemek:ekOnayla", "yemek:farkOner", "yemek:ekExcel", "yemek:siparisler", "yemek:siparisKaydet", "yemek:siparisSil", "yemek:bakiyeRaporu", "yemek:tarifeKaydet",
@@ -1093,7 +1099,7 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "lokasyon:kaynakKaydet", "lokasyon:kaynakSil", "lokasyon:eslesmeHucreKaydet", "lokasyon:eslesmeTopluKaydet",
   "puantaj:kurallarKaydet",
   "puantaj:duzelt", "puantaj:duzeltmeSil", "puantaj:kirpmaKarar", "eksikGun:onayla", "eksikGun:geriAl",
-  "mesai:kurallarKaydet", "mesai:depoyaYaz", "mesai:mahsup", "mesai:excelKaydet", "mesai:excelSil", "mesai:onayla", "mesai:onayGeriAl",
+  "mesai:kurallarKaydet", "mesai:depoyaYaz", "mesai:mahsup", "mesai:ozelKuralKaydet", "mesai:ozelKuralSil", "mesai:kapat", "mesai:ac", "mesai:excelKaydet", "mesai:excelSil", "mesai:onayla", "mesai:onayGeriAl",
   "yemek:ekEkle", "yemek:ekSil", "yemek:ekOnayla", "yemek:farkOner", "yemek:siparisKaydet", "yemek:siparisSil", "yemek:tarifeKaydet",
   "yemek:mahsup", "yemek:onayla", "yemek:onayGeriAl", "yemek:maliyeteAktar", "yemek:kartKaydet", "yemek:kartExcelUygula", "yemek:ayrilisKaydet", "yemek:ayrilisOnayla", "yemek:ayrilisGeriAl", "yemek:ayrilisAcikKapat",
   "prim:kadroYenile", "prim:kapsamSec", "prim:hucre", "prim:sebep", "prim:gorev", "prim:mudurAta", "prim:mkdAta", "prim:mkdKaldir", "prim:bolgeReelGuncelle", "prim:bolgeDestekEkle", "prim:bolgeDestekSil", "prim:magaza", "prim:eslestir", "prim:yoksaymayiKaldir", "prim:sayimSecimi", "prim:odemeDagitim", "prim:gonder", "prim:geriCek", "prim:gecmistenAl", "prim:dosyaAktar", "prim:parametreKaydet", "prim:sayimEkle",

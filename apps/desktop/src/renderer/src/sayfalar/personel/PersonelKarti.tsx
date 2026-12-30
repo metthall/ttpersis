@@ -594,7 +594,7 @@ export function PersonelKarti({ acik, kapat, firmaId, firmaSigortaliSayisi, sube
               {secim("ucret_sekli", "Ücret şekli", [{ deger: "AYLIK", etiket: "Aylık" }, { deger: "GÜNLÜK", etiket: "Günlük" }])}
               {secim("ucret_tipi", "Ücret tipi", [{ deger: "DİĞER", etiket: "Diğer" }, { deger: "ASGARİ", etiket: "Asgari ücret" }])}
               {secim("grup", "Personel grubu", GRUPLAR)}
-              {secim("mesai_bicimi", "Mesai alma biçimi", [{ deger: "ÜCRET", etiket: "Ücret" }, { deger: "İZİN", etiket: "İzin" }, { deger: "ALMAZ", etiket: "Mesai almaz" }, { deger: "ÖZEL", etiket: "Kişiye özel (hesabı yok)" }])}
+              {secim("mesai_bicimi", "Mesai alma biçimi", [{ deger: "ÜCRET", etiket: "Ücret" }, { deger: "İZİN", etiket: "İzin" }, { deger: "ALMAZ", etiket: "Mesai almaz" }, { deger: "ÖZEL", etiket: "Kişiye özel (Mesai Hesabı'nda)" }])}
               <EngelliDerecesi control={control} secim={secim} />
               <Alan etiket="Teşvik kanunu" hata={errors.kanun_no?.message} ipucu="İşveren SGK istisnasını belirler">
                 <Controller control={control} name="kanun_no" render={({ field }) => (

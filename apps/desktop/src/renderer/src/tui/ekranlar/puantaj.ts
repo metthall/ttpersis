@@ -3,8 +3,8 @@ import { IZIN_TURU_ADI, type MesaiAyi, type MesaiSatiri, type PdksAktarim, type 
 import type { MutabakatSatiri, NormKadroKisi, NormKadroOzeti, NormKadroSatiri, PuantajIzinSonucu } from "@bordro/db/tipler";
 import { ayHesapla, DUZELTME_KAYNAKLARI, dkMetni, GUN_KODLARI, gunHesapla, ISTISNA_ADI, type AySonucu, type GunSonucu } from "@bordro/db/puantaj-hesap";
 import { AY_ADI } from "@/lib/donem";
-import { tarihGoster } from "@/lib/dogrulama";
-import { bosNull } from "../bicimle";
+import { kurustanMetin, tarihGoster } from "@/lib/dogrulama";
+import { bosNull, kurusNull } from "../bicimle";
 import { sekme, type Baglam, type Ekran, type Islem, type Kolon, type Renk } from "../tipler";
 import { mesaiExcelAc, pdksDosyaAc, pdksSablonIslemleri } from "./aktarim";
 import { api, bolum, cift, formKaydet, onayla, para, topla } from "./ortak";
@@ -90,11 +90,23 @@ const izinKarar = (b: Baglam, l: PuantajIzinOnerisi[], karar: "ONAY" | "RET", ad
     (r: PuantajIzinSonucu) => `${r.islenen} izin işlendi${r.atlanan.length ? `, ${r.atlanan.length} izin atlandı: ${r.atlanan[0]!.neden}` : ""}.`),
 });
 
+/** Mesai biçimi "Kişiye özel" olan personelin hesap kuralı; seçili aydan başlar. */
+const ozelKuralFormu = (b: Baglam, firmaId: number, r: MesaiSatiri) => {
+  const o = r.ozelKural, say = (d?: string | null) => Number((d ?? "").trim().replace(",", "."));
+  return formKaydet(b, `Kişiye özel hesap: ${r.ad}`, [
+    { ad: "tur", etiket: "Hesap", t: "secim", secenekler: ["ÇARPAN", "SABİT"], zorunlu: true },
+    { ad: "f", etiket: "Fazla saat çarpanı", ipucu: "ÇARPAN için, ör. 1,5" }, { ad: "t", etiket: "Resmi tatil çarpanı", ipucu: "ÇARPAN için, ör. 1" }, { ad: "s", etiket: "Ayda en çok saat", ipucu: "boş = sınır yok" },
+    { ad: "n", etiket: "Aylık sabit net (TL)", t: "kurus", ipucu: "SABİT için" }, { ad: "a", etiket: "Açıklama" },
+  ], { tur: o?.tur ?? "ÇARPAN", f: o?.fazlaYuzde ? String(o.fazlaYuzde / 100).replace(".", ",") : "1,5", t: o?.tatilYuzde ? String(o.tatilYuzde / 100).replace(".", ",") : "1", s: o?.ustSinirDk ? String(o.ustSinirDk / 60).replace(".", ",") : "", n: o?.sabitKurus ? kurustanMetin(o.sabitKurus) : "", a: o?.aciklama ?? "" },
+  (d) => { const c = d.tur === "ÇARPAN"; return api()["mesai:ozelKuralKaydet"](firmaId, r.personelId!, { baslangic: `${b.yil}-${String(b.ay).padStart(2, "0")}`, tur: c ? "ÇARPAN" : "SABİT", fazlaYuzde: c ? Math.round(say(d.f) * 100) : null, tatilYuzde: c ? Math.round(say(d.t) * 100) : null, ustSinirDk: c && d.s ? Math.round(say(d.s) * 60) : null, sabitKurus: c ? null : kurusNull(d.n), aciklama: d.a || null }); },
+  { aciklama: `${ayAdi(b)} ayından itibaren geçerli olur.` });
+};
+
 export const mesai: Ekran = {
   baslik: "Mesai Hesabı", firma: "tek", donem: "ay",
   sekmeler: [sekme<MesaiSatiri>({
     ad: "Mesai", anahtar: (r) => r.anahtar, bos: "Bu ayda mesai hesabı yok. F7 ile başka ay seçin.",
-    yukle: async (b) => { const v = await api()["mesai:ay"](b.firmaId!, b.yil, b.ay); return { satirlar: v.satirlar, ek: v, ozet: [["Bordro", v.bordroKilitli ? "KİLİTLİ" : "TASLAK", v.bordroKilitli ? "iyi" : "uyari"], ["Ödenecek", dkMetni(topla(v.satirlar, (r) => r.odenecekDk))], ["Tutar", para(topla(v.satirlar, (r) => r.tutarKurus)), "iyi"], ["Bordroda", para(topla(v.satirlar, (r) => r.bordroTutarKurus))]], uyarilar: v.bitti ? [] : ["Ay henüz bitmedi; tutarlar değişebilir."] }; },
+    yukle: async (b) => { const v = await api()["mesai:ay"](b.firmaId!, b.yil, b.ay); return { satirlar: v.satirlar, ek: v, ozet: [["Bordro", v.bordroKilitli ? "KİLİTLİ" : "TASLAK", v.bordroKilitli ? "iyi" : "uyari"], ["Mesai ayı", v.kapanis ? "KAPALI" : "AÇIK"], ["Ödenecek", dkMetni(topla(v.satirlar, (r) => r.odenecekDk))], ["Tutar", para(topla(v.satirlar, (r) => r.tutarKurus)), "iyi"], ["Bordroda", para(topla(v.satirlar, (r) => r.bordroTutarKurus))]], uyarilar: v.bitti ? [] : ["Ay henüz bitmedi; tutarlar değişebilir."] }; },
     kolonlar: [{ b: "Ad Soyad", d: (r) => r.ad }, { b: "Lokasyon", d: (r) => r.lokasyon, g: 18 }, { b: "Biçim", d: (r) => r.bicim }, { b: "ÇG", d: (r) => r.cg, t: "sayi" }, { b: "Süre", d: (r) => dkMetni(r.csDk) }, { b: "Mesai", d: (r) => dkMetni(r.mesaiDk), renk: (r) => (r.mesaiDk < 0 ? "hata" : undefined) }, { b: "Mahsup", d: (r) => (r.mahsupDk ? dkMetni(r.mahsupDk) : "") }, { b: "Ödenecek", d: (r) => dkMetni(r.odenecekDk), renk: () => "vurgu" }, { b: "Tatil", d: (r) => (r.tatilDk ? dkMetni(r.tatilDk) : "") }, { b: "Tutar", d: (r) => r.tutarKurus, t: "kurus", top: true }, { b: "Bordroda", d: (r) => r.bordroTutarKurus, t: "kurus", top: true }, { b: "Onay", d: (r) => (r.onay ? (r.onay.degisti ? "değişti" : "onaylı") : "bekliyor"), renk: (r) => (r.onay ? (r.onay.degisti ? "hata" : "iyi") : "uyari") }, { b: "Depo eksi", d: (r) => (r.bakiyeDk ? dkMetni(r.bakiyeDk) : "") }, { b: "Kaynak", d: (r) => r.kaynak }],
     ayrinti: (r) => [bolum("Süre", [cift("Çalışma", dkMetni(r.csDk)), cift("Norm", dkMetni(r.normDk)), cift("Mola", dkMetni(r.molaDk)), cift("Mesai", dkMetni(r.mesaiDk)), cift("Hafta tatili", dkMetni(r.htDk)), cift("Mahsup", dkMetni(r.mahsupDk)), cift("Ödenecek", dkMetni(r.odenecekDk), "vurgu")]), bolum("Tutar", [cift("Net aylık", para(r.netAylikKurus)), cift("Mesai tutarı", para(r.tutarKurus), "iyi"), cift("Bordroda", para(r.bordroTutarKurus))]), ...(r.uyarilar.length ? [bolum("Uyarılar", r.uyarilar.map((u) => cift("!", u, "uyari")))] : [])],
     islemler: (r, secili, b, ek) => {
@@ -109,7 +121,11 @@ export const mesai: Ekran = {
         { ad: "Ayın eksilerini depoya yaz", yazma: true, calis: () => onayla(b, `${ayAdi(b)} eksi saatleri depoya yazılsın mı?`, () => api()["mesai:depoyaYaz"](f, b.yil, b.ay), (s: { yazilan: number }) => `${s.yazilan} kişi yazıldı.`) },
         { ad: "Excel'den mesai al", yazma: true, calis: async () => { if ((await api()["mesai:ay"](f, b.yil, b.ay)).bordroKilitli) b.arac.ileti("Bu ayın bordrosu kilitli; mesai alınamaz.", "uyari"); else await mesaiExcelAc(b); return false; } },
         ...(secili.some((x) => x.kaynak === "EXCEL") ? [{ ad: `Excel mesaisini sil (${secili.filter((x) => x.kaynak === "EXCEL").length} kişi)`, yazma: true, calis: () => onayla(b, "Seçilen kişilerin Excel'den alınan mesaisi silinsin mi?", () => api()["mesai:excelSil"](f, b.yil, b.ay, id(secili.filter((x) => x.kaynak === "EXCEL"))), "Silindi; puantaj hesabına dönüldü.", { tehlike: true }) }] : []),
-        { ad: "Mesai çarpanları", yazma: true, calis: () => { const k = (ek as MesaiAyi).kurallar; const kat = (d: string) => Math.round(Number(d.replace(",", ".")) * 100); const denetle = (d: string) => (kat(d) >= 1 && kat(d) <= 500 ? null : "0,01 ile 5,00 arasında olmalı"); const yaz = (n: number) => (n / 100).toLocaleString("tr-TR"); return formKaydet(b, "Mesai çarpanları", [{ ad: "f", etiket: "Fazla mesai", zorunlu: true, denetle }, { ad: "t", etiket: "Resmi tatil", zorunlu: true, denetle }], { f: yaz(k.fazlaSaatYuzde), t: yaz(k.resmiTatilYuzde) }, (d) => api()["mesai:kurallarKaydet"]({ fazlaSaatYuzde: kat(d.f!), resmiTatilYuzde: kat(d.t!) }), { aciklama: "Tüm firmalar için geçerlidir. Onaylanmamış tutarlar yeniden hesaplanır." }); } },
+        ...(r?.personelId && r.bicim === "ÖZEL" ? [{ ad: `Kişiye özel hesap: ${r.ad}`, yazma: true, calis: () => ozelKuralFormu(b, f, r) }] : []),
+        ...((ek as MesaiAyi).bitti ? [(ek as MesaiAyi).kapanis
+          ? { ad: "Mesai ayını yeniden aç", yazma: true, calis: () => onayla(b, `${ayAdi(b)} mesai ayı yeniden açılsın mı?`, () => api()["mesai:ac"](f, b.yil, b.ay), "Mesai ayı açıldı.") }
+          : { ad: "Mesai ayını kapat", yazma: true, calis: () => onayla(b, `${ayAdi(b)} mesai ayı kapatılsın mı?`, () => api()["mesai:kapat"](f, b.yil, b.ay), "Mesai ayı kapatıldı.", { aciklama: "Kapalı ayda Excel, onay, depo ve mahsup değiştirilemez. Bordro etkilenmez." }) }] : []),
+        { ad: "Mesai çarpanları", yazma: true, calis: () => { const k = (ek as MesaiAyi).kurallar; const kat = (d: string) => Math.round(Number(d.replace(",", ".")) * 100); const denetle = (d: string) => (kat(d) >= 1 && kat(d) <= 500 ? null : "0,01 ile 5,00 arasında olmalı"); const yaz = (n: number) => (n / 100).toLocaleString("tr-TR"); return formKaydet(b, "Mesai çarpanları", [{ ad: "f", etiket: "Fazla mesai", zorunlu: true, denetle }, { ad: "t", etiket: "Resmi tatil", zorunlu: true, denetle }, { ad: "o", etiket: "Tatil saati PDKS'den", t: "evet" }], { f: yaz(k.fazlaSaatYuzde), t: yaz(k.resmiTatilYuzde), o: k.tatilOtomatik ? "1" : "0" }, (d) => api()["mesai:kurallarKaydet"]({ fazlaSaatYuzde: kat(d.f!), resmiTatilYuzde: kat(d.t!), tatilOtomatik: d.o === "1" }), { aciklama: "Tüm firmalar için geçerlidir. Onaylanmamış tutarlar yeniden hesaplanır." }); } },
       ];
     },
   })],

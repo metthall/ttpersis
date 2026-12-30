@@ -110,9 +110,9 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
       if (!v.bitti) return { not: "Ay bitmediği için mesai henüz hesaplanmadı." };
       const l = suz(v.satirlar, g);
       return {
-        bordroKilitli: v.bordroKilitli, kurallar: v.kurallar, toplam: { odenecekSaat: saat(toplaKurus(l.map((s) => s.odenecekDk))), tatilSaat: saat(toplaKurus(l.map((s) => s.tatilDk))), tutarKurus: toplaKurus(l.map((s) => s.tutarKurus)), bordrodakiKurus: toplaKurus(l.map((s) => s.bordroTutarKurus)) },
+        bordroKilitli: v.bordroKilitli, mesaiAyiKapali: !!v.kapanis, kurallar: v.kurallar, toplam: { odenecekSaat: saat(toplaKurus(l.map((s) => s.odenecekDk))), tatilSaat: saat(toplaKurus(l.map((s) => s.tatilDk))), tutarKurus: toplaKurus(l.map((s) => s.tutarKurus)), bordrodakiKurus: toplaKurus(l.map((s) => s.bordroTutarKurus)) },
         satirlar: liste(l.map((s) => ({
-          personelId: s.personelId, ad: s.ad, sicil: s.sicil, lokasyon: s.kartLokasyonAd ?? s.lokasyon, bicim: s.bicim, kaynak: s.kaynak, calisilanGun: s.cg, calismaSaat: saat(s.csDk), normSaat: saat(s.normDk), molaSaat: saat(s.molaDk), farkSaat: saat(s.mesaiDk), haftaTatiliSaat: saat(s.htDk) || null,
+          personelId: s.personelId, ad: s.ad, sicil: s.sicil, lokasyon: s.kartLokasyonAd ?? s.lokasyon, bicim: s.bicim, ozelKural: s.ozelKural ?? null, kaynak: s.kaynak, calisilanGun: s.cg, calismaSaat: saat(s.csDk), normSaat: saat(s.normDk), molaSaat: saat(s.molaDk), farkSaat: saat(s.mesaiDk), haftaTatiliSaat: saat(s.htDk) || null,
           mahsupSaat: saat(s.mahsupDk) || null, odenecekSaat: saat(s.odenecekDk), tatilSaat: saat(s.tatilDk) || null, tutarKurus: s.tutarKurus, bordroTutarKurus: s.bordroTutarKurus, onay: s.onay ? (s.onay.degisti ? "onaylı, sonra değişmiş" : "onaylı") : null, depoSaat: saat(s.bakiyeDk) || null, eksikBasim: s.eksikBasim || null, bekleyenKirpma: s.bekleyenKirpma || null, uyarilar: s.uyarilar.join("; ") || null,
         }))),
       };

@@ -100,6 +100,8 @@ export const KANAL_IZIN: Record<string, KanalIzni> = {
   "mesai:ay": G("mesai.oku", "puantaj.oku", "bordro.oku", "alan.ucret"), "mesai:donemler": G("mesai.oku"),
   "mesai:kurallarKaydet": G("mesai.onayla", "parametre.yaz"), "mesai:depoyaYaz": G("mesai.onayla", "puantaj.oku", "bordro.oku", "alan.ucret"),
   "mesai:mahsup": G("mesai.onayla", "puantaj.oku", "bordro.oku", "alan.ucret"),
+  "mesai:ozelKuralKaydet": G("mesai.onayla", "alan.ucret", "alan.ucret.degistir"), "mesai:ozelKuralSil": G("mesai.onayla", "alan.ucret", "alan.ucret.degistir"),
+  "mesai:kapat": G("mesai.onayla"), "mesai:ac": G("mesai.onayla", "mesai.geriAl"),
   "bordro:getir": G("bordro.oku"), "bordro:gecmis": G("bordro.oku"), "bordro:donemAc": G("bordro.yaz", "bordro.donemAc"),
   "bordro:puantajKaydet": G("bordro.yaz"), "bordro:kilitle": G("bordro.kilitle"), "bordro:kilidiAc": G("bordro.kilitle"), "bordro:yilKilidi": G("bordro.kilitle"), "bordro:kisiKilidi": G("bordro.kilitle"), "bordro:kisiKilitleri": G("bordro.oku"),
   "odeme:ay": G("bordro.oku", "odeme.oku"), "odeme:birinciSabitle": G("bordro.yaz", "odeme.yaz"), "odeme:birinciAc": G("bordro.yaz", "odeme.yaz"),

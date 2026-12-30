@@ -1171,6 +1171,19 @@ export type MesaiKaynagi = "PDKS" | "EXCEL";
 export interface MesaiKurallari {
   fazlaSaatYuzde: number;
   resmiTatilYuzde: number;
+  /** Açıksa resmi tatilde çalışılan saat (norm süreye kadar) PDKS'den de "tatil saati" olarak gelir; kapalıyken yalnız Excel'den gelir */
+  tatilOtomatik?: boolean;
+}
+
+/** Mesai biçimi ÖZEL olan kişinin hesap kuralı; `baslangic` YYYY-MM. */
+export interface MesaiOzelKural {
+  baslangic: string;
+  tur: "ÇARPAN" | "SABİT";
+  fazlaYuzde: number | null;
+  tatilYuzde: number | null;
+  ustSinirDk: number | null;
+  sabitKurus: number | null;
+  aciklama: string | null;
 }
 
 export interface MesaiOnayBilgisi {
@@ -1208,7 +1221,7 @@ export interface MesaiSatiri {
   mahsupDk: number;
   /** Ücret olarak ödenecek fazla saat (PDKS: artı − mahsup; Excel: fazla_dk) */
   odenecekDk: number;
-  /** Resmi tatil / bayram çalışma saati (Excel) */
+  /** Resmi tatil / bayram çalışma saati (Excel; ayar açıksa PDKS) */
   tatilDk: number;
   /** Excel'de saat yerine doğrudan net tutar verildiyse true */
   excelTutarMi: boolean;
@@ -1226,6 +1239,8 @@ export interface MesaiSatiri {
   eksikBasim: number;
   bekleyenKirpma: number;
   uyarilar: string[];
+  /** Biçimi ÖZEL olan kişide bu ay geçerli kural (yoksa null; tutar 0 kalır). Yalnız sunucu */
+  ozelKural?: MesaiOzelKural | null;
 }
 
 export interface MesaiAyi {
@@ -1235,6 +1250,8 @@ export interface MesaiAyi {
   bitti: boolean;
   bordroKilitli: boolean;
   kurallar: MesaiKurallari;
+  /** Mesai ayı kapatılmışsa kim, ne zaman; kapalı ayda Excel, onay, depo ve mahsup değişmez. Yalnız sunucu */
+  kapanis?: { kullanici: string; zaman: string } | null;
   excelAdet: number;
   satirlar: MesaiSatiri[];
 }
