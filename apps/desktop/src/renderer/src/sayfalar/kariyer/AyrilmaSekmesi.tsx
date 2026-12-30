@@ -35,7 +35,7 @@ export function AyrilmaSekmesi() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <KpiKart etiket="Yıllık ayrılma oranı" deger={yuzde(ayrilmaOrani(t, t.ayrilan))} alt={`${t.ayrilan} ayrılan, ortalama ${((t.bas + t.son) / 2).toLocaleString("tr-TR")} çalışan`} />
           <KpiKart etiket="Kendi isteğiyle ayrılan" deger={yuzde(ayrilmaOrani(t, t.kendi))} alt={`${t.kendi} kişi; işverence ${t.isveren}, diğer ${t.diger}`} />
-          <KpiKart etiket="İlk 90 günde ayrılan" deger={String(t.ilk90)} ton={t.ilk90 ? "uyari" : "normal"} alt={t.ayrilan ? `Ayrılanların ${yuzde(Math.round((t.ilk90 / t.ayrilan) * 1000) / 10)}'i` : ""} />
+          <KpiKart etiket="İlk 90 günde ayrılan" deger={String(t.ilk90)} ton={t.ilk90 ? "uyari" : "normal"} alt={t.ayrilan ? `Ayrılanlar içinde payı ${yuzde(Math.round((t.ilk90 / t.ayrilan) * 1000) / 10)}` : ""} />
           <KpiKart etiket="İlk yılında ayrılan" deger={String(t.ilkYil)} alt={`${t.nakil} nakil ve devir sayılmadı`} />
         </div>
         <div className="rounded-xl border bg-card p-3">

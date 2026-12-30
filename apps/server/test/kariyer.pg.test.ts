@@ -138,6 +138,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Kademe, performans, kariyer ve yed
     await hata(admin, "kariyer:kritikKaydet", 409, { firmaId: fX, lokasyonId: null, gorev: "Mağaza Müdürü", aciklama: null });
     await tamam(ikX, "kariyer:adayKaydet", kritik, pA, "GELISIYOR", "2027 eğitim");
     await hata(ikX, "kariyer:adayKaydet", 404, kritik, pY, "HAZIR");
+    await hata(admin, "kariyer:adayKaydet", 422, kritik, pM, "HAZIR");
     await tamam(admin, "kariyer:adayKaydet", kritik, pY, "HAZIR", "gizli not");
     const [x] = await tamam(ikX, "kariyer:yedekler");
     expect(x).toMatchObject({ gorevAd: "Mağaza Müdürü", gorevdekiler: ["Müdür M Örnek"] });

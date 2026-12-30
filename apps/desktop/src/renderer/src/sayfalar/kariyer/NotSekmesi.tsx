@@ -82,7 +82,7 @@ export function NotSekmesi() {
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <KpiKart etiket={`${yil} notu girilen`} deger={`${notlu} / ${kapsam.length}`} ton={kapsam.length && notlu === kapsam.length ? "yesil" : "normal"} alt={`${kapsam.length - notlu} kişi bekliyor`} />
-        {HARFLER.map((h) => { const n = kapsam.filter((k) => k.harf === h).length; return <KpiKart key={h} etiket={`${h}: ${HARF_ADI[h]}`} deger={String(n)} alt={notlu ? `Not alanların %${Math.round((n / notlu) * 100)}'i` : ""} />; })}
+        {HARFLER.map((h) => { const n = kapsam.filter((k) => k.harf === h).length; return <KpiKart key={h} etiket={`${h}: ${HARF_ADI[h]}`} deger={String(n)} alt={notlu ? `Not alanlar içinde payı %${Math.round((n / notlu) * 100)}` : ""} />; })}
       </div>
       <OrnekTablo baslik={`${yil} performans notları`} basliklar={[{ ad: "Personel" }, { ad: "Sicil" }, { ad: "Firma" }, { ad: "Görev" }, { ad: "Lokasyon" }, { ad: `${yil - 1}` }, { ad: `${yil} notu` }, { ad: "Açıklama" }]}
         altBilgi={<><span>{gorunen.length} kişi</span>{gorunen.length > sinir && <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => setSinir((x) => x + SAYFA)}>Daha fazla göster ({gorunen.length - sinir})</Button>}</>}>

@@ -96,7 +96,7 @@ export function KademeSekmesi() {
         {!saltOkunur && <Button size="sm" variant="outline" className="ml-auto h-7 text-xs" onClick={() => void oner()}><Wand2 className="size-3.5" /> Boş bantları mevcut ücretlerden öner</Button>}
       </FiltreCubugu>
 
-      <div className="grid shrink-0 gap-3 lg:grid-cols-2">
+      <div className="grid shrink-0 gap-3 xl:grid-cols-[3fr_2fr]">
         <OrnekTablo baslik="Kademeler ve bantlar (aylık, ₺)" basliklar={[{ ad: "Kod" }, { ad: "Kademe" }, { ad: "Alt", sag: true }, { ad: "Orta", sag: true }, { ad: "Üst", sag: true }, { ad: "Geçerli" }, { ad: "" }]}
           altBilgi={!saltOkunur && (
             <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void yap(() => window.api["ucret:kademeKaydet"]({ kod: yeni.kod, ad: yeni.ad, sira: yapi.kademeler.length + 1 })).then((ok) => { if (ok) setYeni({ kod: "", ad: "" }); }); }}>
@@ -110,12 +110,12 @@ export function KademeSekmesi() {
             return (
               <tr key={k.id} className="hover:bg-accent/40">
                 {(["kod", "ad"] as const).map((a) => (
-                  <td key={a} className="px-3 py-1"><input key={k[a]} aria-label={`${k.kod} ${a}`} disabled={saltOkunur} className={cn("h-6 rounded border border-transparent bg-transparent px-1 text-xs hover:border-border", a === "kod" ? "w-14 font-medium" : "w-40")} defaultValue={k[a]} maxLength={a === "kod" ? 20 : 120}
+                  <td key={a} className="px-3 py-1"><input key={k[a]} aria-label={`${k.kod} ${a}`} disabled={saltOkunur} className={cn("h-6 rounded border border-transparent bg-transparent px-1 text-xs hover:border-border", a === "kod" ? "w-10 font-medium" : "w-36")} defaultValue={k[a]} maxLength={a === "kod" ? 20 : 120}
                     onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
                     onBlur={(e) => { const el = e.currentTarget, v = el.value.trim(); if (!v) el.value = k[a]; else if (v !== k[a]) void yap(() => window.api["ucret:kademeKaydet"]({ id: k.id, kod: k.kod, ad: k.ad, sira: k.sira, [a]: v })).then((ok) => { if (!ok) el.value = k[a]; }); }} /></td>
                 ))}
                 {ALANLAR.map((a) => (
-                  <td key={a} className="px-1 py-1 text-right"><input key={`${t}${ay}${b?.[a] ?? ""}`} aria-label={`${k.kod} ${a}`} disabled={saltOkunur} inputMode="decimal" className={cn("h-6 w-24 rounded border bg-transparent px-1 text-right text-xs tabular", b && !buradan && "text-muted-foreground")} defaultValue={b ? kurusTl(b[a]) : ""}
+                  <td key={a} className="px-1 py-1"><input key={`${t}${ay}${b?.[a] ?? ""}`} aria-label={`${k.kod} ${a}`} disabled={saltOkunur} inputMode="decimal" className={cn("ml-auto block h-6 w-20 rounded border bg-transparent px-1 text-right text-xs tabular", b && !buradan && "text-muted-foreground")} defaultValue={b ? kurusTl(b[a]) : ""}
                     onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
                     onBlur={(e) => { const el = e.currentTarget, eski = b ? kurusTl(b[a]) : ""; if (el.value.trim() === eski) return; if (!el.value.trim()) { el.value = eski; return; } void bantYaz(k, a, el.value).then((ok) => { if (!ok) el.value = eski; }); }} /></td>
                 ))}

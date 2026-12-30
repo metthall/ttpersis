@@ -181,10 +181,11 @@ export const kariyerKanallari = {
     const id = dogrula(idT, a[0]), personelId = dogrula(idT, a[1]), hazirlik = a[2] == null ? null : dogrula(z.enum(["HAZIR", "GELISIYOR"]), a[2]);
     const aciklama = dogrula(aciklamaT as z.ZodType<string | null>, a[3] ?? null), k = c.kimlik!;
     await islem(c.db, async (q) => {
-      await kritikKilitle(q, c, id);
+      const kg = await kritikKilitle(q, c, id);
       const p = (await q.query<{ firma_id: number; cikti: boolean }>("SELECT firma_id, (isten_cikis IS NOT NULL AND isten_cikis < $2::date) AS cikti FROM personel WHERE id = $1", [personelId, bugun()])).rows[0];
       if (!p || !firmaErisimi(k, Number(p.firma_id))) throw new HttpHatasi(404, "bulunamadi", "Personel bulunamadı");
       if (hazirlik && p.cikti) throw new HttpHatasi(422, "gecersiz-girdi", "İşten ayrılmış kişi aday olamaz");
+      if (hazirlik && (await q.query(`SELECT 1 FROM personel p LEFT JOIN org_gorev g ON g.id = p.org_gorev_id JOIN kritik_gorev x ON x.id = $2 WHERE p.id = $1 AND p.firma_id = $3 AND ($4::bigint IS NULL OR p.lokasyon_id = $4) AND ${GOREV_ANAHTARI} = x.gorev_anahtar`, [personelId, id, kg.firma_id, kg.lokasyon_id])).rowCount) throw new HttpHatasi(422, "zaten-gorevde", "Bu kişi zaten bu görevde; yedeği başka biri olmalı");
       const eski = (await q.query("SELECT hazirlik, aciklama FROM halef_adayi WHERE kritik_gorev_id=$1 AND personel_id=$2", [id, personelId])).rows[0];
       if (!hazirlik && !eski) return;
       if (hazirlik) await q.query("INSERT INTO halef_adayi (kritik_gorev_id, personel_id, hazirlik, aciklama) VALUES ($1,$2,$3,$4) ON CONFLICT (kritik_gorev_id, personel_id) DO UPDATE SET hazirlik=$3, aciklama=$4", [id, personelId, hazirlik, aciklama]);

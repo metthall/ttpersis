@@ -142,7 +142,7 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
     <>
       <FiltreCubugu>
         <label className="flex items-center gap-1">Yürürlük <Input type="month" className="h-7 w-40 text-xs" value={ay} onChange={(e) => { if (e.target.value) setAy(e.target.value); }} /></label>
-        {(islemIzni("kariyer.oku") || matris) && <select aria-label="Zam yöntemi" className={sec} value={matris ? "not" : "tek"} onChange={(e) => setMatris(e.target.value === "not" ? structuredClone(ORNEK_MATRIS) : null)}><option value="tek">Herkese tek oran</option><option value="not">Performans notuna göre</option></select>}
+        {(islemIzni("kariyer.oku") || matris) && <select aria-label="Zam yöntemi" className={cn(sec, "max-w-none")} value={matris ? "not" : "tek"} onChange={(e) => setMatris(e.target.value === "not" ? structuredClone(ORNEK_MATRIS) : null)}><option value="tek">Herkese tek oran</option><option value="not">Performans notuna göre</option></select>}
         <label className="flex items-center gap-1">{matris ? "Notu olmayana %" : "Zam %"} <Input className="h-7 w-16 text-right text-xs tabular" inputMode="decimal" value={oran} onChange={(e) => setOran(e.target.value)} aria-invalid={!!oran && !oranS} /></label>
         <label className="flex items-center gap-1">Yeni asgari net <Input className="h-7 w-28 text-right text-xs tabular" inputMode="decimal" value={net} onChange={(e) => setNet(e.target.value)} aria-invalid={!!net && !netK} /></label>
         <label className="flex items-center gap-1">brüt <Input className="h-7 w-28 text-right text-xs tabular" inputMode="decimal" value={brut} onChange={(e) => setBrut(e.target.value)} aria-invalid={!!brut && !brutK} /></label>
@@ -180,7 +180,7 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
 
       <FiltreCubugu>
         <Input className="h-7 w-64 text-xs" placeholder="Ad, sicil, görev, lokasyon ara" value={ara} onChange={(e) => { setAra(e.target.value); setSinir(SAYFA); }} />
-        <select aria-label="Dağılım" className={sec} value={dagilim} onChange={(e) => setDagilim(e.target.value as typeof dagilim)}><option value="">Dağılım gösterme</option><option value="firma">Firmaya göre dağılım</option><option value="departman">Departmana göre dağılım</option><option value="gorev">Göreve göre dağılım</option></select>
+        <select aria-label="Dağılım" className={cn(sec, "max-w-none")} value={dagilim} onChange={(e) => setDagilim(e.target.value as typeof dagilim)}><option value="">Dağılım gösterme</option><option value="firma">Firmaya göre dağılım</option><option value="departman">Departmana göre dağılım</option><option value="gorev">Göreve göre dağılım</option></select>
         <span className="text-muted-foreground">Kapsam:</span>
         <span className="font-medium">{firma ? firma.kod : "Tüm firmalar"}</span>
         <select aria-label="Departman" className={sec} value={departman} onChange={(e) => setDepartman(e.target.value)}><option value="">Tüm departmanlar</option>{secenekler([...firmadakiler.map((k) => k.departman), departman]).map((d) => <option key={d}>{d}</option>)}</select>
@@ -192,7 +192,7 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
 
       {dagilim && (
         <div className="flex max-h-72 shrink-0 flex-col">
-          <OrnekTablo baslik="Zammın dağılımı (aylık, hariç tutulanlar dışında)" basliklar={[{ ad: dagilim === "firma" ? "Firma" : dagilim === "departman" ? "Departman" : "Görev" }, { ad: "Kişi", sag: true }, { ad: "Net toplam (₺)", sag: true }, { ad: "Net artış (₺)", sag: true }, { ad: "Brüt toplam (₺)", sag: true }, { ad: "Brüt artış (₺)", sag: true }, { ad: "Artış, 12 ay (net + brüt ayrı)", sag: true }]}>
+          <OrnekTablo baslik="Zammın dağılımı (aylık, hariç tutulanlar dışında)" basliklar={[{ ad: dagilim === "firma" ? "Firma" : dagilim === "departman" ? "Departman" : "Görev" }, { ad: "Kişi", sag: true }, { ad: "Net toplam (₺)", sag: true }, { ad: "Net artış (₺)", sag: true }, { ad: "Brüt toplam (₺)", sag: true }, { ad: "Brüt artış (₺)", sag: true }, { ad: "12 aylık artış, net · brüt (₺)", sag: true }]}>
             {dagilimSatirlari.map((x) => (
               <tr key={x.ad} className="hover:bg-accent/40"><td className="px-3 py-1.5 font-medium">{x.ad}</td>{[x.kisi, x.net, x.netFark, x.brut, x.brutFark].map((v, i) => <td key={i} className="px-3 py-1.5 text-right tabular">{i ? kurusTl(v) : v}</td>)}
                 <td className="px-3 py-1.5 text-right tabular text-muted-foreground">{kurusTl(x.netFark * 12)}{x.brutFark ? ` · ${kurusTl(x.brutFark * 12)}` : ""}</td></tr>
@@ -227,7 +227,7 @@ export function ZamSekmesi({ taslak, kaydedildi, yeniKarar }: { taslak: UcretKar
             </td>
             <td className={cn("px-3 py-1.5 text-right tabular", s.farkKurus > 0 && "text-emerald-700 dark:text-emerald-400", s.farkKurus < 0 && "text-red-700 dark:text-red-400")}>{s.farkKurus && s.eskiKurus ? `%${((s.farkKurus / s.eskiKurus) * 100).toFixed(1).replace(".", ",")}` : "—"}</td>
             <td className="px-3 py-1.5 text-right tabular text-muted-foreground">{s.tabanUzaklik === null ? "—" : `%${s.tabanUzaklik.toFixed(1).replace(".", ",")}`}</td>
-            <td className="px-3 py-1.5"><div className="flex flex-wrap gap-1">{s.uyarilar.map((u) => <DurumRozeti key={u} ton={TON[u]}>{ZAM_UYARILARI[u]}</DurumRozeti>)}</div></td>
+            <td className="px-3 py-1.5"><div className="flex gap-1 whitespace-nowrap">{s.uyarilar.map((u) => <DurumRozeti key={u} ton={TON[u]}>{ZAM_UYARILARI[u]}</DurumRozeti>)}</div></td>
           </tr>
         ))}
       </OrnekTablo>
