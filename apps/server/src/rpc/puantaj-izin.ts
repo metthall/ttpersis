@@ -1,10 +1,10 @@
 /**
- * Puantajdaki Yİ / Aİ günlerinden yıllık ve alacak izin önerileri (`puantaj:izinOnerileri`, `puantaj:izinKarar`).
+ * Puantajdaki Yİ, Aİ, R, Üİ, DZ, Dİ, Cİ günlerinden izin önerileri (`puantaj:izinOnerileri`, `puantaj:izinKarar`).
  * Dönem kuralı `@bordro/db/izin-bul`. Öneri kendiliğinden kayda dönüşmez: yalnız onaylanan dönem `personel_izni` olur.
  * Aynı türde izin kaydı bulunan günler önerilmez; bu yüzden aynı dönem iki kez yazılmaz.
  */
 import { islem, type Istemci, type Sorgulayici } from "@bordro/db-pg";
-import { birlikteOlur, bosluklar, IZIN_KODU_TURU, izinDonemleri, kesisir, type KayitliIzin, type PuantajGunu, type PuantajIzinTuru } from "@bordro/db/izin-bul";
+import { birlikteOlur, bosluklar, IZIN_KODU_TURU, izinDonemleri, kesisir, KOD_KURALI, resmiSure, type KayitliIzin, type PuantajGunu, type PuantajIzinKodu } from "@bordro/db/izin-bul";
 import { GUN_KODLARI } from "@bordro/db/puantaj-hesap";
 import type { PuantajIzinOnerisi, PuantajIzinSecimi, PuantajIzinSonucu } from "@bordro/db/tipler";
 import { z } from "zod";
@@ -20,7 +20,7 @@ const dogrula = <T>(s: z.ZodType<T>, v: unknown): T => {
 };
 const idT = z.number().int().positive();
 const tarihT = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const secimT = z.object({ kisiId: idT, tur: z.enum(["YILLIK", "ALACAK"]), baslangic: tarihT, bitis: tarihT });
+const secimT = z.object({ kisiId: idT, tur: z.enum(["YILLIK", "ALACAK", "RAPOR", "ÜCRETSİZ", "DEVAMSIZLIK", "MAZERET"]), baslangic: tarihT, bitis: tarihT });
 const trTarih = (t: string) => `${t.slice(8)}.${t.slice(5, 7)}.${t.slice(0, 4)}`;
 const TUR_ADI: Record<string, string> = { YILLIK: "yıllık izin", ALACAK: "alacak izin", MAZERET: "mazeret izni", RAPOR: "rapor", "ÜCRETSİZ": "ücretsiz izin", DEVAMSIZLIK: "devamsızlık" };
 const anahtar = (x: PuantajIzinSecimi) => `${x.kisiId}|${x.tur}|${x.baslangic}|${x.bitis}`;
@@ -29,14 +29,16 @@ const anahtar = (x: PuantajIzinSecimi) => `${x.kisiId}|${x.tur}|${x.baslangic}|$
 const GECERLI = `NOT EXISTS (SELECT 1 FROM pdks_basim x WHERE x.kisi_id = b.kisi_id AND x.tarih = b.tarih AND x.id > b.id)
   AND NOT EXISTS (SELECT 1 FROM pdks_duzeltme d WHERE d.kisi_id = b.kisi_id AND d.tarih = b.tarih)`;
 
+const KODLAR = Object.keys(IZIN_KODU_TURU).map((k) => `'${k}'`).join(", ");
+
 interface Kisi { id: number; firma_id: number; firma_kod: string; personel_id: number | null; sicil: string; ad: string; lokasyon: string | null }
 
 /** @param firmalar null = tüm firmalar */
 async function bul(q: Sorgulayici, firmalar: number[] | null): Promise<PuantajIzinOnerisi[]> {
-  const kodlu = (await q.query<{ kisi_id: number; tarih: string; kod: keyof typeof IZIN_KODU_TURU }>(
+  const kodlu = (await q.query<{ kisi_id: number; tarih: string; kod: PuantajIzinKodu }>(
     `SELECT t.kisi_id, to_char(t.tarih, 'YYYY-MM-DD') AS tarih, t.kod FROM (
-       SELECT b.kisi_id, b.tarih, b.kod FROM pdks_basim b WHERE b.kod IN ('Yİ', 'Aİ') AND ${GECERLI}
-       UNION ALL SELECT d.kisi_id, d.tarih, d.kod FROM pdks_duzeltme d WHERE d.kod IN ('Yİ', 'Aİ')) t
+       SELECT b.kisi_id, b.tarih, b.kod FROM pdks_basim b WHERE b.kod IN (${KODLAR}) AND ${GECERLI}
+       UNION ALL SELECT d.kisi_id, d.tarih, d.kod FROM pdks_duzeltme d WHERE d.kod IN (${KODLAR})) t
        JOIN pdks_kisi k ON k.id = t.kisi_id WHERE $1::bigint[] IS NULL OR k.firma_id = ANY($1) ORDER BY t.kisi_id, t.tarih`, [firmalar])).rows;
   if (!kodlu.length) return [];
   const kisiler = new Map((await q.query<Kisi>(
@@ -53,14 +55,14 @@ async function bul(q: Sorgulayici, firmalar: number[] | null): Promise<PuantajIz
   }
   const kayitli = (k: Kisi) => (k.personel_id === null ? [] : kayitlar.get(Number(k.personel_id)) ?? []);
 
-  // Kişi + tür → kaydı olmayan izin günleri
-  const gruplar = new Map<string, { kisi: Kisi; tur: PuantajIzinTuru; gunler: string[] }>();
+  // Kişi + kod → kaydı olmayan izin günleri
+  const gruplar = new Map<string, { kisi: Kisi; kod: PuantajIzinKodu; gunler: string[] }>();
   for (const g of kodlu) {
     const kisi = kisiler.get(Number(g.kisi_id))!;
     const tur = IZIN_KODU_TURU[g.kod];
     if (kayitli(kisi).some((i) => i.tur === tur && i.baslangic <= g.tarih && i.bitis >= g.tarih)) continue;
-    const a = `${kisi.id}|${tur}`;
-    const x = gruplar.get(a) ?? { kisi, tur, gunler: [] };
+    const a = `${kisi.id}|${g.kod}`;
+    const x = gruplar.get(a) ?? { kisi, kod: g.kod, gunler: [] };
     x.gunler.push(g.tarih);
     gruplar.set(a, x);
   }
@@ -85,21 +87,33 @@ async function bul(q: Sorgulayici, firmalar: number[] | null): Promise<PuantajIz
   const ret = new Set((await q.query<PuantajIzinSecimi>(
     `SELECT kisi_id::int AS "kisiId", tur, to_char(baslangic, 'YYYY-MM-DD') AS baslangic, to_char(bitis, 'YYYY-MM-DD') AS bitis FROM puantaj_izin_ret`)).rows.map(anahtar));
 
+  // İzne aktarılmamış SGK raporu varsa tarihler ondan alınır (yatış varsa yatıştan; sgk-rapor.ts izinAraligi)
+  const sgkRaporlari = (await q.query<{ personel_id: number; baslangic: string; bitis: string }>(
+    `SELECT p.id AS personel_id, to_char(coalesce(r.hastane_yatis, r.ayakta_baslama), 'YYYY-MM-DD') AS baslangic, to_char(r.ayakta_bitis, 'YYYY-MM-DD') AS bitis
+       FROM sgk_rapor r JOIN personel p ON p.tc_kimlik_no = r.tc_kimlik_no
+      WHERE r.izin_id IS NULL AND r.ayakta_bitis IS NOT NULL AND coalesce(r.hastane_yatis, r.ayakta_baslama) IS NOT NULL AND p.id = ANY($1)`,
+    [[...gruplar.values()].flatMap((x) => (x.kod === "R" && x.kisi.personel_id !== null ? [Number(x.kisi.personel_id)] : []))])).rows;
+
   const liste: PuantajIzinOnerisi[] = [];
-  for (const { kisi, tur, gunler: izinli } of gruplar.values()) {
+  for (const { kisi, kod, gunler: izinli } of gruplar.values()) {
+    const tur = IZIN_KODU_TURU[kod];
     const kisiId = Number(kisi.id), mevcut = kayitli(kisi);
     // Aradaki güne başka izin kaydı değiyorsa dönem orada kesilir; tek günlük başka tür kayıt dönemin içinde kalabilir
     const ayir = (t: string) => mevcut.some((i) => i.baslangic <= t && i.bitis >= t && (i.tur === tur || i.baslangic !== i.bitis));
-    for (const d of izinDonemleri(izinli, (t) => gunler.get(`${kisiId}|${t}`), ayir)) {
+    for (const d of izinDonemleri(izinli, (t) => gunler.get(`${kisiId}|${t}`), ayir, KOD_KURALI[kod])) {
       const o: PuantajIzinOnerisi = {
         firmaId: Number(kisi.firma_id), firmaKod: kisi.firma_kod, kisiId, personelId: kisi.personel_id === null ? null : Number(kisi.personel_id), sicil: kisi.sicil, ad: kisi.ad, lokasyon: kisi.lokasyon,
-        tur, baslangic: d.baslangic, bitis: d.bitis, isbasi: null, gun: d.gun, durum: "YENİ", neden: null, arada: d.aradaki.map((t) => gunMetni(kisiId, t)).join(", ") || null,
+        kod, tur, baslangic: d.baslangic, bitis: d.bitis, isbasi: null, gun: d.gun, durum: "YENİ", neden: null, arada: d.aradaki.map((t) => gunMetni(kisiId, t)).join(", ") || null, uyari: null,
       };
+      const sure = resmiSure(kod, d.baslangic);
+      if (sure !== null && d.gun > sure) o.uyari = `Yasal süre ${sure} gün, puantajda ${d.gun} gün yazıyor`;
+      const sgkRaporu = kod === "R" && sgkRaporlari.some((r) => Number(r.personel_id) === o.personelId && kesisir(r, d));
       const cakisan = mevcut.find((i) => kesisir(i, d) && !birlikteOlur(i, { ...d, tur, puantajdan: true }));
       const kilit = etkilenenAylar("personel_izni", null, { ...d }).find(([y, a]) => kilitli.has(`${o.firmaId}-${y}-${a}`));
       if (ret.has(anahtar(o))) o.durum = "YOK SAYILDI";
       else if (o.personelId === null) [o.durum, o.neden] = ["EŞLEŞMEMİŞ", "Puantajdaki kişi personel kartıyla eşleşmemiş"];
       else if (cakisan) [o.durum, o.neden] = ["ÇAKIŞMA", `Bu günlerde ${TUR_ADI[cakisan.tur] ?? cakisan.tur} kayıtlı (${trTarih(cakisan.baslangic)} – ${trTarih(cakisan.bitis)})`];
+      else if (sgkRaporu) [o.durum, o.neden] = ["ÇAKIŞMA", "Bu günler için SGK raporu var; SGK Raporlu Günler ekranından aktarın"];
       else if (kilit) [o.durum, o.neden] = ["KİLİTLİ", `${String(kilit[1]).padStart(2, "0")}.${kilit[0]} bordrosu kilitli; önce kilidi açın`];
       liste.push(o);
     }
@@ -107,8 +121,8 @@ async function bul(q: Sorgulayici, firmalar: number[] | null): Promise<PuantajIz
   // İşbaşı: bitişten sonra basımı olan ilk gün
   const isbasi = (await q.query<{ no: number; t: string | null }>(
     `SELECT a.no::int AS no, to_char(least(
-        (SELECT b.tarih FROM pdks_basim b WHERE b.kisi_id = a.kisi_id AND b.tarih > a.bitis AND (b.giris IS NOT NULL OR b.cikis IS NOT NULL) AND b.kod IS DISTINCT FROM 'Yİ' AND b.kod IS DISTINCT FROM 'Aİ' AND ${GECERLI} ORDER BY b.tarih LIMIT 1),
-        (SELECT d.tarih FROM pdks_duzeltme d WHERE d.kisi_id = a.kisi_id AND d.tarih > a.bitis AND (d.giris IS NOT NULL OR d.cikis IS NOT NULL) AND d.kod IS DISTINCT FROM 'Yİ' AND d.kod IS DISTINCT FROM 'Aİ' ORDER BY d.tarih LIMIT 1)), 'YYYY-MM-DD') AS t
+        (SELECT b.tarih FROM pdks_basim b WHERE b.kisi_id = a.kisi_id AND b.tarih > a.bitis AND (b.giris IS NOT NULL OR b.cikis IS NOT NULL) AND (b.kod IS NULL OR b.kod NOT IN (${KODLAR})) AND ${GECERLI} ORDER BY b.tarih LIMIT 1),
+        (SELECT d.tarih FROM pdks_duzeltme d WHERE d.kisi_id = a.kisi_id AND d.tarih > a.bitis AND (d.giris IS NOT NULL OR d.cikis IS NOT NULL) AND (d.kod IS NULL OR d.kod NOT IN (${KODLAR})) ORDER BY d.tarih LIMIT 1)), 'YYYY-MM-DD') AS t
        FROM unnest($1::bigint[], $2::date[]) WITH ORDINALITY AS a(kisi_id, bitis, no)`, [liste.map((o) => o.kisiId), liste.map((o) => o.bitis)])).rows;
   for (const r of isbasi) liste[Number(r.no) - 1]!.isbasi = r.t;
   return liste.sort((a, b) => b.baslangic.localeCompare(a.baslangic) || a.ad.localeCompare(b.ad, "tr"));
@@ -152,7 +166,7 @@ export const puantajIzinKanallari = {
       for (const o of islenecek.sort((x, y) => x.baslangic.localeCompare(y.baslangic))) {
         const kayit: Record<string, string | number | boolean | null> = {
           personel_id: o.personelId, tur: o.tur, baslangic: o.baslangic, bitis: o.bitis, gun: o.gun, isbasi: o.isbasi, puantajdan: true,
-          aciklama: o.arada ? `Puantajdan. Arada: ${o.arada}` : "Puantajdan",
+          aciklama: `Puantajdan${o.tur === "MAZERET" ? ` (${GUN_KODLARI[o.kod]})` : ""}${o.arada ? `. Arada: ${o.arada}` : ""}`,
         };
         try { await izinAvansKontrol(q, "personel_izni", null, kayit); } catch (e) {
           if (!(e instanceof HttpHatasi)) throw e;

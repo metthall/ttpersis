@@ -1,5 +1,5 @@
 /**
- * Puantajdaki Yİ / Aİ günlerinden bulunan yıllık ve alacak izinler: üstte bildirim, tıklanınca onay listesi.
+ * Puantajdaki izin, rapor ve devamsızlık günlerinden bulunan dönemler: üstte bildirim, tıklanınca onay listesi.
  * Onaylanan dönem İzin & Avans'a kayıt olur; yok sayılan bir daha sorulmaz (listeden geri alınabilir).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,13 +18,14 @@ import { tarihGoster } from "@/lib/dogrulama";
 import { ORTA_KOLON, SAYI_KOLONU } from "@/lib/grid";
 import { useVeriTazele } from "@/lib/tazele";
 import { cn } from "@/lib/utils";
+import { GUN_KODLARI } from "@bordro/db/puantaj-hesap";
 import { useCalisma } from "../../calisma";
 import { useSaltOkunur } from "../../uygulama";
 
 type Oneri = PuantajIzinOnerisi;
 const anahtar = (o: Oneri) => `${o.kisiId}|${o.tur}|${o.baslangic}|${o.bitis}`;
 const DURUM_ADI: Record<Oneri["durum"], string> = { "YENİ": "Hazır", "ÇAKIŞMA": "Çakışıyor", "KİLİTLİ": "Ay kilitli", "EŞLEŞMEMİŞ": "Kart eşleşmemiş", "YOK SAYILDI": "Yok sayıldı" };
-const durumMetni = (o: Oneri) => (o.durum === "YENİ" && !o.isbasi ? "İşbaşı görünmüyor" : DURUM_ADI[o.durum]);
+const durumMetni = (o: Oneri) => (o.durum === "YENİ" && o.uyari ? "Süreyi aşıyor" : o.durum === "YENİ" && !o.isbasi ? "İşbaşı görünmüyor" : DURUM_ADI[o.durum]);
 const varsayilan: ColDef = { sortable: true, filter: true, resizable: true, suppressMovable: true };
 const tarihKolonu = (field: "baslangic" | "bitis" | "isbasi", headerName: string): ColDef<Oneri> =>
   ({ field, headerName, width: 108, ...ORTA_KOLON, valueFormatter: (p) => (p.value ? tarihGoster(p.value as string) : "") });
@@ -51,7 +52,7 @@ export function PuantajIzinleri() {
         type="button" onClick={() => setAcik(true)} data-puantaj-izin
         className={cn("flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-semibold",
           bekleyen ? "border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300" : "text-muted-foreground hover:text-foreground")}
-        title="Puantajda Yİ ve Aİ yazan günlerden bulunan, izin kaydı olmayan dönemler"
+        title="Puantajda Yİ, Aİ, R, Üİ, DZ, Dİ ve Cİ yazan günlerden bulunan, izin kaydı olmayan dönemler"
       >
         {bekleyen ? <><BellRing className="size-3.5" /> Puantajda {bekleyen} izin bulundu, onay bekliyor</> : <><CalendarCheck className="size-3.5" /> Puantajdan bulunan izinler ({liste.length})</>}
       </button>
@@ -79,8 +80,8 @@ function IzinPenceresi({ liste, cokFirma, kapat, yenile }: { liste: Oneri[]; cok
     setSecilen(l);
   };
   const secimiUygula = () => {
-    // İşbaşısı görünmeyen izin sürüyor olabilir: kendiliğinden işaretlenmez
-    izgara.current?.forEachNode((n) => n.setSelected(!!n.data && secilebilir(n.data) && (elle.current.get(anahtar(n.data)) ?? (n.data.durum === "YENİ" && !!n.data.isbasi)), false, "api"));
+    // İşbaşısı görünmeyen izin sürüyor olabilir, yasal süreyi aşan kontrol ister: kendiliğinden işaretlenmez
+    izgara.current?.forEachNode((n) => n.setSelected(!!n.data && secilebilir(n.data) && (elle.current.get(anahtar(n.data)) ?? (n.data.durum === "YENİ" && !!n.data.isbasi && !n.data.uyari)), false, "api"));
     topla();
   };
   const secimAyari = useMemo<RowSelectionOptions<Oneri>>(() => ({
@@ -108,14 +109,14 @@ function IzinPenceresi({ liste, cokFirma, kapat, yenile }: { liste: Oneri[]; cok
     { field: "sicil", headerName: "Sicil", width: 76, ...ORTA_KOLON },
     { field: "ad", headerName: "Ad soyad", width: 170 },
     { field: "lokasyon", headerName: "Lokasyon", width: 130, ...LISTE_SUZGEC },
-    { field: "tur", headerName: "Tür", width: 112, ...LISTE_SUZGEC, valueFormatter: (p) => IZIN_TURU_ADI[p.value as Oneri["tur"]] },
+    { headerName: "Tür", width: 150, ...LISTE_SUZGEC, valueGetter: (p) => (p.data!.tur === "MAZERET" ? GUN_KODLARI[p.data!.kod] : IZIN_TURU_ADI[p.data!.tur]) },
     tarihKolonu("baslangic", "Başlangıç"), tarihKolonu("bitis", "Bitiş"), tarihKolonu("isbasi", "İşbaşı"),
     { field: "gun", headerName: "Gün", width: 66, ...SAYI_KOLONU },
     {
       headerName: "Durum", width: 140, ...LISTE_SUZGEC, valueGetter: (p) => durumMetni(p.data!),
-      cellClass: (p) => (p.data!.durum === "YENİ" && p.data!.isbasi ? "" : "text-amber-700 dark:text-amber-400"),
+      cellClass: (p) => (p.data!.durum === "YENİ" && p.data!.isbasi && !p.data!.uyari ? "" : "text-amber-700 dark:text-amber-400"),
     },
-    { headerName: "Not", flex: 1, minWidth: 180, valueGetter: (p) => p.data!.neden ?? (p.data!.arada ? `Arada: ${p.data!.arada}` : ""), tooltipValueGetter: (p) => p.value as string },
+    { headerName: "Not", flex: 1, minWidth: 180, valueGetter: (p) => p.data!.neden ?? p.data!.uyari ?? (p.data!.arada ? `Arada: ${p.data!.arada}` : ""), tooltipValueGetter: (p) => p.value as string },
   ], [cokFirma]);
 
   return (
@@ -124,7 +125,8 @@ function IzinPenceresi({ liste, cokFirma, kapat, yenile }: { liste: Oneri[]; cok
         <DialogHeader>
           <DialogTitle>Puantajdan bulunan izinler</DialogTitle>
           <DialogDescription>
-            Yİ (yıllık) ve Aİ (alacak) yazan günler. Arada tek gün varsa ya da aradaki günler yalnız tatilse izin bölünmez. İşbaşı, izinden sonra basımı olan ilk gündür;
+            Rapor, ücretsiz izin ve devamsızlık onaylanınca prim gününden düşer; yalnız kod yazan günler sayılır, aradaki tatil düşmez. Yıllık ve alacak izni aradaki tek gün ya da tatil bölmez.
+            Babalık ve cenaze izni ücretlidir; yasal süreyi (10 ve 3 gün) aşan satır işaretsiz gelir. İşbaşı, izinden sonra basımı olan ilk gündür;
             görünmüyorsa izin sürüyor olabilir, bu satırlar işaretsiz gelir.
           </DialogDescription>
         </DialogHeader>

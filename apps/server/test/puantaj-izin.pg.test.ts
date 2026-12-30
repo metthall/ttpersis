@@ -140,6 +140,29 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Puantajdan izin önerileri ve form
     await sql("DELETE FROM bordro_donemi WHERE sube_id=$1 AND yil=2026 AND ay=11", [sube]);
   });
 
+  it("R, Üİ, DZ: çalışma ve tatil böler, onaylanınca prim gününden düşer; Dİ, Cİ ücretlidir ve yasal süreyi aşınca uyarır; SGK raporu varsa oradan aktarılır", async () => {
+    const p = await kisi("8010"), c = await kisi("8011"), r = await kisi("8012");
+    await gunler(p.kisiId, "2026-11", "Üİ Hİ Üİ ç Üİ DZ R R ç");
+    const l = await oneriler(p.kisiId);
+    expect(l.map((o) => [o.tur, o.baslangic, o.bitis, o.gun]).sort((a, b) => a[1].localeCompare(b[1]))).toEqual([
+      ["ÜCRETSİZ", "2026-11-01", "2026-11-01", 1], ["ÜCRETSİZ", "2026-11-03", "2026-11-03", 1], ["ÜCRETSİZ", "2026-11-05", "2026-11-05", 1], ["DEVAMSIZLIK", "2026-11-06", "2026-11-06", 1], ["RAPOR", "2026-11-07", "2026-11-08", 2]]);
+    await kilitAl(2026, 11);
+    expect((await rpc(admin, "puantaj:izinKarar", l.map(sec), "ONAY")).json.sonuc).toEqual({ islenen: 5, atlanan: [] });
+    await gunler(c.kisiId, "2026-11", "Cİ Cİ Hİ Cİ Cİ ç Dİ Dİ ç");
+    const m = await oneriler(c.kisiId);
+    expect(m.find((o) => o.kod === "Cİ")).toMatchObject({ tur: "MAZERET", gun: 4, bitis: "2026-11-05", uyari: "Yasal süre 3 gün, puantajda 4 gün yazıyor" });
+    expect(m.find((o) => o.kod === "Dİ")).toMatchObject({ gun: 2, uyari: null });
+    expect((await rpc(admin, "puantaj:izinKarar", [sec(m.find((o) => o.kod === "Cİ"))], "RET")).json.sonuc.islenen).toBe(1);
+    expect((await rpc(admin, "puantaj:izinKarar", [sec(m.find((o) => o.kod === "Dİ"))], "ONAY")).json.sonuc.islenen).toBe(1);
+    const satirlar = (await rpc(admin, "bordro:getir", fA, 2026, 11)).json.sonuc.satirlar;
+    const gun = (id: number) => satirlar.find((x: any) => x.personelId === id).puantaj.primGunu;
+    expect([gun(p.personelId), gun(c.personelId)]).toEqual([24, 30]);   // 6 kodlu gün düşer, Hİ düşmez
+    await gunler(r.kisiId, "2026-11", "R R ç");
+    await sql("UPDATE personel SET tc_kimlik_no='10000000146' WHERE id=$1", [r.personelId]);
+    await sql("INSERT INTO sgk_rapor (dosya_ad, okuma, tc_kimlik_no, takip_no, ayakta_baslama, ayakta_bitis) VALUES ('uydurma.pdf','METIN','10000000146','T1','2026-11-01','2026-11-03')");
+    expect((await oneriler(r.kisiId))[0]).toMatchObject({ durum: "ÇAKIŞMA", neden: "Bu günler için SGK raporu var; SGK Raporlu Günler ekranından aktarın" });
+  });
+
   it("yok sayılan listeden ayrılır, geri alınır; dönem değişirse yeniden sorulur", async () => {
     const p = await kisi("8007");
     await gunler(p.kisiId, "2026-11", "Yİ ç");
