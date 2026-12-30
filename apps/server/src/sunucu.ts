@@ -27,6 +27,7 @@ import { saglikRotasi } from "./rotalar/saglik.js";
 import { veriRotalari } from "./rotalar/veri.js";
 import { chatgptUyeligi, ortamSaglayicisi } from "./ai/modeller.js";
 import { aiRotalari } from "./rotalar/ai.js";
+import { aiGelistirmeRotalari } from "./rotalar/ai-gelistirme.js";
 import { aiModelRotalari } from "./rotalar/ai-modeller.js";
 import { baglantilarRotasi } from "./rotalar/baglantilar.js";
 import { cihazRotalari } from "./rotalar/cihaz.js";
@@ -42,6 +43,7 @@ import { IptalEdildi, PythonHatasi, PythonIsci, type Isci } from "./cikti/isci.j
 import { ciktiRotalari } from "./rotalar/cikti.js";
 import { yuklemeRotalari } from "./rotalar/yukleme.js";
 import { veriKaynagiRotalari } from "./rpc/veri-kaynagi.js";
+import { OtomasyonMotoru } from "./otomasyon/motor.js";
 import { googleRotalari } from "./rotalar/google.js";
 import { belgeRotalari } from "./rpc/belge.js";
 import { icraGecmisRotalari } from "./rpc/icra-gecmis.js";
@@ -122,6 +124,9 @@ export interface Ctx {
   chatgpt: ChatgptUyeligi;
   /** `id`: isteği gönderen onaylı cihaz (yoksa null); `kendisi`: istek sunucu bilgisayarından mı */
   cihaz: { kapi: CihazKapisi; id: number | null; kendisi: boolean };
+  otomasyon: OtomasyonMotoru;
+  /** İşi başlatan otomasyon akışları; doğurduğu olaylar bu akışları yeniden başlatmaz */
+  zincir?: number[];
   govde<T = Record<string, unknown>>(): Promise<T>;
   /** Firma yetkisi yoksa 403 (denetim izine yazılır) */
   firmaKontrol(firmaId: number): void;
@@ -169,11 +174,12 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
   const chatgpt = bag.chatgpt ?? chatgptUyeligi();
   const ayar: OturumAyari = { ...VARSAYILAN_AYAR, ...bag.ayar };
   const https = cfg.tls !== null;
+  const otomasyon = new OtomasyonMotoru({ db: havuz, ayar, https, log, kuyruk, isci, ai, chatgpt, cihaz: { kapi, id: null, kendisi: true } });
   // Yetki kataloğu ilk istekte (süreç başına bir kez) veritabanına eşitlenir; başarısızsa sonraki istekte yeniden denenir.
   let katalogSozu: Promise<unknown> | null = null;
   const katalogHazir = (): Promise<unknown> => (katalogSozu ??= katalogEsitle(havuz).catch((e) => { katalogSozu = null; throw e; }));
   const rotalar: DerlenmisRota[] = [
-    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, ...cihazRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari, ...aiRotalari, ...aiModelRotalari,
+    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, ...cihazRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari, ...aiRotalari, ...aiModelRotalari, ...aiGelistirmeRotalari,
   ].map((r) => ({ ...r, parcalar: r.desen.split("/") }));
 
   async function yonlendir(istek: IncomingMessage, yanit: ServerResponse): Promise<void> {
@@ -281,7 +287,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
       yanit.once("close", () => { if (!yanit.writableFinished) iptal.abort(); });
       const istekIsci: Isci = { cagir: (y, p, ms, s) => isci.cagir(y, p, ms, { signal: iptal.signal, ...s }), durdur: () => isci.durdur() };
       const c: Ctx = {
-        istek, yanit, istekId, sorgu: url.searchParams, params, kimlik, ip, db: havuz, ayar, https, log, kuyruk, isci: istekIsci, ai, chatgpt, cihaz,
+        istek, yanit, istekId, sorgu: url.searchParams, params, kimlik, ip, db: havuz, ayar, https, log, kuyruk, isci: istekIsci, ai, chatgpt, cihaz, otomasyon,
         govde: <T>() => jsonGovde<T>(istek) as Promise<T>,
         firmaKontrol(firmaId) {
           if (!kimlik || !firmaErisimi(kimlik, firmaId)) throw new HttpHatasi(403, "firma-izni-yok", "Bu firmaya erişim izniniz yok", { firmaId });
@@ -323,18 +329,23 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
   return {
     server,
     kuyruk,
+    otomasyon,
     baslat: () => new Promise<AddressInfo>((coz, red) => {
       server.once("error", red);
       // kuyruk temizliği başarısız olursa (örn. veritabanı yok) sunucu yine açılır; sağlık ucu durumu bildirir
-      kuyruk.baslat().catch(() => log("hata", "çıktı kuyruğu başlatılamadı")).then(() => kapi.baslat(havuz)).then(() => server.listen(cfg.port, cfg.host, () => coz(server.address() as AddressInfo)), red);
+      kuyruk.baslat().catch(() => log("hata", "çıktı kuyruğu başlatılamadı")).then(() => kapi.baslat(havuz))
+        .then(() => katalogHazir()).then(() => otomasyon.baslat()).catch((e) => log("hata", "otomasyon başlatılamadı", { hata: (e as Error).message })).then(() => server.listen(cfg.port, cfg.host, () => coz(server.address() as AddressInfo)), red);
     }),
-    durdur: () => new Promise<void>((coz) => {
+    durdur: async () => {
+      await otomasyon.durdur();
+      return new Promise<void>((coz) => {
       kuyruk.durdur();
       kapi.durdur();
       chatgpt.kapat();
       server.close(() => coz());
       server.closeIdleConnections();
       setTimeout(() => server.closeAllConnections(), 5_000).unref();
-    }),
+      });
+    },
   };
 }

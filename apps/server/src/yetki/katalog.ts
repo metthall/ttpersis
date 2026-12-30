@@ -145,9 +145,9 @@ ekran("Ofis Araçları", "Takvim", [
   ["takvim.yaz", "Ofis etkinliği ekleme", "Ofis takvimine etkinlik ekler, değiştirir, siler.", "takvim.oku"],
 ]);
 ekran("Ofis Araçları", "Otomasyon", [
-  ["otomasyon.oku", "Otomasyon kurallarını ve önerilerini görme", "Kuralları ve kuralların ürettiği önerileri (hatırlatma, görev, ödeme, belge, e-posta taslağı) görür; tutar alanlarını görmek için ayrıca alan.ucret gerekir. Otomasyon hesap yapmaz, kendiliğinden kayda yazmaz.", "firma.oku"],
-  ["otomasyon.yaz", "Otomasyon kuralı kurma ve değiştirme", "Tetikleyici, koşul ve eylem akışlarını kurar, açar, kapatır, siler. Kural yalnız öneri üretir.", "otomasyon.oku"],
-  ["otomasyon.onayla", "Otomasyon önerisini onaylama", "Öneriyi onaylar ya da reddeder. Onayda iş kendi yetkisiyle yapılır: görev panosuna görev (çalışma alanı yetkisi), ödeme planına kayıt (finans.yaz), özlük dosyasına belge (belge ve personel yetkileri).", "otomasyon.oku"],
+  ["otomasyon.oku", "Otomasyon akışlarını ve çalışma geçmişini görme", "Erişebildiği firmaların akışlarını, çalışma geçmişini ve onay kutusunu görür. Çalışmadaki kayıtların içeriği için akışın okuduğu bilgilerin izinleri, tutarlar için alan.ucret ayrıca gerekir.", "firma.oku"],
+  ["otomasyon.yaz", "Otomasyon akışı kurma ve yayımlama", "Akış çizer, dener, yayımlar, açar, kapatır, siler. Akış, yayımlayanın yetkisiyle çalışır; yayımlayanda olmayan izni isteyen akış yayımlanmaz. Görev, belge, takvim, not, kanal iletisi ve uyarı onaysız yapılabilir; e-posta, ödeme, izin, avans ve bordro adımları her zaman onay bekler.", "otomasyon.oku"],
+  ["otomasyon.onayla", "Otomasyonun sorduklarını yanıtlama", "Onay kutusunda kendisine ya da herkese sorulan işleri onaylar, reddeder, soruları yanıtlar. Onaylanan iş onaylayanın kendi yetkisiyle yapılır (ör. ödeme için finans.yaz).", "otomasyon.oku"],
 ]);
 ekran("Ofis Araçları", "Google Workspace servisleri", [
   ["google.oku", "Google bağlantı durumunu görme", "Kurumsal Google servislerinin bağlı olup olmadığını görür (ayar ve sırları görmez)."],
@@ -193,10 +193,10 @@ ekran("Raporlar", "Rapor Merkezi", [
   ["rapor.sablon", "Ortak rapor şablonlarını kaydetme ve silme", "Rapor Merkezi'nde sütun şablonu kaydeder / siler (şablonu kullanmak için gerekmez; ortak ayardır, bordro verisini değiştirmez)."],
 ]);
 ekran("Yapay zekâ", "Asistan", [
-  ["ai.kullan", "Asistanı kullanma", "Program içinde soru sorar. Asistan yalnız kullanıcının kendi yetkisiyle okur; ad ve ücret yapay zekâ servisine gider, TC ve IBAN gitmez."],
+  ["ai.kullan", "Asistanı kullanma", "Program içinde soru sorar. Asistan ve herkese açık agentlar kullanıcının kendi yetkisiyle çalışır; asistan yalnız okur, agentın yapacağı işler AI > Agentlar ekranındaki ayara göre onaya düşer. ad ve ücret yapay zekâ servisine gider, TC ve IBAN gitmez."],
 ]);
 ekran("Yapay zekâ", "Modeller", [
-  ["ai.yonet", "Model bağlantılarını yönetme", "Asistanın kullanacağı servisleri, anahtarları ve yerel modelleri ekler, değiştirir, kaldırır. Kayıtlı anahtar görünmez. Varsayılan yalnız Yönetici."],
+  ["ai.yonet", "Agent, skill, araç ve modelleri yönetme", "Skill, araç ve agent yazar; asistanın ve agentların neyi kullanacağını seçer. Model servislerini, anahtarları ve yerel modelleri ekler, değiştirir, kaldırır. Kayıtlı anahtar görünmez. Varsayılan yalnız Yönetici."],
 ]);
 // ── Yönetim ───────────────────────────────────────────────────────────────
 ekran("Yönetim", "Kullanıcı ve yetki", [

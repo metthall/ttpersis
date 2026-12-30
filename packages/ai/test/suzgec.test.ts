@@ -29,4 +29,8 @@ describe("TC ve IBAN süzgeci", () => {
     expect(["tc", "TCKN", "Tc_Kimlik_No", "iban", "icraIban"].every(gizliAlan)).toBe(true);
     expect(["ad", "ucret", "netTc2", "tcmb"].some(gizliAlan)).toBe(false);
   });
+
+  it("kuruş taşıyan nesne ve dizi de TL olur", () => {
+    expect(veriSuz({ fiyatlarKurus: { A: 12345, B: null }, aylikNetKurus: [100, 250], kurus: 500 })).toEqual({ fiyatlar_tl: { A: "123.45", B: null }, aylikNet_tl: ["1.00", "2.50"], tutar_tl: "5.00" });
+  });
 });

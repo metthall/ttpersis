@@ -28,6 +28,8 @@ Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) 
 - `istihdam_gecmisi`: dönemin şube/grup/ücret/işe giriş devri.
 - `satis_ay_kisi`, `satis_ay_urun_grubu`: satış yüklemesinde aynı işlemde yazılan aylık özetler.
 - Dosyalar şimdilik veritabanında (BYTEA). Yeni sunucuda dosya depolama ayarı `db` / `disk` iki yönlü geçişlidir (`sunucu/config.md`).
+- `otomasyon_akisi`, `otomasyon_surumu`, `otomasyon_calismasi`, `otomasyon_adimi`, `otomasyon_onerisi`: akış taslağı, yayımlanmış sürümler, çalışmalar, adım geçmişi ve onay kutusu (göç 0079). Eski `otomasyon_kurali` kayıtları sunucu açılırken akışa çevrilir, tablo silinmez.
+- `ai_skill`, `ai_arac`, `ai_agent`, `ai_kapali`, `ai_surum`, `ai_calisma`: AI ekranlarında yazılan skill, araç ve agentlar, önceki sürümleri ve agent çalışmaları (göç 0080, `yapay-zeka.md`).
 - `metrics`: sunucu izleme ölçümleri, dakikada bir satır, 30 gün saklanır (`sunucu/mimari.md`).
 - Denetim izinde dosya içeriği ve parola yoktur.
 

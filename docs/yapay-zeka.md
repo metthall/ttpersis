@@ -1,0 +1,44 @@
+# Yapay zekâ: asistan, agentlar, skill'ler, araçlar
+
+AI menüsündeki ekranlar `ai.yonet` ister ve yalnız sunucu sürümünde açılır. Sağ paneldeki asistan `ai.kullan` ister.
+
+| Kavram | Ne demek | Ekran |
+|---|---|---|
+| Araç | Yapay zekânın programdan bir şey okuduğu ya da iş yaptığı düğme | AI > Araçlar |
+| Skill | Bir işin nasıl yapılacağını anlatan yöntem yazısı | AI > Skill'ler |
+| Agent | Kendi görevi, araçları, skill'leri ve zamanı olan yardımcı | AI > Agentlar |
+| Asistan | Sağ paneldeki yardımcı; Agentlar listesinin ilk satırıdır | AI > Agentlar |
+
+## Kurallar
+- **Kim neyi kullanacak, ekrandan seçilir.** Asistan ve her agent için araç ve skill işaretlenir. "Sonradan eklenenler kendiliğinden seçilsin" açıksa programa eklenen yeni araç o yardımcıda hemen açılır (asistanda açık gelir), kapalıysa işaretlenmeyi bekler. "Herkese kapat" bütün işaretlerin üstündedir.
+- **Asistan yalnız okur.** İş yapan araçlar asistana verilmez; sunucu da reddeder.
+- **Yetki:** araç, çalıştıran kişinin yetkisiyle çalışır. Panelde konuşan kişi kendi yetkisi kadarını görür. Zamanlı çalışma, agentı son kaydedenin o andaki yetkisiyle yürür; akıştaki agent, akış sahibinin yetkisiyle.
+- **Serbestlik (agent başına):** *Sorarak yapar* her işi Otomasyon > Onay kutusu'na koyar. *Yapar, haber verir* görev, takvim, not, ileti ve belgeyi kendisi yapar. *Yalnız hazırlar* hiçbir yere yazmaz. **E-posta, ödeme, izin, avans ve bordro her durumda onay bekler**; bordro kalemi bordroya yazmaz, bordro önerisi açar.
+- **Deneme hiçbir yere yazmaz.** Yapılacak işler listelenir.
+- TC ve IBAN modele gitmez, bu tablolara da maskelenerek yazılır. Hesabı yalnız motor yapar.
+- Model: panelde her soruda kullanıcı seçer; kendi başına çalışan agentın modeli agentta yazar. Program başka modele kendiliğinden geçmez.
+- Bir çalışmanın içeriğini yalnız yetkisiyle yürüdüğü kişi görür; 90 gün saklanır. Skill, araç ve agentın önceki sürümleri tutulur ve düzenleyiciye geri alınabilir.
+
+## Kendi aracını yazmak (kod yazmadan)
+- **Veri sorgusu:** otomasyonun "Veri getir" kaynaklarından biri; süzgeç, alan ve sıralama sabitlenir ya da yapay zekâya bırakılır.
+- **Hazır aracı uyarla:** var olan bir aracın bazı girdileri sabitlenir.
+- **Otomasyon akışı:** "Elle ya da başka akıştan" başlayan yayımlanmış akış. Yazan adımı olan akış yalnız agentlara verilir.
+
+Skill, araç ve agent "Yazıyla kur" ile de hazırlanır: model alanları doldurur, kaydetmek kullanıcıya kalır. Programla gelen skill değiştirilmez; aynı adla kaydedilen kopya onun yerine geçer, silinince programdaki geri gelir.
+
+Dış adrese istek atan araç yoktur (Bağlantılar adımında gelecek, planlı).
+
+## Kod düzeni
+| Yer | İş |
+|---|---|
+| `packages/db/src/ai-gelistirme.ts` | Ekranla sunucunun ortak tipleri, seçim kuralı |
+| `apps/server/src/ai/araclar.ts`, `modul-araclari.ts` | Programla gelen okuma araçları |
+| `apps/server/src/ai/eylem-araclari.ts` | Agentların iş yapan araçları (otomasyonun eylem koduna gider) |
+| `apps/server/src/ai/arac-kumesi.ts` | Bir yardımcıya verilecek araçlar; kendi araçlarının kurulması ve denenmesi |
+| `apps/server/src/ai/hedef.ts` | Agent, skill ve kapalı kayıtlarını okur |
+| `apps/server/src/ai/agent-motoru.ts` | Arka plan çalışmaları; aynı anda en çok 2, her biri en çok 30 dakika |
+| `apps/server/src/otomasyon/yapay-zeka.ts` | Akıştaki "Agenta yaptır", "Modele sor", "Sınıflandır" adımları |
+| `apps/server/src/rotalar/ai-gelistirme.ts` | Ekranların uçları |
+| `sayfalar/ai/` | Ekranlar |
+
+**Programa yeni araç eklemek:** `modul-araclari.ts` içine yaz, var olan okuma kanalını çağır. Ekrana ayrıca bir şey eklenmez; Araçlar listesinde ve "Kimde hangisi var" tablosunda kendiliğinden görünür.
