@@ -52,6 +52,9 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 - Başarısız test yeşil gösterilmez; çalıştırılamayan test PR'da açıkça yazılır.
 - Motor kuralı değişirse sıra: Python referansı + `test_golden` → TS → fikstürü yeniden üret → eşitlik testi.
 
+## Uzman denetimi
+İş bitince, `main`'e girmeden önce, **yalnız ilgili** uzman alt ajanı **bir kez** çağır (`.claude/agents/`): tutar ya da beyanname → `bordro-mevzuat-uzmani`; yetki, kişisel veri, dışarı giden veri → `guvenlik-kvkk-uzmani`; görünür ekran → `arayuz-uzmani`; çalışan kod → `test-uzmani`. Yalnız belge değiştiyse hiçbiri. Uzman düzeltmez, raporlar; Yüksek bulgu kapanmadan iş bitmiş sayılmaz. Bu kural alt ajan kullanmak için Metin'in açık isteğidir (30 Aralık 2026). Ayrıntı: `docs/uzman-ajanlar.md`.
+
 ## Betikler ve klasör sınırı
 - **Sunucu işletimi `ops/` altındadır** (menünün tüm maddeleri yazıldı; hepsi tek dosyada (`ops/ttpersis.ps1`); eve alma `apps/server/scripts/` araçlarını çağırır, sunucu hizmeti `TTPersis`, WinSW) (`ttpersis.cmd` + `ops/ttpersis.ps1`, kullanıcının kendi betikleri `ops/custom/`). Yeni işletim betiği buraya girer.
 - `apps/server/scripts/` uygulamanın iç Node araçlarıdır; yeni betik ekleme, kullanıcı orada çalışmaz.
@@ -73,6 +76,7 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 | Yetki | `docs/yetki-modeli.md` |
 | Otomasyon | `docs/otomasyon.md` |
 | Asistan, agentlar, skill'ler, araçlar | `docs/yapay-zeka.md` |
+| Uzman denetçi alt ajanlar | `docs/uzman-ajanlar.md` |
 | Sunucu (mimari, ayarlar, yedek, bağlantılar) | `docs/sunucu/` |
 | Tarihçe, faz notları, eski kararlar, açık noktalar | `docs/arsiv/` |
 
