@@ -3,8 +3,9 @@
  * İş her zaman `c.kimlik` yetkisiyle ve programın kendi kanallarıyla yapılır: onaysız adımda akışın sahibi, onaylı adımda onaylayan.
  * Bordroya doğrudan yazan adım yoktur; tutar, Aylık Bordro'nun modül önerilerine gider.
  */
-import { ayarDegeri, doldur, gunEkle, metindekiAlanlar, sayiOku, tlYaz, type AkisDugum, type Oge } from "@bordro/db/akis";
+import { ayarDegeri, baglantiIslemi, doldur, gunEkle, metindekiAlanlar, sayiOku, tlYaz, type AkisDugum, type Oge } from "@bordro/db/akis";
 import { islem } from "@bordro/db-pg";
+import { baglantiEylemi, baglantiyaYaz } from "../baglanti/otomasyon.js";
 import { denetimYaz } from "../denetim.js";
 import { oner } from "../bordro/modul-onerisi.js";
 import { firmaErisimi, HttpHatasi } from "../kimlik.js";
@@ -37,6 +38,8 @@ const trTarih = (t: string) => t.split("-").reverse().join(".");
 const kes = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 export async function hazirla(o: Ortam, d: AkisDugum, oge: Oge): Promise<Eylem> {
+  const dis = baglantiIslemi(d.data.tur);
+  if (dis) return baglantiEylemi(o, dis, d, oge);
   const a = d.data.ayar, taban = String(oge._tarih ?? o.bugun), gun = Math.round(Number(a.gun ?? 0)) || 0;
   const metin = metinCoz(a.metin, oge, "Metin"), aciklama = metinCoz(a.aciklama, oge, "Ayrıntı"), kisi = oge.adSoyad ? [["Personel", String(oge.adSoyad)] as [string, string]] : [];
   switch (d.data.tur) {
@@ -117,6 +120,8 @@ const aylar = (bas: string, bit: string): string[] => { const l: string[] = []; 
 
 /** İşi yapar; `kaynakId` bordro önerisinin tekil anahtarıdır. Dönen metin kayıtta `sonuc` alanı olur. */
 export async function uygula(c: Ctx, e: Eylem, akisAdi: string, kaynakId: number): Promise<{ sonuc: string; baglanti?: string }> {
+  const dis = baglantiIslemi(e.tur);
+  if (dis) return baglantiyaYaz(c, dis, e);
   const k = c.kimlik!, not = `Otomasyon: ${akisAdi}`, aciklama = [e.aciklama, not].filter(Boolean).join("\n");
   switch (e.tur) {
     case "uyari": return { sonuc: "Okundu" };

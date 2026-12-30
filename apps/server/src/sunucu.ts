@@ -44,6 +44,7 @@ import { ciktiRotalari } from "./rotalar/cikti.js";
 import { yuklemeRotalari } from "./rotalar/yukleme.js";
 import { veriKaynagiRotalari } from "./rpc/veri-kaynagi.js";
 import { OtomasyonMotoru } from "./otomasyon/motor.js";
+import { disBaglantiRotalari } from "./rotalar/dis-baglanti.js";
 import { googleRotalari } from "./rotalar/google.js";
 import { belgeRotalari } from "./rpc/belge.js";
 import { icraGecmisRotalari } from "./rpc/icra-gecmis.js";
@@ -179,7 +180,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
   let katalogSozu: Promise<unknown> | null = null;
   const katalogHazir = (): Promise<unknown> => (katalogSozu ??= katalogEsitle(havuz).catch((e) => { katalogSozu = null; throw e; }));
   const rotalar: DerlenmisRota[] = [
-    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, ...cihazRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari, ...aiRotalari, ...aiModelRotalari, ...aiGelistirmeRotalari,
+    saglikRotasi, rpcRotasi, ...kimlikRotalari, ...googleRotalari, ...disBaglantiRotalari, ...yonetimRotalari, sunucuDurumRotasi, kayitlarRotasi, ...sunucuAyarRotalari, ...cihazRotalari, islerRotasi, modullerRotasi, baglantilarRotasi, ...yetkiRotalari, ...kilitRotalari, ...veriRotalari, ...ciktiRotalari, ...belgeRotalari, ...icraGecmisRotalari, ...dokumanRotalari, ...parametreRotalari, ...yuklemeRotalari, ...veriKaynagiRotalari, ...aiRotalari, ...aiModelRotalari, ...aiGelistirmeRotalari,
   ].map((r) => ({ ...r, parcalar: r.desen.split("/") }));
 
   async function yonlendir(istek: IncomingMessage, yanit: ServerResponse): Promise<void> {
@@ -187,6 +188,8 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
     const baslangic = Date.now();
     const url = new URL(istek.url ?? "/", "http://x");
     const yolAdi = url.pathname;
+    /** Webhook adresi parola gibidir; günlüğe ve denetim izine yazılmaz */
+    const yolIzi = yolAdi.replace(/^(\/api\/kanca\/).+/, "$1***");
     yanit.setHeader("x-istek-id", istekId);
     yanit.setHeader("x-content-type-options", "nosniff");
     yanit.setHeader("cache-control", "no-store");
@@ -196,7 +199,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
     yanit.on("finish", () => {
       const ms = Date.now() - baslangic;
       if (yolAdi !== "/api/saglik") istekSay(yanit.statusCode, ms); // bekçinin yoklamaları kullanım sayılmaz
-      log("bilgi", "istek", { istekId, yontem: istek.method, yol: yolAdi, durum: yanit.statusCode, ms });
+      log("bilgi", "istek", { istekId, yontem: istek.method, yol: yolIzi, durum: yanit.statusCode, ms });
     });
 
     let kimlik: Kimlik | null = null;
@@ -303,7 +306,7 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
     } catch (e) {
       if (e instanceof HttpHatasi) {
         if ((e.durum === 403 || e.ek.denetle === true) && kimlik) {
-          await denetimYaz(havuz, { kullanici: kimlik.kullaniciAdi, tablo: "erisim", olay: "IZIN_YOK", yeni: { yontem: istek.method, yol: yolAdi, neden: e.kod, ...e.ek }, ip }).catch(() => {});
+          await denetimYaz(havuz, { kullanici: kimlik.kullaniciAdi, tablo: "erisim", olay: "IZIN_YOK", yeni: { yontem: istek.method, yol: yolIzi, neden: e.kod, ...e.ek }, ip }).catch(() => {});
         }
         if (!yanit.headersSent) jsonYanit(yanit, e.durum, e.ek.denetle === true ? { hata: e.kod, mesaj: e.message } : { hata: e.kod, mesaj: e.message, ...e.ek });
         return;
@@ -313,8 +316,8 @@ export function sunucuOlustur(bag: SunucuBagimliliklari) {
         if (!yanit.headersSent) jsonYanit(yanit, 422, { hata: "dosya-okunamadi", mesaj: e.message.slice("ValueError: ".length) });
         return;
       }
-      if (e instanceof IptalEdildi) { log("bilgi", "istek iptal edildi", { istekId, yol: yolAdi }); if (!yanit.headersSent && !yanit.destroyed) jsonYanit(yanit, 499, { hata: "iptal-edildi", mesaj: "İptal edildi" }); return; }
-      log("hata", "işlenmeyen hata", { istekId, yontem: istek.method, yol: yolAdi, hata: (e as Error).message });
+      if (e instanceof IptalEdildi) { log("bilgi", "istek iptal edildi", { istekId, yol: yolIzi }); if (!yanit.headersSent && !yanit.destroyed) jsonYanit(yanit, 499, { hata: "iptal-edildi", mesaj: "İptal edildi" }); return; }
+      log("hata", "işlenmeyen hata", { istekId, yontem: istek.method, yol: yolIzi, hata: (e as Error).message });
       if (!yanit.headersSent) jsonYanit(yanit, 500, { hata: "sunucu-hatasi", istekId });
       else yanit.end();
     }

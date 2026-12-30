@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { kisaAd, kisiIster, type AiAracGirdisi, type AiGelistirme, type AracGirdiOzeti, type AracTarifi } from "@bordro/db/ai-gelistirme";
-import { ayarGorunur, dugumAlanlari, DUGUMLER, dugumTanimi, MODULLER, varsayilanAyar, type AkisSecenekleri, type Alan as KayitAlani, type AyarAlani, type Girdi } from "@bordro/db/akis";
+import { ayarGorunur, dugumAlanlari, DUGUMLER, dugumTanimi, MODULLER, varsayilanAyar, type AkisSecenekleri, type Alan as KayitAlani, type AyarAlani, type Girdi, sutunlariBilinmez } from "@bordro/db/akis";
 import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -64,7 +64,7 @@ function HazirAyari({ v, d, degisti }: { v: AiGelistirme; d: Extract<AracTarifi,
   const a = v.araclar.find((x) => x.ad === d.arac), sabit = (ad: string, x: unknown, sil = false) => { const s = { ...d.sabit, [ad]: x }; if (sil) delete s[ad]; degisti({ ...d, sabit: s }); };
   return (
     <div className="space-y-3">
-      <Alan ad="Hangi araç" {...(a ? { ipucu: a.aciklama } : {})}><Secim deger={d.arac || null} yerTutucu="Araç seçin" aramali degisti={(x) => degisti({ tur: "hazir", arac: x ?? "", sabit: {} })} secenekler={v.araclar.filter((x) => x.kaynak === "program").map((x) => ({ deger: x.ad, etiket: `${x.etiket} (${x.modul})` }))} /></Alan>
+      <Alan ad="Hangi araç" {...(a ? { ipucu: a.aciklama } : {})}><Secim deger={d.arac || null} yerTutucu="Araç seçin" aramali degisti={(x) => degisti({ tur: "hazir", arac: x ?? "", sabit: {} })} secenekler={v.araclar.filter((x) => x.kaynak === "program" && !x.dis).map((x) => ({ deger: x.ad, etiket: `${x.etiket} (${x.modul})` }))} /></Alan>
       {a && <div className="divide-y rounded-md border">{a.girdiler.map((g) => { const var_ = Object.hasOwn(d.sabit, g.ad); return (
         <div key={g.ad} className="grid gap-2 px-3 py-2 sm:grid-cols-[1fr_16rem] sm:items-start"><div className="text-xs"><span className="font-medium">{g.ad}</span>{g.zorunlu && <span className="text-rose-600">*</span>}{g.aciklama && <p className="line-clamp-2 text-[11px] text-muted-foreground">{g.aciklama}</p>}</div>
           <div className="space-y-1.5"><label className="flex items-center gap-2 text-xs"><Checkbox checked={!var_} onCheckedChange={(x) => sabit(g.ad, g.tip === "evet" ? true : g.tip === "secim" ? g.secenekler?.[0] : g.tip === "sayi" ? 0 : g.tip === "karisik" ? {} : "", x === true)} /> Yapay zekâ doldursun</label>{var_ && <DegerGirdisi id={`sabit-${g.ad}`} g={{ ...g, zorunlu: true }} deger={d.sabit[g.ad]} degisti={(x) => sabit(g.ad, x ?? (g.tip === "metin" ? "" : null))} />}</div></div>); })}
@@ -75,9 +75,9 @@ function HazirAyari({ v, d, degisti }: { v: AiGelistirme; d: Extract<AracTarifi,
 
 const GIRDILER: AyarAlani = { ad: "girdi", etiket: "Sorular", tip: "girdiler" }, ALANLAR: AyarAlani = { ad: "alanlar", etiket: "Alanlar", tip: "alanListe" };
 function VeriAyari({ d, degisti, liste }: { d: Veri; degisti: (d: AracTarifi) => void; liste: AkisSecenekleri | null }) {
-  const [bakiyor, setBakiyor] = useState(false), t = dugumTanimi(d.kaynak), yaz = (p: Partial<Veri>) => degisti({ ...d, ...p }), acikUclu = d.kaynak === "rapor" || d.kaynak === "sorgu";
+  const [bakiyor, setBakiyor] = useState(false), t = dugumTanimi(d.kaynak), yaz = (p: Partial<Veri>) => degisti({ ...d, ...p }), acikUclu = sutunlariBilinmez(d.kaynak);
   const alanlar: KayitAlani[] = dugumAlanlari({ id: "arac", data: { tur: d.kaynak, ayar: d.ayar } }), sorular: KayitAlani[] = d.girdiler.map((g: Girdi) => ({ ad: g.ad, etiket: `Soru: ${g.etiket || g.ad}`, tip: g.tip })), kisi = kisiIster(d);
-  const alanlariGetir = async () => { setBakiyor(true); try { const l = await window.api["otomasyon:alanBul"]({ tur: d.kaynak as "rapor", ayar: { ...d.ayar, firma: "tumu" }, firmaId: null }); yaz({ ayar: { ...d.ayar, bulunanAlanlar: l } }); toast.success(`${l.length} alan bulundu`); } catch (e) { toast.error(hataMesaji(e)); } finally { setBakiyor(false); } };
+  const alanlariGetir = async () => { setBakiyor(true); try { const l = await window.api["otomasyon:alanBul"]({ tur: d.kaynak, ayar: { ...d.ayar, firma: "tumu" }, firmaId: null }); yaz({ ayar: { ...d.ayar, bulunanAlanlar: l } }); toast.success(`${l.length} alan bulundu`); } catch (e) { toast.error(hataMesaji(e)); } finally { setBakiyor(false); } };
   return (
     <div className="space-y-4">
       <Alan ad="Veri kaynağı" ipucu={t ? `${t.aciklama}.` : undefined}><Secim deger={d.kaynak || null} aramali yerTutucu="Kaynak seçin" degisti={(x) => degisti(yeniVeri(x ?? "personeller"))} secenekler={DUGUMLER.filter((x) => x.grup === "veri").map((x) => ({ deger: x.kod, etiket: `${x.modul ? `${MODULLER[x.modul]}: ` : ""}${x.ad}` }))} /></Alan>
@@ -87,7 +87,7 @@ function VeriAyari({ d, degisti, liste }: { d: Veri; degisti: (d: AracTarifi) =>
           <div>{ai ? <span className="text-xs text-muted-foreground">{x.ad === "kimin" ? "Soruda kişi geçerse o kişi, yoksa herkes" : "Soruya göre"}</span> : x.tip === "evet" ? <Checkbox aria-label={x.etiket} checked={(d.ayar[x.ad] ?? x.varsayilan) === true} onCheckedChange={(y) => yaz({ ayar: { ...d.ayar, [x.ad]: y === true } })} />
             : x.tip === "metin" ? <Input aria-label={x.etiket} value={String(d.ayar[x.ad] ?? "")} className="h-8 text-xs" onChange={(e) => yaz({ ayar: { ...d.ayar, [x.ad]: e.target.value } })} />
             : <AyarGirdisi x={x} tur={d.kaynak} ayar={d.ayar} yaz={(ad, y) => yaz({ ayar: { ...d.ayar, [ad]: y, ...(acikUclu && ad !== "bulunanAlanlar" ? { bulunanAlanlar: undefined } : {}) } })} alanlar={alanlar} secenekler={liste} kapali={false} kayitsiz />}</div>
-          {x.tip !== "sorgu" ? <label className="flex items-center gap-2 text-xs"><Checkbox checked={ai} onCheckedChange={(y) => yaz({ aiDoldurur: y === true ? [...d.aiDoldurur, x.ad] : d.aiDoldurur.filter((z) => z !== x.ad) })} /> Yapay zekâ doldursun</label> : <span />}</div>;
+          {x.tip !== "sorgu" && x.tip !== "baglanti" ? <label className="flex items-center gap-2 text-xs"><Checkbox checked={ai} onCheckedChange={(y) => yaz({ aiDoldurur: y === true ? [...d.aiDoldurur, x.ad] : d.aiDoldurur.filter((z) => z !== x.ad) })} /> Yapay zekâ doldursun</label> : <span />}</div>;
       })}</div>}
       {kisi === "zorunlu" && <p className="text-xs text-muted-foreground">Bu araç her çağrıda bir kişi ister; yapay zekâ kişiyi önce personel aramasıyla bulur.</p>}
       {acikUclu && <div className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-xs"><span className="mr-auto text-muted-foreground">{alanlar.length ? `${alanlar.length} alan okundu.` : "Süzmek ve alan seçmek için önce sütunları okuyun."}</span><Button size="sm" variant="outline" className="h-7" disabled={bakiyor} onClick={() => void alanlariGetir()}>{bakiyor ? <Loader2 className="animate-spin" /> : <RefreshCw />} Alanları getir</Button></div>}
