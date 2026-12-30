@@ -119,18 +119,19 @@ export const MENU: readonly MenuGrubu[] = [
 const MODUL_IZNI: Record<string, string> = {
   calismaAlanlari: "calisma.oku", dokuman: "dokuman.oku", ofisTakvim: "takvim.oku", belgeStudyosu: "personel.oku", otomasyon: "otomasyon.oku", veriModeli: "model.oku", firmalar: "firma.oku", organizasyon: "org.oku", veriKaynaklari: "kaynak.oku", sgkRapor: "sgkrapor.oku", isAnalizi: "isa.oku", personel: "personel.oku", kisiler: "kisi.oku", puantaj: "puantaj.oku", normKadro: "puantaj.oku", eksikGun: "puantaj.oku",
   mesai: "mesai.oku", pdks: "puantaj.yaz", bordro: "bordro.oku", prim: "prim.oku", satisGecmisi: "prim.oku", izin: "izin.oku", ucretlendirme: "bordro.oku", kariyer: "kariyer.oku",
-  taseron: "taseron.oku", yhMultinet: "multinet.oku", beyanname: "beyanname.oku", hukuk: "hukuk.oku", finans: "finans.oku", maasListesi: "finans.oku",
+  taseron: "taseron.oku", yhMultinet: "multinet.oku", yhYolYakit: "yanhak.oku", yhSaglik: "yanhak.oku", yhHediye: "yanhak.oku", yhAracGsm: "yanhak.oku", yhOzet: "yanhak.oku", yhKurallar: "yanhak.oku", beyanname: "beyanname.oku", hukuk: "hukuk.oku", finans: "finans.oku", maasListesi: "finans.oku",
   tahakkuk: "muhasebe.oku", konsolide: "muhasebe.oku", reelMaliyet: "muhasebe.oku", rapor: "rapor.oku", iceaktar: "personel.yaz", kullaniciYetki: "kullanici.yonet", disApi: "api.yonet", aiModeller: "ai.yonet", aiBaglantilar: "ai.yonet", aiAgentlar: "ai.yonet", aiSkiller: "ai.yonet", aiAraclar: "ai.yonet",
 };
 /** Modül, ana okuma kanalları için ek izinler de ister (yoksa ekran açılışta 403 alıp boş kalırdı): menüde görünmez. */
 const MODUL_EK_IZIN: Record<string, string[]> = {
   mesai: ["bordro.oku", "alan.ucret"], prim: ["alan.ucret"], ucretlendirme: ["alan.ucret"], karsilastirma: ["bordro.oku", "alan.ucret"], aktarim: ["personel.yaz", "alan.ucret"], sgkRapor: ["alan.tc", "kaynak.oku"],
+  yhYolYakit: ["alan.ucret"], yhSaglik: ["alan.ucret"], yhHediye: ["alan.ucret"], yhAracGsm: ["alan.ucret"], yhOzet: ["alan.ucret"], yhKurallar: ["alan.ucret"],
 };
 export const kullaniciIzinleri = (): readonly string[] | null => (window as unknown as { __izinler?: string[] }).__izinler ?? null;
 /** Sunucu sürümünde (PostgreSQL) karşılığı henüz olmayan modüller: web'de menüde gösterilmez (masaüstünde hepsi açık). Şu an yok. */
 const SUNUCUDA_YOK = new Set<string>();
 /** Yalnız sunucu/web sürümünde olan modüller: masaüstünde (izin listesi yok) menüde gösterilmez. */
-const SADECE_WEB = new Set<string>(["organizasyon", "isAnalizi", "veriKaynaklari", "sgkRapor", "calismaAlanlari", "veriModeli", "dokuman", "ofisTakvim", "belgeStudyosu", "otomasyon", "aiModeller", "aiBaglantilar", "aiAgentlar", "aiSkiller", "aiAraclar", "ucretlendirme", "kariyer"]);
+const SADECE_WEB = new Set<string>(["organizasyon", "isAnalizi", "veriKaynaklari", "sgkRapor", "calismaAlanlari", "veriModeli", "dokuman", "ofisTakvim", "belgeStudyosu", "otomasyon", "aiModeller", "aiBaglantilar", "aiAgentlar", "aiSkiller", "aiAraclar", "ucretlendirme", "kariyer", "yhYolYakit", "yhSaglik", "yhHediye", "yhAracGsm", "yhOzet", "yhKurallar"]);
 /** Database ekranı: `sql.calistir` + tüm hassas alan izinleri (sunucu ayrıca tüm firmalar ve salt okunur rol kurulumunu ister). */
 const DB_ALAN_IZINLERI = ["alan.ucret", "alan.iban", "alan.tc", "alan.saglik", "alan.iletisim", "alan.notlar", "alan.dogum", "alan.aile", "alan.bes", "alan.icra"];
 export function modulGorunur(id: string, izinler: readonly string[] | null = kullaniciIzinleri()): boolean {

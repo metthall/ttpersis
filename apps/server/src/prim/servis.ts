@@ -16,6 +16,7 @@ import {
   type PrimElle, type PrimGorevi, type PrimKisi, type PrimMagaza, type PrimMagazaTuru, type PrimParametre, type PrimSatis,
 } from "@bordro/motor";
 import { kancaKaydet, oner, oneriGeriCek, type ModulOnerisi, type Yapan } from "../bordro/modul-onerisi.js";
+import { calismaOzeti } from "../rpc/prim-calisma.js";
 import { bordroGetir } from "../bordro/servis.js";
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi } from "../kimlik.js";
@@ -940,6 +941,24 @@ function ozetle(c: Calisma | null, l: PrimKisiSatiri[], kontroller: PrimKontrolu
   };
 }
 
+/** Merkez - Depo kapsamı: MERKEZ_OP / LOJISTIK_OP gruplarına üye atanmışsa onlar, yoksa lokasyon.birim IN ('MERKEZ', 'DEPO'). */
+export async function merkezDepoLokasyonlari(q: Q): Promise<number[]> {
+  const grupLok = (await q.query<{ id: number }>(
+    `WITH RECURSIVE alt(id) AS (
+       SELECT g.id FROM lokasyon_grup g JOIN lokasyon_tipi t ON t.id = g.tip_id
+        WHERE t.kod = 'OPERASYON' AND g.kod IN ('MERKEZ_OP', 'LOJISTIK_OP') AND g.aktif = 1 AND t.aktif = 1
+       UNION ALL
+       SELECT g.id FROM lokasyon_grup g JOIN alt ON g.ust_id = alt.id WHERE g.aktif = 1
+     )
+     SELECT DISTINCT u.lokasyon_id AS id FROM lokasyon_grup_uye u JOIN alt ON alt.id = u.grup_id JOIN lokasyon l ON l.id = u.lokasyon_id WHERE l.aktif = TRUE`,
+  )).rows.map((r) => n(r.id));
+  let lokIdler = grupLok;
+  if (!lokIdler.length) {
+    lokIdler = (await q.query<{ id: number }>("SELECT id FROM lokasyon WHERE aktif = TRUE AND birim IN ('MERKEZ', 'DEPO')")).rows.map((r) => n(r.id));
+  }
+  return lokIdler;
+}
+
 /** Prim / İkramiye karşılama ekranı için üç bloğun güncel özeti (tüm firmalar). */
 export async function girisOzeti(q: Q): Promise<PrimGirisOzeti> {
   const son = (await q.query<{ yil: number; ay: number; toplam: number }>(
@@ -963,52 +982,11 @@ export async function girisOzeti(q: Q): Promise<PrimGirisOzeti> {
     };
   }
 
-  const ikr = (await q.query<{ donem_sayisi: string; son_yil: number | null; son_ay: number | null; kisi: string; toplam: string }>(
-    `WITH ik AS (
-       SELECT yil, ay, personel_id, net_kurus FROM modul_onerisi WHERE kalem = 'İKRAMİYE' AND durum <> 'dustu'
-     ),
-     son AS (
-       SELECT yil, ay FROM ik ORDER BY yil DESC, ay DESC LIMIT 1
-     )
-     SELECT (SELECT COUNT(DISTINCT (yil, ay)) FROM ik) AS donem_sayisi,
-            (SELECT yil FROM son) AS son_yil,
-            (SELECT ay FROM son) AS son_ay,
-            (SELECT COUNT(DISTINCT personel_id) FROM ik JOIN son USING (yil, ay)) AS kisi,
-            (SELECT COALESCE(SUM(net_kurus), 0) FROM ik JOIN son USING (yil, ay)) AS toplam`,
-  )).rows[0];
-  const ikramiye: PrimGirisOzeti["ikramiye"] = {
-    calismaSayisi: n(ikr?.donem_sayisi ?? 0),
-    sonDonem: ikr?.son_yil && ikr?.son_ay ? { yil: ikr.son_yil, ay: ikr.son_ay } : null,
-    toplamKurus: n(ikr?.toplam ?? 0),
-    kisiSayisi: n(ikr?.kisi ?? 0),
-  };
-
-  // Merkez - Depo kapsamı: MERKEZ_OP / LOJISTIK_OP gruplarına üye atanmışsa onlar, yoksa lokasyon.birim IN ('MERKEZ', 'DEPO').
-  const grupLok = (await q.query<{ id: number }>(
-    `WITH RECURSIVE alt(id) AS (
-       SELECT g.id FROM lokasyon_grup g JOIN lokasyon_tipi t ON t.id = g.tip_id
-        WHERE t.kod = 'OPERASYON' AND g.kod IN ('MERKEZ_OP', 'LOJISTIK_OP') AND g.aktif = 1 AND t.aktif = 1
-       UNION ALL
-       SELECT g.id FROM lokasyon_grup g JOIN alt ON g.ust_id = alt.id WHERE g.aktif = 1
-     )
-     SELECT DISTINCT u.lokasyon_id AS id FROM lokasyon_grup_uye u JOIN alt ON alt.id = u.grup_id JOIN lokasyon l ON l.id = u.lokasyon_id WHERE l.aktif = TRUE`,
-  )).rows.map((r) => n(r.id));
-  let lokIdler = grupLok;
-  if (!lokIdler.length) {
-    lokIdler = (await q.query<{ id: number }>("SELECT id FROM lokasyon WHERE aktif = TRUE AND birim IN ('MERKEZ', 'DEPO')")).rows.map((r) => n(r.id));
-  }
+  const lokIdler = await merkezDepoLokasyonlari(q);
   const personelSayisi = lokIdler.length
     ? n((await q.query<{ s: string }>("SELECT COUNT(*) AS s FROM personel WHERE isten_cikis IS NULL AND lokasyon_id = ANY($1::bigint[])", [lokIdler])).rows[0]?.s ?? 0)
     : 0;
-  const merkezDepo: PrimGirisOzeti["merkezDepo"] = {
-    calismaSayisi: 0,
-    sonDonem: null,
-    toplamKurus: 0,
-    kisiSayisi: 0,
-    lokasyonSayisi: lokIdler.length,
-    personelSayisi,
-  };
-  return { magaza, ikramiye, merkezDepo };
+  return { magaza, ikramiye: await calismaOzeti(q, "IKRAMIYE"), merkezDepo: { ...(await calismaOzeti(q, "MERKEZ_DEPO")), lokasyonSayisi: lokIdler.length, personelSayisi } };
 }
 
 /* ---- Elle değişiklik ---- */

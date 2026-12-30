@@ -10,6 +10,12 @@ Kapanınca üstünü çizin ve `kararlar.md`'ye tarihle ekleyin. Bordro kuralı 
 5. Yıllık izin: Cumartesi'nin iş günü sayılması; dini bayramlar 2027+.
 6. Belge şablonu metinlerinin ve icra/arabuluculuk şablonlarının hukuki kontrolü; İİK m.355 süresi.
 7. Kasa Tazminatı gibi ödemelerin firma bazlı SGK bayrağı.
+8. Mesai: resmi tatilde çalışılan gün için tam gün ücreti mi, saatle orantılı mı (İş K. 47); arife yarım günleri.
+9. Özlük dosyasında aranacak zorunlu belgelerin tam listesi.
+10. Mesai: kişiye özel çarpan ×1,5'in altında olabilir mi, üst sınırı aşan saat ne olur (İş K. 41; şimdi yalnız uyarı verilir); Excel'den gelen saatlerde özel çarpan kullanılsın mı; PDKS'den tatil saati hangi aydan başlasın.
+11. Resmî tatil takvimi: 2027 dini bayram günlerinin teyidi, 2028 ve sonrası.
+12. Yan haklar: nakit hakkın tutarı ay ortasında değişirse hangi tutar ödenir (şimdi kişi atlanır ve uyarılır).
+13. İkramiye ve Merkez–Depo primi: ay içinde firma değiştirenin tutarı bölünür mü (şimdi bir kez, son firmasından); hangi tarihteki ücret esas alınır (şimdi çalışma ayının bordro ücreti); ücreti brüt olanda nasıl hesaplanır (şimdi tutar elle girilir).
 
 ## Teknik
 1. Modül → bordro yazım sözleşmesi yazılı değil (mesai onayı, ödeme, istihdam, Zirve aktarımı doğrudan yazıyor); Prim büyümeden önce.
@@ -22,9 +28,10 @@ Kapanınca üstünü çizin ve `kararlar.md`'ye tarihle ekleyin. Bordro kuralı 
 8. SGK raporlu günlerde OCR için sunucuda `tesseract` + `pytesseract` + `pypdfium2` + `pillow` kurulumu.
 9. Beyanname: 013/015 ayrı satırları, A.Ü. damga istisnası, KAPICI 019.
 10. Ana Sayfa uyarı ve bildirim merkezi içerik listesi (puantaj, bordro, yaklaşan süre) onay bekliyor.
-11. KVKK: buluta kişisel veri aktarımı hukuki görüşü (md. 9, 7499 s. Kanun).
-12. Yan Haklar (Yol/Yakıt, Sağlık/TSS, Hediye, Araç/GSM/Lojman, Hak Kuralları) yalnız statik önizleme; veritabanı akışı yok.
-13. Paket imzalama ve üçüncü taraf lisansları (kurulum paketi, kapsam dahili).
+11. KVKK: buluta kişisel veri aktarımı hukuki görüşü (md. 9, 7499 s. Kanun); yan hak kayıtlarının saklama süresi; özel sağlık poliçesi bilgisinin özel nitelikli veri sayılıp sayılmayacağı.
+12. ~~Yan Haklar yalnız statik önizleme~~ → YAZILDI (30 Aralık 2026). Kalan sorular: trafik cezası ve limit aşımının personele yansıtılması (yazılı rıza), ay ortası giriş-çıkışta kıst tutar, nakit yardımların SGK ve vergi istisnası.
+13. Mesai: `Bordro girişi` rolü kendi kapattığı ayı açabilsin mi.
+14. Paket imzalama ve üçüncü taraf lisansları (kurulum paketi, kapsam dahili).
 
 ## Yeni sunucu düzeni
 1. ~~Yeni `ttpersis_main` verisinin kaynağı~~ → KARAR (29 Aralık 2026): eski sistemin 28 Aralık yedeği (`sunucu/yedek-guncelleme.md`).

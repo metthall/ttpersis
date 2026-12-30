@@ -1,5 +1,6 @@
 /** Primler (yalnız sunucu sürümü, bütün firmalar): ay özeti, kişi tablosu ve döküm, kotalar, eşleştirme, mağazalar, sayım, parametreler. */
 import type { PrimAyi, PrimDegisenHucre, PrimEslesmeyen, PrimGorevGirdisi, PrimKisiMagazasi, PrimKisiSatiri, PrimMagazaGirdisi, PrimMagazaSatiri, PrimParametreDonemi, PrimSayimHareketi } from "../../../../shared/api";
+import { PRIM_CALISMA_YONTEMI, type PrimCalismaKisisi, type PrimCalismaOzeti, type PrimCalismaTuru } from "@bordro/db/prim-calisma";
 import type { PrimBolgeSatiri, PrimKontrolu } from "@bordro/db/tipler";
 import { islemIzni } from "@/lib/alan-izin";
 import { AY_ADI, donemAdi } from "@/lib/donem";
@@ -406,12 +407,31 @@ async function donemAc(b: Baglam, l: PrimParametreDonemi[]) {
   return true;
 }
 
+/* ---- İkramiye ve merkez-depo çalışmaları: kurulum klasik görünümde, tutar ve öneri burada da yapılır ---- */
+const calismaKisileri = (id: number, ad: string): Ekran => ({ baslik: ad, sekmeler: [sekme<PrimCalismaKisisi>({
+  ad: "Kişiler", anahtar: (r) => String(r.personelId), bos: "Kişi yok. Kişiler klasik görünümde eklenir.",
+  yukle: async () => { const c = await api()["prim:calismaGetir"](id); return { satirlar: c.kisiler, ozet: [["Kişi", String(c.kisiSayisi)], ["Toplam net", para(c.toplamKurus), "iyi"], ...(c.eksikSayisi ? [["Tutarı eksik", String(c.eksikSayisi), "hata"] as Cift] : [])] }; },
+  kolonlar: [{ b: "Personel", d: (r) => r.ad }, { b: "Firma", d: (r) => r.firmaKod }, { b: "Birim", d: (r) => r.birim }, { b: "Net ücret", d: (r) => r.ucretKurus, t: "kurus" }, { b: "Performans %", d: (r) => r.performans, t: "sayi" }, { b: "Elle tutar", d: (r) => r.elleKurus, t: "kurus" }, { b: "Net tutar", d: (r) => r.tutarKurus, t: "kurus", top: true }, { b: "Bordro", d: (r) => ({ onerildi: "onay bekliyor", onaylandi: "bordroda", reddedildi: "reddedildi", geri_alindi: "geri alındı" })[r.oneri ?? "" as never] ?? "" }, { b: "Not", d: (r) => r.notu }],
+  islemler: (r, _s, b) => (r && yazar() ? [{ ad: "Tutarı düzenle", fn: "duzenle", yazma: true, calis: () => formKaydet(b, r.ad, [{ ad: "p", etiket: "Performans %", t: "sayi", zorunlu: true }, { ad: "e", etiket: "Elle tutar", t: "kurus", ipucu: "boşsa yöntemle hesaplanır" }, { ad: "n", etiket: "Not" }], { p: String(r.performans), e: para(r.elleKurus), n: r.notu ?? "" }, (d) => api()["prim:calismaKisiYaz"](id, [r.personelId], { performans: Number(d.p), elleKurus: d.e ? kurusOku(d.e) : null, notu: d.n || null })) }] : []),
+})] });
+const calismaSekmesi = (ad: string, tur: PrimCalismaTuru) => sekme<PrimCalismaOzeti>({
+  ad, anahtar: (r) => String(r.id), bos: "Çalışma yok. Yeni çalışma klasik görünümde açılır.", yukle: async () => ({ satirlar: await api()["prim:calismaListe"](tur) }),
+  kolonlar: [{ b: "Çalışma", d: (r) => r.ad }, { b: "Ay", d: (r) => `${AY_ADI[r.ay - 1]} ${r.yil}` }, { b: "Yöntem", d: (r) => PRIM_CALISMA_YONTEMI[r.yontem] }, { b: "Kişi", d: (r) => r.kisiSayisi, t: "sayi" }, { b: "Toplam net", d: (r) => r.toplamKurus, t: "kurus" }, { b: "Durum", d: (r) => (r.durum === "TASLAK" ? "taslak" : "gönderildi"), renk: (r) => (r.durum === "TASLAK" ? "uyari" : "iyi") }, { b: "Onay bekleyen", d: (r) => r.oneri.bekleyen, t: "sayi" }, { b: "Bordroda", d: (r) => r.oneri.onayli, t: "sayi" }],
+  ac: (r, b) => b.arac.ac(calismaKisileri(r.id, r.ad)),
+  islemler: (r, _s, b) => (r && islemIzni("prim.gonder") ? [
+    ...(r.yontem === "MAAS" ? [{ ad: "Ücretleri yenile", yazma: true, calis: async () => { const n = await api()["prim:calismaUcretYenile"](r.id); b.arac.ileti(n ? `${n} kişinin ücreti yenilendi.` : "Ücretler güncel."); } } satisfies Islem] : []),
+    ...(r.durum === "TASLAK" || r.oneri.reddedilen ? [{ ad: "Bordroya öner", yazma: true, calis: () => onayla(b, `"${r.ad}" bordroya önerilsin mi?`, () => api()["prim:calismaGonder"](r.id), (s: { onerilen: number }) => `${s.onerilen} kişi önerildi. Aylık Bordro'da onaylanır.`, { aciklama: `${r.kisiSayisi} kişi, net ${para(r.toplamKurus)} TL.` }) }] : []),
+    ...(r.oneri.bekleyen ? [{ ad: "Bekleyen öneriyi geri çek", yazma: true, calis: () => onayla(b, "Onaylanmamış öneriler geri çekilsin mi?", () => api()["prim:calismaGeriCek"](r.id), (n: number) => `${n} öneri geri çekildi.`, { tehlike: true }) }] : []),
+  ] : []),
+});
+
 export const prim: Ekran = {
   baslik: "Primler", donem: "ay",
   sekmeler: [
     ozet, simulasyon, kisiler, bolgeler, online, degisiklikler, magazalar, kota, belge, iade, eslestirme,
     sekme<Borc>({ ad: "Sayım borcu", anahtar: (r) => String(r.personelId), bos: "Açık sayım borcu yok.", yukle: async () => { const l = (await sayimOku()).bakiyeler.filter((x) => x.bakiyeKurus); return { satirlar: l, ozet: [["Açık borç", para(topla(l, (x) => x.bakiyeKurus))], ["Kişi", String(l.length)]] }; }, kolonlar: [{ b: "Ad Soyad", d: (r) => r.adSoyad }, { b: "Kalan borç", d: (r) => r.bakiyeKurus, t: "kurus", top: true }], islemler: (r, _s, b) => sayimEkle(b, r?.personelId) }),
     sekme<PrimSayimHareketi>({ ad: "Sayım hareketleri", anahtar: (r) => String(r.id), bos: "Hareket yok.", yukle: async () => ({ satirlar: (await sayimOku()).hareketler }), kolonlar: [{ b: "Ad Soyad", d: (r) => r.adSoyad }, { b: "Tarih", d: (r) => zaman(r.zaman) }, { b: "Tür", d: (r) => SAYIM[r.tur] ?? "Düzeltme" }, { b: "Dönem", d: (r) => (r.donem ? donemAdi(r.donem) : "") }, { b: "Tutar", d: (r) => r.kurus, t: "kurus" }, { b: "Açıklama", d: (r) => r.aciklama, g: 50 }, { b: "Kaydeden", d: (r) => r.kaydeden }], islemler: (r, _s, b) => sayimEkle(b, r?.personelId) }),
+    calismaSekmesi("İkramiye", "IKRAMIYE"), calismaSekmesi("Merkez – Depo", "MERKEZ_DEPO"),
     grafik,
     sekme<PrimParametreDonemi>({ ad: "Parametreler", anahtar: (r) => r.gecerlilik, yukle: async () => { if (kullaniciIzinleri() === null) throw new Error("Prim yalnız sunucu sürümünde çalışır."); const l = await api()["prim:parametreler"](); return { satirlar: l, ek: l }; }, bos: "Parametre dönemi yok.",
       kolonlar: [{ b: "Geçerli olduğu dönem", d: (r) => `${donemAdi(r.gecerlilik)} ve sonrası` }, { b: "Durum", d: (r) => (r.kilitli ? "kilitli (onaylı ay var)" : "değiştirilebilir"), renk: (r) => (r.kilitli ? "soluk" : "iyi") }, { b: "Son değiştiren", d: (r) => r.guncelleyen }, { b: "Tarih", d: (r) => (r.guncelleme ? zaman(r.guncelleme) : "") }],

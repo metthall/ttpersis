@@ -53,6 +53,8 @@ import { belgeKanallari } from "../rpc/belge.js";
 import { mesaiExcelKanallari } from "../rpc/mesai-excel.js";
 import { kariyerKanallari } from "../rpc/kariyer.js";
 import { ucretKanallari } from "../rpc/ucret.js";
+import { primCalismaKanallari } from "../rpc/prim-calisma.js";
+import { yanHakKanallari } from "../rpc/yan-hak.js";
 import { ucretYapiKanallari } from "../rpc/ucret-yapi.js";
 import { taseronKanallari } from "../rpc/taseron.js";
 import { dokumanKanallari } from "../rpc/dokuman.js";
@@ -108,6 +110,16 @@ export const KANALLAR: Record<string, Kanal> = {
   "yemek:tarifeKaydet": (c, a) => multinetSiparisKanallari.tarifeKaydet(c, a),
   "yemek:yuklemeKontrol": (c, a) => multinetKartKanallari.yuklemeKontrol(c, a), "yemek:yuklemeExcel": (c, a) => multinetKartKanallari.yuklemeExcel(c, a),
   "prim:ozetler": (c) => primKanallari.ozetler(c),
+  "prim:calismaListe": (c, a) => primCalismaKanallari.liste(c, a),
+  "prim:calismaGetir": (c, a) => primCalismaKanallari.getir(c, a),
+  "prim:calismaKaydet": (c, a) => primCalismaKanallari.kaydet(c, a),
+  "prim:calismaSil": (c, a) => primCalismaKanallari.sil(c, a),
+  "prim:calismaKisiEkle": (c, a) => primCalismaKanallari.kisiEkle(c, a),
+  "prim:calismaKisiYaz": (c, a) => primCalismaKanallari.kisiYaz(c, a),
+  "prim:calismaUcretYenile": (c, a) => primCalismaKanallari.ucretYenile(c, a),
+  "prim:calismaKisiCikar": (c, a) => primCalismaKanallari.kisiCikar(c, a),
+  "prim:calismaGonder": (c, a) => primCalismaKanallari.gonder(c, a),
+  "prim:calismaGeriCek": (c, a) => primCalismaKanallari.geriCek(c, a),
   "prim:ay": (c, a) => primKanallari.ay(c, a),
   "prim:sablon": (c, a) => primKanallari.sablon(c, a),
   "prim:gecmis": (c, a) => primKanallari.gecmis(c, a),
@@ -290,6 +302,17 @@ export const KANALLAR: Record<string, Kanal> = {
   "org:tanimDurum": (c, a) => organizasyonKanallari.tanimDurum(c.db, c.kimlik!, a, c.ip),
   "org:kontrol": (c, a) => organizasyonKanallari.kontrol(c.db, c.kimlik!, a),
   "org:personelEsle": (c, a) => organizasyonKanallari.personelEsle(c.db, c.kimlik!, a, c.ip),
+  "yanhak:ay": (c, a) => yanHakKanallari.ay(c, a),
+  "yanhak:kaydet": (c, a) => yanHakKanallari.kaydet(c, a),
+  "yanhak:sil": (c, a) => yanHakKanallari.sil(c, a),
+  "yanhak:kapat": (c, a) => yanHakKanallari.kapat(c, a),
+  "yanhak:destekDoldur": (c, a) => yanHakKanallari.destekDoldur(c, a),
+  "yanhak:destekTeslim": (c, a) => yanHakKanallari.destekTeslim(c, a),
+  "yanhak:sablon": (c, a) => yanHakKanallari.sablon(c, a),
+  "yanhak:excelOku": (c, a) => yanHakKanallari.excelOku(c, a),
+  "yanhak:excelUygula": (c, a) => yanHakKanallari.excelUygula(c, a),
+  "yanhak:maliyeteAktar": (c, a) => yanHakKanallari.maliyeteAktar(c, a),
+  "yanhak:bordroyaOner": (c, a) => yanHakKanallari.bordroyaOner(c, a),
   "org:sablon": (c) => orgSablonKanali(c.kimlik!, "org"),
   "org:excelOnizle": (c, a) => orgExcelCalistir(c, "org", a, false),
   "org:excelUygula": (c, a) => orgExcelCalistir(c, "org", a, true),
@@ -339,6 +362,8 @@ export const KANALLAR: Record<string, Kanal> = {
   "pdf:bol": (c, a) => pdfKanallari.bol(c, a),
   "belge:uret": (c, a) => belgeKanallari.belgeUret(c, a),
   "ozluk:liste": (c, a) => belgeKanallari.ozlukListe(c, a),
+  "ozluk:takip": (c, a) => belgeKanallari.ozlukTakip(c, a),
+  "ozluk:zorunluKaydet": (c, a) => belgeKanallari.ozlukZorunluKaydet(c, a),
   "ozluk:ekle": (c, a) => belgeKanallari.ozlukEkle(c, a, false),
   "kisi:ozlukListe": (c, a) => belgeKanallari.kisiOzlukListe(c, a),
   "kisi:ozlukEkle": (c, a) => belgeKanallari.ozlukEkle(c, a, true),
@@ -381,6 +406,10 @@ export const KANALLAR: Record<string, Kanal> = {
   "mesai:kurallarKaydet": (c, a) => mesaiKanallari.kurallarKaydet(c.db, c.kimlik!, a, c.ip),
   "mesai:depoyaYaz": (c, a) => mesaiKanallari.depoyaYaz(c.db, c.kimlik!, a, c.ip),
   "mesai:mahsup": (c, a) => mesaiKanallari.mahsup(c.db, c.kimlik!, a, c.ip),
+  "mesai:ozelKuralKaydet": (c, a) => mesaiKanallari.ozelKuralKaydet(c.db, c.kimlik!, a, c.ip),
+  "mesai:ozelKuralSil": (c, a) => mesaiKanallari.ozelKuralSil(c.db, c.kimlik!, a, c.ip),
+  "mesai:kapat": (c, a) => mesaiKanallari.kapat(c.db, c.kimlik!, a, c.ip),
+  "mesai:ac": (c, a) => mesaiKanallari.ac(c.db, c.kimlik!, a, c.ip),
   "bordro:getir": (c, a) => bordroKanallari.getir(c.db, c.kimlik!, a),
   "bordro:gecmis": (c, a) => bordroKanallari.gecmis(c.db, c.kimlik!, a),
   "bordro:donemAc": (c, a) => bordroKanallari.donemAc(c.db, c.kimlik!, a, c.ip),

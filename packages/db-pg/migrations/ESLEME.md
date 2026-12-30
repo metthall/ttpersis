@@ -198,3 +198,12 @@ Yalnız PG. Yönetim sayfası > Veritabanı: `vt_boyut` (günlük tablo boyutu),
 
 ## 0084 kademe_kariyer
 Yalnız PG. Ücretlendirme > Kademe ve bantlar: `ucret_kademesi`, `ucret_bandi` (yürürlük ve net/brüt başına alt, orta, üst), `gorev_kademesi`. Personel > Kariyer ve yedekleme: `performans_notu` (kişi ve yıl başına A-D), `kariyer_adimi`, `kritik_gorev`, `halef_adayi`. Kullanan: `apps/server/src/rpc/ucret-yapi.ts`, `kariyer.ts`. Kademe kodu büyük küçük harfe bakmadan tekildir. Göçten sonra Database ekranının rolü yeniden kurulmadıkça yeni tablolar orada görünmez.
+
+## 0085 yan_hak_kayit
+Yalnız PG. Multinet dışındaki yan haklar: `yanhak_varlik`, `yanhak_zimmet`, `yanhak_gider`, `yanhak_hak`, `yanhak_zeyil`, `yanhak_destek`, `yanhak_destek_kisi`, `yanhak_kural`, `yanhak_bordro` (gönderim sürümü). Alan tanımı `packages/db/src/yan-hak-kayit.ts`. Kullanan: `apps/server/src/rpc/yan-hak.ts`.
+
+## 0086 prim_ozel_calisma
+Yalnız PG. İkramiye ve Merkez–Depo primi: `prim_ozel_calisma`, `prim_ozel_kisi`. Kullanan: `apps/server/src/rpc/prim-calisma.ts`.
+
+## 0087 mesai_ozel_kapanis
+Yalnız PG. `mesai_ozel_kural` (biçimi ÖZEL olan personelin çarpanı, üst sınırı ya da aylık sabit net tutarı) ve `mesai_kapanis` (kapalı mesai ayı). Kullanan: `apps/server/src/rpc/mesai.ts`.

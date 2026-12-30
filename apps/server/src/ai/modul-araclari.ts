@@ -4,8 +4,10 @@
  */
 import { gizliAlan } from "@bordro/ai";
 import { ayHesapla, dkMetni, GUN_KODLARI, gunHesapla, ISTISNA_ADI, YOK_SAYILAN_KODLAR } from "@bordro/db/puantaj-hesap";
+import type { PrimCalismaOzeti, PrimCalismasi } from "@bordro/db/prim-calisma";
+import type { YanHakAyi } from "@bordro/db/yan-hak-kayit";
 import type {
-  AnaOzetAyrinti, AphbVerisi, EksikGunler, FinansOzeti, HukukOzeti, MesaiAyi, MuhsgkVerisi, MutabakatOzeti, NormKadroOzeti, OdemeAyi, PrimAyi, PuantajAyi, PuantajAyKisi,
+  AnaOzetAyrinti, AphbVerisi, EksikGunler, FinansOzeti, HukukOzeti, MesaiAyi, MuhsgkVerisi, MutabakatOzeti, NormKadroOzeti, OdemeAyi, OzlukTakibi, PrimAyi, PuantajAyi, PuantajAyKisi,
   ReelMaliyetVerisi, SatisPerformansi, SatisUrunOzeti, TaseronDonemHesabi, TaseronOzeti,
 } from "@bordro/db/tipler";
 import { ayrilmaOrani, EKSIK_ADI, hazirAdayVar, HAZIRLIK_ADI, yedekGucu, type AyrilmaSatiri, type KariyerAdayi, type KariyerAdimi, type KritikGorev, type PerformansSatiri } from "@bordro/db/kariyer";
@@ -112,9 +114,9 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
       if (!v.bitti) return { not: "Ay bitmediği için mesai henüz hesaplanmadı." };
       const l = suz(v.satirlar, g);
       return {
-        bordroKilitli: v.bordroKilitli, kurallar: v.kurallar, toplam: { odenecekSaat: saat(toplaKurus(l.map((s) => s.odenecekDk))), tatilSaat: saat(toplaKurus(l.map((s) => s.tatilDk))), tutarKurus: toplaKurus(l.map((s) => s.tutarKurus)), bordrodakiKurus: toplaKurus(l.map((s) => s.bordroTutarKurus)) },
+        bordroKilitli: v.bordroKilitli, mesaiAyiKapali: !!v.kapanis, kurallar: v.kurallar, toplam: { odenecekSaat: saat(toplaKurus(l.map((s) => s.odenecekDk))), tatilSaat: saat(toplaKurus(l.map((s) => s.tatilDk))), tutarKurus: toplaKurus(l.map((s) => s.tutarKurus)), bordrodakiKurus: toplaKurus(l.map((s) => s.bordroTutarKurus)) },
         satirlar: liste(l.map((s) => ({
-          personelId: s.personelId, ad: s.ad, sicil: s.sicil, lokasyon: s.kartLokasyonAd ?? s.lokasyon, bicim: s.bicim, kaynak: s.kaynak, calisilanGun: s.cg, calismaSaat: saat(s.csDk), normSaat: saat(s.normDk), molaSaat: saat(s.molaDk), farkSaat: saat(s.mesaiDk), haftaTatiliSaat: saat(s.htDk) || null,
+          personelId: s.personelId, ad: s.ad, sicil: s.sicil, lokasyon: s.kartLokasyonAd ?? s.lokasyon, bicim: s.bicim, ozelKural: s.ozelKural ?? null, kaynak: s.kaynak, calisilanGun: s.cg, calismaSaat: saat(s.csDk), normSaat: saat(s.normDk), molaSaat: saat(s.molaDk), farkSaat: saat(s.mesaiDk), haftaTatiliSaat: saat(s.htDk) || null,
           mahsupSaat: saat(s.mahsupDk) || null, odenecekSaat: saat(s.odenecekDk), tatilSaat: saat(s.tatilDk) || null, tutarKurus: s.tutarKurus, bordroTutarKurus: s.bordroTutarKurus, onay: s.onay ? (s.onay.degisti ? "onaylı, sonra değişmiş" : "onaylı") : null, depoSaat: saat(s.bakiyeDk) || null, eksikBasim: s.eksikBasim || null, bekleyenKirpma: s.bekleyenKirpma || null, uyarilar: s.uyarilar.join("; ") || null,
         }))),
       };
@@ -153,6 +155,55 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
       if (!g.kararId) return liste(await kanal<UcretKararOzeti[]>(c, "ucret:kararlar"), { metin: g.metin });
       const k = await kanal<UcretKarari>(c, "ucret:karar", g.kararId);
       return { ...atla(k, "girdi", "satirlar"), ayar: k.girdi.ayar, kisiler: liste(k.satirlar.map((x) => ({ ...x, uyarilar: x.uyarilar.map((u) => ZAM_UYARILARI[u]).join("; ") || null })), g) };
+    },
+  }),
+  yan_haklar: arac({
+    modul: "Yan Haklar", etiket: "Yan haklar", sayfa: "yhOzet", girdi: z.object({ yil, ay, ne: z.enum(["maliyet", "araclar", "gsm", "saglik", "yolLojman", "hediyeGiyim", "uyarilar"]), firmaId: firma, ...daralt }),
+    aciklama: "Yan haklar bir ay için (Multinet kartı hariç). maliyet: tür ve kişi başına firma maliyeti, bordrodan ödenen kalem. araclar, gsm: araç ya da hat, zimmetli kişi, aylık tutar, limit. saglik: özel sağlık poliçesi hakları ve zeyiller (kapsam, poliçe no ve açıklama verilmez). yolLojman: yol ve lojman hakları. hediyeGiyim: hediye, giyim ve özel gün destekleri. uyarilar: çıkışta kapanmamış zimmet ve haklar, kurala göre hakkı dolup kaydı olmayanlar, limit aşımı ve cezalar (yalnız bilgi; ücretten kesilmez).",
+    async yurut(c, g) {
+      const v = await kanal<YanHakAyi>(c, "yanhak:ay", g.yil, g.ay);
+      const kisi = new Map(v.kisiler.filter((k) => g.firmaId === null || k.firmaId === g.firmaId).map((k) => [k.personelId, k]));
+      const kimin = (pid: number | null) => ({ personelId: pid, kisi: pid === null ? null : kisi.get(pid)?.ad ?? null });
+      const gorunur = (pid: number | null) => pid !== null && kisi.has(pid);
+      if (g.ne === "maliyet") {
+        const l = v.satirlar.filter((s) => g.firmaId === null || s.firmaId === g.firmaId), tur = new Map<string, number>();
+        for (const s of l) tur.set(s.tur, (tur.get(s.tur) ?? 0) + s.kurus - s.iadeKurus);
+        return { turToplam: kurusTablosu(Object.fromEntries(tur)), satirlar: liste(l.map((s) => ({ tur: s.tur, ...kimin(s.personelId), birim: s.birim, konu: s.konu, gun: s.gun, tutarKurus: s.kurus, iadeKurus: s.iadeKurus || null, bordroKalemi: s.bordroKalemi, uyari: s.uyari })), g) };
+      }
+      if (g.ne === "araclar" || g.ne === "gsm") {
+        const son = new Map(v.zimmetler.filter((z) => !z.bitis).map((z) => [z.varlik_id, z]));
+        return liste(v.varliklar.filter((x) => (x.tur === "ARAÇ") === (g.ne === "araclar") && (g.firmaId === null || x.firma_id === g.firmaId)).map((x) => ({ ...atla(x, "id", "tur"), ...kimin(son.get(x.id)?.personel_id ?? null), zimmetBaslangic: son.get(x.id)?.baslangic ?? null })), g);
+      }
+      if (g.ne === "saglik" || g.ne === "yolLojman") {
+        const haklar = liste(v.haklar.filter((h) => gorunur(h.personel_id) && (h.tur === "SAĞLIK") === (g.ne === "saglik")).map((h) => ({ ...atla(h, "id", "personel_id", ...(g.ne === "saglik" ? ["kapsam", "belge_no", "aciklama"] as const : [])), ...kimin(h.personel_id) })), g);
+        return g.ne === "yolLojman" ? haklar : { haklar, zeyiller: liste(v.zeyiller.filter((x) => gorunur(x.personel_id)).map((x) => ({ ...atla(x, "id", "personel_id", "aciklama"), ...kimin(x.personel_id) })), g) };
+      }
+      if (g.ne === "hediyeGiyim") {
+        const d = new Map(v.destekler.map((x) => [x.id, x]));
+        return liste(v.destekKisileri.filter((x) => gorunur(x.personel_id)).map((x) => ({ tur: d.get(x.destek_id)?.tur, ad: d.get(x.destek_id)?.ad, tarih: d.get(x.destek_id)?.tarih, odeme: d.get(x.destek_id)?.odeme, ...kimin(x.personel_id), hakKurus: x.hak_kurus, kullanilanKurus: x.kullanilan_kurus, teslim: x.teslim })), g);
+      }
+      return {
+        uyarilar: v.uyarilar, cikistaAcikKalan: liste(v.acikKalanlar.filter((x) => gorunur(x.personelId)).map((x) => ({ ...kimin(x.personelId), cikis: x.cikis, konu: x.konu, aylikKurus: x.aylikKurus })), g),
+        hakkiDolanKaydiYok: liste(v.eksikler.filter((x) => gorunur(x.personelId)).map((x) => ({ ...kimin(x.personelId), tur: x.tur, tutarKurus: x.tutarKurus, dolum: x.dolum })), g),
+        limitVeCeza: liste(v.yansitmalar.filter((x) => (x.personelId === null ? g.firmaId === null || v.varliklar.some((y) => y.id === x.varlikId && y.firma_id === g.firmaId) : gorunur(x.personelId))).map((x) => ({ ...kimin(x.personelId), konu: x.konu, tutarKurus: x.kurus })), g),
+      };
+    },
+  }),
+  eksik_evrak: arac({
+    modul: "Belgeler", etiket: "Eksik özlük evrakı", sayfa: "belge", girdi: z.object({ firmaId: firma, hepsi: z.boolean().optional().describe("true: eksiği olmayanlar da gelir"), ...daralt }),
+    aciklama: "Çalışanların özlük dosyasında zorunlu belgelerden (sözleşme, kimlik, sağlık raporu gibi; liste ayarlardan gelir) hangilerinin eksik olduğu. Belgenin içeriği okunmaz, yalnız türü bilinir.",
+    yurut: async (c, g) => firmalarca(c, g.firmaId, async (f) => {
+      const v = await kanal<OzlukTakibi>(c, "ozluk:takip", f), eksikli = v.satirlar.filter((s) => s.eksik.length);
+      return { zorunlu: v.zorunlu, calisan: v.satirlar.length, eksigiOlan: eksikli.length, satirlar: liste((g.hepsi ? v.satirlar : eksikli).map(({ turler: _t, ...s }) => ({ ...s, eksik: s.eksik.join(", ") || null })), g) };
+    }),
+  }),
+  prim_calismalari: arac({
+    modul: "Prim / İkramiye", etiket: "İkramiye ve merkez/depo primi", sayfa: "prim", girdi: z.object({ tur: z.enum(["IKRAMIYE", "MERKEZ_DEPO"]), calismaId: id.optional(), ...daralt }),
+    aciklama: "İkramiye ya da merkez ve depo primi çalışmaları (mağaza primleri prim_ayi aracındadır). calismaId verilmezse çalışmaların listesi: ay, yöntem, kişi sayısı, net toplam, durum (TASLAK, GÖNDERİLDİ) ve bordro önerisinin sonucu. calismaId ile kişi kişi performans ve tutar gelir. Gönderilen tutar öneridir; onaylanmadan bordroya girmez.",
+    async yurut(c, g) {
+      if (!g.calismaId) return liste((await kanal<PrimCalismaOzeti[]>(c, "prim:calismaListe", g.tur)).map(({ oneri, ...x }) => ({ ...x, oneriBekleyen: oneri.bekleyen, oneriOnayli: oneri.onayli, oneriReddedilen: oneri.reddedilen })), { metin: g.metin });
+      const v = await kanal<PrimCalismasi>(c, "prim:calismaGetir", g.calismaId);
+      return { ...atla(v, "kisiler"), kisiler: liste(v.kisiler, g) };
     },
   }),
   ucret_kademeleri: arac({

@@ -1,11 +1,12 @@
 /** Rapor Merkezi (15 rapor) ve belge üretimi. */
-import { BELGE_TURLERI, type Personel, type RaporGrafik, type RaporIstegi, type RaporTablosu, type SablonBilgisi } from "../../../../shared/api";
+import { BELGE_TURLERI, type OzlukTakipSatiri, type Personel, type RaporGrafik, type RaporIstegi, type RaporTablosu, type SablonBilgisi } from "../../../../shared/api";
 import { islemIzni } from "@/lib/alan-izin";
 import { tl } from "@/lib/bicim";
 import { tarihGoster } from "@/lib/dogrulama";
 import { ayinSonu, bosNull, evetMi } from "../bicimle";
 import { sekme, type Alan, type Baglam, type Cift, type Ekran, type FormDegeri, type HucreTuru, type Islem, type Kolon, type Renk } from "../tipler";
-import { api, bolum, cift, cubuklar, dosya, formKaydet, onayla, para, personelSecenekleri, silIslemi } from "./ortak";
+import { api, bolum, cift, cubuklar, dosya, formKaydet, onayla, para, personelSecenekleri, silIslemi, topla } from "./ortak";
+import { ozlukDosyasi } from "./ozluk";
 
 type Tur = RaporIstegi["tur"];
 interface Rapor { tur: Tur; ad: string; grup: string; alanlar: ("aralik" | "ay" | "onceki" | "tarih" | "yil" | "kisi" | Alan)[]; istek: (d: FormDegeri) => RaporIstegi }
@@ -146,6 +147,9 @@ export const belge: Ekran = {
           silIslemi(b, "Şablonu sil", `${r.ad} şablonu silinsin mi?`, () => api()["sablon:sil"](r.id)),
         ] : []),
       ] }),
+    sekme<OzlukTakipSatiri>({ ad: "Eksik evrak", anahtar: (r) => String(r.personelId), bos: "Çalışan yok.", yukle: async (b) => { const v = await api()["ozluk:takip"](b.firmaId!); return { satirlar: v.satirlar, ek: v, ozet: [["Zorunlu", v.zorunlu.join(", ") || "yok"], ["Eksiği olan", String(v.satirlar.filter((s) => s.eksik.length).length), "uyari"]] }; },
+      kolonlar: [{ b: "Ad Soyad", d: (r) => r.ad, g: 28 }, { b: "Lokasyon", d: (r) => r.lokasyon, g: 20 }, { b: "İşe giriş", d: (r) => r.iseGiris, t: "tarih" }, { b: "Eksik", d: (r) => r.eksik.join(", ") || "tamam", g: 50, renk: (r) => (r.eksik.length ? "hata" : "iyi") }, { b: "Belge", d: (r) => topla(Object.values(r.turler), (n) => n), t: "sayi" }],
+      ac: (r, b) => b.arac.ac(ozlukDosyasi(r.ad, { personelId: r.personelId })), islemler: (r, _s, b) => (r ? [{ ad: `Özlük dosyası: ${r.ad}`, fn: "duzenle", calis: () => b.arac.ac(ozlukDosyasi(r.ad, { personelId: r.personelId })) }] : []) }),
     sekme<{ alan: string; aciklama: string }>({ ad: "Şablon alanları", anahtar: (r) => r.alan, yukle: async () => ({ satirlar: [...await api()["belge:alanlar"]()], ozet: [["Kullanım", "Word şablonuna {{ alan }} biçiminde yazılır"]] }), kolonlar: [{ b: "Alan", d: (r) => `{{ ${r.alan} }}`, g: 44 }, { b: "Açıklama", d: (r) => r.aciklama, g: 90 }] }),
     sekme<PdfDosyasi & { i: number }>({ ad: "PDF birleştir ve böl", anahtar: (r) => String(r.i), bos: "PDF seçilmedi. F8 ile ekleyin.", yukle: async () => ({ satirlar: pdfler.map((p, i) => ({ ...p, i })), ozet: [["Sıra", "Dosyalar bu sırayla birleşir"]] }), kolonlar: [{ b: "Sıra", d: (r) => r.i + 1, t: "sayi" }, { b: "Dosya", d: (r) => r.ad, g: 60 }, { b: "Sayfa", d: (r) => r.sayfa, t: "sayi", top: true }],
       islemler: (r, _s, b) => { const tasi = (n: number) => { const l = [...pdfler], x = l.splice(r!.i, 1)[0]!; l.splice(r!.i + n, 0, x); pdfler = l; return true; }; return [

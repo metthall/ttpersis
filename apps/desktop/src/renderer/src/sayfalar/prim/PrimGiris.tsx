@@ -1,10 +1,9 @@
 /**
  * Prim / İkramiye karşılama ekranı: üç dikey blok (Mağaza Primleri, İkramiye Çalışmaları, Merkez – Depo Prim Çalışmaları)
- * ve İkramiye / Merkez-Depo bölümlerinin giriş kabukları.
+ * İkramiye ve Merkez-Depo bölümleri: PrimCalismalari.tsx.
  */
-import { ArrowLeft, ArrowRight, Building2, Gift, Store, Trophy, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, Gift, Store, Trophy, type LucideIcon } from "lucide-react";
 import type { PrimGirisOzeti } from "../../../../shared/api";
-import { Button } from "@/components/ui/button";
 import { AY_ADI } from "@/lib/donem";
 import { cn } from "@/lib/utils";
 import { DurumRozeti } from "../yanhaklar/YanHaklarOrtak";
@@ -125,13 +124,13 @@ export function PrimGiris({ ozet, yukleniyor, hata, ac }: GirisProps) {
             ikon={Gift}
             gradyan="from-emerald-500/15 via-emerald-500/5 to-transparent"
             ikonSinifi="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-            rozet={<DurumRozeti ton={ik?.calismaSayisi ? "yesil" : "notr"}>{ik ? (ik.calismaSayisi ? `${ik.calismaSayisi} dönem` : "Hazır") : "…"}</DurumRozeti>}
+            rozet={<DurumRozeti ton={ik?.calismaSayisi ? "yesil" : "notr"}>{ik ? (ik.calismaSayisi ? `${ik.calismaSayisi} çalışma` : "Hazır") : "…"}</DurumRozeti>}
             satirlar={[
               ["Son dönem", ik ? donemMetni(ik.sonDonem) : "—"],
-              ["Çalışma sayısı", ik ? `${ik.calismaSayisi} dönem` : "—"],
+              ["Çalışma sayısı", ik ? `${ik.calismaSayisi} çalışma` : "—"],
               ["Kapsanan kişi", ik ? `${ik.kisiSayisi} kişi` : "—"],
               ["Son dönem toplamı", ik ? `${tam(ik.toplamKurus)} TL` : "—"],
-              ["Durum", ik ? (ik.calismaSayisi ? "Aktif kayıt var" : "Yeni çalışma") : "—"],
+              ["Durum", ik ? (ik.calismaSayisi ? "Kayıt var" : "Henüz yok") : "—"],
             ]}
             eylem="İkramiye alanını aç"
             onClick={() => ac("ikramiye")}
@@ -143,11 +142,11 @@ export function PrimGiris({ ozet, yukleniyor, hata, ac }: GirisProps) {
             ikon={Building2}
             gradyan="from-sky-500/15 via-sky-500/5 to-transparent"
             ikonSinifi="border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-            rozet={<DurumRozeti ton={md?.calismaSayisi ? "bilgi" : "notr"}>{md ? (md.calismaSayisi ? `${md.calismaSayisi} dönem` : "Hazır") : "…"}</DurumRozeti>}
+            rozet={<DurumRozeti ton={md?.calismaSayisi ? "bilgi" : "notr"}>{md ? (md.calismaSayisi ? `${md.calismaSayisi} çalışma` : "Hazır") : "…"}</DurumRozeti>}
             satirlar={[
               ["Kapsam lokasyonu", md ? `${md.lokasyonSayisi} lokasyon` : "—"],
               ["Aktif personel", md ? `${md.personelSayisi} kişi` : "—"],
-              ["Çalışma sayısı", md ? `${md.calismaSayisi} dönem` : "—"],
+              ["Çalışma sayısı", md ? `${md.calismaSayisi} çalışma` : "—"],
               ["Son dönem", md ? donemMetni(md.sonDonem) : "—"],
               ["Toplam tutar", md ? `${tam(md.toplamKurus)} TL` : "—"],
             ]}
@@ -156,73 +155,6 @@ export function PrimGiris({ ozet, yukleniyor, hata, ac }: GirisProps) {
           />
         </div>
       )}
-    </div>
-  );
-}
-
-interface KabukProps {
-  ozet: PrimGirisOzeti | null;
-  geri: () => void;
-}
-
-export function IkramiyeKabuk({ ozet, geri }: KabukProps) {
-  const ik = ozet?.ikramiye;
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-auto p-5">
-      <div className="flex items-center gap-3">
-        <Button size="sm" variant="outline" onClick={geri}><ArrowLeft /> Prim / İkramiye</Button>
-        <div className="flex items-center gap-2">
-          <Gift className="size-5 text-emerald-600 dark:text-emerald-400" />
-          <h1 className="text-lg font-semibold">İkramiye Çalışmaları</h1>
-        </div>
-      </div>
-
-      <Kart baslik="Özet">
-        <div className="grid grid-cols-2 gap-4 px-4 py-4 text-sm sm:grid-cols-4">
-          <div><div className="text-xs text-muted-foreground">Çalışma sayısı</div><div className="tabular text-base font-semibold">{ik?.calismaSayisi ?? 0}</div></div>
-          <div><div className="text-xs text-muted-foreground">Son dönem</div><div className="text-base font-semibold">{ik ? donemMetni(ik.sonDonem) : "—"}</div></div>
-          <div><div className="text-xs text-muted-foreground">Kapsanan kişi</div><div className="tabular text-base font-semibold">{ik?.kisiSayisi ?? 0}</div></div>
-          <div><div className="text-xs text-muted-foreground">Son dönem toplamı</div><div className="tabular text-base font-semibold">{tam(ik?.toplamKurus ?? 0)} TL</div></div>
-        </div>
-      </Kart>
-
-      <Kart baslik="Çalışma hazırlığı">
-        <div className="space-y-2 px-4 py-5 text-sm text-muted-foreground">
-          <p>Dönemsel ve özel ikramiye çalışmaları bu bölümde yürütülecek; sonuçlar Mağaza Primleri ile aynı <b className="text-foreground">modül → bordro</b> onay akışından geçirilecektir.</p>
-          <p>Özet tablosu şu an bordroya önerilen <b className="text-foreground">İKRAMİYE</b> kalemlerini otomatik olarak gösterir.</p>
-        </div>
-      </Kart>
-    </div>
-  );
-}
-
-export function MerkezDepoKabuk({ ozet, geri }: KabukProps) {
-  const md = ozet?.merkezDepo;
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-auto p-5">
-      <div className="flex items-center gap-3">
-        <Button size="sm" variant="outline" onClick={geri}><ArrowLeft /> Prim / İkramiye</Button>
-        <div className="flex items-center gap-2">
-          <Building2 className="size-5 text-sky-600 dark:text-sky-400" />
-          <h1 className="text-lg font-semibold">Merkez – Depo Prim Çalışmaları</h1>
-        </div>
-      </div>
-
-      <Kart baslik="Kapsam özeti">
-        <div className="grid grid-cols-2 gap-4 px-4 py-4 text-sm sm:grid-cols-4">
-          <div><div className="text-xs text-muted-foreground">Kapsam lokasyonu</div><div className="tabular text-base font-semibold">{md?.lokasyonSayisi ?? 0}</div></div>
-          <div><div className="text-xs text-muted-foreground">Aktif personel</div><div className="tabular text-base font-semibold">{md?.personelSayisi ?? 0}</div></div>
-          <div><div className="text-xs text-muted-foreground">Çalışma sayısı</div><div className="tabular text-base font-semibold">{md?.calismaSayisi ?? 0}</div></div>
-          <div><div className="text-xs text-muted-foreground">Son dönem</div><div className="text-base font-semibold">{md ? donemMetni(md.sonDonem) : "—"}</div></div>
-        </div>
-      </Kart>
-
-      <Kart baslik="Çalışma hazırlığı">
-        <div className="space-y-2 px-4 py-5 text-sm text-muted-foreground">
-          <p>Merkez ve lojistik/depo lokasyonlarına ait prim çalışmaları, <b className="text-foreground">Merkez Operasyonu</b> ve <b className="text-foreground">Lojistik Operasyonu</b> lokasyon grupları esas alınarak bu alanda yönetilecektir.</p>
-          <p>Üye lokasyon atanmamışsa geçici olarak birimi <b className="text-foreground">MERKEZ</b> veya <b className="text-foreground">DEPO</b> olan aktif lokasyonlar sayılır.</p>
-        </div>
-      </Kart>
     </div>
   );
 }

@@ -115,6 +115,28 @@ function sqliteKaynagiKur(yol: string): { personeller: Array<{ id: number; firma
   return { personeller: kayit };
 }
 
+/** Yalnız sunucuda olan modüller: yan haklar, ikramiye çalışması, kişiye özel mesai kuralı, birkaç özlük belgesi. */
+async function yanHakVePrim(havuz: Havuz): Promise<void> {
+  const q = (sql: string, p: unknown[] = []) => havuz.query<{ id: number }>(sql, p);
+  const firma = (await q("SELECT id FROM firma ORDER BY id LIMIT 1")).rows[0]!.id;
+  const p = (await q("SELECT id FROM personel WHERE firma_id = $1 ORDER BY id LIMIT 12", [firma])).rows.map((x) => x.id);
+  for (const [i, tur, kod, ad, aylik, limit] of [[0, "ARAÇ", "34 DNM 001", "Deneme otomobil", 2_450_000, 600_000], [1, "ARAÇ", "34 DNM 002", "Deneme kamyonet", 2_900_000, 900_000], [2, "GSM", "0500 000 00 01", "Deneme hat", 45_000, 50_000]] as const) {
+    const v = (await q("INSERT INTO yanhak_varlik (firma_id, tur, kod, ad, mulkiyet, saglayici, aylik_kurus, limit_kurus, baslangic) VALUES ($1,$2,$3,$4,$5,'Deneme Sağlayıcı',$6,$7,'2026-01-01') RETURNING id", [firma, tur, kod, ad, tur === "ARAÇ" ? "KİRALIK" : null, aylik, limit])).rows[0]!.id;
+    await q("INSERT INTO yanhak_zimmet (varlik_id, personel_id, baslangic) VALUES ($1,$2,'2026-01-01')", [v, p[i]]);
+    if (tur === "ARAÇ") for (const [gun, t, k] of [["05", "YAKIT", 420_000], ["18", "YAKIT", 310_000], ["09", "HGS", 38_500], ["21", "CEZA", 99_300]] as const) if (t !== "CEZA" || i === 0) await q("INSERT INTO yanhak_gider (varlik_id, tarih, tur, tutar_kurus) VALUES ($1,$2,$3,$4)", [v, `2026-12-${gun}`, t, k + i * 10_000]);
+  }
+  for (const [i, tur, plan, sekil, tutar, odeme] of [[3, "YOL", "Şehir içi", "AYLIK", 180_000, "NAKİT"], [4, "YOL", "Şehir içi", "AYLIK", 180_000, "NAKİT"], [5, "SAĞLIK", "Tamamlayıcı", "YILLIK", 960_000, "ŞİRKET ÖDER"], [6, "SAĞLIK", "Tamamlayıcı", "YILLIK", 960_000, "ŞİRKET ÖDER"], [7, "LOJMAN", "Deneme lojman", "AYLIK", 1_500_000, "ŞİRKET ÖDER"]] as const) await q("INSERT INTO yanhak_hak (personel_id, tur, plan, sekil, tutar_kurus, odeme, baslangic) VALUES ($1,$2,$3,$4,$5,$6,'2026-02-01')", [p[i], tur, plan, sekil, tutar, odeme]);
+  const d = (await q("INSERT INTO yanhak_destek (tur, ad, tarih, birim_kurus) VALUES ('HEDİYE','Deneme yılbaşı çeki','2026-12-25',150000) RETURNING id")).rows[0]!.id;
+  for (const x of p) await q("INSERT INTO yanhak_destek_kisi (destek_id, personel_id, hak_kurus) VALUES ($1,$2,150000)", [d, x]);
+  await q("INSERT INTO yanhak_kural (tur, kidem_ay, tutar_kurus, baslangic) VALUES ('SAĞLIK', 6, 960000, '2026-01-01')");
+  const c = (await q("INSERT INTO prim_ozel_calisma (tur, ad, yil, ay, yontem, maas_yuzde, olusturan) VALUES ('IKRAMIYE','Deneme yıl sonu ikramiyesi',2026,12,'MAAS',50,'deneme') RETURNING id")).rows[0]!.id;
+  await q("INSERT INTO prim_ozel_kisi (calisma_id, personel_id, firma_id, ucret_kurus) SELECT $1, id, firma_id, ucret_kurus FROM personel WHERE id = ANY($2)", [c, p]);
+  await q("UPDATE personel SET mesai_bicimi = 'ÖZEL' WHERE id = $1", [p[8]]);
+  await q("INSERT INTO mesai_ozel_kural (personel_id, baslangic, tur, fazla_yuzde, tatil_yuzde, ust_sinir_dk, kullanici) VALUES ($1,'2026-01-01','ÇARPAN',200,100,600,'deneme')", [p[8]]);
+  for (const x of p.slice(0, 6)) for (const tur of ["SÖZLEŞME", "KİMLİK"]) await q("INSERT INTO personel_belgesi (personel_id, ad, tur, tarih, dosya_adi, icerik, boyut) VALUES ($1,'Deneme belge',$2,'2026-01-05','deneme.txt','\\x64656e656d65',6)", [x, tur]);
+  log("Yan hak, ikramiye çalışması, kişiye özel mesai ve özlük belgesi örnekleri eklendi.");
+}
+
 export async function denemeVerisiYukle(havuz: Havuz): Promise<void> {
   if ((await havuz.query("SELECT 1 FROM ayar WHERE anahtar = 'deneme.tohum'")).rowCount) { log("Deneme verisi zaten yüklü (korunuyor)."); return; }
   if (Number((await havuz.query("SELECT count(*)::int n FROM personel")).rows[0].n) > 0) throw new Error("Bu veritabanında zaten personel var; deneme verisi yüklenmedi (güvenlik).");
@@ -136,6 +158,8 @@ export async function denemeVerisiYukle(havuz: Havuz): Promise<void> {
       kart++;
     }
     log(`${kart} uydurma Multinet kartı eklendi.`);
+
+    await yanHakVePrim(havuz);
 
     // Hazır rollerden örnek kullanıcılar (herkesin parolası aynı, yalnız bu yerel deneme için; ilk girişte değişiklik istenmez)
     const roller = (await havuz.query<{ kod: string; ad: string }>("SELECT kod, ad FROM rol ORDER BY kod")).rows;

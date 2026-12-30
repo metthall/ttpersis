@@ -260,4 +260,24 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Belgeler (şablon, belge üretme, 
     expect((await sql("SELECT 1 FROM denetim_izi WHERE tablo = 'personel_belgesi' AND olay = 'OZLUK_INDIRILDI'")).length).toBeGreaterThan(0);   // indirme de izlenir
     expect(JSON.stringify(den)).not.toContain("uydurma resim");   // içerik denetim izine yazılmaz
   });
+
+  it("ÖZLÜK TAKİBİ: eksik türler; aynı kişinin önceki dönemindeki kimlik sayılır, sözleşme sayılmaz; çıkmış kişi yok; liste ayarı ve yetki", async () => {
+    const kisiId = (await sql("INSERT INTO kisi (ad, soyad, tc_kimlik_no) VALUES ('Personel','C','10000000388') RETURNING id"))[0].id;
+    const ekle = async (firma: number, cikis: string | null) => {
+      const s = (await sql("INSERT INTO sube (firma_id, kod, ad, sgk_sicil_no) VALUES ($1,$2,'Takip','9') RETURNING id", [firma, `T${Math.random().toString(36).slice(2, 7)}`]))[0].id;
+      return Number((await sql("INSERT INTO personel (firma_id, sube_id, kisi_id, ad, soyad, ise_giris, isten_cikis, ucret_kurus) VALUES ($1,$2,$3,'Personel','C',$4,$5,4000000) RETURNING id", [firma, s, kisiId, cikis ? "2024-01-01" : "2025-06-01", cikis]))[0].id);
+    };
+    const eski = await ekle(fB, "2025-05-31"), yeni = await ekle(fA, null);
+    for (const tur of ["KİMLİK", "SÖZLEŞME"]) await sql("INSERT INTO personel_belgesi (kisi_id, personel_id, ad, tur, tarih, dosya_adi, icerik, boyut) VALUES ($1,$2,'x',$3,'2024-01-01','x.pdf','\\x25',1)", [kisiId, eski, tur]);
+    const takip = async (firma: number) => (await rpc(admin, "ozluk:takip", firma)).json.sonuc;
+    const v = await takip(fA), s = v.satirlar.find((x: any) => x.personelId === yeni);
+    expect(v.zorunlu).toEqual(["SÖZLEŞME", "KİMLİK", "SAĞLIK RAPORU"]);
+    expect([s.turler, s.eksik]).toEqual([{ "KİMLİK": 1 }, ["SÖZLEŞME", "SAĞLIK RAPORU"]]);
+    expect((await takip(fB)).satirlar.some((x: any) => x.personelId === eski)).toBe(false);
+    expect((await rpc(sorumluB, "ozluk:takip", fA)).json.hata).toBe("firma-izni-yok");
+    expect((await rpc(goruntuleyici, "ozluk:zorunluKaydet", ["KİMLİK"])).durum).toBe(403);
+    expect((await rpc(admin, "ozluk:zorunluKaydet", ["YOK"])).durum).toBe(422);
+    expect((await rpc(admin, "ozluk:zorunluKaydet", ["KİMLİK"])).durum).toBe(200);
+    expect((await takip(fA)).satirlar.find((x: any) => x.personelId === yeni).eksik).toEqual([]);
+  });
 });
