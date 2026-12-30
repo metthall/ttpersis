@@ -13,7 +13,7 @@ import {
 } from "@bordro/db/yan-hak-kayit";
 import ExcelJS from "exceljs";
 import { z } from "zod";
-import { ayKilitli, oner, oneriGeriCek } from "../bordro/modul-onerisi.js";
+import { ayKilitli, degisenOneriler, oner } from "../bordro/modul-onerisi.js";
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi, firmaErisimi, firmaSuzgeci, izinVar, type Kimlik } from "../kimlik.js";
 import { geciciDosya } from "../rotalar/yukleme.js";
@@ -435,15 +435,8 @@ export const yanHakKanallari = {
       for (const f of new Set([...yeni.map((x) => x.firmaId), ...eski.map((x) => Number(x.firma_id)), ...eksikGun])) {
         if (eksikGun.has(f)) { atlanan.push(`${firmaKod.get(f)}: puantaj günü olmadığı için önerilmedi`); continue; }
         if (await ayKilitli(q, f, yil, ay)) { atlanan.push(`${firmaKod.get(f)}: bordro kilitli`); continue; }
-        const onayli = eski.filter((x) => Number(x.firma_id) === f && x.durum === "onaylandi"), hedef = yeni.filter((x) => x.firmaId === f);
-        const ayni = (o: (typeof onayli)[number]) => hedef.find((h) => h.personelId === Number(o.personel_id) && h.kalem === o.kalem);
-        const gonder = [
-          ...hedef.filter((h) => !onayli.some((o) => Number(o.personel_id) === h.personelId && o.kalem === h.kalem && Number(o.net_kurus) === h.netKurus)),
-          // Onaylanmış ama artık hakkı kalmamış: sıfır önerilir, onaylanınca kalem boşalır
-          ...onayli.filter((o) => !ayni(o) && Number(o.net_kurus) > 0).map((o) => ({ firmaId: f, personelId: Number(o.personel_id), kalem: o.kalem, netKurus: 0 })),
-        ];
+        const gonder = degisenOneriler(yeni.filter((x) => x.firmaId === f), eski.filter((x) => Number(x.firma_id) === f && x.durum === "onaylandi").map((o) => ({ firmaId: f, personelId: Number(o.personel_id), kalem: o.kalem, netKurus: Number(o.net_kurus) })));
         const b = (await q.query<{ id: number; surum: number }>("INSERT INTO yanhak_bordro (firma_id, yil, ay) VALUES ($1,$2,$3) ON CONFLICT (firma_id, yil, ay) DO UPDATE SET surum = yanhak_bordro.surum + 1 RETURNING id, surum", [f, yil, ay])).rows[0]!;
-        if (!gonder.length) { await oneriGeriCek(q, MODUL, Number(b.id), y); continue; }
         onerilen += await oner(q, { modul: MODUL, id: Number(b.id), surum: Number(b.surum) }, gonder.map((x) => ({ ...x, yil, ay })), y);
       }
       return { onerilen, atlanan };

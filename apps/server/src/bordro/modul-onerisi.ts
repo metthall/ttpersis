@@ -65,6 +65,13 @@ export async function oner(q: Istemci, kaynak: OneriKaynagi, oneriler: readonly 
   return eklenen;
 }
 
+export type OneriTutari = Pick<ModulOnerisi, "firmaId" | "personelId" | "kalem" | "netKurus" | "dokumBaglantisi">;
+/** Gönderilecekler: onaylısıyla aynı tutar yeniden gitmez; onaylı olup artık hakkı kalmayana sıfır önerilir (onaylanınca kalem boşalır). */
+export function degisenOneriler(hedef: readonly OneriTutari[], onayli: readonly OneriTutari[]): OneriTutari[] {
+  const a = (o: OneriTutari) => `${o.personelId}|${o.kalem}`, h = new Set(hedef.map(a)), eski = new Map(onayli.map((o) => [a(o), o.netKurus]));
+  return [...hedef.filter((x) => eski.get(a(x)) !== x.netKurus), ...onayli.filter((o) => o.netKurus > 0 && !h.has(a(o))).map((o) => ({ ...o, netKurus: 0 }))];
+}
+
 /** Modül bekleyen önerisini geri çeker (bordroya hiç yazılmamış olanlar). */
 export async function oneriGeriCek(q: Istemci, modul: string, kaynakId: number, y: Yapan): Promise<number> {
   const r = await q.query("UPDATE modul_onerisi SET durum = 'dustu', karar_veren = $3, karar_zamani = now(), karar_notu = 'Modül geri çekti' WHERE kaynak_modul = $1 AND kaynak_id = $2 AND durum = 'onerildi'", [modul, kaynakId, y.kullanici]);

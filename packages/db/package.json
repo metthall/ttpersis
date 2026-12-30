@@ -34,6 +34,7 @@
     "./icra-gecmis-saf": "./src/icra-gecmis-saf.ts",
     "./taseron-hesap": "./src/taseron-hesap.ts",
     "./ucret-zam": "./src/ucret-zam.ts",
+    "./prim-calisma": "./src/prim-calisma.ts",
     "./yan-hak-kayit": "./src/yan-hak-kayit.ts",
     "./veri-modeli": "./src/veri-modeli.ts",
     "./olcu-dili": "./src/olcu-dili.ts",

@@ -52,6 +52,7 @@ import { raporKanallari } from "../rpc/rapor.js";
 import { belgeKanallari } from "../rpc/belge.js";
 import { mesaiExcelKanallari } from "../rpc/mesai-excel.js";
 import { ucretKanallari } from "../rpc/ucret.js";
+import { primCalismaKanallari } from "../rpc/prim-calisma.js";
 import { yanHakKanallari } from "../rpc/yan-hak.js";
 import { taseronKanallari } from "../rpc/taseron.js";
 import { dokumanKanallari } from "../rpc/dokuman.js";
@@ -107,6 +108,15 @@ export const KANALLAR: Record<string, Kanal> = {
   "yemek:tarifeKaydet": (c, a) => multinetSiparisKanallari.tarifeKaydet(c, a),
   "yemek:yuklemeKontrol": (c, a) => multinetKartKanallari.yuklemeKontrol(c, a), "yemek:yuklemeExcel": (c, a) => multinetKartKanallari.yuklemeExcel(c, a),
   "prim:ozetler": (c) => primKanallari.ozetler(c),
+  "prim:calismaListe": (c, a) => primCalismaKanallari.liste(c, a),
+  "prim:calismaGetir": (c, a) => primCalismaKanallari.getir(c, a),
+  "prim:calismaKaydet": (c, a) => primCalismaKanallari.kaydet(c, a),
+  "prim:calismaSil": (c, a) => primCalismaKanallari.sil(c, a),
+  "prim:calismaKisiEkle": (c, a) => primCalismaKanallari.kisiEkle(c, a),
+  "prim:calismaKisiYaz": (c, a) => primCalismaKanallari.kisiYaz(c, a),
+  "prim:calismaKisiCikar": (c, a) => primCalismaKanallari.kisiCikar(c, a),
+  "prim:calismaGonder": (c, a) => primCalismaKanallari.gonder(c, a),
+  "prim:calismaGeriCek": (c, a) => primCalismaKanallari.geriCek(c, a),
   "prim:ay": (c, a) => primKanallari.ay(c, a),
   "prim:sablon": (c, a) => primKanallari.sablon(c, a),
   "prim:gecmis": (c, a) => primKanallari.gecmis(c, a),
