@@ -186,3 +186,6 @@ Yalnız PG. Otomasyon akış motoru: `otomasyon_akisi` (taslak çizim, yayımlan
 
 ## 0080 ai_gelistirme
 Yalnız PG. AI > Agentlar, Skill'ler, Araçlar: `ai_skill`, `ai_arac`, `ai_kapali` (herkese kapatılanlar), `ai_agent` (asistan da burada tek satırdır; `araclar` ve `skiller` seçimi `{yeni, liste}`), `ai_surum` (önceki hâller), `ai_calisma` (ücret içerebilir, Database ekranının okuma rolüne kapalı). `ai_sohbet.agent_id` eklendi, `ai_kayit.sohbet_id` boş olabilir. Kullanan: `apps/server/src/ai/`, `rotalar/ai-gelistirme.ts`.
+
+## 0081 ucret_karari
+Yalnız PG. Ücretlendirme > Zam ve sıkışma: `ucret_karari` (taslak, uygulandı, geri alındı) ve kişi bazında eski/yeni ücret (`ucret_karari_satiri`). Kullanan: `apps/server/src/rpc/ucret.ts`.

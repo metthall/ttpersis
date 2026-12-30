@@ -8,6 +8,7 @@ import type {
   AnaOzetAyrinti, AphbVerisi, EksikGunler, FinansOzeti, HukukOzeti, MesaiAyi, MuhsgkVerisi, MutabakatOzeti, NormKadroOzeti, OdemeAyi, PrimAyi, PuantajAyi, PuantajAyKisi,
   ReelMaliyetVerisi, SatisPerformansi, SatisUrunOzeti, TaseronDonemHesabi, TaseronOzeti,
 } from "@bordro/db/tipler";
+import { ZAM_UYARILARI, type UcretKarari, type UcretKararOzeti } from "@bordro/db/ucret-zam";
 import { z } from "zod";
 import { HttpHatasi } from "../kimlik.js";
 import { TABLOLAR } from "../rpc/kayit.js";
@@ -141,6 +142,15 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
         degisiklikler: k.degisiklikler.map((d) => ({ alan: PRIM_HUCRE[d.hucre] ?? d.hucre, magaza: yer(d.magazaId), verilen: primDegeri(d.hucre, d.verilen), kural: primDegeri(d.hucre, d.kural), sebep: d.sebep, kaydeden: d.kaydeden, zaman: d.zaman })),
         magazalar: k.magazalar.map((m) => ({ ...m, ad: yer(m.magazaId) })), calistigiYerler: k.rotasyonlar, iadeKendiKurus: k.iadeKendiKurus, iadeBaskaKurus: k.iadeBaskaKurus, onlineUrun: k.onlineUrun, sayimBorcKurus: k.sayimBorcKurus,
       })) };
+    },
+  }),
+  ucret_kararlari: arac({
+    modul: "Ücretlendirme", etiket: "Ücret kararları", sayfa: "ucretlendirme", girdi: z.object({ kararId: id.optional(), ...daralt }),
+    aciklama: "Toplu zam kararları (Ücretlendirme > Ücret Kararları). kararId verilmezse kararların listesi: yürürlük, durum (TASLAK, UYGULANDI, GERI_ALINDI), kişi sayısı, aylık net ve brüt artış (ayrı ayrı; toplanmaz). kararId ile kişi başına eski ve yeni ücret, uyarılar (sıkışma, asgari ücretin altında gibi) ve kullanılan ayarlar gelir. TASLAK karar henüz ücrete yansımamıştır.",
+    yurut: async (c, g) => {
+      if (!g.kararId) return liste(await kanal<UcretKararOzeti[]>(c, "ucret:kararlar"), { metin: g.metin });
+      const k = await kanal<UcretKarari>(c, "ucret:karar", g.kararId);
+      return { ...atla(k, "girdi", "satirlar"), ayar: k.girdi.ayar, kisiler: liste(k.satirlar.map((x) => ({ ...x, uyarilar: x.uyarilar.map((u) => ZAM_UYARILARI[u]).join("; ") || null })), g) };
     },
   }),
   prim_kurallari: arac({
