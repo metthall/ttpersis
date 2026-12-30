@@ -17,7 +17,7 @@ const MODUL_YAZ_IZNI: Record<string, string> = {
   normKadro: "puantaj.yaz", mesai: "mesai.onayla", pdks: "puantaj.yaz", bordro: "bordro.yaz", izin: "izin.ekle",
   ucretlendirme: "bordro.yaz", hukuk: "hukuk.yaz", finans: "finans.yaz", maasListesi: "finans.yaz", tahakkuk: "muhasebe.yaz", konsolide: "muhasebe.yaz",
   reelMaliyet: "muhasebe.yaz", iceaktar: "personel.yaz", aktarim: "personel.yaz", karsilastirma: "bordro.yaz", parametreler: "parametre.yaz", belge: "parametre.yaz",
-  veriModeli: "model.yaz", yhMultinet: "muhasebe.yaz", yhYolYakit: "muhasebe.yaz", yhSaglik: "muhasebe.yaz", yhHediye: "muhasebe.yaz", yhAracGsm: "muhasebe.yaz", yhKurallar: "muhasebe.yaz",
+  veriModeli: "model.yaz", yhMultinet: "muhasebe.yaz", yhYolYakit: "yanhak.yaz", yhSaglik: "yanhak.yaz", yhHediye: "yanhak.yaz", yhAracGsm: "yanhak.yaz", yhOzet: "yanhak.yaz", yhKurallar: "yanhak.yaz",
 };
 /** `sorulan`: bağlam dışından (terminal arayüzü kabuğu) sorulan modül; boşsa içinde bulunulan modül. */
 export function useSaltOkunur(sorulan?: string): boolean {

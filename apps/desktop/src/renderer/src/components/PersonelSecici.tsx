@@ -4,8 +4,10 @@ import type { Personel } from "../../../shared/api";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
+/** Listenin kullandığı alanlar: tam personel kaydı şart değil. */
+export type SecilenPersonel = Pick<Personel, "id" | "ad" | "soyad" | "firma_id" | "isten_cikis"> & { tc_kimlik_no?: string | null };
 interface Props {
-  personeller: Personel[];
+  personeller: readonly SecilenPersonel[];
   deger: number | null;
   degisti: (id: number | null) => void;
   devreDisi?: boolean;
@@ -16,7 +18,7 @@ interface Props {
 const kucult = (s: string) => s.toLocaleLowerCase("tr");
 
 export function PersonelSecici({ personeller, deger, degisti, devreDisi, firmaKodlari }: Props) {
-  const etiket = (p: Personel) => `${p.ad} ${p.soyad} · ${p.id}${firmaKodlari ? ` · ${firmaKodlari.get(p.firma_id) ?? ""}` : ""}${p.isten_cikis ? " (çıkmış)" : ""}`;
+  const etiket = (p: SecilenPersonel) => `${p.ad} ${p.soyad} · ${p.id}${firmaKodlari ? ` · ${firmaKodlari.get(p.firma_id) ?? ""}` : ""}${p.isten_cikis ? " (çıkmış)" : ""}`;
   const secili = personeller.find((p) => p.id === deger) ?? null;
   const [ara, setAra] = useState<string | null>(null);
   const [vurgu, setVurgu] = useState(0);
@@ -32,7 +34,7 @@ export function PersonelSecici({ personeller, deger, degisti, devreDisi, firmaKo
     return liste.slice(0, 50);
   }, [ara, personeller]);
 
-  const sec = (p: Personel) => {
+  const sec = (p: SecilenPersonel) => {
     degisti(p.id);
     setAra(null);
   };

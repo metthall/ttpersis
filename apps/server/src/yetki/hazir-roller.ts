@@ -16,7 +16,7 @@ function kume() {
   const ALAN_YAZMA = tum.filter((k) => /^alan\.[a-z]+\.degistir$/.test(k));
   const MAAS_ALANLARI = new Set(["alan.ucret", "alan.iban", "alan.bes", "alan.icra"]);
   const OKUMA_TURU = (k: string) => k.endsWith(".oku") || k === "motor.hesapla" || k === "rapor.indir" || k === "muhasebe.indir" || k.startsWith("cikti.");
-  const MAAS_GORUNEN = new Set(["finans.oku", "muhasebe.oku", "muhasebe.indir", "odeme.oku", "bordro.oku", "prim.oku", "hukuk.oku", "rapor.oku", "rapor.indir", "multinet.oku", "cikis.oku", "beyanname.oku"]);
+  const MAAS_GORUNEN = new Set(["finans.oku", "muhasebe.oku", "muhasebe.indir", "odeme.oku", "bordro.oku", "prim.oku", "hukuk.oku", "rapor.oku", "rapor.indir", "multinet.oku", "yanhak.oku", "cikis.oku", "beyanname.oku"]);
   const SADECE_OKUMA = tum.filter((k) => OKUMA_TURU(k) && !YONETIM.has(k) && !SISTEM(k) && k !== "denetim.oku");
   const MAAS_GIZLI = SADECE_OKUMA.filter((k) => !MAAS_GORUNEN.has(k) && !k.startsWith("cikti."));
   const IS_YAZMA = (onek: string[]) => tum.filter((k) => onek.some((o) => k === o || k.startsWith(`${o}.`)));
@@ -33,7 +33,7 @@ export function hazirRoller(): HazirRol[] {
       "personel.yaz", "personel.ekle", "personel.guncelle", "personel.iseGiris", "personel.nakil", "kisi.kaydet",
       "izin.ekle", "izin.guncelle", "avans.ekle", "avans.guncelle", "puantaj.yaz", "mesai.onayla", "eksikgun.onayla", "bordro.yaz", "bordro.donemAc", "odeme.yaz", "cikis.yaz", "rapor.sablon"])] },
   { kod: "HAZIR_MUHASEBE", ad: "Muhasebe", aciklama: "Maliyet, finans, Multinet, raporlar ve çıktılar; personel kartında yalnız görme.",
-    izinler: [...new Set([...SADECE_OKUMA, ...ALAN_GORME, ...IS_YAZMA(["muhasebe", "finans", "multinet"]), "odeme.yaz", "rapor.sablon"])] },
+    izinler: [...new Set([...SADECE_OKUMA, ...ALAN_GORME, ...IS_YAZMA(["muhasebe", "finans", "multinet", "yanhak"]), "odeme.yaz", "rapor.sablon"])] },
   { kod: "HAZIR_YALNIZ_GORUNTULE", ad: "Yalnız görüntüleme", aciklama: "Her ekranı görür ve çıktı alır; hiçbir kaydı değiştiremez.",
     izinler: [...new Set([...SADECE_OKUMA, ...ALAN_GORME])] },
   { kod: "HAZIR_YALNIZ_GORUNTULE_GIZLI", ad: "Yalnız görüntüleme (maaşlar gizli)", aciklama: "Personel ve puantajı görür; ücret, IBAN, BES, icra, bordro, finans ve maliyet verisini görmez.",

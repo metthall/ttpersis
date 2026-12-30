@@ -52,6 +52,7 @@ import { raporKanallari } from "../rpc/rapor.js";
 import { belgeKanallari } from "../rpc/belge.js";
 import { mesaiExcelKanallari } from "../rpc/mesai-excel.js";
 import { ucretKanallari } from "../rpc/ucret.js";
+import { yanHakKanallari } from "../rpc/yan-hak.js";
 import { taseronKanallari } from "../rpc/taseron.js";
 import { dokumanKanallari } from "../rpc/dokuman.js";
 import { takvimKanallari } from "../rpc/calisma-takvim.js";
@@ -271,6 +272,17 @@ export const KANALLAR: Record<string, Kanal> = {
   "org:tanimDurum": (c, a) => organizasyonKanallari.tanimDurum(c.db, c.kimlik!, a, c.ip),
   "org:kontrol": (c, a) => organizasyonKanallari.kontrol(c.db, c.kimlik!, a),
   "org:personelEsle": (c, a) => organizasyonKanallari.personelEsle(c.db, c.kimlik!, a, c.ip),
+  "yanhak:ay": (c, a) => yanHakKanallari.ay(c, a),
+  "yanhak:kaydet": (c, a) => yanHakKanallari.kaydet(c, a),
+  "yanhak:sil": (c, a) => yanHakKanallari.sil(c, a),
+  "yanhak:kapat": (c, a) => yanHakKanallari.kapat(c, a),
+  "yanhak:destekDoldur": (c, a) => yanHakKanallari.destekDoldur(c, a),
+  "yanhak:destekTeslim": (c, a) => yanHakKanallari.destekTeslim(c, a),
+  "yanhak:sablon": (c, a) => yanHakKanallari.sablon(c, a),
+  "yanhak:excelOku": (c, a) => yanHakKanallari.excelOku(c, a),
+  "yanhak:excelUygula": (c, a) => yanHakKanallari.excelUygula(c, a),
+  "yanhak:maliyeteAktar": (c, a) => yanHakKanallari.maliyeteAktar(c, a),
+  "yanhak:bordroyaOner": (c, a) => yanHakKanallari.bordroyaOner(c, a),
   "org:sablon": (c) => orgSablonKanali(c.kimlik!, "org"),
   "org:excelOnizle": (c, a) => orgExcelCalistir(c, "org", a, false),
   "org:excelUygula": (c, a) => orgExcelCalistir(c, "org", a, true),

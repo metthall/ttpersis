@@ -37,6 +37,7 @@ export const AMACLAR: Record<string, Amac> = {
   dokuman: { izinler: ["dokuman.yaz"], uzantilar: ["docx", "xlsx", "xlsm", "pdf"], firmaGerekli: false },   // Ofis Araçları > Dokümanlar (sürümlü saklama)
   multinet: { izinler: ["multinet.kartyaz"], uzantilar: ["xlsx"], firmaGerekli: true },     // Multinet kart numarası Excel'i
   multinetBakiye: { izinler: ["multinet.oku"], uzantilar: ["xlsx"], firmaGerekli: true },   // Multinet portalının bakiye raporu (yalnız gösterilir)
+  yanhak: { izinler: ["yanhak.yaz"], uzantilar: ["xlsx"], firmaGerekli: false },            // Yan Haklar: araç/GSM, gider ve hak listesi (satırdaki firma ve kişiye göre denetlenir)
   prim: { izinler: ["prim.yaz", "alan.ucret"], uzantilar: ["xlsx"], firmaGerekli: false },   // aylık prim dosyası (bütün firmalar)
   org: { izinler: ["org.yaz"], uzantilar: ["xlsx"], firmaGerekli: false },                 // Organizasyon Excel içe aktarma (grup geneli ya da firma bazlı)
   isa: { izinler: ["isa.yaz"], uzantilar: ["xlsx"], firmaGerekli: false },                 // İş analizi Excel içe aktarma (grup geneli ya da firma bazlı)

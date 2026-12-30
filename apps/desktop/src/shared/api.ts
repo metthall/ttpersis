@@ -18,6 +18,7 @@ import type {
 } from "@bordro/db/tipler";
 import type { BordroCiktiTasarimi } from "@bordro/db/tipler";
 import type { UcretKarari, UcretKararOzeti, UcretPersoneli, ZamGirdisi } from "@bordro/db/ucret-zam";
+import type { YanHakAyi, YanHakExcelSonucu, YanHakExcelTuru, YanHakTablosu } from "@bordro/db/yan-hak-kayit";
 import type { AkisCizimi, AkisDetayi, AkisGirdisi, AkisKarari, AkisOnerisi, AkisOzeti, AkisSecenekleri, Alan, CalismaDetayi, CalismaOzeti, DenemeSonucu, Deger, KararSonucu } from "@bordro/db/akis";
 import type { Avans, Izin, KayitTablolari, TabloAdi } from "./tablolar";
 
@@ -643,6 +644,22 @@ export interface Api {
   /** Personel kartlarındaki ücreti değiştirir (önceki ayların bordrosu kilitli olmalı). */
   "ucret:kararUygula": (id: number, surum: number) => { kisi: number; yedek: string };
   "ucret:kararGeriAl": (id: number) => { kisi: number; yedek: string };
+  /** Yan Haklar (Multinet dışı): ayın bütün kayıtları, maliyet satırları, uyarılar. Firma süzgecini ekran uygular. */
+  "yanhak:ay": (yil: number, ay: number) => YanHakAyi;
+  /** Alanlar `YANHAK_ALANLARI` tanımındadır; id null ise yeni kayıt. */
+  "yanhak:kaydet": (tablo: YanHakTablosu, id: number | null, veri: Record<string, unknown>) => number;
+  "yanhak:sil": (tablo: YanHakTablosu, id: number) => void;
+  /** İşten ayrılanda açık kalanları çıkış tarihinde kapatır. */
+  "yanhak:kapat": (liste: Array<{ tablo: "zimmet" | "hak"; id: number }>) => number;
+  "yanhak:destekDoldur": (destekId: number) => number;
+  "yanhak:destekTeslim": (destekId: number, idler: number[], tarih: string | null) => number;
+  "yanhak:sablon": (tur: YanHakExcelTuru) => string | null;
+  /** Yalnız ön izleme; `yanhak:excelUygula` aynı satırları yazar. */
+  "yanhak:excelOku": (tur: YanHakExcelTuru, yol: string) => YanHakExcelSonucu;
+  "yanhak:excelUygula": (tur: YanHakExcelTuru, anahtar: string) => YanHakExcelSonucu;
+  "yanhak:maliyeteAktar": (yil: number, ay: number) => { yazilan: number; atlanan: string[] };
+  /** Nakit hakları Aylık Bordro'ya önerir; bordroya yazmaz. */
+  "yanhak:bordroyaOner": (yil: number, ay: number) => { onerilen: number; atlanan: string[] };
   "org:sema": (firmaId?: number | null) => OrgAgac;
   "org:birimKaydet": (girdi: OrgBirimGirdi, id?: number) => number;
   "org:birimSil": (id: number) => void;
@@ -1024,6 +1041,7 @@ export const KANALLAR: readonly Kanal[] = [
   "isa:ozet", "isa:rapor", "isa:surecKaydet", "isa:surecSil", "isa:threadKaydet", "isa:threadSil", "isa:pipelineKaydet", "isa:pipelineSil", "isa:adimKaydet",
   "vk:liste", "vk:kaydet", "vk:sil", "vk:durum", "vk:dosyaAl", "vk:veriAl", "vk:ayar", "vk:test", "vk:gozat", "vk:suruculer", "vk:yapi", "vk:cek", "vk:detay", "sgkrapor:liste", "sgkrapor:dosyalar", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
   "ucret:personel", "ucret:kararlar", "ucret:karar", "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl",
+  "yanhak:ay", "yanhak:kaydet", "yanhak:sil", "yanhak:kapat", "yanhak:destekDoldur", "yanhak:destekTeslim", "yanhak:sablon", "yanhak:excelOku", "yanhak:excelUygula", "yanhak:maliyeteAktar", "yanhak:bordroyaOner",
   "org:sema", "org:birimKaydet", "org:birimSil", "org:gorevKaydet", "org:gorevSil", "org:tanimListe", "org:tanimKaydet", "org:tanimDurum", "org:kontrol", "org:personelEsle", "org:sablon", "org:excelOnizle", "org:excelUygula", "isa:sablon", "isa:excelOnizle", "isa:excelUygula",
   "hukuk:ozet", "hukuk:arabuluculukOner", "hukuk:arabuluculukKaydet",
   "icra:gecmis", "icra:kesintiKaydet", "icra:kesintiSil", "icra:kapamaYukle", "icra:kapamaSil", "icra:gecmisExcelOnizle", "icra:gecmisExcelUygula",
@@ -1075,6 +1093,7 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "icra:kesintiKaydet", "icra:kesintiSil", "icra:kapamaYukle", "icra:kapamaSil", "icra:gecmisExcelUygula",
   "vk:kaydet", "vk:sil", "vk:durum", "vk:cek", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
   "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl",
+  "yanhak:kaydet", "yanhak:sil", "yanhak:kapat", "yanhak:destekDoldur", "yanhak:destekTeslim", "yanhak:excelUygula", "yanhak:maliyeteAktar", "yanhak:bordroyaOner",
   "org:birimKaydet", "org:birimSil", "org:gorevKaydet", "org:gorevSil", "org:tanimKaydet", "org:tanimDurum", "org:personelEsle",
   "isa:surecKaydet", "isa:surecSil", "isa:threadKaydet", "isa:threadSil", "isa:pipelineKaydet", "isa:pipelineSil", "isa:adimKaydet", "org:excelUygula", "isa:excelUygula",
   "taseron:surumKaydet", "taseron:surumSil", "taseron:personelKaydet", "taseron:puantajAktar", "taseron:sgkYukle", "taseron:faturaKaydet", "taseron:faturaSil",
