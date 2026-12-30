@@ -125,10 +125,27 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Modeller", () => {
     gelenler = [];
     const y = await http("POST", "/api/ai/sohbet", kisi, { metin: "soru 10000000146", model: `${id}:gemma4:12b` });
     expect(y.json.at(-1)).toEqual({ t: "bitti", durma: "bitti" });
-    expect(gelenler[0]!.govde.tools.length).toBeGreaterThan(10);
+    // Adres sunucunun kendisi: kısa düzen (birkaç araç, düşünmesiz, kısa yanıt).
+    expect(d.json.modeller[0].hafif).toBe(true);
+    expect(gelenler[0]!.govde).toMatchObject({ reasoning_effort: "none", max_tokens: expect.any(Number) });
+    expect(gelenler[0]!.govde.tools.length).toBeLessThanOrEqual(5);
+    expect(JSON.stringify(gelenler[0]!.govde).length).toBeLessThan(9_000);
     expect(JSON.stringify(gelenler)).not.toContain("10000000146");
     expect((await http("POST", "/api/ai/sohbet", kisi, { metin: "x", model: "99:yok" })).json.hata).toBe("model-yok");
     expect((await http("POST", "/api/ai/sohbet", kisi, { metin: "x", bicim: "ajan" })).json.hata).toBe("ajan-yok");
+  });
+
+  it("agent küçük modelle çalışır: verilen iş aracı kısa listede kalır; yazıyla kurma başka model ister", async () => {
+    gelenler = [];
+    const secili = ["bordro_ayi", "personel_ara", "izin_kayitlari", "avans_kayitlari", "mesai_ayi", "puantaj_tablosu", "prim_ayi", "multinet", "taseron", "hukuk", "finans_odemeleri", "gorev_ac"];
+    const agent = { ad: "Kısa agent", aciklama: "Dener", yonerge: "Puantajı denetle", araclar: { yeni: false, liste: secili }, skiller: { yeni: false, liste: [] }, model: `${id}:gemma4:12b`, bicim: "hizli", serbestlik: "yap", enCokAdim: 20, herkes: false, takvim: null, gorev: "", acik: false };
+    const b = await http("POST", "/api/ai/agentlar/dene", admin, { agent, gorev: "Dünkü puantaja bak ve görev aç" });
+    expect(b.durum, JSON.stringify(b.json)).toBe(202);
+    await expect.poll(async () => (await http("GET", `/api/ai/calismalar/${b.json.calismaId}`, admin)).json.durum, { timeout: 10_000 }).toBe("BİTTİ");
+    const adlar = gelenler[0]!.govde.tools.map((t: any) => t.function.name);
+    expect(adlar).toEqual(expect.arrayContaining(["puantaj_tablosu", "gorev_ac"]));
+    expect(gelenler[0]!.govde.reasoning_effort).toBe("none");
+    expect((await http("POST", "/api/ai/taslak", admin, { tur: "skill", istek: "bir şey", model: `${id}:gemma4:12b` })).json.hata).toBe("model-kucuk");
   });
 
   it("ChatGPT üyeliğini yalnız sahibi bağlar, görür ve kullanır; sohbet ortasında model değişir", async () => {

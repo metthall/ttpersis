@@ -17,7 +17,7 @@ export type BaglantiTuru = (typeof TURLER)[number];
 export interface AiBaglanti { id: number; tur: BaglantiTuru; ad: string; adres: string | null; anahtar: string | null; modeller: string[]; etkin: boolean }
 
 /** `hizli` yoksa model yalnız ajan olarak çalışır (üyelikler). `ajan` yoksa "Uzun iş" sunulmaz. */
-export interface ModelSecenegi { id: string; ad: string; servis: string; model: string; uyelikle: boolean; hizli?: () => Saglayici; ajan?: Ajan }
+export interface ModelSecenegi { id: string; ad: string; servis: string; model: string; uyelikle: boolean; /** Sunucunun kendi işlemcisinde çalışan yerel model (hafif.ts) */ hafif?: boolean; hizli?: () => Saglayici; ajan?: Ajan }
 
 export const uyelikSahibi = (env = process.env): string => env.TT_AI_UYELIK_KULLANICI?.trim() || "admin";
 export const sahibiMi = (kullaniciAdi: string): boolean => uyelikSahibi().toLowerCase() === kullaniciAdi.toLowerCase();
@@ -43,9 +43,11 @@ export function anahtariCoz(b: Pick<AiBaglanti, "id" | "anahtar">): string | und
   try { return alanCoz(b.anahtar, `ai:${b.id}`); }
   catch { throw new SaglayiciHatasi("anahtar", "Kayıtlı anahtar açılamadı. AI > Modeller ekranında bağlantıyı düzenleyip anahtarı yeniden yazın."); }
 }
+/** Adres sunucunun kendisiyse model bu bilgisayarın işlemcisinde çalışır: kısa düzen kullanılır (hafif.ts). */
+export const hafifMi = (b: Pick<AiBaglanti, "tur" | "adres">): boolean => b.tur === "yerel" && /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(b.adres ? new URL(b.adres).hostname : "");
 export function baglantiSaglayicisi(b: AiBaglanti, model: string): Saglayici {
   const anahtar = anahtariCoz(b);
-  return b.tur === "claude" ? claudeSaglayici({ anahtar: anahtar ?? "", model }) : openaiSaglayici({ anahtar, adres: b.adres ?? undefined, model, yerel: b.tur === "yerel" });
+  return b.tur === "claude" ? claudeSaglayici({ anahtar: anahtar ?? "", model }) : openaiSaglayici({ anahtar, adres: b.adres ?? undefined, model, yerel: b.tur === "yerel", hafif: hafifMi(b) });
 }
 
 /** ChatGPT geç yanıt verirse asistan paneli onu beklemez. */
@@ -70,7 +72,7 @@ export async function kisininModelleri(c: { db: Havuz; ai: Saglayici | null; cha
     for (const model of b.modeller) {
       // Claude Agent yalnız Claude ile çalışır; ajan anahtarı ancak iş başlayınca çözülür.
       const ajan: Ajan | undefined = b.tur === "claude" ? { calistir: (i) => baglantiSaglayicisi(b, model).ajan!.calistir(i) } : undefined;
-      l.push({ id: `${b.id}:${model}`, ad: model, servis: b.ad, model, uyelikle: false, hizli: () => baglantiSaglayicisi(b, model), ajan });
+      l.push({ id: `${b.id}:${model}`, ad: model, servis: b.ad, model, uyelikle: false, hafif: hafifMi(b), hizli: () => baglantiSaglayicisi(b, model), ajan });
     }
   }
   return l;
