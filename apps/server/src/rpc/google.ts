@@ -42,6 +42,7 @@ const ayarT = z.object({
     drive: z.boolean(),
     takvim: z.boolean(),
     sheets: z.boolean(),
+    gmailOku: z.boolean().default(false),
   }).optional(),
   varsayilanDriveKlasorId: z.string().trim().max(160).nullish(),
   varsayilanDriveKlasorAd: z.string().trim().max(200).nullish(),
@@ -213,6 +214,7 @@ export const googleKanallari = {
       drive: { tamam: false, mesaj: "Kapalı" },
       takvim: { tamam: false, mesaj: "Kapalı" },
       sheets: { tamam: false, mesaj: "Kapalı" },
+      gmailOku: { tamam: false, mesaj: "Kapalı" },
     };
 
     for (const s of TUM_SERVISLER) {
@@ -232,6 +234,9 @@ export const googleKanallari = {
           servisSonuclari.gmail = { tamam: true, mesaj: "Gönderme izni hazır" };
         } else if (s === "sheets") {
           servisSonuclari.sheets = { tamam: true, mesaj: "Erişim izni hazır" };
+        } else if (s === "gmailOku") {
+          await googleIstek(c.db, "gmailOku", "https://gmail.googleapis.com/gmail/v1/users/me/profile");
+          servisSonuclari.gmailOku = { tamam: true, mesaj: "Erişim başarılı" };
         }
       } catch (e) {
         servisSonuclari[s] = { tamam: false, mesaj: (e as Error).message };

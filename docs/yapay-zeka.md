@@ -26,7 +26,7 @@ AI menüsündeki ekranlar `ai.yonet` ister ve yalnız sunucu sürümünde açıl
 
 Skill, araç ve agent "Yazıyla kur" ile de hazırlanır: model alanları doldurur, kaydetmek kullanıcıya kalır. Programla gelen skill değiştirilmez; aynı adla kaydedilen kopya onun yerine geçer, silinince programdaki geri gelir.
 
-Dış adrese istek atan araç yoktur (Bağlantılar adımında gelecek, planlı).
+**Dış servislerin araçları** AI > Bağlantılar ekranından gelir: bağlantı açılınca okuyan araçları asistana ve agentlara, yazan araçları yalnız agentlara eklenir. TC ve IBAN gitmez, her çağrı kayda geçer (`sunucu/baglantilar.md`).
 
 ## Sunucuda çalışan yerel model
 Server makinede ekran kartı yok (i5, 16 GB bellek), PostgreSQL ve sunucu da aynı makinede. Bu yüzden küçük bir model (Qwen3.5 4B, 3,3 GB) ve **kısa düzen** kullanılır.
@@ -44,6 +44,7 @@ Server makinede ekran kartı yok (i5, 16 GB bellek), PostgreSQL ve sunucu da ayn
 | `packages/db/src/ai-gelistirme.ts` | Ekranla sunucunun ortak tipleri, seçim kuralı |
 | `apps/server/src/ai/araclar.ts`, `modul-araclari.ts` | Programla gelen okuma araçları |
 | `apps/server/src/ai/eylem-araclari.ts` | Agentların iş yapan araçları (otomasyonun eylem koduna gider) |
+| `apps/server/src/ai/baglanti-araclari.ts` | Dış bağlantıların araçları |
 | `apps/server/src/ai/arac-kumesi.ts` | Bir yardımcıya verilecek araçlar; kendi araçlarının kurulması ve denenmesi |
 | `apps/server/src/ai/hedef.ts` | Agent, skill ve kapalı kayıtlarını okur |
 | `apps/server/src/ai/agent-motoru.ts` | Arka plan çalışmaları; aynı anda en çok 2, her biri en çok 30 dakika |

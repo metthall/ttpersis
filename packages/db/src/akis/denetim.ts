@@ -1,5 +1,6 @@
 /** Çizim denetimi ve alan keşfi: bir adıma hangi alanlar gelir, adımın hangi çıkışları vardır, çizim yayımlanabilir mi. */
 import { formulAlanlari, metindekiAlanlar } from "./formul.js";
+import { baglantiIslemi } from "./baglanti.js";
 import { dugumTanimi, olayBul, TARIH_KONULARI, type AyarAlani, type Cikis } from "./katalog.js";
 import { cikisKodu, oncekiler, siralama, type DalAyari, type FormulAlani, type Toplam } from "./motor.js";
 import type { AkisCizimi, AkisDugum, Alan, Kosullar } from "./tipler.js";
@@ -43,10 +44,12 @@ export function gelenAlanlar(c: AkisCizimi, id: string): Alan[] {
   for (const n of c.nodes.filter((x) => once.has(x.id)).sort((x, y) => (sira?.get(x.id) ?? 0) - (sira?.get(y.id) ?? 0))) for (const a of dugumAlanlari(n)) s.set(a.ad, a);
   return [...s.values()];
 }
+/** Sütunları çalışınca belli olan adım; “Alanları getir” ile öğrenilir. */
+export const sutunlariBilinmez = (tur: string): boolean => tur === "rapor" || tur === "sorgu" || baglantiIslemi(tur)?.acik === true;
 /** Sütunları önceden bilinmeyen kaynak (rapor, sorgu) ya da başka akıştan gelen kayıt var; bilinmeyen alan hata değil. */
 const acikUcluMu = (c: AkisCizimi, id: string): boolean => {
   const once = oncekiler(c, id);
-  return c.nodes.some((n) => once.has(n.id) && (n.data.tur === "elle" || ((n.data.tur === "rapor" || n.data.tur === "sorgu") && !Array.isArray(n.data.ayar.bulunanAlanlar))));
+  return c.nodes.some((n) => once.has(n.id) && (n.data.tur === "elle" || (n.data.tur === "olay" && n.data.ayar.olay === "webhook") || (sutunlariBilinmez(n.data.tur) && !Array.isArray(n.data.ayar.bulunanAlanlar))));
 };
 
 export const ayarGorunur = (x: AyarAlani, ayar: Record<string, unknown>, tum: readonly AyarAlani[]): boolean =>
@@ -94,7 +97,7 @@ export function akisiDenetle(c: AkisCizimi): Sorun[] {
       else if (x.tip === "alan") alanVar(String(v), x.etiket);
       else if (x.tip === "alanListe") (v as string[]).forEach((y) => alanVar(y, x.etiket));
       else if (x.tip === "metin" || x.tip === "uzun") {
-        const bak = n.data.tur === "onay" || n.data.tur === "sor" || t.grup === "eylem" || t.grup === "ai" || n.data.tur === "liste" || n.data.tur === "dur";
+        const bak = n.data.tur === "onay" || n.data.tur === "sor" || t.grup === "eylem" || t.grup === "ai" || n.data.tur === "liste" || n.data.tur === "dur" || baglantiIslemi(n.data.tur) !== undefined;
         if (bak) metindekiAlanlar(String(v)).forEach((y) => alanVar(y, x.etiket));
       } else if (x.tip === "sayi" && !Number.isFinite(Number(v))) ekle(n.id, `${x.etiket}: sayı yazın.`);
       else if (x.tip === "saat" && !saatGecerli(v)) ekle(n.id, `${x.etiket}: 09:00 gibi yazın.`);
