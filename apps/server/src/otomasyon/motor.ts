@@ -18,6 +18,7 @@ import { firmaErisimi, HttpHatasi, izinVar, type Kimlik } from "../kimlik.js";
 import type { Log } from "../log.js";
 import type { Ctx } from "../sunucu.js";
 import { AgentMotoru } from "../ai/agent-motoru.js";
+import { BaglantiIzleyici } from "../baglanti/izleyici.js";
 import { adimCalistir, durMesaji, hataMetni, tamAyarli, type AdimSonucu } from "./adim.js";
 import { IZLEMELER, yaklasanlar } from "./olaylar.js";
 import { kullaniciKimligi, type Ortam } from "./ortak.js";
@@ -58,11 +59,13 @@ export class OtomasyonMotoru {
   readonly #suren = new Set<number>();
   /** AI > Agentlar çalışmaları; zamanlayıcıyı otomasyonla paylaşır */
   readonly agentlar: AgentMotoru = new AgentMotoru(this);
+  /** Dış bağlantılardan gelenler (Telegram, klasör, e-posta); yalnız zamanlayıcı açıkken kendiliğinden çalışır */
+  readonly baglantilar: BaglantiIzleyici;
   #kuskulu = new Set<number>();
 
   get db(): Havuz { return this.#db; }
   get log(): Log { return this.#log; }
-  constructor(taban: MotorTabani) { this.#t = taban; this.#db = taban.db; this.#log = taban.log; }
+  constructor(taban: MotorTabani) { this.#t = taban; this.#db = taban.db; this.#log = taban.log; this.baglantilar = new BaglantiIzleyici(taban.db, taban.log); }
 
   /** Oturumsuz çalışma ortamı: kanallar gerçek istek almış gibi çağrılır, yanıt nesnesi yoktur. */
   baglam(kimlik: Kimlik, zincir: number[]): Ctx {
@@ -86,7 +89,7 @@ export class OtomasyonMotoru {
     this.agentlar.durdur();
     if (this.#zaman) clearInterval(this.#zaman);
     // Süren adım bitsin; uzun sürerse beklenmez (açılışta toparlanır).
-    await Promise.race([Promise.allSettled([...this.#isciler, this.#tik ?? Promise.resolve()]), new Promise((c) => setTimeout(c, 4_000).unref())]);
+    await Promise.race([Promise.allSettled([...this.#isciler, this.#tik ?? Promise.resolve(), this.baglantilar.bekle()]), new Promise((c) => setTimeout(c, 4_000).unref())]);
   }
   /** Kuyruktaki bütün işler bitene kadar bekler (sınamalar ve deneme için). */
   async sakinles(): Promise<void> { while (this.#isciler.size) await Promise.all(this.#isciler); }
@@ -181,6 +184,7 @@ export class OtomasyonMotoru {
 
   // ---------- Zamanlayıcı ----------
   async tik(simdi = new Date()): Promise<void> {
+    if (this.#zaman) this.baglantilar.tik();
     const guvenli = async (a: AkisSatiri, f: () => Promise<void>) => { try { await f(); } catch (e) { this.#log("hata", "otomasyon akışı başlatılamadı", { akisId: Number(a.id), hata: hataMetni(e) }); } };
     for (const a of (await this.#db.query<AkisSatiri>("SELECT * FROM otomasyon_akisi WHERE acik AND sonraki <= $1 ORDER BY sonraki", [simdi])).rows) await guvenli(a, async () => {
       const cizim = await this.#cizim(Number(a.id), a.surum), ayar = tamAyarli(tetikDugumu(cizim)!).data.ayar;
@@ -232,7 +236,11 @@ export class OtomasyonMotoru {
         this.#suren.add(Number(r.id));
         await this.#yurut(r).catch(async (e) => {
           this.#log("hata", "otomasyon çalışması hatası", { calismaId: Number(r.id), hata: (e as Error).message });
-          await this.#bitir(r, r.durum_verisi, "HATA", hataMetni(e), null).catch(() => {});
+          await this.#bitir(r, r.durum_verisi, "HATA", hataMetni(e), null).catch(async (x) => {
+            // Verisi yazılamayan çalışma ÇALIŞIYOR'da kalıp sürekli yeniden başlamasın
+            this.#log("hata", "otomasyon çalışması kapatılamadı", { calismaId: Number(r.id), hata: (x as Error).message });
+            await this.#db.query("UPDATE otomasyon_calismasi SET durum = 'HATA', hata = 'Çalışmanın verisi kaydedilemedi', bitis = now(), uyanma = NULL WHERE id = $1 AND durum = 'ÇALIŞIYOR'", [r.id]).catch(() => {});
+          });
         });
         this.#durdurulan.delete(Number(r.id));
         this.#suren.delete(Number(r.id));

@@ -73,7 +73,7 @@ async function hepsi(c: Ctx): Promise<AiGelistirme> {
   ]);
   const gorunen = araclar.filter((x) => x.arac.ad !== "skill_oku"), adlar = gorunen.map((x) => x.arac.ad);
   return {
-    araclar: gorunen.map(({ arac: a, kendi, sorun }) => ({ ad: a.ad, etiket: a.etiket, modul: a.modul, aciklama: kendi?.aciklama ?? a.aciklama, sayfa: a.sayfa, kaynak: a.kaynak, yazan: a.yazan, kapali: kapali.has(a.ad), girdiler: girdiOzeti(a.girdi), kullanim: kullanim.get(a.ad) ?? 0, ...(kendi ? { id: kendi.id, tanim: kendi.tanim, surum: kendi.surum } : {}), ...(sorun ? { sorun } : {}) })),
+    araclar: gorunen.map(({ arac: a, kendi, sorun }) => ({ ad: a.ad, etiket: a.etiket, modul: a.modul, aciklama: kendi?.aciklama ?? a.aciklama, sayfa: a.sayfa, kaynak: a.kaynak, ...(a.dis ? { dis: true } : {}), yazan: a.yazan, kapali: kapali.has(a.ad), girdiler: girdiOzeti(a.girdi), kullanim: kullanim.get(a.ad) ?? 0, ...(kendi ? { id: kendi.id, tanim: kendi.tanim, surum: kendi.surum } : {}), ...(sorun ? { sorun } : {}) })),
     skiller: skiller.map((s) => ({ ad: s.ad, baslik: s.baslik, aciklama: s.aciklama, komut: s.komut, metin: s.metin, kaynak: s.kaynak, kapali: s.kapali, araclar: metindekiAraclar(s.metin, adlar), ...(s.id ? { id: s.id, surum: s.surum } : {}) })),
     agentlar: l,
   };

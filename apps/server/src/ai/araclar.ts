@@ -3,7 +3,7 @@
  * kullanıcının göremediğini asistan da göremez. Yazan kanal bu listeye eklenmez: değişiklik ileride öneri + onay yoluyla gelecek.
  * Sonuç modele gitmeden önce `veriSuz` ile TC ve IBAN'dan arındırılır.
  */
-import { gizliAlan, veriSuz, type AracCagrisi, type AracSonucu, type Skill } from "@bordro/ai";
+import { gizliAlan, metinSuz, veriSuz, type AracCagrisi, type AracSonucu, type Skill } from "@bordro/ai";
 import { pivotla, TAM_MODEL, type ModelSonucu, type ModelSorgusu } from "@bordro/db/veri-modeli";
 import { Decimal } from "decimal.js";
 import { z } from "zod";
@@ -265,7 +265,7 @@ export async function aracCalistir(c: Ctx, a: Pick<Arac, "girdi" | "yurut">, ski
   if (!g.success) return { metin: `Geçersiz girdi: ${g.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "girdi"} ${i.message}`).join("; ")}`, hata: true };
   try {
     const ham = await a.yurut(c, g.data as never, skiller);
-    const metin = typeof ham === "string" ? ham : JSON.stringify(veriSuz(ham) ?? null);
+    const metin = typeof ham === "string" ? metinSuz(ham) : JSON.stringify(veriSuz(ham) ?? null);
     if (metin.length > EN_UZUN) return { metin: `Sonuç çok büyük (${metin.length} karakter). Firma, şube, kişi ya da dönem vererek daraltın.`, hata: true };
     return { metin, hata: false };
   } catch (e) {
