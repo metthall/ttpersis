@@ -4,7 +4,7 @@
  */
 import { gizliAlan, metinSuz, type AjanAraci, type AracCagrisi, type AracSonucu, type AracTanimi, type Skill } from "@bordro/ai";
 import { kaynakAyarlari, kisaAd, kisiIster, seciliMi, type AiSecimi, type AracGirdiOzeti, type AracTarifi } from "@bordro/db/ai-gelistirme";
-import { dugumAlanlari, dugumTanimi, istanbulTarihi, metindekiAlanlar, safCalistir, tetikDugumu, type AkisCizimi, type AkisDugum, type Girdi, type Kosullar, type Oge } from "@bordro/db/akis";
+import { dugumAlanlari, dugumTanimi, istanbulTarihi, metindekiAlanlar, safCalistir, sutunlariBilinmez, tetikDugumu, type AkisCizimi, type AkisDugum, type Girdi, type Kosullar, type Oge } from "@bordro/db/akis";
 import type { Havuz } from "@bordro/db-pg";
 import { z } from "zod";
 import { HttpHatasi } from "../kimlik.js";
@@ -12,12 +12,13 @@ import { tamAyarli } from "../otomasyon/adim.js";
 import { kaynakCalistir } from "../otomasyon/kaynaklar.js";
 import type { Ctx } from "../sunucu.js";
 import { ARACLAR, aracCalistir } from "./araclar.js";
+import { baglantiAracAdi, baglantiAraclari } from "./baglanti-araclari.js";
 import { id, kanal, liste, tarih, type Arac, type Gorsel } from "./arac-ortak.js";
 import { EYLEM_ARACLARI, eylemYurut, type IsOrtami } from "./eylem-araclari.js";
 import { kapalilar, kendiAraclari, type KendiAraci } from "./hedef.js";
 
-type Db = Pick<Havuz, "query">;
-export interface KumeAraci extends Pick<Arac, "modul" | "etiket" | "sayfa" | "aciklama" | "girdi" | "yurut" | "gorsel"> { ad: string; kaynak: "program" | "eylem" | "kendi"; yazan: boolean }
+type Db = Havuz;
+export interface KumeAraci extends Pick<Arac, "modul" | "etiket" | "sayfa" | "aciklama" | "girdi" | "yurut" | "gorsel"> { ad: string; kaynak: "program" | "eylem" | "kendi"; yazan: boolean; /** Dış bağlantının aracı */ dis?: boolean }
 export interface AracKumesi {
   araclar: KumeAraci[]; tanimlar: AracTanimi[]; ajan: AjanAraci[];
   bul(ad: string): KumeAraci | undefined;
@@ -133,9 +134,9 @@ export async function tarifSorunu(db: Db, t: AracTarifi): Promise<string | null>
   if (k?.grup !== "veri") return "Veri kaynağı seçin";
   const ayarlar = kaynakAyarlari(t.kaynak);
   for (const x of ayarlar) if (x.zorunlu && !t.aiDoldurur.includes(x.ad) && !String(t.ayar[x.ad] ?? "").trim()) return `${x.etiket} seçilmedi ya da yazılmadı`;
-  if (t.aiDoldurur.some((ad) => !ayarlar.some((x) => x.ad === ad && x.tip !== "sorgu"))) return "Yapay zekâya bırakılan ayarlardan biri bu kaynakta yok";
+  if (t.aiDoldurur.some((ad) => !ayarlar.some((x) => x.ad === ad && x.tip !== "sorgu" && x.tip !== "baglanti"))) return "Yapay zekâya bırakılan ayarlardan biri bu kaynakta yok";
   if (!t.aiDoldurur.includes("donem") && t.ayar.donem === "kayit") return "Ay için “kayıttaki dönem” seçilemez; bu ay, geçen ay, belirli bir ay seçin ya da yapay zekâya bırakın";
-  const bilinen = dugumAlanlari({ id: "arac", data: { tur: t.kaynak, ayar: t.ayar } } as AkisDugum), acik = t.kaynak === "rapor" || t.kaynak === "sorgu", alanVar = (ad: string) => acik || bilinen.some((x) => x.ad === ad);
+  const bilinen = dugumAlanlari({ id: "arac", data: { tur: t.kaynak, ayar: t.ayar } } as AkisDugum), acik = sutunlariBilinmez(t.kaynak), alanVar = (ad: string) => acik || bilinen.some((x) => x.ad === ad);
   const kullanilan = new Set([...ayarlar.map((x) => x.ad), "firmaId", "personelId", ...bilinen.map((x) => x.ad)]);
   for (const g of t.girdiler) {
     if (!GIRDI_ADI.test(g.ad)) return `Soru adı “${g.ad || "boş"}” geçersiz: İngilizce harf, rakam ve alt çizgi kullanın`;
@@ -173,6 +174,7 @@ export async function butunAraclar(db: Db): Promise<Array<{ arac: KumeAraci; ken
   const l: Array<{ arac: KumeAraci; kendi?: KendiAraci; sorun?: string }> = [
     ...Object.entries(ARACLAR).map(([ad, a]) => ({ arac: programAraci(ad, a) })), ...Object.keys(EYLEM_ARACLARI).map((ad) => ({ arac: eylemAraci(ad, null) })),
   ];
+  l.push(...(await baglantiAraclari(db, null)).map((arac) => ({ arac })));
   for (const k of await kendiAraclari(db)) {
     const x = await kendiKur(db, k);
     l.push(x ? { arac: x.arac, kendi: k } : { kendi: k, sorun: await tarifSorunu(db, k.tanim) ?? "Araç kurulamadı", arac: { ad: k.ad, etiket: k.etiket, aciklama: k.aciklama, modul: YAZAN_MODUL, sayfa: null, kaynak: "kendi", yazan: false, girdi: z.object({}), yurut: async () => null } });
@@ -180,7 +182,7 @@ export async function butunAraclar(db: Db): Promise<Array<{ arac: KumeAraci; ken
   return l;
 }
 /** Bu adı programın kendisi kullanıyor mu */
-export const programAdi = (ad: string): boolean => Object.hasOwn(ARACLAR, ad) || Object.hasOwn(EYLEM_ARACLARI, ad) || ad === "sonuc_ver";
+export const programAdi = (ad: string): boolean => Object.hasOwn(ARACLAR, ad) || Object.hasOwn(EYLEM_ARACLARI, ad) || ad === "sonuc_ver" || baglantiAracAdi(ad);
 
 export const jsonSema = (g: z.ZodObject): Record<string, unknown> => { const { $schema: _s, ...x } = z.toJSONSchema(g, { io: "input" }) as Record<string, unknown>; return x; };
 const TANIM_BELLEGI = new WeakMap<z.ZodObject, Record<string, unknown>>();
@@ -219,6 +221,7 @@ export async function hedefKumesi(db: Db, araclar: AiSecimi, skiller: readonly S
   const kapali = await kapalilar(db, "arac"), acik = (ad: string) => !kapali.has(ad) && seciliMi(araclar, ad);
   const l: KumeAraci[] = Object.entries(ARACLAR).filter(([ad]) => ad === "skill_oku" || acik(ad)).map(([ad, a]) => programAraci(ad, a));
   if (is) l.push(...Object.keys(EYLEM_ARACLARI).filter(acik).map((ad) => eylemAraci(ad, is)));
+  l.push(...(await baglantiAraclari(db, is)).filter((x) => acik(x.ad) && (is !== null || !x.yazan)));
   for (const k of (await kendiAraclari(db)).filter((x) => acik(x.ad) && !programAdi(x.ad))) {
     const x = await kendiKur(db, k);
     if (!x || (x.arac.yazan && !is)) continue;

@@ -1,7 +1,9 @@
 /** "Veri getir" adımları: her gelen kayıt için modülün kayıtlarını okur. Hepsi akışın kimliğinin yetkisi ve firmalarıyla sınırlıdır; hiçbiri yazmaz. */
-import { ayEkle, donemEkle, gunEkle, type Alan, type AlanTipi, type Oge } from "@bordro/db/akis";
+import { ayEkle, BAGLANTI_ISLEMLERI, baglantiIslemi, donemEkle, gunEkle, type Alan, type AlanTipi, type Oge } from "@bordro/db/akis";
 import type { FirmaAyOzeti, MesaiAyi, MutabakatOzeti, NormKadroOzeti, RaporTablosu, TaseronOzeti } from "@bordro/db/tipler";
 import type { KayitliSorgu, ModelSonucu } from "@bordro/db/veri-modeli";
+import { alanAdi } from "../baglanti/kayit.js";
+import { baglantidanOku } from "../baglanti/otomasyon.js";
 import { HttpHatasi } from "../kimlik.js";
 import type { KontrolSonucu } from "../rpc/sistem.js";
 import { bordroSatirlari, gorevler, kisiler, sgkRaporlari } from "./olaylar.js";
@@ -162,8 +164,6 @@ const KAYNAKLAR: Record<string, Kaynak> = {
   veriKontrol: async (o) => (await kanal<KontrolSonucu[]>(o.c, "uygulama:veriKontrol")).filter((x) => x.adet > 0).map((x) => ({ kural: x.baslik, seviye: x.seviye, adet: x.adet })),
 };
 
-/** "Toplam Net (TL)" → "Toplam_Net_TL": formül ve metinde kullanılabilen alan adı */
-const alanAdi = (s: string) => { const x = s.trim().replace(/[^\p{L}\d]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 40); return /^\d/.test(x) || !x ? `a_${x}` : x; };
 function tekilAdlar(l: string[]): string[] { const g = new Map<string, number>(); return l.map((x) => { const a = alanAdi(x), n = (g.get(a) ?? 0) + 1; g.set(a, n); return n > 1 ? `${a}_${n}` : a; }); }
 
 /** Raporun ya da sorgunun sütunları, dönen kayıtlardan: ayar panelinde "Alanları getir". */
@@ -177,12 +177,13 @@ export function alanlariBul(ogeler: Oge[]): Alan[] {
   return [...m.values()];
 }
 
-export const kaynakMi = (tur: string): boolean => Object.hasOwn(KAYNAKLAR, tur);
-export const KAYNAK_KODLARI = Object.keys(KAYNAKLAR);
+const disKaynak = (tur: string) => { const x = baglantiIslemi(tur); return x && !x.yazan ? x : undefined; };
+export const kaynakMi = (tur: string): boolean => Object.hasOwn(KAYNAKLAR, tur) || disKaynak(tur) !== undefined;
+export const KAYNAK_KODLARI = [...Object.keys(KAYNAKLAR), ...BAGLANTI_ISLEMLERI.filter((x) => !x.yazan).map((x) => x.kod)];
 /** Gelen kaydın alanları korunur; aynı adlı alan okunan değerle yenilenir. */
 export async function kaynakCalistir(o: Ortam, tur: string, izinler: readonly string[], ayar: Ayar, oge: Oge): Promise<Oge[]> {
   gerek(o.c.kimlik!, ...izinler);
-  const l = await KAYNAKLAR[tur]!(o, ayar, oge);
+  const dis = disKaynak(tur), l = dis ? await baglantidanOku(o, dis, ayar, oge) : await KAYNAKLAR[tur]!(o, ayar, oge);
   if (tur === "personelKarti") return l.map((x) => ({ ...oge, ...x }));
   return l.map((x, i) => ({ ...oge, ...x, _id: `${oge._id ?? ""}/${i}` }));
 }

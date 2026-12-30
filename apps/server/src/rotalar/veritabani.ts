@@ -193,7 +193,7 @@ export function vtDurumu(db: Havuz, taze = false): Promise<Yanit> {
   if (b && !taze && Date.now() - b.zaman < 60_000) return b.soz;
   const soz = (async (): Promise<Yanit> => {
     const [disk, uyg] = await Promise.all([diskDurumu(), uygulananlar(db)]);
-    if (!uyg.some((x) => x.surum >= 82)) throw new HttpHatasi(503, "sema-geride", "Veritabanı güncellenmemiş; önce programı güncelleyin");
+    if (!uyg.some((x) => x.surum === 83)) throw new HttpHatasi(503, "sema-geride", "Veritabanı güncellenmemiş; önce programı güncelleyin");
     const q = await db.connect();
     let v: Toplanan;
     try {

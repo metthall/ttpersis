@@ -9,7 +9,7 @@ import { denetimYaz } from "../denetim.js";
 import { alanCoz, alanSifrele } from "../kaynak/gizli.js";
 import { HttpHatasi, type Kimlik } from "../kimlik.js";
 
-export type GoogleServis = "gmail" | "drive" | "takvim" | "sheets";
+export type GoogleServis = "gmail" | "drive" | "takvim" | "sheets" | "gmailOku";
 export type GoogleBaglantiDurumu = "BAGLI_DEGIL" | "BAGLI" | "SURESI_DOLDU" | "HATA";
 export type GoogleGunlukServis = "AUTH" | "GMAIL" | "DRIVE" | "TAKVIM" | "SHEETS";
 export type GoogleEtkinServisler = Record<GoogleServis, boolean>;
@@ -20,9 +20,11 @@ export const SERVIS_KAPSAM: Record<GoogleServis, string> = {
   drive: "https://www.googleapis.com/auth/drive",
   takvim: "https://www.googleapis.com/auth/calendar",
   sheets: "https://www.googleapis.com/auth/spreadsheets",
+  gmailOku: "https://www.googleapis.com/auth/gmail.readonly",
 };
-export const TUM_SERVISLER: readonly GoogleServis[] = ["gmail", "drive", "takvim", "sheets"];
-export const VARSAYILAN_SERVISLER: GoogleEtkinServisler = { gmail: true, drive: true, takvim: true, sheets: true };
+const SERVIS_ADI: Record<GoogleServis, string> = { gmail: "Gmail gönderme", drive: "Drive", takvim: "Takvim", sheets: "Tablolar", gmailOku: "gelen e-postaları okuma" };
+export const TUM_SERVISLER: readonly GoogleServis[] = ["gmail", "drive", "takvim", "sheets", "gmailOku"];
+export const VARSAYILAN_SERVISLER: GoogleEtkinServisler = { gmail: true, drive: true, takvim: true, sheets: true, gmailOku: false };
 
 const ZAMAN_ASIMI_MS = 20_000;
 const HOST_DESEN = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
@@ -76,6 +78,8 @@ export const servisleriNormallestir = (ham: Partial<GoogleEtkinServisler> | null
   drive: ham?.drive !== false,
   takvim: ham?.takvim !== false,
   sheets: ham?.sheets !== false,
+  // Gelen kutusunu okumak yeni bir izindir; yalnız açıkça açılırsa istenir
+  gmailOku: ham?.gmailOku === true,
 });
 
 export async function baglantiSatiriOku(db: Sorgulayici): Promise<GoogleBaglantiSatiri | null> {
@@ -160,7 +164,7 @@ export async function baglantiUrlOlustur(
   }
   const servisler = servisleriNormallestir(yapi.satir?.etkin_servisler);
   const secili = TUM_SERVISLER.filter((s) => servisler[s]);
-  const kapsamaAlinacak = secili.length ? secili : TUM_SERVISLER;
+  const kapsamaAlinacak = secili.length ? secili : TUM_SERVISLER.filter((s) => VARSAYILAN_SERVISLER[s]);
   const kapsamlar = [...TEMEL_KAPSAM, ...kapsamaAlinacak.map((s) => SERVIS_KAPSAM[s])];
 
   const state = randomBytes(32).toString("base64url");
@@ -395,11 +399,11 @@ export async function gecerliBelirtec(
   if (servis) {
     const etkin = servisleriNormallestir(satir.etkin_servisler);
     if (!etkin[servis]) {
-      throw new HttpHatasi(409, "google-servis-kapali", `Google ${servis} servisi Ayarlar > Google Workspace ekranında kapalı`);
+      throw new HttpHatasi(409, "google-servis-kapali", `Google ${SERVIS_ADI[servis]} servisi Ayarlar > Google Workspace ekranında kapalı`);
     }
     const gereken = SERVIS_KAPSAM[servis];
     if (satir.kapsamlar.length > 0 && !satir.kapsamlar.includes(gereken)) {
-      throw new HttpHatasi(409, "google-kapsam-eksik", `Google hesabında ${servis} izni eksik; Ayarlar > Google Workspace ekranından yeniden bağlayın`);
+      throw new HttpHatasi(409, "google-kapsam-eksik", `Google hesabında ${SERVIS_ADI[servis]} izni eksik; Ayarlar > Google Workspace ekranından yeniden bağlayın`);
     }
   }
   const taze = !zorlaYenile && satir.access_token_sifreli && satir.token_bitis && satir.token_bitis.getTime() > Date.now() + 60_000;
