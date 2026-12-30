@@ -71,6 +71,8 @@ describe("menü × rol: görünen ekranın okuma kanalları 403 almaz", () => {
 describe("yazma kanalı çağıran her sayfa izne/salt okunur duruma bakar", () => {
   // Bu dosyalar yazma çağrısı yapar ama kendi içinde salt okunur/izin denetimi taşımaz; gerekçeleri:
   const ISTISNA: Record<string, string> = {
+    "Onizleme.tsx": "BelgeOkuyucu yazma iznini (salt okunur + belgeoku.yaz + TC/ücret) hesaplayıp `yazar` ile verir; yoksa onay düğmesi görünmez",
+    "SablonTanimla.tsx": "BelgeOkuyucu izinleri hesaplayıp `yazar` (belgeoku.sablon) ve `secebilir` (belgeoku.yaz) ile verir; yoksa alan ve düğmeler kapalı",
     "Ayarlar.tsx": "kartlar izin anahtarlarıyla açılır (yedek.yonet, sistem.*); geriYukle yalnız masaüstü",
     "ArabuluculukPenceresi.tsx": "pencereyi açan Hukuk ekranı salt okunurken düğmeyi göstermez",
     "Formlar.tsx": "finans/hukuk formları: açan ekran salt okunurken düğmeleri göstermez",

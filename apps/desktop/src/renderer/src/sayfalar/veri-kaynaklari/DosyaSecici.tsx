@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { hataMesaji } from "@/lib/bicim";
-import { agYolu, gercekYol, ustKlasor } from "./ortak";
+import { agYolu, gercekYol, okunanHedef, ustKlasor } from "./ortak";
 
 export function DosyaSecici({ girdi, id, gizliVar, suruculer, degistir, sec, klasorSec, kapat }: {
   girdi: VeriKaynagiGirdi; id?: number; gizliVar: boolean; suruculer: VeriKaynagiSurucu[];
@@ -15,7 +15,7 @@ export function DosyaSecici({ girdi, id, gizliVar, suruculer, degistir, sec, kla
   /** Bulunulan klasörün kendisini seçer (SGK rapor kaynağında kaynak türü ne olursa olsun klasör seçilir). */
   klasorSec: (yol: string) => void; kapat: () => void;
 }) {
-  const sgk = girdi.hedef === "sgk_rapor";
+  const sgk = okunanHedef(girdi.hedef);
   const klasorMu = girdi.tur === "KLASOR" || sgk;
   const [yol, setYol] = useState("");
   const [adres, setAdres] = useState("");

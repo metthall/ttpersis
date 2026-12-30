@@ -49,6 +49,10 @@ export const AKIS_SABLONLARI: AkisSablonu[] = [
   { kod: "rapor-izin", ad: "SGK raporu gelince izin öner", modul: "sgk", aciklama: "Rapor klasöründen okunan rapor için izin kaydı önerir; onaylayınca İzin & Avans'a yazılır.", cizim: ciz([
     ["t", 0, 0, "olay", { olay: "sgkRapor" }], ["f", 1, 0, "filtre", { kosullar: kosul(["izneAktarildi", "=", "HAYIR"], ["raporBitis", "dolu"]) }], ["i", 2, 0, "izinKaydi", { tur: "RAPOR", baslangic: "raporBaslangic", bitis: "raporBitis", aciklama: "SGK raporu", bekleme: true }],
   ], "t>f f>i") },
+  { kod: "belge-geldi", ad: "Klasöre belge gelince haber ver", modul: "belge", aciklama: "Belge Okuyucu'nun izlediği klasöre dosya düşünce okunup okunmadığını bildirir.", cizim: ciz([
+    ["t", 0, 0, "olay", { olay: "belgeGeldi" }], ["k", 1, 0, "kosul", { kosullar: kosul(["belgeDurumu", "=", "HAZIR"]) }],
+    ["u", 2, 0, "uyari", { metin: "{dosya}: {satirSayisi} kayıt onayınızı bekliyor", aciklama: "{hedef}, şablon: {sablon}. Belge Okuyucu ekranından onaylayın." }], ["e", 2, 1, "uyari", { metin: "{dosya} elle bakılmayı bekliyor", aciklama: "{neden}" }],
+  ], "t>k k.evet>u k.hayir>e") },
   { kod: "belge-eksik", ad: "Özlük belgesi eksik ya da eski", modul: "personel", aciklama: "Her ayın 1'inde sağlık raporu olmayan ya da 11 aydan eski olanları listeler.", cizim: ciz([
     ["t", 0, 0, "zaman", { siklik: "aylik", ayGunu: "1", saat: "09:00", tatil: "sonraki", kacan: "calis" }], ["b", 1, 0, "belgeKontrol", { firma: "kayit", kimin: "hepsi", belge: "sağlık" }],
     ["h", 2, 0, "hesapla", { alanlar: [{ ad: "sorun", tip: "metin", formul: 'EĞER({belgeVar} = "HAYIR"; "yok"; EĞER(AY_FARKI({belgeTarihi}; BUGÜN()) >= 11; "eski"; ""))' }] }], ["f", 3, 0, "filtre", { kosullar: kosul(["sorun", "dolu"]) }],

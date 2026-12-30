@@ -5,7 +5,7 @@ import type { VeriKaynagiAyar, VeriKaynagiGirdi, VeriKaynagiYapisi } from "../..
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { hataMesaji } from "@/lib/bicim";
-import { secimSinifi, zaman } from "./ortak";
+import { okunanHedef, secimSinifi, zaman } from "./ortak";
 
 const dizi = (v: VeriKaynagiAyar[string] | undefined): string[] => (Array.isArray(v) ? v : []);
 const kucuk = (s: string) => s.toLocaleLowerCase("tr");
@@ -41,7 +41,7 @@ export function DosyaIcerigi({ girdi, id, tetik, ayar }: { girdi: VeriKaynagiGir
   const [hata, setHata] = useState<string | null>(null);
   const [yukleniyor, setYukleniyor] = useState(false);
   const sira = useRef(0), son = useRef(girdi); son.current = girdi;
-  const sgk = girdi.hedef === "sgk_rapor", klasorMu = girdi.tur === "KLASOR", a = girdi.ayar, secimli = klasorMu && !sgk && Array.isArray(a.dosyalar), dosyalar = dizi(a.dosyalar), gizli = dizi(a.gizliSutunlar);
+  const sgk = okunanHedef(girdi.hedef), klasorMu = girdi.tur === "KLASOR", a = girdi.ayar, secimli = klasorMu && !sgk && Array.isArray(a.dosyalar), dosyalar = dizi(a.dosyalar), gizli = dizi(a.gizliSutunlar);
 
   const getir = useCallback(async () => {
     const g = son.current, no = ++sira.current;
@@ -63,7 +63,7 @@ export function DosyaIcerigi({ girdi, id, tetik, ayar }: { girdi: VeriKaynagiGir
   const icerikVar = yapi && (secimli ? dosyalar.length > 0 : !klasorMu || yapi.dosyalar.length > 0);
   if (sgk) return <div className="flex flex-wrap items-center gap-2 text-xs sm:col-span-2">
     <Button type="button" size="sm" variant="outline" disabled={yukleniyor || !girdi.klasor} onClick={() => void getir()}>{yukleniyor ? <Loader2 className="animate-spin" /> : <RefreshCw />} Klasördeki dosyaları say</Button>
-    {yapi && <span>Klasörde {yapi.dosyalar.length}{yapi.dosyalar.length >= 500 ? "+" : ""} PDF/resim dosyası var; hepsi okunur, sonraki taramalarda yalnız yeni gelenler okunur.</span>}
+    {yapi && <span>Klasörde {yapi.dosyalar.length}{yapi.dosyalar.length >= 500 ? "+" : ""} {girdi.hedef === "belge" ? "belge" : "PDF/resim dosyası"} var; hepsi okunur, sonraki taramalarda yalnız yeni gelenler okunur.</span>}
     {hata && <span role="alert" className="text-destructive">{hata}</span>}
     {!klasorMu && <span className="text-destructive">Kaynak türü "Klasör" olmalı; klasör seçince otomatik değişir.</span>}
   </div>;
@@ -78,7 +78,7 @@ export function DosyaIcerigi({ girdi, id, tetik, ayar }: { girdi: VeriKaynagiGir
       <Button type="button" size="sm" variant="outline" disabled={yukleniyor || !girdi.klasor} onClick={() => void getir()}>{yukleniyor ? <Loader2 className="animate-spin" /> : <RefreshCw />} {klasorMu ? "Dosyaları ve sütunları listele" : "Sayfaları ve sütunları listele"}</Button>
       {hata && <span role="alert" className="text-destructive">{hata}</span>}
     </div>
-    {secimli && yapi && <IsaretListesi baslik="Dosyalar" ogeler={dosyaListesi} secili={(ad) => dosyalar.includes(ad)} degis={(s) => ayar({ dosyalar: s })} bos={girdi.hedef === "sgk_rapor" ? "Bu klasörde PDF ya da resim dosyası yok." : "Bu klasörde Excel ya da tablo dosyası yok."} />}
+    {secimli && yapi && <IsaretListesi baslik="Dosyalar" ogeler={dosyaListesi} secili={(ad) => dosyalar.includes(ad)} degis={(s) => ayar({ dosyalar: s })} bos="Bu klasörde Excel ya da tablo dosyası yok." />}
     {icerikVar && secimli && dosyalar.length > 1 && <p className="text-xs text-muted-foreground sm:col-span-2">Seçilen dosyalar alt alta tek tabloda toplanır; ilk sütunda dosya adı yazar.</p>}
     {icerikVar && <>
       {yapi.sayfalar.length > 0 && <label className="block space-y-1 text-xs"><span>Sayfa ({yapi.sayfalar.length} sayfa var)</span>

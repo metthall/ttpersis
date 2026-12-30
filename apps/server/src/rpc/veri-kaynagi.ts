@@ -17,7 +17,7 @@ import { denetimYaz } from "../denetim.js";
 import { AYAR_SEMALARI, agOturumu, cek, dosyaTablosu, dosyaTuru, gozat, hataMetni, kaynakYapisi, kokteGozat, parolaAdresi, sutunGizle, TURLER, ZAMAN_ASIMI_MS, type KaynakTuru, type KaynakYapisi, type Oge, type Tanim } from "../kaynak/baglayici.js";
 import { gizliCoz, gizliSifrele } from "../kaynak/gizli.js";
 import { sheetOkuYetkili } from "../google/sheets.js";
-import { agPaylasimi, csvdenXlsx, gercekKlasor, hata422, klasorCoz, klasorHatasi, METIN_DOSYASI, RAPOR_DOSYASI, TABLO_DOSYASI, tamYol, tara, veriKoku, type Hedef } from "../kaynak/klasor.js";
+import { agPaylasimi, csvdenXlsx, gercekKlasor, hata422, klasorCoz, klasorHatasi, METIN_DOSYASI, dosyaKalibi, okunanHedef, TABLO_DOSYASI, tamYol, tara, veriKoku, type Hedef } from "../kaynak/klasor.js";
 import { baglantiOku, cekiliyor, kaynakCek, kaynakIscisi } from "../kaynak/motor.js";
 import { HttpHatasi, firmaErisimi, izinVar, type Kimlik } from "../kimlik.js";
 import { AMACLAR, YUKLEME_BOYUT_SINIRI } from "../rotalar/yukleme.js";
@@ -31,7 +31,7 @@ const kimlik = z.number().int().positive();
 const semaMesaji = (e: z.ZodError): string => `Geçersiz girdi: ${e.issues[0]?.path.join(".") || "?"} ${e.issues[0]?.message ?? ""}`.trim();
 const dogrula = <T>(sema: z.ZodType<T>, v: unknown): T => { const s = sema.safeParse(v); if (!s.success) throw hata422("Geçersiz girdi"); return s.data; };
 const kaynakSema = z.object({
-  ad: z.string().trim().min(2).max(80), tur: z.enum(TURLER).default("KLASOR"), hedef: z.enum(["excel", "pdks", "zirve", "sgk_rapor"]).nullable(), klasor: z.string().trim().max(400).nullish(),
+  ad: z.string().trim().min(2).max(80), tur: z.enum(TURLER).default("KLASOR"), hedef: z.enum(["excel", "pdks", "zirve", "sgk_rapor", "belge"]).nullable(), klasor: z.string().trim().max(400).nullish(),
   desen: z.string().trim().min(1).max(120).default("*"), firmaId: kimlik.nullish(), aciklama: z.string().max(500).nullish(), aktif: z.boolean().default(true),
   siklikDk: z.number().int().min(0).max(1440).default(1), ayar: z.record(z.string(), z.unknown()).default({}),
   /** Boş/verilmemiş: kayıtlı parola korunur. */
@@ -45,7 +45,7 @@ const cevir = (r: Record<string, unknown>): Kaynak => ({ ...r, id: Number(r.id),
 const gorur = (k: Kimlik, x: Kaynak): boolean => (x.firma_id === null ? true : k.tumFirmalar || firmaErisimi(k, x.firma_id));
 const icerikGorur = (k: Kimlik, x: Kaynak): boolean => k.tumFirmalar || (x.firma_id !== null && firmaErisimi(k, x.firma_id));
 const VERI_IZNI = ["kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret"];
-const hedefIzni = (k: Kimlik, x: Kaynak): boolean => x.hedef !== null && x.hedef !== "sgk_rapor" && izinVar(k, "kaynak.isle") && icerikGorur(k, x) && AMACLAR[x.hedef]!.izinler.every((i) => izinVar(k, i));
+const hedefIzni = (k: Kimlik, x: Kaynak): boolean => x.hedef !== null && !okunanHedef(x.hedef) && izinVar(k, "kaynak.isle") && icerikGorur(k, x) && AMACLAR[x.hedef]!.izinler.every((i) => izinVar(k, i));
 
 async function kaynakGetir(db: Havuz, k: Kimlik, id: number): Promise<Kaynak> {
   const r = (await db.query("SELECT * FROM veri_kaynagi WHERE id = $1", [id])).rows[0];
@@ -56,6 +56,7 @@ async function kaynakGetir(db: Havuz, k: Kimlik, id: number): Promise<Kaynak> {
 async function icerikIcinGetir(db: Havuz, k: Kimlik, id: number, hedefli: boolean): Promise<Kaynak> {
   const x = await kaynakGetir(db, k, id);
   if (!icerikGorur(k, x)) throw new HttpHatasi(403, "firma-yetkisi-yok", "Bu kaynak bir firmaya bağlı değil; içeriğini yalnız tüm firmalara yetkili kullanıcı açabilir");
+  if (hedefli && x.hedef === "belge") throw new HttpHatasi(409, "hedef-yok", "Bu klasörün dosyaları Belge Okuyucu ekranında görünür");
   if (hedefli && x.hedef === "sgk_rapor") throw new HttpHatasi(409, "hedef-yok", "SGK rapor kaynağının dosyaları aktarım ekranında açılmaz; raporlar SGK Raporları ekranında görünür");
   if (hedefli) { if (!x.hedef) throw new HttpHatasi(409, "hedef-yok", "Bu kaynağın açılacağı ekran seçilmemiş"); gerekli(k, ...AMACLAR[x.hedef]!.izinler); }
   return x;
@@ -67,7 +68,7 @@ function bosDosyaListesi(ham: unknown, temizle: boolean): unknown {
   const g = ham as { ayar?: Record<string, unknown>; hedef?: unknown; tur?: unknown } | null;
   if (!g || typeof g !== "object" || !g.ayar || typeof g.ayar !== "object" || g.tur !== "KLASOR") return ham;
   const bos = Array.isArray(g.ayar.dosyalar) && g.ayar.dosyalar.length === 0;
-  if (!(g.hedef === "sgk_rapor" ? "dosyalar" in g.ayar : bos && temizle)) return ham;
+  if (!(g.hedef === "sgk_rapor" || g.hedef === "belge" ? "dosyalar" in g.ayar : bos && temizle)) return ham;
   return { ...g, ayar: { ...g.ayar, dosyalar: null } };
 }
 async function tanimCoz(db: Havuz, k: Kimlik, ham0: unknown, idHam: unknown, listeleme = false): Promise<{ g: Girdi; t: Tanim; eski: Kaynak | null; gizli: string | null; gizliDegisti: boolean }> {
@@ -78,7 +79,7 @@ async function tanimCoz(db: Havuz, k: Kimlik, ham0: unknown, idHam: unknown, lis
   if (!a.success) throw hata422(semaMesaji(a.error));
   const eski = idHam === undefined || idHam === null ? null : await kaynakGetir(db, k, dogrula(kimlik, idHam));
   if (/[\\/]/.test(g.desen)) throw hata422("Dosya deseni klasör içeremez (ör. *.xlsx ya da puantaj*.xlsx)");
-  if (g.tur === "EXCEL_DOSYA" && (/[*?]/.test(g.desen) || !(g.hedef === "sgk_rapor" ? RAPOR_DOSYASI : TABLO_DOSYASI).test(g.desen))) throw hata422(g.hedef === "sgk_rapor" ? "Dosyanın tam adını yazın (ör. rapor.pdf); PDF ve resim (png, jpg, tif) okunur" : "Dosyanın tam adını yazın (ör. puantaj.xlsx); Excel, LibreOffice (.ods) ve CSV okunur");
+  if (g.tur === "EXCEL_DOSYA" && (/[*?]/.test(g.desen) || !dosyaKalibi(g.hedef).test(g.desen))) throw hata422(g.hedef === "belge" ? "Dosyanın tam adını yazın (ör. rapor.pdf); Excel, CSV, PDF ve resim okunur" : g.hedef === "sgk_rapor" ? "Dosyanın tam adını yazın (ör. rapor.pdf); PDF ve resim (png, jpg, tif) okunur" : "Dosyanın tam adını yazın (ör. puantaj.xlsx); Excel, LibreOffice (.ods) ve CSV okunur");
   const klasor = dosyaTuru(g.tur) ? klasorCoz(g.klasor ?? "") : null, ayar = a.data as Record<string, unknown>;
   const firmaId = g.firmaId ?? null;
   if (firmaId !== null && !(k.tumFirmalar || firmaErisimi(k, firmaId))) throw new HttpHatasi(404, "bulunamadi", "Firma bulunamadı");

@@ -23,6 +23,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { bekleyenVar } from "@/lib/bekleyen-dosya";
 import { hataMesaji } from "@/lib/bicim";
 import { kurustanMetin, metindenKurus } from "@/lib/dogrulama";
 import { cn } from "@/lib/utils";
@@ -346,7 +347,7 @@ export default function MultinetSayfa() {
 
       {web && donem && <YuklemeExcelPenceresi firmaId={firma.id} yil={yil} ay={ay} acik={excelAcik} kapat={() => setExcelAcik(false)} />}
 
-      <Tabs defaultValue="yukleme" className="flex min-h-0 flex-1 flex-col gap-3">
+      <Tabs defaultValue={web && bekleyenVar("yhMultinet") ? "kart" : "yukleme"} className="flex min-h-0 flex-1 flex-col gap-3">
         <TabsList className="w-fit max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="yukleme">Yükleme Listesi</TabsTrigger>
           {web && <TabsTrigger value="ek">Ek Yüklemeler</TabsTrigger>}

@@ -14,7 +14,7 @@ Durum etiketleri: **TAMAM** · **SÜRÜYOR** · **ÖNİZLEME** (yalnız ekran) �
 | Ofis Araçları | Takvim, Belge Stüdyosu, Dokümanlar |
 | AI | Agentlar, Skill'ler, Araçlar, Otomasyon, Modeller |
 | Raporlar | Rapor Merkezi, Veri Modeli, Belgeler |
-| Veri Aktarımı | Veri Kaynakları, SGK Raporlu Günler, Excel Aktarım, Zirve Aktarımı, Zirve Karşılaştırma |
+| Veri Aktarımı | Veri Kaynakları, Belge Okuyucu, SGK Raporlu Günler, Excel Aktarım, Zirve Aktarımı, Zirve Karşılaştırma |
 | Yönetim | Kullanıcılar, API, Parametreler, Database, Ayarlar, Yardım |
 
 Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
@@ -39,6 +39,7 @@ Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
 | Veri Modeli, Takvim | TAMAM | Raporlar ve Ofis Araçları menüsünde |
 | Otomasyon | TAMAM | Akış tuvali, çalıştırma motoru, onay kutusu; ayrıntı `otomasyon.md` |
 | Taşeron Personel Takibi | TAMAM | Taşeron personel bordromuzda yoktur; puantaj→fatura→SGK mutabakatı izlenir |
+| Belge Okuyucu | DENEME | Şablonla okur, yapay zekâ kullanmaz; kayıt yalnız onayla. Ayrıntı `belge-okuyucu.md` |
 | SGK Raporlu Günler | TAMAM | PDF/taramadan okur, izne yalnız onayla aktarır |
 | Dış API, MCP ucu | DENEME | Varsayılan kapalı; yalnız Yönetici açar |
 | Kullanıcı, rol, yetki | TAMAM | `yetki-modeli.md` |

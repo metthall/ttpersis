@@ -11,6 +11,7 @@ Bu dizin **güncel** belgeleri içerir. Geçmiş, faz notları ve eski kararlar 
 | `veritabani.md` | Göç kuralları, veritabanı/uygulama ayrımı, zaman damgaları, ölçek |
 | `yapay-zeka.md` | Asistan, agentlar, skill'ler ve araçlar: yetki, serbestlik, yeni araç ekleme |
 | `otomasyon.md` | Otomasyon akışları: adımlar, onay ve yetki kuralları, çalışma düzeni |
+| `belge-okuyucu.md` | Excel, CSV, PDF ve taranmış belgeyi şablonla okuma: akış, hedefler, yetki, sınırlar |
 | `yetki-modeli.md` | Rol, izin grubu, çözüm kuralı |
 | `uzman-ajanlar.md` | Geliştirmede kullanılan denetçi alt ajanlar ve ne zaman çağrıldıkları |
 | `sunucu/mimari.md` | Sunucu katmanları, üç ortam, hizmetler, `/admin` ve monitoring |

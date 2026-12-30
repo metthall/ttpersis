@@ -27,6 +27,8 @@ export const PERSONEL_ALANLARI: Alan[] = [
 const FIRMA: Alan[] = [a("firmaId", "Firma no", "sayi", "1"), a("firma", "Firma", "metin", "PA")];
 const DONEM = a("donem", "Dönem (YYYY-AA)", "metin", "2026-12");
 
+const BELGE: Alan[] = [a("belgeNo", "Belge no", "sayi", "7"), a("dosya", "Dosya", "metin", "rapor.pdf"), a("hedef", "Ne için", "metin", "İzin")];
+
 export interface OlayTanimi { kod: string; ad: string; modul: ModulKodu; aciklama: string; alanlar: Alan[]; izin: string[]; /** Kanal kancası yerine kayıt tablosu izlenir (yarım dakika içinde görülür) */ izlenir?: boolean }
 const kisi = (kod: string, ad: string, modul: ModulKodu, aciklama: string, izin: string[], ek: Alan[], izlenir = false): OlayTanimi =>
   ({ kod, ad, modul, aciklama, izin: ["personel.oku", ...izin], alanlar: [...PERSONEL_ALANLARI, ...ek.filter((x) => !PERSONEL_ALANLARI.some((p) => p.ad === x.ad))], ...(izlenir ? { izlenir } : {}) });
@@ -59,6 +61,8 @@ export const OLAYLAR: OlayTanimi[] = [
     a("odemeBasligi", "Ödeme", "metin", "SGK primi"), a("odemeTuru", "Tür", "metin", "SGK"), a("alici", "Alıcı", "metin", "SGK"), a("tutar", "Tutar (TL)", "para", "250000.00"), a("vade", "Vade", "tarih", "2026-12-31"), a("odemeTarihi", "Ödeme tarihi", "tarih", "2026-12-30")] },
   kisi("sgkRapor", "SGK iş göremezlik raporu geldi", "sgk", "Rapor klasöründen yeni rapor okununca (personelle eşleşen)", ["sgkrapor.oku", "alan.tc"], [
     a("raporBaslangic", "Rapor başlangıcı", "tarih", "2026-12-10"), a("raporBitis", "Rapor bitişi", "tarih", "2026-12-12"), a("vaka", "Vaka", "metin", "Hastalık"), a("raporDurumu", "Rapor durumu", "metin", "Çalışabilir"), a("izneAktarildi", "İzne aktarıldı", "evet", "HAYIR")], true),
+  { kod: "belgeGeldi", ad: "Belge okundu", modul: "belge", aciklama: "Belge Okuyucu izlenen klasöre gelen belgeyi okuyunca (onaya hazır ya da elle bakılacak)", izin: ["belgeoku.oku"], izlenir: true, alanlar: [...FIRMA, ...BELGE,
+    a("sablon", "Okuyan şablon", "metin", "SGK raporu"), a("belgeDurumu", "Durum (HAZIR/ELLE_BAK/OKUNAMADI)", "metin", "HAZIR"), a("satirSayisi", "Okunan kayıt", "sayi", "12"), a("neden", "Okunamadıysa nedeni", "metin", "")] },
   { kod: "taseronFatura", ad: "Taşeron faturası girildi", modul: "taseron", aciklama: "Taşeron ekranına fatura kaydedilince", izin: ["taseron.oku"], izlenir: true, alanlar: [...FIRMA,
     a("taseron", "Taşeron", "metin", "Örnek Güvenlik"), a("faturaNo", "Fatura no", "metin", "A-15"), a("faturaTarihi", "Fatura tarihi", "tarih", "2026-12-16"), a("matrah", "Matrah (TL)", "para", "150000.00"), a("odenecek", "Ödenecek (TL)", "para", "165000.00")] },
   { kod: "gorevBitti", ad: "Görev tamamlandı", modul: "calisma", aciklama: "Görebildiğiniz çalışma alanlarında bir görev bitince", izin: ["calisma.oku"], izlenir: true, alanlar: [
@@ -207,6 +211,9 @@ export const DUGUMLER: DugumTanimi[] = [
     [...FIRMA, a("odemeBasligi", "Ödeme", "metin", "SGK primi"), a("odemeTuru", "Tür", "metin", "SGK"), a("alici", "Alıcı", "metin", "SGK"), a("vade", "Vade", "tarih", "2026-12-31"), a("vadeyeGun", "Vadeye kalan gün", "sayi", "3"), a("tutar", "Tutar (TL)", "para", "250000.00"), a("kalanTutar", "Kalan (TL)", "para", "250000.00")]),
   veri("sgkRaporlari", "SGK raporları", "sgk", "Son günlerde gelen iş göremezlik raporları", ["personel.oku", "sgkrapor.oku", "alan.tc"], [FIRMA_AYARI, { ad: "gun", etiket: "Son kaç günde gelen", tip: "sayi", varsayilan: 30 }, { ad: "yalnizYeni", etiket: "Yalnız izne aktarılmamış", tip: "evet", varsayilan: true }],
     [...PERSONEL_ALANLARI, a("raporBaslangic", "Rapor başlangıcı", "tarih", "2026-12-10"), a("raporBitis", "Rapor bitişi", "tarih", "2026-12-12"), a("vaka", "Vaka", "metin", "Hastalık"), a("raporDurumu", "Rapor durumu", "metin", "Çalışabilir"), a("izneAktarildi", "İzne aktarıldı", "evet", "HAYIR")]),
+  veri("belgeOku", "Belgeyi oku", "belge", "Gelen belgenin satırlarını kayıtlı şablonla okur; kişi ve değer denetimi yapılır, kayıt yapılmaz", ["personel.oku", "belgeoku.oku", "alan.tc", "alan.ucret"], [{ ad: "hangi", etiket: "Hangi belge", tip: "secim", varsayilan: "kayit", secenekler: [s("kayit", "Kayıttaki belge"), s("bekleyen", "Onay bekleyen bütün belgeler")] }], [...PERSONEL_ALANLARI, ...BELGE,
+    a("satirYeri", "Belgedeki yeri", "metin", "Satır 5"), a("satirDurumu", "Satır durumu (YENİ, AYNI, HATA…)", "metin", "YENİ"), a("sorun", "Hata ve uyarı", "metin", ""), a("okunan", "Okunan değerler", "metin", "Başlangıç: 10.12.2026"),
+    a("okunanBaslangic", "Okunan başlangıç", "tarih", "2026-12-10"), a("okunanBitis", "Okunan bitiş", "tarih", "2026-12-12"), a("okunanTarih", "Okunan tarih", "tarih", "2026-12-10"), a("okunanTutar", "Okunan tutar (TL)", "para", "5000.00")]),
   veri("taseronDonem", "Taşeron dönem kontrolü", "taseron", "Taşeronların son döneminde gün, hesap ve fatura", ["taseron.oku"], [FIRMA_AYARI],
     [...FIRMA, a("taseron", "Taşeron", "metin", "Örnek Güvenlik"), a("donemBasi", "Dönem başı", "tarih", "2026-12-01"), a("gunSayisi", "Gün", "sayi", "120"), a("hesapTutari", "Hesaplanan matrah (TL)", "para", "150000.00"), a("faturaTutari", "Fatura matrahı (TL)", "para", "150000.00"), a("kontrolDurumu", "Durum", "metin", "UYUMLU")]),
   veri("gorevler", "Açık görevler", "calisma", "Görebildiğiniz alanlardaki bitmemiş görevler", ["calisma.oku"], [{ ad: "geciken", etiket: "Yalnız son tarihi geçenler", tip: "evet", varsayilan: false }],

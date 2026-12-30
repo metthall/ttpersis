@@ -11,7 +11,7 @@ export const IPTAL_EDILEBILIR = new Set([
   "pdks:dosyaOku", "pdks:oku", "pdks:onizle",
   "aktarim:dosyaOku", "aktarim:onizle",
   "zirve:dosyaOku", "zirve:oku", "zirve:karsilastir",
-  "ice:oku", "ice:denetle",
+  "ice:oku", "ice:denetle", "belgeoku:denetle",
   "lokasyon:eslesmeExcelOku", "yemek:kartExcelOnizle", "yemek:yuklemeKontrol",
 ]);
 

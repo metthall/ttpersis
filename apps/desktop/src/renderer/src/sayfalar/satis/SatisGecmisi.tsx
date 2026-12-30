@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { islemIzni } from "@/lib/alan-izin";
+import { bekleyenVar } from "@/lib/bekleyen-dosya";
 import { hataMesaji } from "@/lib/bicim";
 import { donemAdi } from "@/lib/donem";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,7 @@ export default function SatisGecmisi() {
 
 function Icerik() {
   const yaz = !useSaltOkunur() && islemIzni("prim.yaz") && islemIzni("alan.ucret");
-  const [sekme, setSekme] = useState<Sekme>("kisi");
+  const [sekme, setSekme] = useState<Sekme>(() => (bekleyenVar("satisGecmisi") ? "dosya" : "kisi"));
   const [veri, setVeri] = useState<SatisPerformansi | null>(null), [dosyalar, setDosyalar] = useState<SatisDosyasi[]>([]);
   const [hata, setHata] = useState(""), [sure, setSure] = useState<string | null>("12"), [olcu, setOlcu] = useState<Olcu>("basari");
   const [kisi, setKisi] = useState<SatisKisisi | null>(null);

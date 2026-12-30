@@ -704,7 +704,7 @@ export function PersonelKarti({ acik, kapat, firmaId, firmaSigortaliSayisi, sube
 
             {personel && (
               <TabsContent value="ozluk" className="pt-3">
-                <OzlukDosyasi kisiId={personel.kisi_id ?? undefined} personelId={personel.id} saltOkunur={saltOkunur} acik={sekme === "ozluk"} />
+                <OzlukDosyasi kisiId={personel.kisi_id ?? undefined} kisiAdi={`${personel.ad} ${personel.soyad}`} personelId={personel.id} saltOkunur={saltOkunur} acik={sekme === "ozluk"} />
               </TabsContent>
             )}
 

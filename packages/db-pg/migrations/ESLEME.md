@@ -207,3 +207,6 @@ Yalnız PG. İkramiye ve Merkez–Depo primi: `prim_ozel_calisma`, `prim_ozel_ki
 
 ## 0087 mesai_ozel_kapanis
 Yalnız PG. `mesai_ozel_kural` (biçimi ÖZEL olan personelin çarpanı, üst sınırı ya da aylık sabit net tutarı) ve `mesai_kapanis` (kapalı mesai ayı). Kullanan: `apps/server/src/rpc/mesai.ts`.
+
+## 0088 belge_okuyucu
+Yalnız PG. Belge Okuyucu: `belge_okuma_sablonu` (alan kuralları) ve `belge_gelen` (dosya içeriği ve okunan metin kişisel veri taşır; Database ekranının okuma rolüne kapalı, biten belgede 30, onaylanmayanda 90 gün sonra silinir). `veri_kaynagi.hedef` denetimine `belge` eklenir. Kullanan: `apps/server/src/belge-oku/`, `apps/server/src/rpc/belge-oku.ts`.

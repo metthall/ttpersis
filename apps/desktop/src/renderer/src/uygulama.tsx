@@ -16,7 +16,7 @@ const MODUL_YAZ_IZNI: Record<string, string> = {
   firmalar: "firma.guncelle", kisiler: "kisi.kaydet", personel: "personel.yaz", tanimlar: "parametre.yaz", puantaj: "puantaj.yaz", eksikGun: "puantaj.yaz",
   normKadro: "puantaj.yaz", mesai: "mesai.onayla", pdks: "puantaj.yaz", bordro: "bordro.yaz", izin: "izin.ekle",
   ucretlendirme: "bordro.yaz", kariyer: "kariyer.yaz", hukuk: "hukuk.yaz", finans: "finans.yaz", maasListesi: "finans.yaz", tahakkuk: "muhasebe.yaz", konsolide: "muhasebe.yaz",
-  reelMaliyet: "muhasebe.yaz", iceaktar: "personel.yaz", aktarim: "personel.yaz", karsilastirma: "bordro.yaz", parametreler: "parametre.yaz", belge: "parametre.yaz",
+  reelMaliyet: "muhasebe.yaz", iceaktar: "personel.yaz", belgeOkuyucu: "belgeoku.yaz", aktarim: "personel.yaz", karsilastirma: "bordro.yaz", parametreler: "parametre.yaz", belge: "parametre.yaz",
   veriModeli: "model.yaz", yhMultinet: "muhasebe.yaz", yhYolYakit: "yanhak.yaz", yhSaglik: "yanhak.yaz", yhHediye: "yanhak.yaz", yhAracGsm: "yanhak.yaz", yhOzet: "yanhak.yaz", yhKurallar: "yanhak.yaz",
 };
 /** `sorulan`: bağlam dışından (terminal arayüzü kabuğu) sorulan modül; boşsa içinde bulunulan modül. */

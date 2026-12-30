@@ -39,6 +39,7 @@ export const AMACLAR: Record<string, Amac> = {
   multinetBakiye: { izinler: ["multinet.oku"], uzantilar: ["xlsx"], firmaGerekli: true },   // Multinet portalının bakiye raporu (yalnız gösterilir)
   yanhak: { izinler: ["yanhak.yaz"], uzantilar: ["xlsx"], firmaGerekli: false },            // Yan Haklar: araç/GSM, gider ve hak listesi (satırdaki firma ve kişiye göre denetlenir)
   prim: { izinler: ["prim.yaz", "alan.ucret"], uzantilar: ["xlsx"], firmaGerekli: false },   // aylık prim dosyası (bütün firmalar)
+  belgeOku: { izinler: ["belgeoku.yaz", "alan.tc", "alan.ucret"], uzantilar: ["xlsx", "xlsm", "xls", "csv", "tsv", "txt", "pdf", "png", "jpg", "jpeg"], firmaGerekli: false },   // Belge Okuyucu (hedef ekranın yazma izni onayda ayrıca aranır)
   org: { izinler: ["org.yaz"], uzantilar: ["xlsx"], firmaGerekli: false },                 // Organizasyon Excel içe aktarma (grup geneli ya da firma bazlı)
   isa: { izinler: ["isa.yaz"], uzantilar: ["xlsx"], firmaGerekli: false },                 // İş analizi Excel içe aktarma (grup geneli ya da firma bazlı)
   icraGecmis: { izinler: ["hukuk.yaz", "alan.ucret"], uzantilar: ["xlsx", "xls"], firmaGerekli: false, sinir: 64 * 1024 * 1024 },   // haciz takip Excel'i (ay ay kesinti geçmişi)

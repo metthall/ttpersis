@@ -7,7 +7,9 @@ import ExcelJS from "exceljs";
 import { sunucuKok, type Havuz } from "@bordro/db-pg";
 import { HttpHatasi } from "../kimlik.js";
 
-export type Hedef = "excel" | "pdks" | "zirve" | "sgk_rapor";
+export type Hedef = "excel" | "pdks" | "zirve" | "sgk_rapor" | "belge";
+/** Dosyaları aktarım ekranına verilmeyen, sunucuda kendiliğinden okunan hedefler. */
+export const okunanHedef = (h: Hedef | null | undefined): h is "sgk_rapor" | "belge" => h === "sgk_rapor" || h === "belge";
 const ENCOK_DOSYA = 500;
 /** Kopyalanması süren dosya yarım okunmasın: son değişikliğin üstünden bu kadar geçmiş olmalı. */
 const DURULMA_MS = 3000;
@@ -25,7 +27,9 @@ export const TABLO_DOSYASI = /\.(xlsx|xlsm|xlsb|xls|ods|csv|tsv)$/i;
 export const METIN_DOSYASI = /\.(csv|tsv)$/i;
 /** SGK rapor kaynağı tablo değil PDF/resim izler. */
 export const RAPOR_DOSYASI = /\.(pdf|png|jpe?g|tiff?)$/i;
-export const dosyaKalibi = (hedef: Hedef | null): RegExp => (hedef === "sgk_rapor" ? RAPOR_DOSYASI : TABLO_DOSYASI);
+/** Belge Okuyucu ikisini de okur. */
+export const BELGE_DOSYASI = /\.(xlsx|xlsm|xlsb|xls|ods|csv|tsv|txt|pdf|png|jpe?g|tiff?)$/i;
+export const dosyaKalibi = (hedef: Hedef | null): RegExp => (hedef === "sgk_rapor" ? RAPOR_DOSYASI : hedef === "belge" ? BELGE_DOSYASI : TABLO_DOSYASI);
 const WIN = process.platform === "win32";
 const AG_ZAMAN_ASIMI_MS = 15_000;
 

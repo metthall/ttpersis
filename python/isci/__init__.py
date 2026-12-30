@@ -12,4 +12,5 @@ from . import betik  # noqa: E402,F401 — betik.calistir (Maaş Çalışmaları
 from . import tablo  # noqa: E402,F401 — tablo.oku (xlsx/csv içe aktarma)
 from . import taseron  # noqa: E402,F401 — taseron.* (puantaj Excel, SGK hizmet listesi, e-Fatura okuma)
 from . import sgk_rapor  # noqa: E402,F401 — sgkrapor.oku (SGK iş göremezlik raporu PDF/resim)
+from . import belge_oku  # noqa: E402,F401 — belgeoku.oku (Belge Okuyucu: tablo, PDF sözcükleri, OCR için sayfa resmi)
 from . import cikti  # noqa: E402,F401 — cikti.xlsx / cikti.pdf / xml.dogrula (sunucu çıktıları)

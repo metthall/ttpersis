@@ -313,7 +313,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Otomasyon — gerçek PostgreSQL",
     const satirli = new Set<string>();
     // Dış bağlantı okuyan adımlar sahte servislerle baglanti.pg.test.ts'te denenir
     for (const d of DUGUMLER.filter((x) => x.grup === "veri" && x.kod !== "sorgu" && !baglantiIslemi(x.kod))) {
-      const ayar: Record<string, unknown> = { firma: "tumu", kimin: "hepsi", donem: "2026-12", belge: "rapor", gun: d.kod === "sgkRaporlari" ? 3650 : 400, yalnizFark: false };
+      const ayar: Record<string, unknown> = { firma: "tumu", kimin: "hepsi", donem: "2026-12", belge: "rapor", gun: d.kod === "sgkRaporlari" ? 3650 : 400, yalnizFark: false, hangi: "bekleyen" };
       const r = await dene(ciz([["t", "zaman"], ["p", "personeller", { firma: "tumu" }], ["i", "sinirla", { adet: 1 }], ["v", d.kod, ayar], ["u", "uyari", { metin: "x" }]], ["t>p", "p>i", "i>v", "v>u"])), x = r.adimlar.find((y) => y.dugum === "v")!;
       expect(x.durum, `${d.kod}: ${x.mesaj}`).toBe("TAMAM");
       if (x.cikan.cikis) satirli.add(d.kod);

@@ -8,7 +8,7 @@ import { basename, join, sep } from "node:path";
 import { z } from "zod";
 import { IptalEdildi, PythonHatasi, type Isci } from "../cikti/isci.js";
 import { YUKLEME_BOYUT_SINIRI } from "../rotalar/yukleme.js";
-import { agPaylasimi, csvCoz, desenUyar, dosyaKalibi, gercekKlasor, hata422, klasorCoz, klasorHatasi, klasorTemizle, METIN_DOSYASI, RAPOR_DOSYASI, TABLO_DOSYASI, tamYol, veriKoku, type Hedef } from "./klasor.js";
+import { agPaylasimi, csvCoz, desenUyar, dosyaKalibi, gercekKlasor, hata422, klasorCoz, klasorHatasi, klasorTemizle, METIN_DOSYASI, okunanHedef, RAPOR_DOSYASI, TABLO_DOSYASI, tamYol, veriKoku, type Hedef } from "./klasor.js";
 
 export const TURLER = ["KLASOR", "EXCEL_DOSYA", "HARICI_SQL", "GOOGLE_SHEETS", "REST_API", "EPOSTA_IMAP", "SYNOLOGY_DSM"] as const;
 export type KaynakTuru = (typeof TURLER)[number];
@@ -162,7 +162,7 @@ export async function kaynakYapisi(t: Tanim, gizli: string | null, isci: Isci): 
   const signal = AbortSignal.timeout(ZAMAN_ASIMI_MS), a = t.ayar as Ayar<"KLASOR">, hepsi = await klasorDosyalari(t, gizli, isci, signal);
   if (t.tur === "EXCEL_DOSYA" && !hepsi.length) throw new Error(`Dosya bulunamadı: ${altYol(t.klasor!, t.desen)}`);
   // SGK rapor kaynağı PDF/resim izler: sayfa ve sütun yoktur, dosyalar Excel gibi açılmaya çalışılmaz
-  if (t.hedef === "sgk_rapor") return { dosyalar: hepsi.slice(0, 500).map((d) => ({ ad: d.ad, boyut: d.boyut, degisim: new Date(d.ms).toISOString() })), sayfalar: [], sayfa: null, sutunlar: [] };
+  if (okunanHedef(t.hedef)) return { dosyalar: hepsi.slice(0, 500).map((d) => ({ ad: d.ad, boyut: d.boyut, degisim: new Date(d.ms).toISOString() })), sayfalar: [], sayfa: null, sutunlar: [] };
   const sayfalar = new Set<string>(), sutunlar = new Set<string>(); let sayfa: string | null = null;
   for (const d of a.dosyalar ? hepsi.filter((x) => a.dosyalar!.includes(x.ad)) : hepsi.slice(0, 1)) {
     const k = await dosyaTablosu(d, a, isci, signal, false);
@@ -261,7 +261,7 @@ export async function cek(t: Tanim, gizli: string | null, isci: Isci, sonOzet: s
   const signal = AbortSignal.timeout(ZAMAN_ASIMI_MS), py = async (y: string, p: Record<string, unknown>) => pydan(await isci.cagir<PyTablo>(y, p, ZAMAN_ASIMI_MS + 5000, { signal }));
   switch (t.tur) {
     case "KLASOR": case "EXCEL_DOSYA":
-      if (t.hedef === "sgk_rapor") return { bos: `Klasöre bağlandı, ${(await klasorDosyalari(t, gizli, isci, signal)).length} PDF/resim dosyası görünüyor (okuma motor tarafından yapılır)` };
+      if (okunanHedef(t.hedef)) return { bos: `Klasöre bağlandı, ${(await klasorDosyalari(t, gizli, isci, signal)).length} ${t.hedef === "sgk_rapor" ? "PDF/resim dosyası" : "belge"} görünüyor (okuma motor tarafından yapılır)` };
       return klasordenOku(t, gizli, isci, sonOzet, signal);
     case "REST_API": return resttenOku(t.ayar as Ayar<"REST_API">, gizli, signal);
     case "GOOGLE_SHEETS": return sheetstenOku(t.ayar as Ayar<"GOOGLE_SHEETS">, signal, ek);

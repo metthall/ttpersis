@@ -12,6 +12,7 @@ import { Onay } from "@/components/Onay";
 import { LISTE_SUZGEC } from "@/components/TabloSuzgeci";
 import { VeriTablosu } from "@/components/VeriTablosu";
 import { useYerSuzgeci } from "@/components/YerSuzgeci";
+import { DosyadanAl } from "@/components/DosyadanAl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -275,6 +276,7 @@ export default function Hukuk() {
         {!saltOkunur && (
           <>
             <Button size="sm" variant="outline" onClick={() => setExcelAcik(true)}><FileSpreadsheet /> Excel'den geçmiş aktar</Button>
+            <DosyadanAl hedefler={["icra"]} />
             <Button size="sm" variant="outline" onClick={() => setIcraModal({ acik: true, kayit: null })}><Plus /> Yeni icra / nafaka</Button>
             <Button size="sm" onClick={() => { if (firma) setArabModal({ acik: true, kayit: null }); else setArabFirmaSor(true); }}><Plus /> Yeni arabuluculuk</Button>
           </>

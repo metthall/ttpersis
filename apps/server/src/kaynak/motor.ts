@@ -3,13 +3,15 @@
  * son veri `veri_kaynagi_veri`ye yazılır. İş tablolarına (personel, puantaj, bordro) YAZMAZ. TT_KAYNAK_ZAMANLAYICI=0 ile kapatılır.
  */
 import type { Havuz } from "@bordro/db-pg";
+import { belgeTemizle } from "../belge-oku/gelen.js";
 import { PythonIsci, type Isci } from "../cikti/isci.js";
 import type { Log } from "../log.js";
 import type { Zamanlayici } from "../yedek-zamanlayici.js";
 import { agOturumu, cek, dosyaTuru, hataMetni, type CekimSonucu, type KaynakTuru, type Tanim } from "./baglayici.js";
 import { sheetOkuYetkili } from "../google/sheets.js";
 import { gizliCoz } from "./gizli.js";
-import { tara, type Hedef } from "./klasor.js";
+import { okunanHedef, tara, type Hedef } from "./klasor.js";
+import { klasorBelgeleriOku } from "../belge-oku/gelen.js";
 import { sgkRaporlariOku } from "./sgk-rapor.js";
 
 const GECMIS = 200;
@@ -43,10 +45,10 @@ async function calistir(db: Havuz, id: number): Promise<void> {
     const b = await baglantiOku(db, id);
     if (b.gizliMetin) gizli = gizliCoz(b.gizliMetin, id);
     const t: Tanim = { tur: k.tur as KaynakTuru, hedef: k.hedef as Hedef | null, klasor: k.klasor, desen: k.desen, ayar: b.ayar };
-    const sgk = dosyaTuru(t.tur) && t.hedef === "sgk_rapor";
-    if (sgk) await agOturumu(t, gizli, kaynakIscisi());
+    const okunan = dosyaTuru(t.tur) && okunanHedef(t.hedef);
+    if (okunan) await agOturumu(t, gizli, kaynakIscisi());
     if (dosyaTuru(t.tur)) await tara(db, { id, hedef: t.hedef, klasor: t.klasor!, desen: t.desen, secilen: t.ayar.dosyalar as string[] | null | undefined });
-    if (sgk) sonuc = { bos: (await sgkRaporlariOku(db, kaynakIscisi(), id, t.klasor!)).bilgi };   // tablo okunmaz: raporlar sgk_rapor tablosuna artımlı yazılır
+    if (okunan) sonuc = { bos: t.hedef === "belge" ? await klasorBelgeleriOku(db, kaynakIscisi(), id, t.klasor!) : (await sgkRaporlariOku(db, kaynakIscisi(), id, t.klasor!)).bilgi };   // tablo okunmaz: dosyalar kendi tablolarına artımlı yazılır
     else {
       const son = (await db.query("SELECT ozet FROM veri_kaynagi_veri WHERE kaynak_id = $1", [id])).rows[0]?.ozet as string | undefined;
       sonuc = await cek(t, gizli, kaynakIscisi(), son ?? null, {
@@ -88,10 +90,11 @@ export async function bekleyenleriCek(db: Havuz): Promise<number> {
 
 export function kaynakZamanlayiciBaslat(db: Havuz, log: Log, env: NodeJS.ProcessEnv = process.env): Zamanlayici | null {
   if (env.TT_KAYNAK_ZAMANLAYICI === "0") { log("bilgi", "veri kaynağı zamanlayıcısı kapalı"); return null; }
-  let calisiyor = false, durdu = false;
+  let calisiyor = false, durdu = false, temizlik = 0;
   const kontrol = (): void => {
     if (calisiyor || durdu) return;
     calisiyor = true;
+    if (Date.now() - temizlik > 86_400_000) { temizlik = Date.now(); void belgeTemizle(db).catch(() => { temizlik = 0; }); }
     void bekleyenleriCek(db).catch((e) => { if (!durdu) log("hata", "veri kaynakları okunamadı", { hata: (e as Error).message }); }).finally(() => { calisiyor = false; });
   };
   const t = setInterval(kontrol, 20_000); t.unref();

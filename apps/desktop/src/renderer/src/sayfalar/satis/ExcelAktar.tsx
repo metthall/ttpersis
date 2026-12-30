@@ -4,8 +4,10 @@ import { Check, FileUp, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { SatisDosyasi, SatisDosyaTuru } from "../../../../shared/api";
 import { Onay } from "@/components/Onay";
+import { DosyadanAl } from "@/components/DosyadanAl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useBekleyenDosya } from "@/lib/bekleyen-dosya";
 import { hataMesaji } from "@/lib/bicim";
 import { donemAdi } from "@/lib/donem";
 import { cn } from "@/lib/utils";
@@ -32,11 +34,15 @@ export function ExcelAktar({ dosyalar, yaz, yenile }: { dosyalar: SatisDosyasi[]
   };
   const sec = async () => {
     const yollar = await window.api["dosya:excellerSec"]();
-    if (!yollar.length) return;
+    if (yollar.length) await isle(yollar);
+  };
+  const isle = async (yollar: string[]) => {
     const l = yollar.map((yol): Is => ({ yol, ad: yol.split("/").slice(1).join("/"), durum: "sirada", donem: "" }));
     setIsler(l);
     await oku(l);
   };
+  // Belge Okuyucu'dan gelen dosya
+  useBekleyenDosya("satisGecmisi", (yol) => isle([yol]));
   const onayla = async () => {
     try { const n = await window.api["satis:onayla"](bekleyen.map((d) => d.id)); toast.success(`${n} kayıt satış geçmişine eklendi`); setIsler([]); } catch (e) { toast.error(hataMesaji(e)); }
     await yenile();
@@ -48,6 +54,7 @@ export function ExcelAktar({ dosyalar, yaz, yenile }: { dosyalar: SatisDosyasi[]
           <label className="flex items-center gap-1.5 text-xs" title="Bir kitapta birden çok ay varsa ya da bir ay birden çok kitaba bölünmüşse işaretleyin. Her ay ayrı yazılır, aynı ayın başka kitaptan gelen parçası bekleyen aya eklenir, aynı kitap ikinci kez sayılmaz.">
             <input type="checkbox" checked={gecmis} disabled={calisiyor} onChange={(e) => setGecmis(e.target.checked)} /> Geçmiş dosyası (çok aylı / bölünmüş)
           </label>
+          <DosyadanAl hedefler={["satis"]} />
           <Button size="sm" disabled={calisiyor} onClick={() => void sec()}><FileUp /> Dosyaları seç</Button>
         </div>}>
         <div className="grid gap-x-8 gap-y-2 px-4 py-3 text-sm md:grid-cols-2">

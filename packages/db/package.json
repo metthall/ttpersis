@@ -41,7 +41,8 @@
     "./veri-modeli": "./src/veri-modeli.ts",
     "./olcu-dili": "./src/olcu-dili.ts",
     "./akis": "./src/akis/index.ts",
-    "./ai-gelistirme": "./src/ai-gelistirme.ts"
+    "./ai-gelistirme": "./src/ai-gelistirme.ts",
+    "./belge-okuyucu": "./src/belge-okuyucu.ts"
   },
   "scripts": {
     "test": "vitest run",

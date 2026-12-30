@@ -834,7 +834,8 @@ async function planla(q: Sorgulayici, firmaId: number | null, kaynak: IceKaynak,
 
 /* ---------------- Bellekte tutulan okunmuş dosyalar (kullanıcı başına 3, 1 saat) ---------------- */
 const kaynaklar = new Map<string, { k: IceKaynak; zaman: number }>();
-function sakla(kullaniciId: number, anahtar: string, k: IceKaynak): void {
+/** Belge Okuyucu da okuduğu belgeyi buraya koyar; denetim ve yazma aynı kurallardan geçer. */
+export function sakla(kullaniciId: number, anahtar: string, k: IceKaynak): void {
   const simdi = Date.now();
   for (const [a, v] of kaynaklar) if (simdi - v.zaman > 3_600_000) kaynaklar.delete(a);
   const tam = `${kullaniciId}|${anahtar}`;
@@ -850,7 +851,7 @@ function getir(kullaniciId: number, anahtar: string): IceKaynak {
 }
 
 /* ---------------- Yetki ---------------- */
-function turIzni(k: Kimlik, tur: string): void {
+export function turIzni(k: Kimlik, tur: string): void {
   const gerek: string[] = tur === "sube" || tur === "lokasyon" ? ["parametre.yaz"] : ["bordro.yaz"];
   if (tur === "sube" || tur === "lokasyon") { /* yalnız tanım yetkisi */ }
   else if (tur === "kisi") { gerek.length = 0; gerek.push("personel.yaz", "alan.tc.degistir"); }

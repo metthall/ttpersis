@@ -7,6 +7,7 @@ import { terminalHtml } from "../../../shared/terminal-html";
 import { YAZMA_KANALLARI, type ApiIstemci, type Kanal, type UygulamaBilgisi } from "../../../shared/api";
 import { veriDegisti } from "../lib/tazele";
 import { finansRaporTablosuOzetten, maasListesiRaporTablosuVeriden } from "@bordro/db/finans-rapor";
+import type { BelgeOnaySonucu } from "@bordro/db/belge-okuyucu";
 import { IPTAL_EDILEBILIR, okumaBaslat } from "./okuma-durumu";
 
 export class SunucuHatasi extends Error {
@@ -144,6 +145,7 @@ async function yerel(kanal: string, ben: () => Ben | null): Promise<{ var: boole
     case "dosya:tabloSec": return { var: true, deger: await dosyaSecDialog(".xlsx,.csv") };
     case "dosya:icraSec": return { var: true, deger: await dosyaSecDialog(".xls,.xlsx") };
     case "dosya:kapamaSec": return { var: true, deger: await dosyaSecDialog(".pdf,.png,.jpg,.jpeg,.docx") };
+    case "dosya:belgeSec": return { var: true, deger: await dosyalarSecDialog(".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.pdf,.png,.jpg,.jpeg", true) };
     case "ayar:oku": return { var: true, deger: { mod: "duzenle", kullanici: ben()?.kullaniciAdi ?? "", kopyaKlasoru: null, kopyaAraligiDk: 0, yedekSayisi: 0 } };
     default: return { var: false };
   }
@@ -196,6 +198,7 @@ function yuklemeAmaci(kanal: string): string {
   if (onek === "prim" || onek === "satis") return "prim";
   if (onek === "yanhak") return "yanhak";
   if (onek === "sablon") return "sablon";
+  if (onek === "belgeoku") return "belgeOku";
   if (onek === "taseron") return "taseron";
   if (onek === "org") return "org";
   if (onek === "isa") return "isa";
@@ -214,7 +217,7 @@ async function dosyaYukle(belirtec: string, amac: string, firmaId?: number, bagl
   if (onceki) return `yukleme:${onceki}`;
   const f = seciliDosyalar.get(belirtec);
   if (!f) throw new Error("Dosya artık bellekte değil; lütfen yeniden seçin.");
-  const firma = firmaId ?? (amac === "prim" || amac === "yanhak" || amac === "org" || amac === "isa" ? null : calisilanFirma());   // prim, organizasyon ve iş analizi tüm firmaları kapsar
+  const firma = firmaId ?? (amac === "prim" || amac === "yanhak" || amac === "belgeOku" || amac === "org" || amac === "isa" ? null : calisilanFirma());   // prim, organizasyon ve iş analizi tüm firmaları kapsar
   const sorgu = new URLSearchParams({ amac, ad: f.name });
   if (firma) sorgu.set("firmaId", String(firma));
   const signal = baglam?.signal;
@@ -231,11 +234,21 @@ async function dosyaYukle(belirtec: string, amac: string, firmaId?: number, bagl
   return `yukleme:${j.id}`;
 }
 
+/** Belge Okuyucu'nun hazırladığı Excel, kullanıcı seçmiş gibi belleğe alınır; hedef ekran onu kendi amacıyla yükler. */
+function okunanDosya(s: BelgeOnaySonucu): BelgeOnaySonucu {
+  if (!s.dosya) return s;
+  const belirtec = `yukleme-${++dosyaSayaci}/${s.dosya.dosyaAdi}`;
+  seciliDosyalar.set(belirtec, new File([Uint8Array.from(atob(s.dosya.veri), (c) => c.charCodeAt(0))], s.dosya.dosyaAdi));
+  return { ...s, dosya: { ...s.dosya, veri: belirtec } };
+}
+
 async function argumanDosyalari(kanal: string, a: unknown[], baglam?: OkumaBaglami): Promise<unknown[]> {
   if (!a.some((x) => typeof x === "string" && seciliDosyalar.has(x))) return a;
   const amac = yuklemeAmaci(kanal);
+  // Firma bölümünden gelen çağrı kendi firmasını taşır; üst çubuk "Tüm firmalar"da olabilir
+  const firma = amac.startsWith("multinet") && typeof a[0] === "number" ? a[0] : undefined;
   const sonuc: unknown[] = [];
-  for (const x of a) sonuc.push(typeof x === "string" && seciliDosyalar.has(x) ? await dosyaYukle(x, amac, undefined, baglam) : x);
+  for (const x of a) sonuc.push(typeof x === "string" && seciliDosyalar.has(x) ? await dosyaYukle(x, amac, firma, baglam) : x);
   return sonuc;
 }
 
@@ -313,6 +326,13 @@ async function dosyaKanali(kanal: string, a: unknown[]): Promise<{ var: boolean;
       const belirtec = `yukleme-${++dosyaSayaci}/${ad}`;
       seciliDosyalar.set(belirtec, new File([await r.blob()], ad));
       return { var: true, deger: belirtec };
+    }
+    case "belgeoku:dosya": {
+      const s = await rpcCagir(kanal, a) as { dosyaAdi: string; mime: string; veri: string };
+      const b = new Blob([Uint8Array.from(atob(s.veri), (c) => c.charCodeAt(0))], { type: s.mime });
+      if (/^(application\/pdf|image\/)/.test(s.mime)) { const u = URL.createObjectURL(b); if (window.open(u, "_blank")) { setTimeout(() => URL.revokeObjectURL(u), 60_000); return { var: true, deger: undefined }; } URL.revokeObjectURL(u); }
+      tarayicidaIndir(b, s.dosyaAdi);
+      return { var: true, deger: undefined };
     }
     case "sablon:ekle": {
       const b = await dosyaSecDialog(".docx");
@@ -576,7 +596,8 @@ export function apiKur(ben: () => Ben | null): void {
           return sonuc;
         };
         try {
-          return await cagri();
+          const s = await cagri();
+          return kanal === "belgeoku:uygula" ? okunanDosya(s as BelgeOnaySonucu) : s;
         } catch (e) {
           if (baglam?.signal.aborted) {
             for (const y of baglam.yeni) { yuklenenler.delete(y.anahtar); void fetch(`/api/yukle/${y.id}`, { method: "DELETE", headers: { "x-csrf-token": csrf }, credentials: "same-origin" }).catch(() => undefined); }
@@ -593,7 +614,8 @@ export function apiKur(ben: () => Ben | null): void {
             // Tüm firmalar aktarımı: aylar birden çok firmanın olabilir, sunucu firma-ay listesini ayrıca verir
             if (Array.isArray(e.ek.kilitler) && e.ek.kilitler.length) {
               for (const d of e.ek.kilitler as Array<{ firmaId: number; yil: number; ay: number }>) await kilitAl([d.firmaId, d.yil, d.ay], true);
-              return await cagri();
+              const s = await cagri();
+              return kanal === "belgeoku:uygula" ? okunanDosya(s as BelgeOnaySonucu) : s;
             }
             const firmaId = typeof e.ek.firmaId === "number" ? e.ek.firmaId : typeof a[0] === "number" ? a[0] : calisilanFirma();
             // Yalnız "AA.YYYY" biçimi çözülür; tanınmayan etiket varsa sessizce yinelenmez, hata olduğu gibi kullanıcıya gider.

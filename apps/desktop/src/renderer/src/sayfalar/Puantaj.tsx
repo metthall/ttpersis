@@ -16,6 +16,7 @@ import type { Personel, PuantajAyKisi, PuantajAyi, PuantajGun } from "../../../s
 import { PersonelSecici } from "@/components/PersonelSecici";
 import { useYerSuzgeci, type Yer } from "@/components/YerSuzgeci";
 import { Secim } from "@/components/Secim";
+import { DOSYADAN_AL, useDosyadanAl } from "@/components/DosyadanAl";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -130,6 +131,7 @@ function kayitliAyar(): { gorunum: Gorunum; donem: string | null } {
 export default function Puantaj() {
   const saltOkunur = useSaltOkunur();
   const { firma, firmalar, git, personelAc } = useCalisma();
+  const dosyadanAl = useDosyadanAl(["pdks", "puantaj"]);
   const hedefler = useHedefFirmalar();
   const istekNo = useRef(0);
   const [gorunum, setGorunum] = useState<Gorunum>(() => kayitliAyar().gorunum);
@@ -368,6 +370,7 @@ export default function Puantaj() {
       { ad: "Araçlar", ogeler: [
         { id: "kural", ad: "Kurallar", ikon: SlidersHorizontal, devreDisi: saltOkunur || !veri, onClick: () => setKuralAcik(true) },
         ...(islemIzni("puantaj.yaz") ? [{ id: "ice", ad: "İçe aktar", ikon: FileClock, onClick: () => git("pdks") }] : []),
+        ...(dosyadanAl ? [{ id: "belge", ad: DOSYADAN_AL.ad, ikon: DOSYADAN_AL.ikon, onClick: dosyadanAl }] : []),
       ] },
     ] },
     { id: "suz", ad: "Süz", gruplar: [

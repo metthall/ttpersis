@@ -3,8 +3,10 @@
  * (packages/db/src/akis/katalog.ts). Her kaydın `_anahtar`ı vardır; bir akış aynı anahtarı ikinci kez işlemez.
  */
 import { BAGLANTI_OLAYLARI, gunEkle, istanbulTarihi, ayEkle, type Oge } from "@bordro/db/akis";
+import { hedefTanimi } from "@bordro/db/belge-okuyucu";
 import type { Havuz } from "@bordro/db-pg";
 import { izinVar, type Kimlik } from "../kimlik.js";
+import { adiGizle } from "../belge-oku/gelen.js";
 import { denemeSonu } from "../rpc/ofis-takvim.js";
 import { evet, sayi, tl } from "./ortak.js";
 
@@ -112,6 +114,12 @@ export const IZLEMELER: Record<string, (db: Db, sonra: Date, sahip: Kimlik) => P
       .map((x): Oge => ({ firmaId: Number(x.firma_id), firma: x.kod, odemeBasligi: x.baslik, odemeTuru: x.tur, alici: x.alici, tutar: tl(x.tutar_kurus), vade: x.vade, odemeTarihi: x.odeme, ...imza(`odendi:${x.id}`, x.odeme) }));
   },
   sgkRapor: (db, sonra) => sgkRaporlari(db, "r.eklenme > $1", [sonra]),
+  /** Yalnız izlenen klasörden gelenler. Firması olmayan belgeyi, ekranda olduğu gibi, tüm firmalara yetkili kullanıcı görür. */
+  async belgeGeldi(db, sonra, k) {
+    return (await db.query(`SELECT g.id, g.firma_id, f.kod, g.dosya_adi, g.durum, g.neden, g.satir_sayisi, s.ad AS sablon, s.hedef FROM belge_gelen g LEFT JOIN firma f ON f.id = g.firma_id LEFT JOIN belge_okuma_sablonu s ON s.id = g.sablon_id
+      WHERE g.kaynak_id IS NOT NULL AND g.olusturma > $1 AND (g.firma_id IS NOT NULL OR $2) ORDER BY g.id LIMIT 20000`, [sonra, k.tumFirmalar])).rows
+      .map((x): Oge => ({ firmaId: sayi(x.firma_id), firma: x.kod, belgeNo: Number(x.id), dosya: adiGizle(x.dosya_adi), hedef: x.hedef ? hedefTanimi(x.hedef).ad : null, sablon: x.sablon, belgeDurumu: x.durum, satirSayisi: x.satir_sayisi, neden: x.neden, ...imza(`belge:${x.id}`, null) }));
+  },
   async taseronFatura(db, sonra) {
     return (await db.query(`SELECT t.id, i.firma_id, f.kod, tf.ad, t.fatura_no, ${T("t.tarih")} AS tarih, t.matrah_kurus, t.odenecek_kurus FROM taseron_fatura t JOIN taseron_iliski i ON i.id = t.iliski_id JOIN taseron_firma tf ON tf.id = i.taseron_firma_id JOIN firma f ON f.id = i.firma_id
       WHERE t.olusturma > $1 ORDER BY t.id LIMIT 20000`, [sonra])).rows
