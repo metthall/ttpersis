@@ -47,7 +47,7 @@ export function YanHakEkrani({ ekran, ikon }: { ekran: YhEkran; ikon: LucideIcon
   const satirlar = useMemo(() => (v ? s.satirlar(v) : []), [v, s]);
   useEffect(() => setSecili([]), [satirlar]);
   const kolonlar = useMemo(() => s.kolonlar.map(([headerName, alan, tur]): ColDef<YhSatir> => ({
-    headerName, colId: alan, minWidth: 90, flex: tur ? undefined : 1, width: tur === "durum" ? 190 : 130,
+    headerName, colId: alan, minWidth: /^(Personel|Zimmetli)/.test(headerName) ? 170 : headerName === "Dönem" ? 175 : ["Firma", "Sicil"].includes(headerName) ? 80 : 90, flex: tur ? undefined : /^(Personel|Zimmetli)/.test(headerName) ? 2 : 1, width: tur === "durum" ? 190 : 130,
     valueGetter: (p) => p.data?.h[alan] ?? null,
     ...(tur === "kurus" ? { ...SAYI_KOLONU, valueFormatter: (p) => kurustanMetin(p.value) } : tur === "sayi" ? SAYI_KOLONU : tur === "tarih" ? { valueFormatter: (p) => tarihGoster(p.value) }
       : tur === "durum" ? { cellRenderer: (p: { value: string; data?: YhSatir }) => <DurumRozeti ton={p.data?.ton}>{p.value}</DurumRozeti> } : {}),
