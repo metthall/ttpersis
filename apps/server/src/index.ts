@@ -10,6 +10,8 @@ import { izlemeBaslat } from "./izleme.js";
 import { kaynakZamanlayiciBaslat } from "./kaynak/motor.js";
 import { konsolLog as log, logSatiri } from "./log.js";
 import { sunucuOlustur } from "./sunucu.js";
+import { bakimiDurdur } from "./rotalar/veritabani.js";
+import { sorguIzle, vtIzlemeBaslat } from "./vt-izleme.js";
 import { yedekZamanlayiciBaslat } from "./yedek-zamanlayici.js";
 import { acilisAyarlari } from "./yapilandirma.js";
 
@@ -28,6 +30,7 @@ function ayarlariOku(): ReturnType<typeof acilisAyarlari> {
 }
 const { pg: pgCfg, sunucu: cfg } = ayarlariOku();
 const havuz = havuzOlustur(pgCfg);
+sorguIzle(havuz); // ilk bağlantıdan önce: yalnız sonradan açılan bağlantılar ölçülür
 
 try {
   await havuz.query("SELECT 1");
@@ -57,6 +60,7 @@ if (process.env.TT_BEKCI === "1") bekciBaslat({ https: cfg.tls !== null, host: c
 const yedekZ = yedekZamanlayiciBaslat(log, process.env, undefined, async () => { const a = await yedekAyari(havuz); return { saatler: a.saatler, eskiSaat: a.telafiSaat.deger }; });
 const kaynakZ = kaynakZamanlayiciBaslat(havuz, log);
 const izleme = izlemeBaslat(havuz, log);
+const vtIzleme = vtIzlemeBaslat(havuz, log);
 const isitma = hesapIsitmaBaslat(havuz, log);
 let kapaniyor = false;
 async function kapat(sinyal: string): Promise<void> {
@@ -66,9 +70,11 @@ async function kapat(sinyal: string): Promise<void> {
   yedekZ?.durdur();
   kaynakZ?.durdur();
   izleme.durdur();
+  vtIzleme.durdur();
   isitma.durdur();
   await sunucu.durdur();
-  await havuz.end();
+  await bakimiDurdur(havuz); // yoksa havuz bakımın bitmesini bekler
+  await Promise.race([havuz.end(), new Promise((r) => setTimeout(r, 10_000))]); // süren bütünlük denetimi kapanışı bekletmesin (yalnız okur)
   process.exit(0);
 }
 process.on("SIGINT", () => void kapat("SIGINT"));

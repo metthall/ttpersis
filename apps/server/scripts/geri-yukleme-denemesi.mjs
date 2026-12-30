@@ -4,7 +4,7 @@
 // İsteğe bağlı: deneme veritabanı başka bir sunucudaysa TT_DB_DENEME_HOST/PORT/USER/PASSWORD.
 // Ortam: TT_BACKUP_DIR, TT_BACKUP_PASSWORD, TT_DB_*, TT_PG_BIN, TT_DB_DENEME_NAME (önceden oluşturulmuş boş veritabanı; rol sahibi olmalı).
 import { execFileSync } from "node:child_process";
-import { readdirSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { coz, ortam, pgBin, pgOrtami } from "./yedek-ortak.mjs";
@@ -29,6 +29,15 @@ if (!yedek) {
   if (!son) { console.error("Yedek bulunamadı (TT_BACKUP_DIR boş ya da tanımsız)"); process.exit(2); }
   yedek = join(k, son);
 }
+/** Yönetim sayfası > Veritabanı son denemeyi buradan okur (rotalar/veritabani.ts). Hata metni ve yol yazılmaz; yazılamazsa deneme yine geçerlidir. */
+const durumYaz = (tamam) => {
+  const k = env.TT_BACKUP_DIR?.trim();
+  if (!k) return;
+  const yol = join(k, "prova-durum.json"), zaman = new Date().toISOString();
+  let sonBasari = null;
+  try { sonBasari = JSON.parse(readFileSync(yol, "utf8")).sonBasari ?? null; } catch { /* ilk deneme */ }
+  try { writeFileSync(yol, JSON.stringify({ tamam, zaman, sonBasari: tamam ? zaman : sonBasari, sureSn: Math.round((Date.now() - t0) / 1000) })); } catch { console.error("Deneme sonucu yedek klasörüne yazılamadı; yönetim sayfası bu denemeyi göstermez."); }
+};
 const duz = `${yedek}.cozulmus.tmp`;
 const t0 = Date.now();
 try {
@@ -38,8 +47,10 @@ try {
     "SELECT (SELECT count(*) FROM information_schema.tables WHERE table_schema='public') || ' tablo, ' || (SELECT count(*) FROM firma) || ' firma, ' || (SELECT count(*) FROM personel) || ' personel, ' || (SELECT count(*) FROM denetim_izi) || ' denetim'"],
     { env: denemeOrtami() }).toString().trim();
   console.log(`GERİ YÜKLEME PROVASI BAŞARILI (${((Date.now() - t0) / 1000).toFixed(1)} sn): ${sayim}`);
+  durumYaz(true);
 } catch (e) {
   console.error(`GERİ YÜKLEME PROVASI BAŞARISIZ: ${e.message}`);
+  durumYaz(false);
   process.exitCode = 1;
 } finally {
   rmSync(duz, { force: true });

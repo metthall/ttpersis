@@ -10,7 +10,7 @@ import { islem, type Sorgulayici } from "@bordro/db-pg";
 import { z } from "zod";
 import { takvimSonraki } from "../ai/agent-motoru.js";
 import { aracDene, butunAraclar, girdiOzeti, programAdi, taslakGirdileri, tarifSorunu } from "../ai/arac-kumesi.js";
-import { bicimliCalistir } from "../ai/calistir.js";
+import { bicimliCalistir, modelSec } from "../ai/calistir.js";
 import { agentBul, agentlar, asistan, kapalilar, programSkilleri, skillHavuzu, type AgentKaydi } from "../ai/hedef.js";
 import { denetimYaz } from "../denetim.js";
 import { jsonYanit, sayiParam } from "../http.js";
@@ -196,6 +196,7 @@ async function taslakYaz(c: Ctx): Promise<void> {
     : `Programdaki araçlar:\n${liste}${g.tur === "agent" ? `\n\nSkill'ler:\n${(await skillHavuzu(c.db)).map((s) => `- ${s.ad}: ${s.aciklama}`).join("\n")}` : ""}`;
   const NE = { skill: "bir skill (yapay zekâya belli bir işin nasıl yapılacağını anlatan yöntem yazısı)", arac: "bir araç (yapay zekânın çağırıp veri okuduğu hazır sorgu)", agent: "bir agent (belli bir işi kendi başına yapan yardımcı)" }[g.tur];
   try {
+    if ((await modelSec(c, g.model ?? null)).hafif) throw new HttpHatasi(422, "model-kucuk", "Sunucudaki küçük model bunu hazırlayamaz. Üstteki listeden başka bir model seçin ya da alanları elle doldurun.");
     const s = await bicimliCalistir<Record<string, unknown>>({
       c, model: g.model ?? null, sinyal: iptal.signal, enCokAdim: 3,
       sistem: `TT Persis, ayakkabı perakende grubunun insan kaynakları ve bordro programıdır. Kullanıcının anlattığına göre ${NE} hazırlarsın. Türkçe, kısa ve sade yaz. Bordro, vergi ve SGK hesabını modele yaptırma; rakamlar yalnız araçlardan gelir. Kullanıcının söylemediği bir kuralı uydurma.\n\n${bilgi}`,
