@@ -11,7 +11,7 @@ import { z } from "zod";
 import { butunAraclar, hedefKumesi, kumeYap, type AracKumesi } from "../ai/arac-kumesi.js";
 import { istanbulGunu, type Gorsel } from "../ai/araclar.js";
 import { EN_COK_GORUNTU, GORUNTU_SINIRI, goruntuAl, goruntuBeklet, goruntuBirak, goruntuSuz } from "../ai/goruntu.js";
-import { HAFIF_ADIM, hafifGecmis, hafifKume, hafifYonerge } from "../ai/hafif.js";
+import { HAFIF_ADIM, hafifGecmis, hafifKume, hafifSigar, hafifYonerge } from "../ai/hafif.js";
 import { agentBul, agentKullanir, agentlar, asistan, hedefSkilleri, skillHavuzu, type SkillKaydi } from "../ai/hedef.js";
 import { kisininModelleri } from "../ai/modeller.js";
 import { yonerge } from "../ai/yonerge.js";
@@ -70,13 +70,18 @@ const gorselBilgisi = (kume: AracKumesi, bloklar: readonly Blok[], hatali: Reado
 const goruntuler = (bloklar: readonly Blok[]): Blok[] => bloklar.filter((b) => b.type === "image");
 const gorunenMetin = (bloklar: readonly Blok[]): string => bloklar.filter((b) => b.type === "text").map((b) => String(b.text)).join("");
 
+function komutSkilli(metin: string, skiller: readonly SkillKaydi[]): SkillKaydi | undefined {
+  const komut = /^\/([a-z]+)(?=\s|$)/.exec(metin)?.[1];
+  return komut ? skiller.find((s) => s.komut === komut) : undefined;
+}
+
 async function iletiMetni(c: Ctx, g: z.infer<typeof istekSema>, metin: string, skiller: readonly SkillKaydi[]): Promise<Blok[]> {
   const k = c.kimlik!;
   if (g.firmaId) c.firmaKontrol(g.firmaId);
   const firma = g.firmaId ? (await c.db.query<{ kod: string; unvan: string }>("SELECT kod, unvan FROM firma WHERE id = $1", [g.firmaId])).rows[0] : null;
   const saat = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const baglam = { bugun: istanbulGunu(), saat, kullanici: k.adSoyad, acikEkran: g.sayfa ?? "bilinmiyor", secilenFirma: firma ? { firmaId: g.firmaId, kod: firma.kod, unvan: firma.unvan } : "Tüm firmalar", ...(g.ekran ? { ekran: ekranOzeti(g.ekran) } : {}) };
-  const komut = /^\/([a-z]+)(?=\s|$)/.exec(metin)?.[1], skill = komut ? skiller.find((s) => s.komut === komut) : undefined;
+  const skill = komutSkilli(metin, skiller);
   return [
     { type: "text", text: `<program>${metinSuz(JSON.stringify(baglam))}</program>` },
     ...(skill ? [{ type: "text", text: `<skill ad="${skill.ad}">\n${skill.metin}\n</skill>` }] : []),
@@ -102,6 +107,7 @@ async function sohbet(c: Ctx): Promise<void> {
   const skiller = hedefSkilleri(await skillHavuzu(c.db), hedef), is = hedef.asistan ? null : { agentId: hedef.id, agentAdi: hedef.ad, serbestlik: hedef.serbestlik, calismaId: null, isler: [] };
   const tamKume = await hedefKumesi(c.db, hedef.araclar, skiller, is), hafif = secilen.hafif === true && !ajan;
   const metin = metinSuz(g.metin), bloklar = await iletiMetni(c, g, metin, skiller);
+  if (hafif) hafifSigar(metin);
 
   const id = eski ? eski.id
     : Number((await c.db.query<{ id: number }>("INSERT INTO ai_sohbet (kullanici_id, baslik, agent_id) VALUES ($1, $2, $3) RETURNING id", [k.kullaniciId, metin.replace(/\s+/g, " ").slice(0, 70), hedef.asistan ? null : hedef.id])).rows[0]!.id);
@@ -128,7 +134,7 @@ async function sohbet(c: Ctx): Promise<void> {
     c.yanit.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8" });
     yaz({ t: "sohbet", id });
     const oncekiYazilar = async () => (await c.db.query<{ rol: Mesaj["role"]; metin: string }>("SELECT rol, metin FROM ai_mesaj WHERE sohbet_id = $1 AND id < $2 AND icerik IS NOT NULL AND metin IS NOT NULL ORDER BY id", [id, ilk])).rows;
-    const kume = hafif ? hafifKume(tamKume, metin, { sayfa: g.sayfa, onceki: gecmis.flatMap((m) => m.content).filter((b) => b.type === "tool_use").slice(-2).map((b) => String(b.name)) }) : tamKume;
+    const kume = hafif ? hafifKume(tamKume, metin, { sayfa: g.sayfa, agent: !hedef.asistan, yontem: komutSkilli(metin, skiller)?.metin, onceki: gecmis.flatMap((m) => m.content).filter((b) => b.type === "tool_use").slice(-2).map((b) => String(b.name)) }) : tamKume;
     const yonergeEki = { ek: hedef.yonerge, ...(hedef.asistan ? {} : { is: { ad: hedef.ad, serbestlik: hedef.serbestlik, arkada: false } }) };
     const ortak = {
       sistem: hafif ? hafifYonerge(yonergeEki) : yonerge(skiller, yonergeEki), sinyal: iptal.signal,

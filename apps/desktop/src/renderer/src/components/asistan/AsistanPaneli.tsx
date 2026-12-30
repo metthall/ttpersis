@@ -247,7 +247,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
             <input type="checkbox" className="accent-primary" checked={uzunIs} disabled={suruyor} onChange={(e) => setUzunIs(e.target.checked)} />Uzun iş (Claude Agent)
           </label>
         )}
-        <p className="mt-1.5 text-[11px] text-muted-foreground">{firma ? firma.unvan : "Tüm firmalar"}{aktif === "veriModeli" ? " · ekrandaki sorgu iletilir" : ""} · {model?.hafif ? "Model sunucuda çalışır, veri dışarı çıkmaz" : "TC ve IBAN yapay zekâya gönderilmez"}{model?.uyelikle && (model.yalnizAjan || uzun) ? ` · ${model.yalnizAjan ? model.servis : "Claude üyeliği"}` : ""}</p>
+        <p className="mt-1.5 text-[11px] text-muted-foreground">{firma ? firma.unvan : "Tüm firmalar"}{aktif === "veriModeli" ? " · ekrandaki sorgu iletilir" : ""} · {model?.hafif ? "Model sunucuda çalışır, TC ve IBAN gönderilmez" : "TC ve IBAN yapay zekâya gönderilmez"}{model?.uyelikle && (model.yalnizAjan || uzun) ? ` · ${model.yalnizAjan ? model.servis : "Claude üyeliği"}` : ""}</p>
       </div>
       {buyuk && (
         <Dialog open onOpenChange={(a) => !a && setBuyuk(null)}>

@@ -6,7 +6,7 @@ import { HttpHatasi } from "../kimlik.js";
 import type { Ctx } from "../sunucu.js";
 import { istanbulGunu } from "./arac-ortak.js";
 import { hedefKumesi, jsonSema, kumeYap, type AracKumesi, type KumeAraci } from "./arac-kumesi.js";
-import { HAFIF_ADIM, hafifKume, hafifYonerge } from "./hafif.js";
+import { HAFIF_ADIM, hafifKume, hafifSigar, hafifYonerge } from "./hafif.js";
 import { hedefSkilleri, skillHavuzu, type AgentKaydi } from "./hedef.js";
 import { kisininModelleri, type ModelSecenegi } from "./modeller.js";
 import { yonerge } from "./yonerge.js";
@@ -28,7 +28,8 @@ const sonYazi = (mesajlar: readonly Mesaj[]): string => ([...mesajlar].reverse()
 
 export async function modelCalistir(i: ModelIsi): Promise<ModelIsiSonucu> {
   const secilen = await modelSec(i.c, i.model), ajan = i.bicim === "ajan" || !secilen.hizli ? secilen.ajan : undefined, baslangic = Date.now();
-  const hafif = secilen.hafif === true && !ajan, kume = hafif ? hafifKume(i.kume, `${i.ileti.replace(/<program>.*?<\/program>/s, "")} ${i.kisa?.konu ?? ""}`) : i.kume;
+  const hafif = secilen.hafif === true && !ajan, kume = hafif ? hafifKume(i.kume, `${i.ileti.replace(/<program>.*?<\/program>/s, "")} ${i.kisa?.konu ?? ""}`, { agent: true }) : i.kume;
+  if (hafif) hafifSigar(i.ileti);
   if (!ajan && !secilen.hizli) throw new HttpHatasi(422, "model-yok", "Seçilen model bu biçimde çalışamıyor");
   const kullanim: Kullanim = { girdi: 0, cikti: 0, onbellek: 0 }, kullanilan: string[] = [], yeni: Mesaj[] = [];
   let model = secilen.model, durum = "hata";
@@ -52,7 +53,7 @@ export async function modelCalistir(i: ModelIsi): Promise<ModelIsiSonucu> {
     if ("mesajlar" in s) topla((s as AjanSonucu).mesajlar, s as AjanSonucu);
     durum = s.durma;
     if (s.durma === "ret") throw new HttpHatasi(422, "ai-ret", "Yapay zekâ servisi bu isteği yanıtlamadı");
-    return { metin: sonYazi(yeni), model, girdi: kullanim.girdi + kullanim.onbellek, cikti: kullanim.cikti };
+    return { metin: `${sonYazi(yeni)}${s.durma === "sinir" ? "\n\n(Yanıt uzunluk ya da adım sınırında kesildi; eksik olabilir.)" : ""}`.trim(), model, girdi: kullanim.girdi + kullanim.onbellek, cikti: kullanim.cikti };
   } catch (e) {
     if (i.sinyal.aborted) durum = "durduruldu";
     else if (e instanceof SaglayiciHatasi) { durum = e.kod; throw new HttpHatasi(422, `ai-${e.kod}`, e.message); }

@@ -1626,6 +1626,7 @@ function Db-Kaldir {
 $script:ModelHizmet = "TTPersisModel"
 $script:ModelPort = 11434
 $script:ModelAdi = "qwen3.5:4b-q4_K_M"
+$script:ModelOzet = "d8b0f5e9760c"   # ollama.com/library/qwen3.5/tags, 29.12.2026
 $script:ModelBaglam = 16384   # apps\server\src\ai\hafif.ts HAFIF_BAGLAM ile aynı
 # Ollama: resmî yayın, sürüm ve SHA-256 sabit (GitHub'ın yayımladığı değer).
 $script:OllamaSurum = "0.40.26"
@@ -1739,6 +1740,8 @@ function Model-Kur {
   try {
     $adim = "Klasörler"
     foreach ($k in $servis, $ana, $modeller, $ev, $gunluk) { New-Item -ItemType Directory -Force $k -ErrorAction Stop | Out-Null }
+    # İçlerindeki programlar yönetici olarak da çalışır: indirmeden önce yalnız yöneticilere açılır (hizmetlerin açık izinleri durur).
+    foreach ($k in $servis, $ana) { Klasor-Kilitle $k @() }
 
     if (-not $kurulu) {
       $adim = "Ollama'yı indirme"
@@ -1773,7 +1776,7 @@ function Model-Kur {
     }
     $c = (& sc.exe config $ad obj= $hesap 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) { throw "Hesap '$hesap' yapılamadı: $($c.Trim())" }
-    foreach ($y in @(@($servis, "RX"), @($bin, "RX"), @($modeller, "M"), @($ev, "M"), @($gunluk, "M"))) {
+    foreach ($y in @(@($servis, "RX"), @($ana, "RX"), @($modeller, "M"), @($ev, "M"), @($gunluk, "M"))) {
       $c = (& icacls.exe $y[0] /grant "${hesap}:(OI)(CI)$($y[1])" /Q 2>&1 | Out-String)
       if ($LASTEXITCODE -ne 0) { throw "Klasör izni verilemedi ($($y[0])): $($c.Trim())" }
     }
@@ -1787,6 +1790,9 @@ function Model-Kur {
     $env:OLLAMA_HOST = "127.0.0.1:$port"
     & $ollama pull $script:ModelAdi
     if ($LASTEXITCODE -ne 0) { throw "Model indirilemedi. İnternet bağlantısını denetleyip aynı maddeyi yeniden çalıştırın; kaldığı yerden sürer." }
+    $inen = (Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/tags" -TimeoutSec 30 -ErrorAction Stop).models | Where-Object { $_.name -eq $script:ModelAdi }
+    if (-not $inen) { throw "İndirilen model listede görünmüyor." }
+    if (-not (([string]$inen.digest) -replace "^sha256:", "").StartsWith($script:ModelOzet)) { Uyari "Modelin içeriği bu sürüm hazırlanırken yayımlanandan farklı (yayıncı güncellemiş olabilir). Bu satırı Claude'a iletin." }
     Tamam "Model hazır: $($script:ModelAdi)"
   } catch {
     Write-Host ""; Hata "$adim adımında durdu: $($_.Exception.Message)"
