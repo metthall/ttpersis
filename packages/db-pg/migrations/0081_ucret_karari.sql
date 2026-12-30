@@ -1,4 +1,4 @@
--- 0079: Ücret kararı (toplu zam): taslak → uygulandı → geri alındı. Ücret kartı yalnız "uygula" ile, denetim izi ve personel geçmişiyle değişir.
+-- 0081: Ücret kararı (toplu zam): taslak → uygulandı → geri alındı. Ücret kartı yalnız "uygula" ile, denetim izi ve personel geçmişiyle değişir.
 -- girdi: ekranda seçilen ayar, kapsam, elle girilen tutarlar ve hariç tutulanlar. Satırlar kararın eski/yeni değerini saklar.
 -- Yürürlük yalnız ay başı olabilir (ay ortası zam AÇIK). Bordro hesabı burada yapılmaz.
 CREATE TABLE ucret_karari (

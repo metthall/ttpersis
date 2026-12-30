@@ -49,6 +49,7 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `TT_AI_MODEL` | Asistanın kullandığı Claude modeli; boşsa `claude-opus-5-6` | — |
 | `TT_AI_UYELIK_KULLANICI` | Claude ve ChatGPT üyeliklerinin sahibi olan program hesabı; üyelikler yalnız onun isteklerinde kullanılır | `admin` |
 | `TT_CHATGPT_KLASOR` | ChatGPT oturumunun klasörü; boşsa `config\secrets\integrations\chatgpt` | — |
+| `TT_OTOMASYON_ZAMANLAYICI` | `0`: otomasyon akışlarının zamanlayıcısını kapatır; boşsa açık | — |
 | `TT_BEKCI` | `1`: takılan sunucuyu sonlandıran bekçiyi açar; yalnız hizmet tanımında (`TTPersis.xml`) verilir | `1` |
 | `TT_DEV_HTTP` | Yalnız geliştirme: düz HTTP; yalnız `127.0.0.1` için çalışır | `1` |
 

@@ -34,7 +34,9 @@
     "./taseron-hesap": "./src/taseron-hesap.ts",
     "./ucret-zam": "./src/ucret-zam.ts",
     "./veri-modeli": "./src/veri-modeli.ts",
-    "./olcu-dili": "./src/olcu-dili.ts"
+    "./olcu-dili": "./src/olcu-dili.ts",
+    "./akis": "./src/akis/index.ts",
+    "./ai-gelistirme": "./src/ai-gelistirme.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -46,6 +48,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@bordro/motor": "^0.1.0"
+    "@bordro/motor": "^0.1.0",
+    "decimal.js": "^10.6.0"
   }
 }

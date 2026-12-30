@@ -23,8 +23,9 @@ const EN_COK_GORUNTU = 4;
 interface Kaynak { etiket: string; sayfa: string | null }
 interface Ileti { rol: "user" | "assistant"; metin: string; araclar: Kaynak[]; altGorevler?: string[]; gorseller?: Gorsel[]; goruntuler?: string[]; hata?: string }
 interface Model { id: string; ad: string; servis: string; ajan: boolean; yalnizAjan: boolean; uyelikle: boolean }
-interface Durum { hazir: boolean; modeller: Model[]; komutlar: Array<{ komut: string; baslik: string; aciklama: string }> }
-interface SohbetOzeti { id: number; baslik: string; son: string }
+interface Komut { komut: string; baslik: string; aciklama: string }
+interface Durum { hazir: boolean; modeller: Model[]; komutlar: Komut[]; agentlar: Array<{ id: number; ad: string; aciklama: string; komutlar: Komut[] }> }
+interface SohbetOzeti { id: number; baslik: string; son: string; agent: string | null }
 
 /** Son seçilen model bu tarayıcıda hatırlanır. */
 const MODEL_KAYDI = "asistan-model";
@@ -54,6 +55,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
   const [metin, setMetin] = useState("");
   const [suruyor, setSuruyor] = useState(false);
   const [modelId, setModelId] = useState(sonModel);
+  const [agentId, setAgentId] = useState<number | null>(null);
   const [uzunIs, setUzunIs] = useState(false);
   const [genis, setGenis] = useState(false);
   const [ekler, setEkler] = useState<EklenenGoruntu[]>([]);
@@ -71,6 +73,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
     return () => { window.removeEventListener("ai-modeller", oku); iptal.current?.abort(); };
   }, []);
   const model = durum?.modeller.find((m) => m.id === modelId) ?? durum?.modeller[0] ?? null;
+  const agent = durum?.agentlar.find((a) => a.id === agentId) ?? null, tumKomutlar = agent?.komutlar ?? durum?.komutlar ?? [];
   const uzun = uzunIs && !!model?.ajan && !model.yalnizAjan;
   const modelSec = (id: string | null) => { setModelId(id); try { if (id) localStorage.setItem(MODEL_KAYDI, id); } catch { /* tarayıcı saklamıyor */ } };
   useEffect(() => { if (acik) yazi.current?.focus(); }, [acik, durum]);
@@ -100,7 +103,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
     setIletiler((l) => [...l, { rol: "user", metin: soru, araclar: [], goruntuler: gidenler.map((g) => g.veri) }, { rol: "assistant", metin: "", araclar: [] }]);
     let bitti = false, aracSonrasi = false;
     try {
-      await akisIstegi("/api/ai/sohbet", { sohbetId, metin: soru, model: model?.id, bicim: uzun ? "ajan" : "hizli", sayfa, firmaId: firma?.id ?? null, ekran: ekranBilgisi(sayfa), goruntuler: gidenler.map((g) => g.id) }, (o) => {
+      await akisIstegi("/api/ai/sohbet", { sohbetId, agentId: agent?.id ?? null, metin: soru, model: model?.id, bicim: uzun ? "ajan" : "hizli", sayfa, firmaId: firma?.id ?? null, ekran: ekranBilgisi(sayfa), goruntuler: gidenler.map((g) => g.id) }, (o) => {
         if (o.t === "sohbet") setSohbetId(o.id as number);
         else if (o.t === "metin") { const ek = aracSonrasi ? "\n\n" : ""; aracSonrasi = false; sonIleti((m) => ({ ...m, metin: m.metin + (m.metin ? ek : "") + String(o.p) })); }
         else if (o.t === "arac") { aracSonrasi = true; sonIleti((m) => ({ ...m, araclar: [...m.araclar, { etiket: String(o.etiket), sayfa: o.sayfa as string | null }] })); }
@@ -120,18 +123,20 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
     } finally { setSuruyor(false); iptal.current = null; }
   };
   const yeni = () => { setSohbetId(null); setEkler([]); setEkHata(null); setIletiler([]); setGecmis(null); setHata(null); yazi.current?.focus(); };
+  // Her sohbet tek yardımcıya aittir; başkasını seçmek yeni sohbet açar.
+  const agentSec = (id: string | null) => { setAgentId(id ? Number(id) : null); if (iletiler.length || sohbetId || gecmis) { setSohbetId(null); setIletiler([]); setGecmis(null); } yazi.current?.focus(); };
   const gecmisAc = () => { if (gecmis) setGecmis(null); else istek<{ liste: SohbetOzeti[] }>("GET", "/api/ai/sohbetler").then((r) => setGecmis(r.liste), (e) => setHata(hataMesaji(e))); };
-  const sohbetAc = (id: number) => istek<{ mesajlar: Ileti[] }>("GET", `/api/ai/sohbetler/${id}`).then((r) => { altta.current = true; setSohbetId(id); setIletiler(birlestir(r.mesajlar)); setGecmis(null); setHata(null); }, (e) => setHata(hataMesaji(e)));
+  const sohbetAc = (id: number) => istek<{ agentId: number | null; mesajlar: Ileti[] }>("GET", `/api/ai/sohbetler/${id}`).then((r) => { altta.current = true; setSohbetId(id); setAgentId(r.agentId); setIletiler(birlestir(r.mesajlar)); setGecmis(null); setHata(null); }, (e) => setHata(hataMesaji(e)));
   const sil = (id: number) => istek("DELETE", `/api/ai/sohbetler/${id}`).then(() => { setGecmis((l) => l?.filter((x) => x.id !== id) ?? null); if (id === sohbetId) { setSohbetId(null); setIletiler([]); } }, (e) => setHata(hataMesaji(e)));
 
-  const komutlar = /^\/[a-z]*$/.test(metin) ? (durum?.komutlar ?? []).filter((k) => `/${k.komut}`.startsWith(metin)) : [];
+  const komutlar = /^\/[a-z]*$/.test(metin) ? tumKomutlar.filter((k) => `/${k.komut}`.startsWith(metin)) : [];
   const komutSec = (k: string) => { setMetin(`/${k} `); yazi.current?.focus(); };
 
   return (
     <aside aria-label="Asistan" className={cn("flex min-h-0 shrink-0 flex-col border-l bg-card text-sm", genis ? "w-[44rem] max-w-[60vw]" : "w-96", !acik && "hidden")}
       onKeyDown={(e) => { if (e.key === "Escape" && !suruyor && !buyuk) kapat(); }}>
       <div className="flex h-11 shrink-0 items-center gap-1 border-b px-3">
-        <Sparkles className="size-4 text-primary" /><span className="mr-auto font-semibold">Asistan</span>
+        <Sparkles className="size-4 text-primary" /><span className="mr-auto truncate font-semibold">{agent?.ad ?? "Asistan"}</span>
         <Button size="icon-sm" variant="ghost" title="Yeni sohbet" aria-label="Yeni sohbet" disabled={suruyor} onClick={yeni}><Plus /></Button>
         <Button size="icon-sm" variant="ghost" title="Önceki sohbetler" aria-label="Önceki sohbetler" disabled={suruyor} onClick={gecmisAc}><History /></Button>
         <Button size="icon-sm" variant="ghost" title={genis ? "Daralt" : "Genişlet"} aria-label={genis ? "Daralt" : "Genişlet"} onClick={() => setGenis(!genis)}>{genis ? <Minimize2 /> : <Maximize2 />}</Button>
@@ -144,7 +149,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
           <div className="space-y-1">
             {gecmis.map((s) => (
               <div key={s.id} className="group flex items-center gap-1 rounded-lg hover:bg-accent">
-                <button className="min-w-0 flex-1 px-2 py-2 text-left" onClick={() => void sohbetAc(s.id)}><span className="block truncate">{s.baslik}</span><span className="text-xs text-muted-foreground">{zaman.format(new Date(s.son))}</span></button>
+                <button className="min-w-0 flex-1 px-2 py-2 text-left" onClick={() => void sohbetAc(s.id)}><span className="block truncate">{s.baslik}</span><span className="text-xs text-muted-foreground">{s.agent && `${s.agent} · `}{zaman.format(new Date(s.son))}</span></button>
                 <Button size="icon-sm" variant="ghost" title="Sohbeti sil" aria-label={`Sohbeti sil: ${s.baslik}`} onClick={() => void sil(s.id)}><Trash2 /></Button>
               </div>
             ))}
@@ -154,8 +159,8 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
           <p className="rounded-lg border border-dashed p-3 text-muted-foreground">Asistan bu hesap için henüz açılmadı. {modulGorunur("aiModeller") ? <button className="text-left underline underline-offset-2" onClick={() => git("aiModeller")}>AI &gt; Modeller ekranından bir model ekleyin.</button> : "Yönetici AI > Modeller ekranından bir model ekleyince açılır."}</p>
         ) : !iletiler.length && durum ? (
           <div className="space-y-3">
-            <p className="text-muted-foreground">Bordro, izin, personel ve raporlar hakkında soru sorun. Yalnız sizin görebildiğiniz verileri okur, hiçbir kaydı değiştirmez.</p>
-            {durum.komutlar.map((k) => (
+            <p className="text-muted-foreground">{agent ? `${agent.aciklama || "Bu agenta iş verin."}${/[.!?]$/.test(agent.aciklama || ".") ? "" : "."} Sizin yetkinizle çalışır.` : "Bordro, izin, personel ve raporlar hakkında soru sorun. Yalnız sizin görebildiğiniz verileri okur, hiçbir kaydı değiştirmez."}</p>
+            {tumKomutlar.map((k) => (
               <button key={k.komut} className="block w-full rounded-lg border px-3 py-2 text-left hover:border-ring hover:bg-accent" onClick={() => komutSec(k.komut)}>
                 <span className="font-medium">{k.baslik}</span> <span className="font-mono text-xs text-muted-foreground">/{k.komut}</span>
                 <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{k.aciklama}</span>
@@ -225,9 +230,15 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
             ? <Button size="icon" variant="outline" title="Durdur" aria-label="Durdur" onClick={() => iptal.current?.abort()}><Square /></Button>
             : <Button size="icon" title="Gönder (Enter)" aria-label="Gönder" disabled={(!metin.trim() && !ekler.length) || hazirlanan > 0 || !durum?.hazir} onClick={() => void gonder(metin)}><SendHorizontal /></Button>}
         </div>
+        {!!durum?.agentlar.length && (
+          <div className="mt-1.5 flex items-center gap-2 text-xs">
+            <label htmlFor="asistan-kim" className="w-12 shrink-0 text-muted-foreground">Kiminle</label>
+            <Secim id="asistan-kim" className="h-7 min-w-0 flex-1 text-xs" deger={agentId === null ? null : String(agentId)} bos="Asistan" devreDisi={suruyor} secenekler={durum.agentlar.map((a) => ({ deger: String(a.id), etiket: a.ad }))} degisti={agentSec} />
+          </div>
+        )}
         {model && (
           <div className="mt-1.5 flex items-center gap-2 text-xs">
-            <label htmlFor="asistan-model" className="shrink-0 text-muted-foreground">Model</label>
+            <label htmlFor="asistan-model" className="w-12 shrink-0 text-muted-foreground">Model</label>
             <Secim id="asistan-model" className="h-7 min-w-0 flex-1 text-xs" deger={model.id} devreDisi={suruyor} secenekler={durum!.modeller.map((m) => ({ deger: m.id, etiket: `${m.ad} · ${m.servis}` }))} degisti={modelSec} />
           </div>
         )}

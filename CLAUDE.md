@@ -28,7 +28,7 @@ apps/desktop/src/renderer      apps/server        packages/db-pg
 - Para veritabanında tam sayı **kuruş**tur. Hesap `decimal.js`, `ROUND_HALF_UP`, 0,01.
 - TS motoru ile Python referans motoru kuruşu kuruşuna aynı sonucu vermek zorundadır.
 - Her veri değişikliği eski/yeni değeriyle **denetim izine** yazılır. Kilitli bordro ayına dokunan değişiklik reddedilir.
-- **Yapay zekâya TC ve IBAN gitmez, ad ve ücret gidebilir** (Metin, 29 Aralık 2026). Modele giden her şey `packages/ai/src/suzgec.ts` süzgecinden geçer (ekran görüntüleri `apps/server/src/ai/goruntu.ts` ile karartılır); asistana yazan kanal eklenmez. Kişisel Claude ve ChatGPT üyelikleri yalnız sahibinin hesabına (`TT_AI_UYELIK_KULLANICI`) bağlıdır; diğerleri API anahtarı ya da yerel modelle çalışır (AI > Modeller).
+- **Yapay zekâya TC ve IBAN gitmez, ad ve ücret gidebilir** (Metin, 29 Aralık 2026). Modele giden her şey `packages/ai/src/suzgec.ts` süzgecinden geçer (ekran görüntüleri `apps/server/src/ai/goruntu.ts` ile karartılır); asistana yazan kanal eklenmez (iş yapan araçlar yalnız agentlara verilir, `docs/yapay-zeka.md`). Kişisel Claude ve ChatGPT üyelikleri yalnız sahibinin hesabına (`TT_AI_UYELIK_KULLANICI`) bağlıdır; diğerleri API anahtarı ya da yerel modelle çalışır (AI > Modeller).
 - Yetki sunucuda zorlanır; kapısı olmayan kanal kapalıdır (`docs/yetki-modeli.md`).
 - Ayrıntı: `docs/mimari.md`. Modül listesi ve durumlar: `docs/moduller.md`.
 
@@ -71,6 +71,8 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 | Bordro hesap kuralları | `docs/bordro-kurallari.md` |
 | Veritabanı ve göçler | `docs/veritabani.md` |
 | Yetki | `docs/yetki-modeli.md` |
+| Otomasyon | `docs/otomasyon.md` |
+| Asistan, agentlar, skill'ler, araçlar | `docs/yapay-zeka.md` |
 | Sunucu (mimari, ayarlar, yedek, bağlantılar) | `docs/sunucu/` |
 | Tarihçe, faz notları, eski kararlar, açık noktalar | `docs/arsiv/` |
 
