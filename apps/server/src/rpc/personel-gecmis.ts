@@ -38,7 +38,7 @@ const bos = (v: unknown): unknown => (v === undefined || v === "" ? null : v);
  * Personel kartı güncellendikten sonra çağrılır (aynı işlem içinde). `degisiklik` = istemcinin gönderdiği alanlar.
  * 1) kişi alanları Kişi Kartı'na + aynı kişinin diğer kartlarına yansır; 2) değişimler geçmişe yazılır; 3) çıkış değişince kişi durumu eşitlenir.
  */
-export async function personelGuncellemeSonrasi(q: Istemci, kullanici: string, ip: string | null, personelId: number, eski: Satir, yeni: Satir, degisiklik: Satir, kaynak = "ELLE"): Promise<void> {
+export async function personelGuncellemeSonrasi(q: Istemci, kullanici: string, ip: string | null, personelId: number, eski: Satir, yeni: Satir, degisiklik: Satir, kaynak = "ELLE", ucretGecmisi: { tarih?: string; aciklama?: string } = {}): Promise<void> {
   const kisiId = eski.kisi_id == null ? null : Number(eski.kisi_id);
   if (kisiId !== null) {
     const kisi = (await q.query<Satir>("SELECT * FROM kisi WHERE id = $1 FOR UPDATE", [kisiId])).rows[0];
@@ -76,7 +76,7 @@ export async function personelGuncellemeSonrasi(q: Istemci, kullanici: string, i
   if (("ucret_kurus" in degisiklik || "ucret_sekli" in degisiklik || "tahakkuk_sekli" in degisiklik)
     && (Number(eski.ucret_kurus) !== Number(yeni.ucret_kurus) || eski.ucret_sekli !== yeni.ucret_sekli || eski.tahakkuk_sekli !== yeni.tahakkuk_sekli)) {
     const m = (r: Satir): string => `${tlBicim(Number(r.ucret_kurus ?? 0))} (${String(r.tahakkuk_sekli)} / ${String(r.ucret_sekli)})`;
-    await gecmisYaz(q, kullanici, ip, { kaynak, personelId, tarih: t, tur: "ÜCRET", eski: m(eski), yeni: m(yeni), ucretKurus: Number(yeni.ucret_kurus ?? 0) });
+    await gecmisYaz(q, kullanici, ip, { kaynak, personelId, tarih: ucretGecmisi.tarih ?? t, tur: "ÜCRET", eski: m(eski), yeni: m(yeni), ucretKurus: Number(yeni.ucret_kurus ?? 0), aciklama: ucretGecmisi.aciklama ?? null });
   }
   if ("isten_cikis" in degisiklik && !ayni(eski.isten_cikis, yeni.isten_cikis)) {
     if (yeni.isten_cikis) {

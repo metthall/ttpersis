@@ -51,6 +51,7 @@ import { muhasebeRaporKanallari } from "../rpc/muhasebe-rapor.js";
 import { raporKanallari } from "../rpc/rapor.js";
 import { belgeKanallari } from "../rpc/belge.js";
 import { mesaiExcelKanallari } from "../rpc/mesai-excel.js";
+import { ucretKanallari } from "../rpc/ucret.js";
 import { taseronKanallari } from "../rpc/taseron.js";
 import { dokumanKanallari } from "../rpc/dokuman.js";
 import { takvimKanallari } from "../rpc/calisma-takvim.js";
@@ -253,6 +254,13 @@ export const KANALLAR: Record<string, Kanal> = {
   "vk:cek": (c, a) => veriKaynagiKanallari.cek(c.db, c.kimlik!, a),
   "vk:detay": (c, a) => veriKaynagiKanallari.detay(c.db, c.kimlik!, a),
   "vk:durum": (c, a) => veriKaynagiKanallari.durum(c.db, c.kimlik!, a, c.ip),
+  "ucret:personel": (c, a) => ucretKanallari.personel(c, a),
+  "ucret:kararlar": (c) => ucretKanallari.kararlar(c),
+  "ucret:karar": (c, a) => ucretKanallari.karar(c, a),
+  "ucret:kararKaydet": (c, a) => ucretKanallari.kararKaydet(c, a),
+  "ucret:kararSil": (c, a) => ucretKanallari.kararSil(c, a),
+  "ucret:kararUygula": (c, a) => ucretKanallari.kararUygula(c, a),
+  "ucret:kararGeriAl": (c, a) => ucretKanallari.kararGeriAl(c, a),
   "org:sema": (c, a) => organizasyonKanallari.sema(c.db, c.kimlik!, a),
   "org:birimKaydet": (c, a) => organizasyonKanallari.birimKaydet(c.db, c.kimlik!, a, c.ip),
   "org:birimSil": (c, a) => organizasyonKanallari.birimSil(c.db, c.kimlik!, a, c.ip),

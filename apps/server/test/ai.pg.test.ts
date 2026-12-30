@@ -144,8 +144,12 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     const [{ id: satisMagaza }] = await sql("INSERT INTO satis_magaza (ad) VALUES ('Mağaza 1') RETURNING id");
     const [{ id: kotaDosyasi }] = await sql("INSERT INTO satis_dosya (yil, ay, tur, durum, dosya_adi, satir, kaydeden) VALUES (2026,10,'kota','ONAYLI','uydurma.xlsx',1,'t') RETURNING id");
     await sql("INSERT INTO satis_kota (dosya_id, kisi, sicil, ad, magaza_id, kota_kurus) VALUES ($1,'S1','S1','İrem Örnek',$2,8000000)", [kotaDosyasi, satisMagaza]);
+    const zam = { ayar: { yururluk: "2027-01-01", oran: "10", tabanNetKurus: 3_000_000, tabanBrutKurus: 3_500_000, tamTl: false, sikismaYuzde: 10, kidemAy: 12, sikismaDuzelt: false }, kapsam: { firmaId: fX, departman: null, gorev: null }, elle: {}, haric: [] };
+    const karar = await http("POST", "/api/rpc/ucret:kararKaydet", admin, { a: ["Uydurma zam", zam] });
+    expect(karar.durum, JSON.stringify(karar.json)).toBe(200);
     const d = { yil: 2026, ay: 10 }, f = { firmaId: fX, ...d };
     const cagrilar: Array<[string, object]> = [
+      ["ucret_kararlari", {}], ["ucret_kararlari", { kararId: karar.json.sonuc.id }],
       ["puantaj_tablosu", f], ["puantaj_tablosu", { ...f, personelId: pX, gunler: true }], ["puantaj_tablosu", { firmaId: null, ...d, gun: 3 }],
       ["puantaj_sorunlari", { ne: "sorunluGunler", ...f }], ["puantaj_sorunlari", { ne: "izinOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "kadroOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "aktarimlar", firmaId: fX }],
       ["eksik_gun", f], ["norm_kadro", { ...d, kisiler: true }], ["mesai_ayi", f],
@@ -176,6 +180,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     expect(satirlar(al("puantaj_sorunlari"))).toEqual([expect.objectContaining({ gun: "2026-10-03", sorun: "Eksik basım" })]);
     expect(satirlar(al("prim_ayi", 2).magazalar)[0]).toMatchObject({ ad: "Mağaza 1", ciro_tl: "120000.00", kota_tl: "100000.00" });
     expect(satirlar(al("satis_performansi").satirlar)).toEqual([expect.objectContaining({ kisi: "S1", kota_tl: "80000.00", aylikKota_tl: ["80000.00"], basariYuzde: 0 })]);
+    expect(satirlar(al("ucret_kararlari"))[0]).toMatchObject({ ad: "Uydurma zam", durum: "TASLAK" });
+    expect(satirlar(al("ucret_kararlari", 1).kisiler).find((k: any) => k.personelId === pX)).toMatchObject({ eski_tl: "40000.00", yeni_tl: "44000.00" });
     expect(satirlar(al("hukuk").icralar)[0]).toMatchObject({ toplamBorc_tl: "1000.00", alacakli: "Örnek Alacaklı [IBAN gizlendi]" });
     // Veritabanı araçları ayrı salt okunur rol ister (db.pg.test.ts); burada kurulu değil.
     model.adimlar = [["arac", arac("veritabani_semasi", {}), arac("sql_sorgula", { sql: "SELECT 1" }), arac("sql_sorgula", { sql: "SELECT substr(tc_kimlik_no, 1, 6) AS x FROM personel" }), arac("taseron", { ne: "donem" })], ["bitti", metin("ok")]];
