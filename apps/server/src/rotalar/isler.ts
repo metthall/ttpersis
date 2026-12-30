@@ -9,7 +9,8 @@ import { metinTemizle } from "../gunluk.js";
 import { jsonYanit } from "../http.js";
 import { firmaSuzgeci, izinVar, type Kimlik } from "../kimlik.js";
 import type { Rota } from "../sunucu.js";
-import { sonrakiSaat } from "../yedek-plan.js";
+import { SUREC_ACILIS } from "../izleme.js";
+import { sonrakiSaat, yedekUyarilari } from "../yedek-plan.js";
 import { driveDurumuOku, yedekDurumuOku } from "../yedek-zamanlayici.js";
 import { kilitVar } from "./sunucu-durum.js";
 
@@ -31,10 +32,12 @@ export async function kaynakDurumlari(q: Sorgulayici, k: Kimlik): Promise<Kaynak
     .map((r) => ({ ...r, hata: hataTemizle(r.hata) }));
 }
 
-async function zamanliIsler(q: Sorgulayici, simdi: Date): Promise<ZamanliIs[]> {
+export async function zamanliIsler(q: Sorgulayici, simdi: Date): Promise<ZamanliIs[]> {
   const klasor = process.env.TT_BACKUP_DIR?.trim() || null, acik = yedekAcikMi();
   const ayar = await yedekAyari(q);
   const y = klasor ? yedekDurumuOku(klasor) : null, d = klasor ? driveDurumuOku(klasor) : null;
+  // Durum dosyası "tamam" dese de zamanı gelen yedek alınmamış olabilir (Sunucu bölümüyle aynı kural). İkinci kopya Drive satırında gösterilir.
+  const eski = acik && y ? yedekUyarilari({ ...y, kopyaVar: undefined }, simdi, SUREC_ACILIS, { graceDk: Number(process.env.TT_YEDEK_UYARI_BEKLEME_DK ?? 20), saatler: ayar.saatler })[0] ?? null : null;
   const suruyor = klasor ? kilitVar(klasor) : false;
   const vk = (await q.query<{ adet: number; son: Date | null }>("SELECT count(*) FILTER (WHERE aktif AND siklik_dk > 0)::int AS adet, max(son_deneme) AS son FROM veri_kaynagi")).rows[0]!;
   const olcum = (await q.query<{ son: Date | null }>("SELECT max(zaman) AS son FROM metrics")).rows[0]!.son;
@@ -43,9 +46,9 @@ async function zamanliIsler(q: Sorgulayici, simdi: Date): Promise<ZamanliIs[]> {
   return [
     {
       kod: "yedek", ad: "Yedek alma", siklik: `Her gün ${ayar.saat.deger}`,
-      durum: suruyor ? "suruyor" : !acik ? "kapali" : !y ? "bekliyor" : y.tamam === false ? "kotu" : "iyi",
+      durum: suruyor ? "suruyor" : !acik ? "kapali" : !y ? "bekliyor" : y.tamam === false ? "kotu" : eski ? "dikkat" : "iyi",
       son: y?.zaman ?? null, sonraki: acik ? sonrakiSaat(simdi, ayar.saatler) : null,
-      not: !acik ? "Açmak için sunucuda ttpersis menüsü, 9 > 10" : y?.tamam === false ? hataTemizle(y.hata) ?? "Son yedek tamamlanamadı" : null,
+      not: !acik ? "Açmak için sunucuda ttpersis menüsü, 9 > 10" : y?.tamam === false ? hataTemizle(y.hata) ?? "Son yedek tamamlanamadı" : eski,
     },
     {
       kod: "drive", ad: "Yedeği Google Drive'a kopyalama", siklik: "30 dakikada bir, sunucudaki Windows oturumu açıkken",

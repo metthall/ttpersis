@@ -5,7 +5,7 @@
  */
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { Havuz } from "@bordro/db-pg";
+import type { Havuz, Sorgulayici } from "@bordro/db-pg";
 import { migrasyonDosyalari, uygulananlar } from "@bordro/db-pg";
 import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
@@ -60,7 +60,7 @@ export const KURALLAR: readonly Kural[] = [
           WHERE d.durum = 'KİLİTLİ' AND NOT EXISTS (SELECT 1 FROM bordro_satiri b WHERE b.donem_id = d.id)` },
 ];
 
-export async function veriKontrolu(db: Havuz): Promise<KontrolSonucu[]> {
+export async function veriKontrolu(db: Sorgulayici): Promise<KontrolSonucu[]> {
   const sonuc: KontrolSonucu[] = [];
   const beklenen = migrasyonDosyalari().length;
   const uyg = (await uygulananlar(db)).length;

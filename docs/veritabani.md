@@ -3,7 +3,7 @@
 Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) eski masaüstü sürümünün katmanıdır; kodu korunur ve SQLite→PostgreSQL taşıma aracı ona dayanır.
 
 ## Göç (migration) kuralları
-- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0082_baglanti.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v47). Numara atlanmaz, yeniden kullanılmaz.
+- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0083_vt_izleme.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v47). Numara atlanmaz, yeniden kullanılmaz.
 - **Yayımlanmış göç değiştirilmez.** Yorum ve boşluk dahil tek karakter bile değişse dosyanın sağlaması (sha256) bozulur ve o göçün uygulandığı her veritabanı "uygulandıktan sonra değiştirilmiş" hatasıyla açılmaz. Toplu "ad değiştir" işlemlerinde `migrations/` hariç tutulur.
 - **Yalnız ekleme:** yeni tablo/sütun/indeks, `IF NOT EXISTS`. Sütun/tablo silme, yeniden adlandırma, veri değiştirme/silme yok; gerekirse önce ekle, sonra ayrı sürümde (Metin onayıyla) temizle.
 - Gerçek veride çalışacak göç, **dolu bir veritabanında** (uydurma veriyle) denenmeden birleşmez; geri dönüş yolu (yedek) PR açıklamasına yazılır. Eski sürüm yeni sütunu yok sayabilmelidir.
@@ -32,6 +32,7 @@ Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) 
 - `otomasyon_akisi`, `otomasyon_surumu`, `otomasyon_calismasi`, `otomasyon_adimi`, `otomasyon_onerisi`: akış taslağı, yayımlanmış sürümler, çalışmalar, adım geçmişi ve onay kutusu (göç 0079). Eski `otomasyon_kurali` kayıtları sunucu açılırken akışa çevrilir, tablo silinmez.
 - `ai_skill`, `ai_arac`, `ai_agent`, `ai_kapali`, `ai_surum`, `ai_calisma`: AI ekranlarında yazılan skill, araç ve agentlar, önceki sürümleri ve agent çalışmaları (göç 0080, `yapay-zeka.md`).
 - `metrics`: sunucu izleme ölçümleri, dakikada bir satır, 30 gün saklanır (`sunucu/mimari.md`).
+- `vt_boyut`, `vt_yavas_sorgu`, `vt_denetim`: günlük tablo boyutları (400 gün), yarım saniyeyi aşan sorguların değerleri silinmiş metni ve günlük sayıları (30 gün), gece çalışan veri bütünlüğü denetiminin sonuçları (90 gün). Yönetim sayfası > Veritabanı bunlardan okur (göç 0083, `sunucu/mimari.md`).
 - Denetim izinde dosya içeriği ve parola yoktur.
 
 ## Veritabanı adları

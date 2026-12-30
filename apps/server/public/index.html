@@ -60,6 +60,7 @@
       <nav id="y-nav" aria-label="Yönetim bölümleri">
         <button type="button" data-sekme="genel"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Genel durum</span></button>
         <button type="button" data-sekme="sunucu"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Sunucu</span></button>
+        <button type="button" data-sekme="veritabani"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.500" rx="8" ry="3"/><path d="M4 5.500v13c0 1.700 3.600 3 8 3s8-1.300 8-3v-13M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/></svg><span>Veritabanı</span><span class="v-rozet" id="v-rozet" hidden></span></button>
         <button type="button" data-sekme="kayitlar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg><span>Kayıtlar</span></button>
         <button type="button" data-sekme="isler"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>İşler</span></button>
         <button type="button" data-sekme="ayarlar"><svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span>Ayarlar</span></button>
@@ -130,6 +131,28 @@
           <div class="kaydir"><table><thead><tr><th>Zaman</th><th>Boyut</th></tr></thead><tbody id="s-yedekler"></tbody></table></div></div>
       </div>
       <p class="ipucu">Bu sayfa yalnız gösterir. Güncelleme, geri yükleme ve yeniden başlatma sunucu bilgisayarındaki ttpersis menüsünden yapılır.</p>
+    </section>
+
+    </div>
+<div class="sekme" data-sekme="veritabani" hidden>
+    <section id="veritabani" hidden>
+      <div class="serit-ust baslik"><div><h2>Veritabanı</h2><p class="ipucu" id="v-guncel"></p></div><button type="button" id="v-yenile" class="ikincil">Yenile</button></div>
+      <p class="hata" id="v-hata" role="alert"></p>
+      <div class="kart s-ozet" id="v-ozet" role="status"><b id="v-ozet-b">Denetleniyor…</b><ul id="v-uyarilar"></ul></div>
+      <div class="v-alanlar" id="v-alanlar"></div>
+      <div class="kart"><h3>En çok zaman alan sorgular (7 gün)</h3>
+        <p class="ipucu">Sorgunun yalnız kalıbı saklanır; içindeki değerler silinir. Süre, sunucunun o anki yoğunluğunu da içerir.</p>
+        <div class="v-tasma"><table><thead><tr><th>Sorgu</th><th>Kez</th><th>Ortalama</th><th>En uzun</th><th>Son gün</th></tr></thead><tbody id="v-yavas"></tbody></table></div></div>
+      <div class="kart"><h3>En büyük tablolar</h3>
+        <p class="ipucu">Bakım, silinen kayıtların yerini temizler ve sorgu planlarını tazeler. Veriyi değiştirmez, kimseyi bekletmez; olağan durumda kendiliğinden yapılır.</p>
+        <p class="ipucu" id="v-bakim" role="status"></p>
+        <div class="v-tasma"><table><thead><tr><th>Tablo</th><th>Kayıt (tahmini)</th><th>Boyut</th><th>Büyüme</th><th>Son bakım</th><th></th></tr></thead><tbody id="v-tablolar"></tbody></table></div></div>
+      <div class="iki">
+        <div class="kart" id="v-butunluk-kart"><div class="serit-ust baslik"><div><h3>Bütünlük sorunları</h3><p class="ipucu" id="v-denetim-durum" role="status">Her gece kendiliğinden denetlenir.</p></div><button type="button" id="v-denetle" class="ikincil">Şimdi denetle</button></div>
+          <table class="k-tablo"><thead><tr><th>Kural</th><th>Kayıt</th><th>Önem</th></tr></thead><tbody id="v-butunluk"></tbody></table></div>
+        <div class="kart"><h3>Son yapı değişiklikleri</h3>
+          <div class="kaydir"><table><thead><tr><th>No</th><th>Değişiklik</th><th>Uygulandı</th></tr></thead><tbody id="v-gocler"></tbody></table></div></div>
+      </div>
     </section>
 
     </div>
@@ -536,6 +559,7 @@
 <script src="/kayitlar.js"></script>
 <script src="/ayarlar.js"></script>
 <script src="/isler.js"></script>
+<script src="/veritabani.js"></script>
 <script src="/moduller.js"></script>
 <script src="/baglantilar.js"></script>
 <script src="/cihazlar.js"></script>
