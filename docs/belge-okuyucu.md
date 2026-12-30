@@ -27,7 +27,9 @@ Bir kez tanımlanır, aynı düzendeki sonraki belgeler kendiliğinden okunur. A
 - `belge_gelen` içeriği Database ekranının okuma rolüne kapalıdır. Biten ya da yok sayılan belgenin dosyası 30 gün sonra silinir (günde bir denetlenir), satırı kalır.
 - Otomasyona yalnız izinli alanlar verilir (sicil, ad, yer, tarih, dönem, tutar, saat gibi); TC, IBAN, kart no, iletişim, sağlık, aile, doğum bilgisi ve serbest yazılar verilmez. Dosya adındaki uzun rakamlar gizlenir.
 - **AÇIK:** şablonu olmayan belgenin ne içerdiği bilinmez; sağlık ya da icra belgesi olabilir. Şimdilik TC ve ücret görme izni olan görür.
-- **AÇIK:** onaylanmayan ve okunamayan belge süresiz bekler. Kaç gün sonra silineceğine (özellikle sağlık verisi için) Metin karar verecek.
+- Onaylanmayan ve okunamayan belge **90 gün** sonra kendiliğinden kapanır, dosyası silinir, listede kaydı kalır; denetim izine yazılır (Metin, 30 Aralık 2026; yasal bir süreye dayanmaz). Yeniden açılan belgede süre baştan başlar.
+- **AÇIK:** silinen dosya, daha önce alınmış yedeklerin içinde o yedek silinene kadar durur (Drive'daki eski yedekler dahil). Belge dosyaları yedeği büyütür ve doğrudan kayıt onayı tam yedek aldığı için onayı yavaşlatır. Dosyalar yedeğe girsin mi, Metin'in kararı bekleniyor; şimdilik girer.
+- Okunamayan klasör belgesi klasöre yeniden konursa baştan okunur.
 
 ## Otomasyon
 Tetikleyici **Belge okundu** (AI > Bağlantılar'ın "Klasöre dosya geldi" olayından ayrıdır: o yalnız dosyanın geldiğini bildirir, içini okumaz), veri adımı **Belgeyi oku** (yalnız okur ve denetler). Hazır akış: "Klasöre belge gelince haber ver".

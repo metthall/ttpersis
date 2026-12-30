@@ -90,7 +90,8 @@ const iz = (c: Ctx, tablo: string, kayitId: number, olay: string, yeni: unknown,
   denetimYaz(c.db, { kullanici: c.kimlik!.kullaniciAdi, tablo, kayitId, islem, olay, yeni, ip: c.ip });
 /** Belgeyi kapatır; durum ve denetim izi birlikte yazılır. */
 const bitti = (c: Ctx, id: number, durum: "TAMAM" | "YOKSAYILDI", sonuc: string | null, olay: string, yeni: unknown) => islem(c.db, async (q) => {
-  await q.query("UPDATE belge_gelen SET durum = $2, sonuc = $3, islem_kullanici = $4, islem_zaman = now() WHERE id = $1", [id, durum, sonuc, c.kimlik!.kullaniciAdi]);
+  const r = await q.query("UPDATE belge_gelen SET durum = $2, sonuc = $3, islem_kullanici = $4, islem_zaman = now() WHERE id = $1 AND ($2 = 'TAMAM' OR durum <> 'TAMAM')", [id, durum, sonuc, c.kimlik!.kullaniciAdi]);
+  if (!r.rowCount) throw new HttpHatasi(409, "belge-kapali", "Bu belge zaten aktarıldı");
   await denetimYaz(q, { kullanici: c.kimlik!.kullaniciAdi, tablo: "belge_gelen", kayitId: id, islem: "GÜNCELLE", olay, yeni, ip: c.ip });
 });
 
@@ -298,11 +299,13 @@ export const belgeOkuKanallari = {
   /** Şablonu elle seçer; şablon belgeye uymuyorsa kabul edilmez. */
   async sec(c: Ctx, a: unknown[]): Promise<GelenBelge> {
     const [id, sablonId] = dogrula(z.tuple([idT, idT]), a), b = await getir(c.db, c.kimlik!, id);
+    onayYok(b);
+    if (b.durum === "TAMAM") throw new HttpHatasi(409, "belge-kapali", "Bu belge zaten aktarıldı; önce yeniden açın");
     const t = (await c.db.query<{ tanim: BelgeSablonTanimi }>("SELECT tanim FROM belge_okuma_sablonu WHERE id = $1", [sablonId])).rows[0];
     if (!t) throw new HttpHatasi(404, "bulunamadi", "Şablon bulunamadı");
     const s = sablonUygula(okumaGerek(b), t.tanim, b.dosya_adi);
     if (s.neden) throw hata422(`Şablon bu belgeye uymuyor: ${s.neden}`);
-    await c.db.query("UPDATE belge_gelen SET durum = 'HAZIR', neden = NULL, sablon_id = $2, satir_sayisi = $3, islem_kullanici = NULL, islem_zaman = NULL, sonuc = NULL WHERE id = $1", [id, sablonId, s.satirlar.length]);
+    await c.db.query("UPDATE belge_gelen SET durum = 'HAZIR', neden = NULL, sablon_id = $2, satir_sayisi = $3, islem_kullanici = NULL, islem_zaman = NULL, sonuc = NULL, bekleme_basi = CASE WHEN durum = 'YOKSAYILDI' THEN now() ELSE bekleme_basi END WHERE id = $1", [id, sablonId, s.satirlar.length]);
     await iz(c, "belge_gelen", id, "BELGE_SABLON_SECILDI", { sablonId });
     return birBelge(c, id);
   },
@@ -314,25 +317,26 @@ export const belgeOkuKanallari = {
 
   /** Onay: yalnız seçilen satırlar alınır. */
   async uygula(c: Ctx, a: unknown[]): Promise<BelgeOnaySonucu> {
-    const { sha256 } = await getir(c.db, c.kimlik!, dogrula(idT, a[0]));
-    if (onaylanan.has(sha256)) throw new HttpHatasi(409, "belge-kapali", "Bu belge ya da aynı içerikli başka bir belge şu anda onaylanıyor; listeyi yenileyin");
+    const b = await getir(c.db, c.kimlik!, dogrula(idT, a[0])), { sha256 } = b;
+    onayYok(b);
     onaylanan.add(sha256);
     try { return await belgeUygula(c, a); } finally { onaylanan.delete(sha256); }
   },
 
   async yoksay(c: Ctx, a: unknown[]): Promise<null> {
     const [id] = dogrula(z.tuple([idT]), a), b = await getir(c.db, c.kimlik!, id);
-    if (b.durum === "TAMAM") throw new HttpHatasi(409, "belge-kapali", "Bu belge zaten aktarıldı");
+    onayYok(b);
     await bitti(c, id, "YOKSAYILDI", null, "BELGE_YOKSAYILDI", { oncekiDurum: b.durum });
     return null;
   },
   /** Kapanmış belgeyi yeniden açar ya da bekleyen belgede şablonları yeniden dener. */
   async yenidenAc(c: Ctx, a: unknown[]): Promise<GelenBelge> {
     const [id] = dogrula(z.tuple([idT]), a), b = await getir(c.db, c.kimlik!, id), o = okumaGerek(b);
+    onayYok(b);
     const uyar = b.tanim && !sablonUygula(o, b.tanim, b.dosya_adi).neden;
     const y = uyar ? { durum: "HAZIR", neden: null, sablonId: Number(b.sablon_id), satir: sablonUygula(o, b.tanim!, b.dosya_adi).satirlar.length }
       : yerlestir(o, (await c.db.query("SELECT id, ad, tanim FROM belge_okuma_sablonu WHERE aktif ORDER BY id")).rows.map((x) => ({ id: Number(x.id), ad: x.ad, tanim: x.tanim })), b.dosya_adi);
-    await c.db.query("UPDATE belge_gelen SET durum = $2, neden = $3, sablon_id = $4, satir_sayisi = $5, sonuc = NULL, islem_kullanici = NULL, islem_zaman = NULL WHERE id = $1", [id, y.durum, y.neden, y.sablonId, y.satir]);
+    await c.db.query("UPDATE belge_gelen SET durum = $2, neden = $3, sablon_id = $4, satir_sayisi = $5, sonuc = NULL, islem_kullanici = NULL, islem_zaman = NULL, bekleme_basi = now() WHERE id = $1", [id, y.durum, y.neden, y.sablonId, y.satir]);
     await iz(c, "belge_gelen", id, "BELGE_YENIDEN_ACILDI", { oncekiDurum: b.durum });
     return birBelge(c, id);
   },
@@ -360,13 +364,16 @@ async function yenidenYerlestir(c: Ctx, sablonId: number): Promise<void> {
     const b = (await c.db.query<{ dosya_adi: string; okuma: BelgeIcerigi | null }>("SELECT dosya_adi, okuma FROM belge_gelen WHERE id = $1", [id])).rows[0];
     if (!b?.okuma) continue;
     const s = t.aktif ? sablonUygula(b.okuma, t.tanim, b.dosya_adi) : null;
-    if (s && !s.neden) await c.db.query("UPDATE belge_gelen SET satir_sayisi = $2 WHERE id = $1", [id, s.satirlar.length]);
-    else await c.db.query("UPDATE belge_gelen SET durum = 'ELLE_BAK', neden = $2, sablon_id = NULL, satir_sayisi = 0 WHERE id = $1", [id, s ? s.neden : "Şablon kapatıldı"]);
+    if (s && !s.neden) await c.db.query("UPDATE belge_gelen SET satir_sayisi = $2 WHERE id = $1 AND durum = 'HAZIR' AND sablon_id = $3", [id, s.satirlar.length, sablonId]);
+    else await c.db.query("UPDATE belge_gelen SET durum = 'ELLE_BAK', neden = $2, sablon_id = NULL, satir_sayisi = 0 WHERE id = $1 AND durum = 'HAZIR' AND sablon_id = $3", [id, s ? s.neden : "Şablon kapatıldı", sablonId]);
   }
 }
 
 /** Onaylanmakta olan içerikler (sha256): aynı belge ya da aynı dosyanın ikinci yüklemesi aynı anda onaylanamaz. */
 const onaylanan = new Set<unknown>();
+function onayYok(b: { sha256?: unknown }): void {
+  if (onaylanan.has(b.sha256)) throw new HttpHatasi(409, "belge-kapali", "Bu belge ya da aynı içerikli başka bir belge şu anda onaylanıyor; listeyi yenileyin");
+}
 async function belgeUygula(c: Ctx, a: unknown[]): Promise<BelgeOnaySonucu> {
   const [id, istenen, o, idler, gorulen] = dogrula(z.tuple([idT, idT.nullable(), secenekT, z.array(idT).min(1).max(20_000), z.string().length(32)]), a), k = c.kimlik!, b = await getir(c.db, k, id, true);
   if (b.durum !== "HAZIR") throw new HttpHatasi(409, "belge-kapali", "Bu belge onaya açık değil; listeyi yenileyin");

@@ -10,6 +10,7 @@ import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
 import type { BelgeDenetimi, BelgeSablonTanimi, GelenBelge } from "@bordro/db/belge-okuyucu";
+import { gelenEkle } from "../src/belge-oku/gelen.js";
 import { ocrKapat } from "../src/belge-oku/ocr.js";
 import { PythonIsci, venvPython, type Isci } from "../src/cikti/isci.js";
 import { kaynakCek, kaynakIscisi } from "../src/kaynak/motor.js";
@@ -223,6 +224,41 @@ i.save(sys.argv[1])`, yol);
     const r = await Promise.all([onayla(admin, b.id, idler, d.iz), onayla(admin, b2.id, idler, iz2)]);
     expect(r.map((x) => x.durum).sort()).toEqual([200, 409]);
     expect((await havuz.query("SELECT tutar_kurus::int AS t FROM avans")).rows).toEqual([{ t: 50000 }]);
+  }, 60_000);
+
+  it("90 gün bekleyen belge kapanır ve içeriği silinir; 89 günlük ve yeniden açılan belge kalır", async () => {
+    const yas = (id: number, gun: number) => havuz.query("UPDATE belge_gelen SET olusturma = now() - $2 * interval '1 day', bekleme_basi = now() - $2 * interval '1 day' WHERE id = $1", [id, gun]);
+    const [eski, yeni, acilan] = [await yukle(admin, "e.csv", Buffer.from("x;y\r\n1;2")), await yukle(admin, "y.csv", Buffer.from("x;y\r\n1;3")), await yukle(admin, "a.csv", Buffer.from("x;y\r\n1;4"))];
+    await tamam(admin, "yoksay", acilan.id); await yas(eski.id, 91); await yas(yeni.id, 89); await yas(acilan.id, 91);
+    await tamam(admin, "yenidenAc", acilan.id);
+    const bekleyen = (await tamam<GelenBelge[]>(admin, "liste", false)).map((x) => x.id);
+    expect(bekleyen).toEqual(expect.arrayContaining([yeni.id, acilan.id])); expect(bekleyen).not.toContain(eski.id);
+    expect((await havuz.query("SELECT durum, icerik, okuma, sonuc FROM belge_gelen WHERE id = $1", [eski.id])).rows[0]).toEqual({ durum: "YOKSAYILDI", icerik: null, okuma: null, sonuc: "90 gün onaylanmadı; dosyası silindi" });
+    expect((await havuz.query("SELECT count(*)::int AS n FROM denetim_izi WHERE olay = 'BELGE_SURESI_DOLDU'")).rows[0].n).toBe(1);
+    expect((await rpc(admin, "yenidenAc", eski.id)).durum).toBe(409);
+  }, 60_000);
+
+  it("yok sayılan belgede şablon seçilince süre yenilenir; aktarılmış belge şablon seçimiyle ya da yok saymayla değişmez", async () => {
+    const s = await tamam<{ id: number }>(admin, "sablonKaydet", { id: null, ad: "Süre denemesi", tanim: { ...IZIN_SABLONU, tanima: ["SURE DENEMESI"] }, aktif: true });
+    const b = await yukle(admin, "sure.csv", csv("0012;Ayşe Örnek;21.12.2026;22.12.2026"));
+    await tamam(admin, "yoksay", b.id); await havuz.query("UPDATE belge_gelen SET bekleme_basi = now() - interval '95 days' WHERE id = $1", [b.id]);
+    await tamam(admin, "sec", b.id, s.id);
+    expect((await tamam<GelenBelge[]>(admin, "liste", false)).map((x) => x.id)).toContain(b.id);
+    await havuz.query("UPDATE belge_gelen SET durum = 'TAMAM', islem_zaman = now() WHERE id = $1", [b.id]);
+    expect((await rpc(admin, "sec", b.id, s.id)).durum).toBe(409);
+    expect((await rpc(admin, "yoksay", b.id)).durum).toBe(409);
+    await expect(havuz.query("UPDATE belge_gelen SET islem_zaman = NULL WHERE id = $1", [b.id])).rejects.toThrow(/belge_gelen_kapanis/);
+    await havuz.query("DELETE FROM belge_okuma_sablonu WHERE id = $1", [s.id]);
+  }, 60_000);
+
+  it("klasörden gelen belgenin okuması başarısızsa aynı dosya yeniden okunur, okunmuş dosya tekrar alınmaz", async () => {
+    const kaynakId = Number((await havuz.query("SELECT min(id) AS id FROM veri_kaynagi")).rows[0].id), d = { dosyaAdi: "gecici.csv", icerik: Buffer.from("x;y\r\n5;6\ud83d"), kaynakId, firmaId: null, yukleyenId: null };
+    const isci = (f: () => unknown) => ({ cagir: async () => f() }) as never;
+    const ilk = (await gelenEkle(havuz, isci(() => { throw new Error("işçi kapalı"); }), d))!;
+    expect(ilk.durum).toBe("OKUNAMADI");
+    const oku = isci(() => ({ sayfalar: [{ ad: "x", tur: "TABLO", satirlar: [{ no: 1, h: ["x", "bozuk \ud83d"] }, { no: 2, h: ["5", "6"] }] }] }));
+    expect(await gelenEkle(havuz, oku, d)).toEqual({ id: ilk.id, durum: "ELLE_BAK" });
+    expect(await gelenEkle(havuz, oku, d)).toBeNull();
   }, 60_000);
 
   it("özlük: iki kişinin yazdığı PDF hazır olmaz. Multinet: iki firmanın kişileri tek seferde ekrana verilmez", async () => {

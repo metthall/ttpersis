@@ -1,7 +1,7 @@
 // Yedek betikleri için ortak işlevler: ortam okuma, şifreleme (AES-256-GCM, anahtar scrypt ile paroladan türetilir).
 import { execFileSync } from "node:child_process";
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync } from "node:fs";
+import { closeSync, createReadStream, createWriteStream, existsSync, fstatSync, openSync, readSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 import { ayarliOrtam } from "../../../packages/db-pg/src/ayar-dosyasi.mjs";
@@ -78,9 +78,15 @@ export function sifrele(girisYol, cikisYol, parola) {
 /** şifreli dosya → düz dosya; etiket doğrulanamazsa (yanlış parola/bozuk dosya) hata. */
 export function coz(girisYol, cikisYol, parola) {
   return new Promise((ok, red) => {
-    const tum = readFileSync(girisYol);
-    if (tum.length < BASLIK.length + 16 + 12 + 16 || !tum.subarray(0, BASLIK.length).equals(BASLIK)) return red(new Error("Yedek dosyası biçimi tanınmadı"));
-    const tuz = tum.subarray(8, 24), iv = tum.subarray(24, 36), etiket = tum.subarray(tum.length - 16);
+    // Dosya akışla okunur: tamamını belleğe almak 2 GiB üstünde hata verir.
+    const bas = Buffer.alloc(BASLIK.length + 16 + 12), etiket = Buffer.alloc(16), fd = openSync(girisYol, "r");
+    let boy;
+    try {
+      boy = fstatSync(fd).size;
+      if (boy >= bas.length + 16) { readSync(fd, bas, 0, bas.length, 0); readSync(fd, etiket, 0, 16, boy - 16); }
+    } finally { closeSync(fd); }
+    if (!bas.subarray(0, BASLIK.length).equals(BASLIK)) return red(new Error("Yedek dosyası biçimi tanınmadı"));
+    const tuz = bas.subarray(8, 24), iv = bas.subarray(24, 36);
     const d = createDecipheriv("aes-256-gcm", anahtarTuret(parola, tuz), iv);
     d.setAuthTag(etiket);
     const cikis = createWriteStream(cikisYol, { mode: 0o600 });
@@ -88,7 +94,10 @@ export function coz(girisYol, cikisYol, parola) {
     cikis.on("error", red);
     cikis.on("finish", () => ok());
     d.pipe(cikis);
-    d.end(tum.subarray(36, tum.length - 16));
+    if (boy === bas.length + 16) return d.end(); // boş içerik
+    const giris = createReadStream(girisYol, { start: bas.length, end: boy - 17 });
+    giris.on("error", red);
+    giris.pipe(d);
   });
 }
 

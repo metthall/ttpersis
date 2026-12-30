@@ -138,6 +138,7 @@ export default function BelgeOkuyucu() {
           </table>
         </div>
       )}
+      {(sekme === "hazir" || sekme === "elle") && !!liste.length && <p className="text-xs text-muted-foreground">90 gün onaylanmayan belgenin dosyası silinir; kaydı Biten sekmesine geçer.</p>}
       {sekme === "biten" && <p className="text-xs text-muted-foreground">Biten belgelerin dosyası 30 gün sonra silinir; kayıt burada kalır.</p>}
       <Onay acik={!!silinecek} kapat={() => setSilinecek(null)} baslik={`"${silinecek?.ad ?? ""}" silinsin mi?`} aciklama="Bu şablonla onay bekleyen belgeler Elle bakılacak sekmesine düşer. Alınmış kayıtlar değişmez." onayla={() => calistir(() => window.api["belgeoku:sablonSil"](silinecek!.id), "Şablon silindi")} />
     </div>

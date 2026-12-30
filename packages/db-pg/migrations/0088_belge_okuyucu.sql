@@ -1,6 +1,6 @@
 -- 0088: Belge Okuyucu. Yüklenen ya da izlenen klasöre düşen belgeler (Excel, CSV, PDF, resim) kayıtlı şablonla okunur; yapay zekâ yoktur, dosya sunucudan çıkmaz.
 -- Bu göç yalnız ekler. Okunan değerler iş tablolarına burada YAZILMAZ: önizleme ve onay mevcut aktarım kurallarından (ice:*) geçer.
--- Kişisel veri: icerik ve okuma kişisel veri taşır; Database ekranının salt okunur rolüne verilmez, işi biten belgede 30 gün sonra silinir.
+-- Kişisel veri: icerik ve okuma kişisel veri taşır; Database ekranının salt okunur rolüne verilmez, işi biten belgede 30 gün, onaylanmayan belgede 90 gün sonra silinir.
 ALTER TABLE veri_kaynagi DROP CONSTRAINT IF EXISTS veri_kaynagi_hedef_check;
 ALTER TABLE veri_kaynagi ADD CONSTRAINT veri_kaynagi_hedef_check CHECK (hedef IN ('excel','pdks','zirve','sgk_rapor','belge'));
 
@@ -31,11 +31,13 @@ CREATE TABLE belge_gelen (
   durum            TEXT NOT NULL CHECK (durum IN ('HAZIR','ELLE_BAK','OKUNAMADI','TAMAM','YOKSAYILDI')),
   neden            TEXT,
   sablon_id        BIGINT REFERENCES belge_okuma_sablonu(id) ON DELETE SET NULL,
-  satir_sayisi     INTEGER NOT NULL DEFAULT 0,
+  satir_sayisi     INTEGER NOT NULL DEFAULT 0 CHECK (satir_sayisi >= 0),
   sonuc            TEXT,                            -- "12 kayıt eklendi" (kişisel veri yazılmaz)
   olusturma        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  bekleme_basi     TIMESTAMPTZ NOT NULL DEFAULT now(),                      -- onay beklemeye başladığı an; belge yeniden açılınca yenilenir
   islem_kullanici  TEXT,
-  islem_zaman      TIMESTAMPTZ
+  islem_zaman      TIMESTAMPTZ,
+  CONSTRAINT belge_gelen_kapanis CHECK ((durum IN ('TAMAM','YOKSAYILDI')) = (islem_zaman IS NOT NULL))   -- 30 gün silmesi bu ana bakar
 );
 CREATE INDEX ix_belge_gelen_durum ON belge_gelen (durum, id DESC);
 CREATE INDEX ix_belge_gelen_sha ON belge_gelen (sha256);
