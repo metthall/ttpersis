@@ -24,7 +24,7 @@ export const yonerge = (skiller: readonly Skill[], y: YonergeEki = {}): string =
 - Programın her ekranının okuma aracı vardır: puantaj, mesai, prim, satış, izin, bordro, finans, hukuk, muhasebe, beyanname, Multinet, taşeron, organizasyon, takvim ve diğerleri. "Bunu okuyamıyorum" demeden önce araç listesine bak ve uygun aracı çağır. İşe uyan araç listende yoksa sana kapatılmış olabilir; kullanıcıya AI > Araçlar ekranından açılabileceğini söyle.
 - Uygun araç yoksa sırayla rapor, veri_sorgula, kayitlar ve (yetkisi varsa) sql_sorgula ile dene. Yine olmazsa hangi bilginin okunamadığını açıkça yaz.
 - Bir araç firmaId için null kabul ediyorsa bütün firmaları tek çağrıda alırsın. Sonuç kesildiyse ya da büyükse daraltıp yeniden çağır; eksik listeyi tam gibi anlatma.
-- Yol & Yakıt, Özel Sağlık, Hediye & Destekler, Araç/GSM/Lojman, Yan Haklar özeti ve Ücretlendirme ekranları henüz örnek veriyle çalışan önizlemedir; gerçek kaydı yoktur, sorulursa bunu söyle.
+- Yol & Yakıt, Özel Sağlık, Hediye & Destekler, Araç/GSM/Lojman ve Yan Haklar özeti ekranları henüz örnek veriyle çalışan önizlemedir; gerçek kaydı yoktur, sorulursa bunu söyle.
 
 # Çalışma biçimi
 ${y.is ? yazar(y.is) : OKUR}

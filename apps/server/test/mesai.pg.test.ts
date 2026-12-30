@@ -105,4 +105,83 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Mesai Hesabı kanalları — gerç
     expect((await rpc(admin, "mesai:ay", fA, 2026, 10)).json.sonuc.kurallar.fazlaSaatYuzde).toBe(200);
     expect((await rpc(admin, "mesai:kurallarKaydet", { fazlaSaatYuzde: 0, resmiTatilYuzde: 100 })).json.hata).toBe("gecersiz-girdi");
   });
+
+  it("KURALLAR: tatil ayarını göndermeyen ekran ayarı değiştirmez; açıkken tatil saati norma kadar sayılır, normu aşan iki kez ödenmez", async () => {
+    const k = (await rpc(admin, "mesai:ay", fA, 2026, 10)).json.sonuc.kurallar;
+    const kid = (await sql("SELECT id FROM pdks_kisi WHERE personel_id = $1", [pA]))[0].id, ak = (await sql("SELECT id FROM pdks_aktarim LIMIT 1"))[0].id;
+    await sql("INSERT INTO pdks_basim (kisi_id, tarih, giris, cikis, aktarim_id) VALUES ($1,'2026-10-29','09:00','19:00',$2)", [kid, ak]); // Cumhuriyet Bayramı
+    const once = await satir(admin, pA);
+    expect(once.tatilDk).toBe(0);
+    expect((await rpc(admin, "mesai:kurallarKaydet", { ...k, tatilOtomatik: true })).durum).toBe(200);
+    expect((await rpc(admin, "mesai:kurallarKaydet", { fazlaSaatYuzde: k.fazlaSaatYuzde, resmiTatilYuzde: k.resmiTatilYuzde })).durum).toBe(200);
+    const s = await satir(admin, pA), oranli = (dk: number, y: number) => Math.floor((3303000 * dk * y * 2 + 225 * 60 * 100) / (225 * 60 * 100 * 2));
+    expect(s.odenecekDk).toBe(once.odenecekDk);
+    expect(s.tatilDk).toBe(s.normDk / s.cg); // bir günlük norm; 10 saatin tamamı değil
+    expect(s.tutarKurus).toBe(oranli(s.odenecekDk, k.fazlaSaatYuzde) + oranli(s.tatilDk, k.resmiTatilYuzde));
+    expect((await satir(admin, pB)).tatilDk).toBe(0); // İZİN biçimi
+  });
+
+  it("KİŞİYE ÖZEL: kural yokken 0; kendi çarpanı ve üst sınırı; sabit tutar; geçerlilik ayı; yalnız ÖZEL biçimde", async () => {
+    const kural = (g: object) => rpc(admin, "mesai:ozelKuralKaydet", fA, pA, { baslangic: "2026-10", tur: "ÇARPAN", fazlaYuzde: 200, tatilYuzde: 100, ustSinirDk: 60, sabitKurus: null, aciklama: null, ...g });
+    expect((await kural({})).durum).toBe(422); // biçim ÜCRET
+    await sql("UPDATE personel SET mesai_bicimi = 'ÖZEL' WHERE id = $1", [pA]);
+    await rpc(admin, "mesai:kurallarKaydet", { fazlaSaatYuzde: 150, resmiTatilYuzde: 100, tatilOtomatik: false });
+    let s = await satir(admin, pA);
+    expect([s.tutarKurus, s.ozelKural]).toEqual([0, null]);
+    expect((await kural({ fazlaYuzde: null })).durum).toBe(422);
+    expect((await kural({ baslangic: "2026-13" })).durum).toBe(422);
+    expect((await kural({})).durum).toBe(200);
+    s = await satir(admin, pA);
+    expect([s.odenecekDk, s.tutarKurus]).toEqual([60, 29360]); // 33030 / 225 × 1 saat × 2
+    expect((await kural({ baslangic: "2026-11", tur: "SABİT", sabitKurus: 500000 })).durum).toBe(200);
+    expect((await satir(admin, pA)).tutarKurus).toBe(29360); // Kasım kuralı Ekim'i etkilemez
+    expect((await kural({ tur: "SABİT", sabitKurus: 500000 })).durum).toBe(200);
+    s = await satir(admin, pA);
+    expect([s.odenecekDk, s.tatilDk, s.tutarKurus, s.ozelKural.tur, s.ozelKural.fazlaYuzde]).toEqual([0, 0, 500000, "SABİT", null]);
+    expect((await rpc(goruntuleyici, "mesai:ozelKuralSil", fA, pA, "2026-10")).durum).toBe(403);
+    expect((await rpc(admin, "mesai:ozelKuralSil", fB, pA, "2026-10")).durum).toBe(404);
+    expect((await sql("SELECT count(*)::int AS n FROM denetim_izi WHERE tablo = 'mesai_ozel_kural'"))[0].n).toBe(3);
+  });
+
+  it("AY KAPANIŞI: kapalı ayda depo, mahsup, onay, Excel silme ve geriye dönük kural reddedilir; açılınca çalışır", async () => {
+    expect((await rpc(admin, "mesai:kapat", fA, new Date().getFullYear() + 1, 12)).durum).toBe(409); // bitmemiş ay
+    expect((await rpc(goruntuleyici, "mesai:kapat", fA, 2026, 10)).durum).toBe(403);
+    for (let i = 0; i < 2; i++) expect((await rpc(admin, "mesai:kapat", fA, 2026, 10)).durum).toBe(200); // ikinci kez zararsız
+    expect((await rpc(admin, "mesai:ay", fA, 2026, 10)).json.sonuc.kapanis.kullanici).toBe("admin");
+    for (const [kanal, ...a] of [["mesai:depoyaYaz", fA, 2026, 10], ["mesai:mahsup", fA, pA, 2026, 10, 0], ["mesai:excelSil", fA, 2026, 10, null], ["mesai:ozelKuralSil", fA, pA, "2026-10"]] as Array<[string, ...unknown[]]>) {
+      const r = await rpc(admin, kanal, ...a);
+      expect([kanal, r.durum, r.json.kod ?? r.json.hata]).toEqual([kanal, 409, "mesai-ay-kapali"]);
+    }
+    expect((await rpc(admin, "mesai:ozelKuralSil", fA, pA, "2026-11")).durum).toBe(200); // sonraki ay serbest
+    expect((await rpc(admin, "mesai:ac", fA, 2026, 10)).durum).toBe(200);
+    expect((await rpc(admin, "mesai:ay", fA, 2026, 10)).json.sonuc.kapanis).toBeUndefined();
+    expect((await rpc(admin, "mesai:depoyaYaz", fA, 2026, 10)).durum).toBe(200);
+    expect((await sql("SELECT islem FROM denetim_izi WHERE tablo = 'mesai_kapanis' ORDER BY id")).map((x: any) => x.islem)).toEqual(["EKLE", "SİL"]);
+  });
+  it("KAPALI AY: sonradan değişen genel çarpan ve tatil ayarı kapalı ayın tutarını değiştirmez", async () => {
+    await sql("UPDATE personel SET mesai_bicimi = 'ÜCRET' WHERE id = $1", [pA]);
+    await rpc(admin, "mesai:kurallarKaydet", { fazlaSaatYuzde: 150, resmiTatilYuzde: 100, tatilOtomatik: false });
+    const once = await satir(admin, pA);
+    expect(once.tutarKurus).toBeGreaterThan(0);
+    expect((await rpc(admin, "mesai:kapat", fA, 2026, 10)).durum).toBe(200);
+    await rpc(admin, "mesai:kurallarKaydet", { fazlaSaatYuzde: 200, resmiTatilYuzde: 150, tatilOtomatik: true });
+    const kapali = await satir(admin, pA);
+    expect([kapali.tutarKurus, kapali.tatilDk]).toEqual([once.tutarKurus, once.tatilDk]);
+    await rpc(admin, "mesai:ac", fA, 2026, 10);
+    expect((await satir(admin, pA)).tutarKurus).toBeGreaterThan(once.tutarKurus);
+  });
+  it("KAPALI AY: ay kapatılırken gelen özel kural bekler ve reddedilir", async () => {
+    await sql("UPDATE personel SET mesai_bicimi = 'ÖZEL' WHERE id = $1", [pA]);
+    const c = await havuz.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`mesai-kural|${fA}`]);
+      await c.query("INSERT INTO mesai_kapanis (firma_id, yil, ay, kurallar, kullanici) VALUES ($1,2026,10,'{}','x')", [fA]);
+      const kural = rpc(admin, "mesai:ozelKuralKaydet", fA, pA, { baslangic: "2026-10", tur: "ÇARPAN", fazlaYuzde: 175, tatilYuzde: 100, ustSinirDk: null, sabitKurus: null, aciklama: null });
+      await new Promise((ok) => setTimeout(ok, 300));
+      await c.query("COMMIT");
+      expect((await kural).durum).toBe(409);
+    } finally { c.release(); }
+    await sql("DELETE FROM mesai_kapanis");
+  });
 });

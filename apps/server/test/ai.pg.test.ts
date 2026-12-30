@@ -147,8 +147,17 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     const zam = { ayar: { yururluk: "2027-01-01", oran: "10", tabanNetKurus: 3_000_000, tabanBrutKurus: 3_500_000, tamTl: false, sikismaYuzde: 10, kidemAy: 12, sikismaDuzelt: false }, kapsam: { firmaId: fX, departman: null, gorev: null }, elle: {}, haric: [] };
     const karar = await http("POST", "/api/rpc/ucret:kararKaydet", admin, { a: ["Uydurma zam", zam] });
     expect(karar.durum, JSON.stringify(karar.json)).toBe(200);
+    const kaydet = async (kanal: string, ...a: unknown[]) => { const r = await http("POST", `/api/rpc/${kanal}`, admin, { a }); expect(r.durum, JSON.stringify(r.json)).toBe(200); return r.json.sonuc; };
+    const arabaId = await kaydet("yanhak:kaydet", "varlik", null, { firma_id: fX, tur: "ARAÇ", kod: "34 ABC 001", ad: "Uydurma model", mulkiyet: "KİRALIK", aylik_kurus: 2000000, limit_kurus: 100000, baslangic: "2026-01-01" });
+    await kaydet("yanhak:kaydet", "zimmet", null, { varlik_id: arabaId, personel_id: pX, baslangic: "2026-06-01" });
+    await kaydet("yanhak:kaydet", "gider", null, { varlik_id: arabaId, tarih: "2026-10-05", tur: "YAKIT", tutar_kurus: 150000 });
+    await kaydet("yanhak:kaydet", "hak", null, { personel_id: pX, tur: "SAĞLIK", plan: `Plan ${TC}`, sekil: "YILLIK", tutar_kurus: 1200000, odeme: "ŞİRKET ÖDER", baslangic: "2026-06-01" });
+    const ikramiyeId = await kaydet("prim:calismaKaydet", null, { tur: "IKRAMIYE", ad: "Uydurma ikramiye", yil: 2026, ay: 10, yontem: "SABIT", sabitKurus: 500000, maasYuzde: null, aciklama: null });
     const d = { yil: 2026, ay: 10 }, f = { firmaId: fX, ...d };
     const cagrilar: Array<[string, object]> = [
+      ...["maliyet", "araclar", "gsm", "saglik", "yolLojman", "hediyeGiyim", "uyarilar"].map((ne): [string, object] => ["yan_haklar", { ...f, ne }]),
+      ["prim_calismalari", { tur: "IKRAMIYE" }], ["prim_calismalari", { tur: "IKRAMIYE", calismaId: ikramiyeId }], ["eksik_evrak", { firmaId: fX }], ["eksik_evrak", { firmaId: null, hepsi: true }],
+      ["ucret_kademeleri", { tarih: "2027-01-01" }], ...["notlar", "basamaklar", "adaylar", "yedekleme", "ayrilma"].map((ne): [string, object] => ["kariyer", { ne, yil: 2026, sonAy: "2026-12", firmaId: fX }]),
       ["ucret_kararlari", {}], ["ucret_kararlari", { kararId: karar.json.sonuc.id }],
       ["puantaj_tablosu", f], ["puantaj_tablosu", { ...f, personelId: pX, gunler: true }], ["puantaj_tablosu", { firmaId: null, ...d, gun: 3 }],
       ["puantaj_sorunlari", { ne: "sorunluGunler", ...f }], ["puantaj_sorunlari", { ne: "izinOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "kadroOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "aktarimlar", firmaId: fX }],
@@ -180,6 +189,11 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     expect(satirlar(al("puantaj_sorunlari"))).toEqual([expect.objectContaining({ gun: "2026-10-03", sorun: "Eksik basım" })]);
     expect(satirlar(al("prim_ayi", 2).magazalar)[0]).toMatchObject({ ad: "Mağaza 1", ciro_tl: "120000.00", kota_tl: "100000.00" });
     expect(satirlar(al("satis_performansi").satirlar)).toEqual([expect.objectContaining({ kisi: "S1", kota_tl: "80000.00", aylikKota_tl: ["80000.00"], basariYuzde: 0 })]);
+    expect(al("yan_haklar").turToplam).toMatchObject({ "ARAÇ": "20000.00", YAKIT: "1500.00", "ÖZEL SAĞLIK": "1000.00" });
+    expect(satirlar(al("yan_haklar", 1))[0]).toMatchObject({ kod: "34 ABC 001", personelId: pX, limit_tl: "1000.00" });
+    expect(satirlar(al("yan_haklar", 6).limitVeCeza)).toEqual([expect.objectContaining({ personelId: pX, konu: "Yakıt limiti aşımı", tutar_tl: "500.00" })]);
+    expect(satirlar(al("prim_calismalari"))[0]).toMatchObject({ id: ikramiyeId, ad: "Uydurma ikramiye", durum: "TASLAK" });
+    expect(satirlar(al("eksik_evrak").satirlar).find((s: any) => s.personelId === pX)).toMatchObject({ eksik: "SÖZLEŞME, KİMLİK, SAĞLIK RAPORU" });
     expect(satirlar(al("ucret_kararlari"))[0]).toMatchObject({ ad: "Uydurma zam", durum: "TASLAK" });
     expect(satirlar(al("ucret_kararlari", 1).kisiler).find((k: any) => k.personelId === pX)).toMatchObject({ eski_tl: "40000.00", yeni_tl: "44000.00" });
     expect(satirlar(al("hukuk").icralar)[0]).toMatchObject({ toplamBorc_tl: "1000.00", alacakli: "Örnek Alacaklı [IBAN gizlendi]" });

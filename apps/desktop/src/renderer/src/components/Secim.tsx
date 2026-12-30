@@ -26,15 +26,17 @@ interface Props {
   boyut?: "sm" | "default";
   /** Kısa listede de arama kutulu, kaydırmalı açılır pencere kullan. */
   aramali?: boolean;
+  /** Yanında görünür etiketi olmayan seçimlerde ekran okuyucu adı. */
+  etiket?: string;
 }
 
-export function Secim({ deger, degisti, secenekler, bos, yerTutucu, devreDisi, className, id, boyut = "sm", aramali }: Props) {
+export function Secim({ deger, degisti, secenekler, bos, yerTutucu, devreDisi, className, id, boyut = "sm", aramali, etiket }: Props) {
   const liste: Secenek[] = secenekler.map((s) => (typeof s === "string" ? { deger: s, etiket: s } : s));
   // Uzun listede arama kutulu açılır pencere; kısa listede klasik seçim
-  if (aramali || liste.length > UZUN_LISTE) return <AramaliSecim {...{ deger, degisti, liste, bos, yerTutucu, devreDisi, className, id }} />;
+  if (aramali || liste.length > UZUN_LISTE) return <AramaliSecim {...{ deger, degisti, liste, bos, yerTutucu, devreDisi, className, id, etiket }} />;
   return (
     <Select value={deger ?? (bos ? BOS : "")} onValueChange={(v) => degisti(v === BOS ? null : v)} disabled={devreDisi}>
-      <SelectTrigger id={id} size={boyut} className={cn("w-full", className)}>
+      <SelectTrigger id={id} aria-label={etiket} size={boyut} className={cn("w-full", className)}>
         <SelectValue placeholder={yerTutucu} />
       </SelectTrigger>
       <SelectContent>
@@ -45,9 +47,9 @@ export function Secim({ deger, degisti, secenekler, bos, yerTutucu, devreDisi, c
   );
 }
 
-interface AramaliProps { deger: string | null; degisti: (d: string | null) => void; liste: Secenek[]; bos?: string; yerTutucu?: string; devreDisi?: boolean; className?: string; id?: string }
+interface AramaliProps { deger: string | null; degisti: (d: string | null) => void; liste: Secenek[]; bos?: string; yerTutucu?: string; devreDisi?: boolean; className?: string; id?: string; etiket?: string }
 
-function AramaliSecim({ deger, degisti, liste, bos, yerTutucu, devreDisi, className, id }: AramaliProps) {
+function AramaliSecim({ deger, degisti, liste, bos, yerTutucu, devreDisi, className, id, etiket }: AramaliProps) {
   const [acik, setAcik] = useState(false);
   const [q, setQ] = useState("");
   const gorunen = liste.filter((s) => !q.trim() || s.etiket.toLocaleLowerCase("tr").includes(q.trim().toLocaleLowerCase("tr")));
@@ -56,7 +58,7 @@ function AramaliSecim({ deger, degisti, liste, bos, yerTutucu, devreDisi, classN
   return (
     <Popover.Root open={acik} onOpenChange={(a) => { setAcik(a); if (!a) setQ(""); }}>
       <Popover.Trigger asChild disabled={devreDisi}>
-        <button id={id} type="button" disabled={devreDisi}
+        <button id={id} aria-label={etiket ? `${etiket}: ${secili?.etiket ?? bos ?? "seçilmedi"}` : undefined} type="button" disabled={devreDisi}
           className={cn("flex h-8 w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 text-left text-sm hover:bg-accent/40 disabled:opacity-50", className)}>
           <span className={cn("truncate", !secili && "text-muted-foreground")}>{secili?.etiket ?? bos ?? yerTutucu ?? "Seçin"}</span>
           <ChevronDown className="size-4 shrink-0 opacity-60" />

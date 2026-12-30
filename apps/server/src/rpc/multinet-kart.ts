@@ -57,7 +57,7 @@ async function aktifKartlar(db: Havuz | Istemci, firmaId: number): Promise<Map<s
 
 /* ---- Excel okuma önbelleği (kullanıcı başına 2, 1 saat) ---- */
 const kaynaklar = new Map<string, { k: IceKaynak; zaman: number; firmaId: number }>();
-function sakla(kullaniciId: number, anahtar: string, firmaId: number, k: IceKaynak): void {
+export function sakla(kullaniciId: number, anahtar: string, firmaId: number, k: IceKaynak): void {
   const simdi = Date.now();
   for (const [a, v] of kaynaklar) if (simdi - v.zaman > 3_600_000) kaynaklar.delete(a);
   kaynaklar.delete(`${kullaniciId}|${anahtar}`);
@@ -65,7 +65,7 @@ function sakla(kullaniciId: number, anahtar: string, firmaId: number, k: IceKayn
   const benim = [...kaynaklar.keys()].filter((x) => x.startsWith(`${kullaniciId}|`));
   while (benim.length > 2) kaynaklar.delete(benim.shift()!);
 }
-function getir(kullaniciId: number, anahtar: string, firmaId: number): IceKaynak {
+export function getir(kullaniciId: number, anahtar: string, firmaId: number): IceKaynak {
   const v = kaynaklar.get(`${kullaniciId}|${anahtar}`);
   if (!v || Date.now() - v.zaman > 3_600_000) throw new HttpHatasi(409, "dosya-yeniden-okunmali", "Dosya yeniden okunmalı (süre doldu ya da sunucu yeniden başladı).");
   if (v.firmaId !== firmaId) throw new HttpHatasi(409, "dosya-yeniden-okunmali", "Dosya başka bir firma için okunmuştu; yeniden seçin.");

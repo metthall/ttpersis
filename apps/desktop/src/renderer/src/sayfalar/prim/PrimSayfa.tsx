@@ -18,7 +18,8 @@ import { kullaniciIzinleri } from "../../moduller";
 import { useSaltOkunur } from "../../uygulama";
 import { DurumRozeti } from "../yanhaklar/YanHaklarOrtak";
 import { DosyaAl } from "./DosyaAl";
-import { IkramiyeKabuk, MerkezDepoKabuk, PrimGiris, type PrimBolumu } from "./PrimGiris";
+import { PrimCalismalari } from "./PrimCalismalari";
+import { PrimGiris, type PrimBolumu } from "./PrimGiris";
 import { KisiselKotalar } from "./KisiselKotalar";
 import { listeYok } from "./listeDurumu";
 import { Bos, Kart, tam } from "./ortak";
@@ -78,8 +79,8 @@ function PrimKabuk() {
       />
     );
   }
-  if (bolum === "ikramiye") return <IkramiyeKabuk ozet={ozet} geri={() => setBolum("giris")} />;
-  if (bolum === "merkezDepo") return <MerkezDepoKabuk ozet={ozet} geri={() => setBolum("giris")} />;
+  if (bolum === "ikramiye") return <PrimCalismalari key="ikramiye" tur="IKRAMIYE" geri={() => setBolum("giris")} />;
+  if (bolum === "merkezDepo") return <PrimCalismalari key="merkezDepo" tur="MERKEZ_DEPO" geri={() => setBolum("giris")} />;
   return <MagazaIcerik donem={donem} setDonem={setDonem} geri={() => setBolum("giris")} />;
 }
 

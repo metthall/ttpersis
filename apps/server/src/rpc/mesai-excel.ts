@@ -17,7 +17,7 @@ import { kilitSahibiMi, kilitYokHatasi } from "../rotalar/kilit.js";
 import { geciciDosya } from "../rotalar/yukleme.js";
 import type { Ctx } from "../sunucu.js";
 import { onayOncesiYedekAl } from "../yedek-zamanlayici.js";
-import { FM_ODEMESI, ayBitti, kurallariOku, mesaiAyiHesapla, mesaiTutari, netAylik } from "./mesai.js";
+import { FM_ODEMESI, ayBitti, kurallariOku, mesaiAyiAcik, mesaiAyiHesapla, mesaiTutari, netAylik } from "./mesai.js";
 import { yuklemeKimligi } from "./pdks.js";
 
 const dogrula = <T>(s: z.ZodType<T>, v: unknown): T => {
@@ -190,11 +190,13 @@ export const mesaiExcelKanallari = {
     firmaKapisi(k, firmaId);
     if (!ayBitti(yil, ay, bugun)) throw new HttpHatasi(409, "ay-bitmedi", "Ay bitmeden mesai işlenemez");
     await bordroKilitliDegil(c.db, firmaId, yil, ay);
+    await mesaiAyiAcik(c.db, firmaId, yil, ay);
     const kaynak = getir(k.kullaniciId, anahtar);
     const on = await onizle(c.db, firmaId, yil, ay, kaynak, eslesme);
     if (on.genelHatalar.length) throw new HttpHatasi(422, "gecersiz-girdi", on.genelHatalar[0]!);
     const sec = secim ? new Set(secim) : null;
     return islem(c.db, async (q) => {
+      await mesaiAyiAcik(q, firmaId, yil, ay);
       let yazilan = 0, atlanan = 0;
       for (const s of on.satirlar) {
         if (s.durum === "HATA" || s.personelId === null) { atlanan++; continue; }
@@ -218,8 +220,10 @@ export const mesaiExcelKanallari = {
     const k = c.kimlik!;
     firmaKapisi(k, firmaId);
     await bordroKilitliDegil(c.db, firmaId, yil, ay);
+    await mesaiAyiAcik(c.db, firmaId, yil, ay);
     const sec = secim ? new Set(secim) : null;
     return islem(c.db, async (q) => {
+      await mesaiAyiAcik(q, firmaId, yil, ay);
       const tumu = (await q.query<{ id: number; personel_id: number }>(
         "SELECT e.* FROM mesai_excel e JOIN personel p ON p.id = e.personel_id WHERE p.firma_id = $1 AND e.yil = $2 AND e.ay = $3", [firmaId, yil, ay])).rows;
       let silinen = 0;
@@ -242,6 +246,7 @@ export const mesaiExcelKanallari = {
     const tekil = [...new Set(secim)];
     if (!tekil.length) return { onaylanan: 0, toplamKurus: 0, yedek: "" };
     await kilitGerekli(c.db, k, firmaId, yil, ay);
+    await mesaiAyiAcik(c.db, firmaId, yil, ay);
     // Masaüstündeki güvence: bordroya yazmadan ÖNCE şifreli yedek (ayarlıysa; alınamazsa işlem yapılmaz)
     let yedekDurumu = "Yedek ayarlı olmadığı için işlem öncesi yedek alınmadı";
     try {
@@ -252,6 +257,7 @@ export const mesaiExcelKanallari = {
       throw new HttpHatasi(kod === 4 ? 409 : 503, kod === 4 ? "yedek-suruyor" : "yedek-alinamadi", (e as Error).message);
     }
     return islem(c.db, async (q) => {
+      await mesaiAyiAcik(q, firmaId, yil, ay); // yedek alınırken ay kapatılmış olabilir
       const m = await mesaiAyiHesapla(q, k, firmaId, yil, ay, bugun);
       if (!m.bitti) throw new HttpHatasi(409, "ay-bitmedi", "Ay bitmeden mesai onaylanmaz");
       if (m.bordroKilitli) throw new HttpHatasi(409, "ay-kilitli", "Bu ayın bordrosu kilitli; mesai onaylamak için önce kilidi açın");
@@ -296,7 +302,9 @@ export const mesaiExcelKanallari = {
     const tekil = [...new Set(secim)];
     if (!tekil.length) return { geriAlinan: 0 };
     await kilitGerekli(c.db, k, firmaId, yil, ay);
+    await mesaiAyiAcik(c.db, firmaId, yil, ay);
     return islem(c.db, async (q) => {
+      await mesaiAyiAcik(q, firmaId, yil, ay);
       const bordro = await bordroGetir(q, firmaId, yil, ay);
       if (bordro.durum === "KİLİTLİ") throw new HttpHatasi(409, "ay-kilitli", "Bu ayın bordrosu kilitli; önce kilidi açın");
       const sonSatirlar = new Map(bordro.satirlar.filter((s) => s.istihdamId === null).map((s) => [s.personelId, s]));

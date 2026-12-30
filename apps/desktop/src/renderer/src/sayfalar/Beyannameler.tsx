@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { hataMesaji, tl } from "@/lib/bicim";
 import { useCalisma } from "../calisma";
 import { useVeriTazele } from "@/lib/tazele";
+import type { OkunanDosya } from "@bordro/db/beyanname-karsilastir";
+import { Karsilastir } from "./beyanname/Karsilastir";
 import "./beyanname/beyanname.css";
 
 const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
@@ -34,7 +36,7 @@ const BELGE: Record<number, string> = { 1: "Tüm sigorta kolları", 2: "SGDP (em
 const gg = (v: string | null) => (v ? `${v.slice(0, 2)}.${v.slice(2)}` : "");
 
 
-type Sekme = "aphb" | "liste" | "ozet";
+type Sekme = "aphb" | "liste" | "ozet" | "karsilastir";
 type Hizli = "hepsi" | "giris" | "cikis" | "eksik" | "tavan" | "prim";
 type Sube = AphbVerisi["subeler"][number];
 type Bildirge = Sube["bildirgeler"][number];
@@ -87,6 +89,7 @@ export default function Beyannameler() {
   const [tavanlar, setTavanlar] = useState<Array<[string, number]>>([]);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [sekme, setSekme] = useState<Sekme>("aphb");
+  const [dosyalar, setDosyalar] = useState<OkunanDosya[]>([]);
   const [arama, setArama] = useState("");
   const [hizli, setHizli] = useState<Hizli>("hepsi");
   const [kanunSuzgeci, setKanunSuzgeci] = useState("hepsi");
@@ -140,6 +143,7 @@ export default function Beyannameler() {
       durum: parcalar.every((p) => p.aphb.durum === "KİLİTLİ") ? "KİLİTLİ" : "TASLAK",
     };
   }, [parcalar, cokFirma]);
+  const aphblar = useMemo(() => parcalar.map((p) => p.aphb), [parcalar]);
   const muhUyarilari = useMemo(() => parcalar.flatMap((p) => p.muh.uyarilar.map((u) => (cokFirma ? `${p.firma.kod}: ${u}` : u))), [parcalar, cokFirma]);
   const muhSgk = useMemo(() => parcalar.flatMap((p) => p.muh.sgk), [parcalar]);
   const muhListeSayisi = parcalar.reduce((t, p) => t + p.muh.liste.satirlar.length, 0);
@@ -274,7 +278,7 @@ export default function Beyannameler() {
           {yukleniyor && <span className="by-text-muted text-xs">hesaplanıyor…</span>}
           <div className="hidden h-5 w-px md:block" style={{ background: "var(--by-border)" }} />
           <div className="by-bg-elevated by-border inline-flex rounded-lg p-0.5 text-xs font-medium">
-            {([["aphb", "e-Bildirge (APHB)"], ["liste", "MuhSGK listesi"], ["ozet", "MuhSGK özeti"]] as Array<[Sekme, string]>).map(([id, ad]) => (
+            {([["aphb", "e-Bildirge (APHB)"], ["liste", "MuhSGK listesi"], ["ozet", "MuhSGK özeti"], ["karsilastir", "Karşılaştır"]] as Array<[Sekme, string]>).map(([id, ad]) => (
               <button key={id} type="button" onClick={() => setSekme(id)}
                 className={cn("rounded-md px-3 py-1 transition-all", sekme === id ? "by-bg-surface by-text by-border font-semibold shadow-sm" : "by-text-muted by-hover-text border border-transparent")}>
                 {ad}{id === "liste" && <span className="num ml-0.5 text-[10.5px] opacity-75"> ({muhListeSayisi})</span>}
@@ -537,6 +541,8 @@ export default function Beyannameler() {
               </div>
             );
           })()}
+
+          {sekme === "karsilastir" && <Karsilastir aphblar={aphblar} dosyalar={dosyalar} setDosyalar={setDosyalar} />}
 
           {sekme === "ozet" && parcalar.map(({ firma: pf, muh }) => (
             <div key={pf.id} className="space-y-2">

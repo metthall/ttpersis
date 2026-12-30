@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
 import { hataMesaji } from "@/lib/bicim";
 import { useCalisma } from "../calisma";
 import { useSaltOkunur } from "../uygulama";
@@ -196,6 +197,10 @@ function PuantajMesaiKurallari() {
                 onChange={(e) => setMk({ ...mk, resmiTatilYuzde: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
               />
             </div>
+            <label className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+              Resmi tatil saatini PDKS'den al
+              <Checkbox disabled={saltOkunur} checked={mk.tatilOtomatik ?? false} onCheckedChange={(v) => setMk({ ...mk, tatilOtomatik: v === true })} />
+            </label>
             {!saltOkunur && (
               <Button size="sm" onClick={() => void window.api["mesai:kurallarKaydet"](mk).then(() => toast.success("Mesai kuralları kaydedildi"), (e) => toast.error(hataMesaji(e)))}>
                 <Save className="size-3.5" /> Kaydet

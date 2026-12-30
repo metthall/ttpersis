@@ -126,6 +126,13 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("modül önerisi (uçtan uca)", () 
     expect((await geri([idler[0]!])).json.sonuc.geriAlinan).toBe(1);
     expect(await kalem(p.A)).toBe(tl(1_000));
   });
+  it("17b: başka modülün onaylı önerisiyle aynı kalemde, tutar eşit olsa da onay sorar", async () => {
+    await islem(havuz, (q) => oner(q, { modul: "test2", id: kaynak, surum: 1 }, [oneri(p.B, tl(3_000))], Y));
+    expect((await onay(await bekleyenler())).json.sonuc.onaylanan).toBe(1);
+    await gonder([oneri(p.B, tl(3_000))]);
+    const r = (await onay(await bekleyenler())).json.sonuc;
+    expect([r.onaylanan, r.cakisan.length]).toEqual([0, 1]);
+  });
   it("18: onaydan sonra kalem elle değiştirildiyse geri alma o kişiye dokunmaz ve bildirir", async () => {
     await gonder([oneri(p.A, tl(5_000))]);
     const [id] = await bekleyenler();

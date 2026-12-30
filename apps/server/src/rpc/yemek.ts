@@ -68,11 +68,11 @@ export function tarifeBul(liste: YanHakTarifeSatiri[], kalem: "YEMEK" | "YOL", g
 }
 
 /** İstanbul saatine göre bugün (sunucu saat dilimi ne olursa olsun masaüstüyle aynı ay sınırı). */
-function bugunIstanbul(): Date {
+export function bugunIstanbul(): Date {
   return new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Istanbul" }));
 }
 
-async function fiiliGunler(db: Havuz, k: Kimlik, firmaId: number, yil: number, ay: number, bugun: Date) {
+export async function fiiliGunler(db: Havuz, k: Kimlik, firmaId: number, yil: number, ay: number, bugun: Date) {
   const p = await puantajKanallari.ay(db, k, [firmaId, yil, ay]);
   const ayFarki = (bugun.getFullYear() - yil) * 12 + bugun.getMonth() + 1 - ay;
   const sinir = ayFarki < 0 ? 0 : ayFarki === 0 ? bugun.getDate() : p.gunSayisi;

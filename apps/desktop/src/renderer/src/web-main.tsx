@@ -25,7 +25,7 @@ function Kok() {
   const yukle = useCallback(async () => {
     try {
       const b = await istek<Ben>("GET", "/api/ben");
-      csrfAyarla(b.csrf); kimlikAyarla(b.kullaniciId); oturumDegistiHaberVer(); benRef = b; (window as unknown as { __izinler?: string[] }).__izinler = b.izinler; setBen(b);
+      csrfAyarla(b.csrf); kimlikAyarla(b.kullaniciId); oturumDegistiHaberVer(); benRef = b; (window as unknown as { __izinler?: string[] }).__izinler = b.izinler; (window as unknown as { __tumFirmalar?: boolean }).__tumFirmalar = b.tumFirmalar; setBen(b);
       setDurum(b.parolaDegistirmeli ? "parola" : "uygulama");
     } catch (e) {
       benRef = null; (window as unknown as { __izinler?: string[] }).__izinler = undefined; setBen(null); csrfAyarla(""); kimlikAyarla(null);
@@ -40,7 +40,7 @@ function Kok() {
       if (!benRef || b.kullaniciId !== benRef.kullaniciId) return;
       csrfAyarla(b.csrf);
       if (JSON.stringify([b.izinler, b.rol, b.firmalar, b.tumFirmalar]) === JSON.stringify([benRef.izinler, benRef.rol, benRef.firmalar, benRef.tumFirmalar])) return;
-      benRef = b; (window as unknown as { __izinler?: string[] }).__izinler = b.izinler; setBen(b);
+      benRef = b; (window as unknown as { __izinler?: string[] }).__izinler = b.izinler; (window as unknown as { __tumFirmalar?: boolean }).__tumFirmalar = b.tumFirmalar; setBen(b);
     }, () => undefined);
   }), []);
   async function cikis() { try { await istek("DELETE", "/api/oturum"); } catch { /* zaten kapalı */ } benRef = null; setBen(null); setDurum("giris"); }

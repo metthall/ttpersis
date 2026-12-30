@@ -174,16 +174,24 @@ export function yasakKolonlarGlobal(k: Kimlik): Set<string> {
   const ekle = (izin: string, cols: readonly string[]): void => { if (!izinVar(k, izin)) cols.forEach((c) => y.add(c)); };
   for (const t of Object.values(TABLOLAR)) for (const [izin, cols] of Object.entries(t.maske ?? {})) ekle(izin, cols);
   for (const [izin, cols] of Object.entries(KISISEL_MASKE)) ekle(izin, cols);
+  // TABLOLAR'da olmayan kayıtların denetim izi: ücret bandı ve performans notu / halef adayı
+  ekle(UCRET, ["altKurus", "ortaKurus", "ustKurus", "bantlar"]);
+  ekle("kariyer.oku", ["harf", "notAciklamasi", "hazirlik", "adaylar"]);
   return y;
 }
 
-/** Denetim izi satırlarında (eski/yeni) kullanıcının göremeyeceği kolonları çıkarır. */
+/** Tablo tanımı olmayan modüllerin denetim izinde geçen, kişiye ödenen tutarlar (yan hak, prim çalışması, kişiye özel mesai, bordro önerisi). */
+const DENETIM_UCRETI = ["sabit_kurus", "sabitKurus", "elle_kurus", "elleKurus", "hak_kurus", "birim_kurus", "kullanilan_kurus", "calisan_kurus", "net_kurus", "netKurus", "oncekiKurus"];
+
+/** Denetim izi satırlarında (eski/yeni) kullanıcının göremeyeceği kolonları çıkarır; iç nesne ve listelere de bakar. */
 export function denetimSuz<T extends Record<string, unknown>>(k: Kimlik, satirlar: T[]): T[] {
   const y = yasakKolonlarGlobal(k);
+  if (!izinVar(k, UCRET)) DENETIM_UCRETI.forEach((x) => y.add(x));
   if (!y.size) return satirlar;
   const suz = (v: unknown): unknown => {
-    if (v === null || typeof v !== "object" || Array.isArray(v) || v instanceof Date) return v;
-    return Object.fromEntries(Object.entries(v as object).filter(([c]) => !y.has(c)));
+    if (v === null || typeof v !== "object" || v instanceof Date) return v;
+    if (Array.isArray(v)) return v.map(suz);
+    return Object.fromEntries(Object.entries(v as object).filter(([c]) => !y.has(c)).map(([c, x]) => [c, suz(x)]));
   };
   return satirlar.map((r) => ({ ...r, ...("eski" in r ? { eski: suz(r.eski) } : {}), ...("yeni" in r ? { yeni: suz(r.yeni) } : {}) }));
 }
@@ -453,7 +461,7 @@ export async function kayitGuncelleTx(db: Havuz, q: Istemci, k: Kimlik, tabloAdi
 }
 
 /** Bütünlük ihlallerini anlamlı HTTP hatasına çevirir (ham SQL iletisi sızdırılmaz). */
-function pgHatasi(e: unknown): unknown {
+export function pgHatasi(e: unknown): unknown {
   const kod = (e as { code?: string }).code;
   if (kod === "23505") return new HttpHatasi(409, "tekrar-kayit", "Aynı kayıt zaten var (benzersizlik ihlali)");
   if (kod === "23503") return new HttpHatasi(409, "bagli-kayit", "Başka kayıtlarla ilişkili olduğu için işlem yapılamaz ya da ilişkili kayıt yok");

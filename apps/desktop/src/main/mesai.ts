@@ -12,7 +12,8 @@ import type { Api, MesaiExcelDosyaOzeti } from "../shared/api";
 import type { Okuyucu } from "./okuyucu";
 import type { PythonIsci } from "./python";
 
-type Kanallar = Extract<keyof Api, `mesai:${string}`>;
+// Kişiye özel hesap ve ay kapanışı yalnız sunucudadır (index.ts içinde sunucuyaOzgu)
+type Kanallar = Exclude<Extract<keyof Api, `mesai:${string}`>, `mesai:ozelKural${string}` | "mesai:kapat" | "mesai:ac">;
 type Isleyiciler = {
   [K in Kanallar]: Api[K] extends (...a: infer A) => infer R ? (...a: A) => R | Promise<Awaited<R>> : never;
 };

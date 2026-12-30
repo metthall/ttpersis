@@ -6,7 +6,8 @@ import { ana, ayarlar, db, firmalar, parametreler, tanimlar, yardim } from "./ge
 import { beyanname, finans, hukuk, konsolide, maasListesi, reelMaliyet, tahakkuk } from "./odeme";
 import { organizasyon } from "./organizasyon";
 import { izin, kisiler, personel } from "./personel";
-import { ucretlendirme, yhAracGsm, yhHediye, yhKurallar, yhOzet, yhSaglik, yhYolYakit } from "./onizleme";
+import { ucretlendirme } from "./onizleme";
+import { yhAracGsm, yhHediye, yhKurallar, yhOzet, yhSaglik, yhYolYakit } from "./yanhak";
 import { eksikGun, mesai, normKadro, pdks, puantaj } from "./puantaj";
 import { yhMultinet } from "./multinet";
 import { prim } from "./prim";

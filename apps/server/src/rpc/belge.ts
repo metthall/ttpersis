@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { islem, type Havuz, type Sorgulayici } from "@bordro/db-pg";
 import { BELGE_ALANLARI, BELGE_TURLERI, OZLUK_TURLERI, AYLAR, iban4, iseDonus, tarihTr, tlMetin, tutarYazi } from "@bordro/db/belge-saf";
-import { CIKIS_KODLARI, type OzlukBelgesi, type SablonBilgisi } from "@bordro/db/tipler";
+import { CIKIS_KODLARI, type OzlukBelgesi, type OzlukTakibi, type OzlukTakipSatiri, type SablonBilgisi } from "@bordro/db/tipler";
 import { D } from "@bordro/motor";
 import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
@@ -23,6 +23,11 @@ import { yuklemeKimligi } from "./pdks.js";
 const OZLUK_AZAMI = 25 * 1024 * 1024;
 const TOPLU_AZAMI = 20 * 1024 * 1024;
 const VARSAYILAN_AYARI = "sablon.varsayilan_yuklendi";
+const ZORUNLU_AYARI = "ozluk.zorunlu_turler";
+/** AÇIK: özlük dosyasında bulunması zorunlu belgelerin tam listesi İK / mali müşavir kararıdır; bu üçü başlangıç değeridir, ekrandan değişir. */
+const ZORUNLU_VARSAYILAN: readonly string[] = ["SÖZLEŞME", "KİMLİK", "SAĞLIK RAPORU"];
+/** Çalışma dönemine bağlı belgeler: kişinin başka firmadaki ya da önceki dönemindeki belge bu dönem için sayılmaz. */
+const DONEME_BAGLI: readonly string[] = ["SÖZLEŞME", "ÇIKIŞ"];
 const hata422 = (m: string) => new HttpHatasi(422, "gecersiz-girdi", m);
 const dogrula = <T>(s: z.ZodType<T>, v: unknown): T => {
   const r = s.safeParse(v);
@@ -415,6 +420,34 @@ export const belgeKanallari = {
     return (await c.db.query<OzlukBelgesi>(
       `SELECT ${OZLUK_SUTUN} FROM personel_belgesi WHERE personel_id = $1 OR ($2::bigint IS NOT NULL AND kisi_id = $2) ORDER BY tarih DESC, id DESC`,
       [personelId, p.kisi_id])).rows;
+  },
+  /** Çalışanların zorunlu özlük belgelerinden eksik olanlar. İçerik okunmaz, yalnız belge türü sayılır. */
+  async ozlukTakip(c: Ctx, a: unknown[]): Promise<OzlukTakibi> {
+    const k = c.kimlik!;
+    const firmaId = dogrula(idT, a[0]);
+    firmaKapisi(k, firmaId);
+    const ayar = (await c.db.query<{ deger: string }>("SELECT deger FROM ayar WHERE anahtar = $1", [ZORUNLU_AYARI])).rows[0];
+    const zorunlu = ayar ? JSON.parse(ayar.deger) as string[] : [...ZORUNLU_VARSAYILAN];
+    const satirlar = (await c.db.query<Omit<OzlukTakipSatiri, "eksik">>(
+      `WITH calisan AS (SELECT * FROM personel WHERE firma_id = $1 AND (isten_cikis IS NULL OR isten_cikis >= $2::date)),
+       belge AS (
+         SELECT p.id AS pid, b.tur FROM calisan p JOIN personel_belgesi b ON b.personel_id = p.id
+         UNION ALL
+         SELECT p.id, b.tur FROM calisan p JOIN personel_belgesi b ON b.kisi_id = p.kisi_id AND b.personel_id IS DISTINCT FROM p.id
+          WHERE b.personel_id IS NULL OR NOT (b.tur = ANY($3))),
+       sayi AS (SELECT pid, jsonb_object_agg(tur, n) AS turler FROM (SELECT pid, tur, count(*)::int AS n FROM belge GROUP BY pid, tur) x GROUP BY pid)
+       SELECT p.id::int AS "personelId", p.sicil_no AS sicil, p.ad || ' ' || p.soyad AS ad, s.ad AS "subeAd", l.ad AS lokasyon, p.gorev, to_char(p.ise_giris, 'YYYY-MM-DD') AS "iseGiris", COALESCE(y.turler, '{}') AS turler
+         FROM calisan p LEFT JOIN sube s ON s.id = p.sube_id LEFT JOIN lokasyon l ON l.id = p.lokasyon_id LEFT JOIN sayi y ON y.pid = p.id
+        ORDER BY p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`, [firmaId, istanbulBugun(), DONEME_BAGLI])).rows;
+    return { zorunlu, satirlar: satirlar.map((s) => ({ ...s, eksik: zorunlu.filter((t) => !s.turler[t]) })) };
+  },
+  async ozlukZorunluKaydet(c: Ctx, a: unknown[]): Promise<void> {
+    const turler = OZLUK_TURLERI.filter((t) => dogrula(z.array(z.enum(OZLUK_TURLERI)), a[0]).includes(t));
+    await islem(c.db, async (q) => {
+      const eski = (await q.query<{ deger: string }>("SELECT deger FROM ayar WHERE anahtar = $1 FOR UPDATE", [ZORUNLU_AYARI])).rows[0];
+      await q.query("INSERT INTO ayar (anahtar, deger) VALUES ($1, $2) ON CONFLICT (anahtar) DO UPDATE SET deger = EXCLUDED.deger", [ZORUNLU_AYARI, JSON.stringify(turler)]);
+      await denetimYaz(q, { kullanici: c.kimlik!.kullaniciAdi, tablo: "ayar", kayitId: 0, islem: eski ? "GÜNCELLE" : "EKLE", eski: { anahtar: ZORUNLU_AYARI, turler: eski ? JSON.parse(eski.deger) : ZORUNLU_VARSAYILAN }, yeni: { anahtar: ZORUNLU_AYARI, turler }, ip: c.ip });
+    });
   },
   async kisiOzlukListe(c: Ctx, a: unknown[]): Promise<OzlukBelgesi[]> {
     const k = c.kimlik!;

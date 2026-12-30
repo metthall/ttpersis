@@ -3,7 +3,7 @@
  * böylece modül sayısı artsa da açılış hızı değişmez.
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { ScanText, Bot, BookOpenText, Wrench, Files, FolderKanban, Shapes, Gauge, Network, ShieldCheck, Banknote, BarChart3, BookOpen, BookOpenCheck, Car, ChartLine, Database, Building2, Calculator, CalendarDays, Contact, Cpu, FileSignature, FileWarning, FileSpreadsheet, Fuel, Gift, Handshake, Import, GitCompareArrows, FolderInput, FileText, HeartPulse, LayoutDashboard, CalendarClock, FileClock, ListChecks, PieChart, Plug, Plug2, Scale, Settings, SlidersHorizontal, Sparkles, Store, Timer, TrendingUp, Trophy, Users, Utensils, Wallet, Workflow, type LucideIcon } from "lucide-react";
+import { ScanText, Bot, BookOpenText, Wrench, Files, FolderKanban, Shapes, Gauge, Network, ShieldCheck, Banknote, BarChart3, BookOpen, BookOpenCheck, Car, ChartLine, Database, Building2, Calculator, CalendarDays, Contact, Cpu, FileSignature, FileWarning, FileSpreadsheet, Fuel, Gift, Handshake, Import, GitCompareArrows, FolderInput, FileText, HeartPulse, LayoutDashboard, CalendarClock, FileClock, ListChecks, PieChart, Plug, Plug2, Route, Scale, Settings, SlidersHorizontal, Sparkles, Store, Timer, TrendingUp, Trophy, Users, Utensils, Wallet, Workflow, type LucideIcon } from "lucide-react";
 
 export interface Modul {
   id: string;
@@ -36,6 +36,7 @@ export const MODULLER: readonly Modul[] = [
   { id: "veriModeli", baslik: "Veri Modeli", ikon: Shapes, sayfa: lazy(() => import("./sayfalar/VeriModeli")) },
   { id: "calismaAlanlari", baslik: "Çalışma Alanları", ikon: FolderKanban, sayfa: lazy(() => import("./sayfalar/CalismaAlanlari")) },
   { id: "ucretlendirme", baslik: "Ücretlendirme", ikon: TrendingUp, sayfa: lazy(() => import("./sayfalar/UcretlendirmeSayfa")) },
+  { id: "kariyer", baslik: "Kariyer ve Yedekleme", ikon: Route, sayfa: lazy(() => import("./sayfalar/KariyerSayfa")) },
   { id: "yhMultinet", baslik: "Multinet / Yemek", ikon: Utensils, sayfa: lazy(() => import("./sayfalar/yanhaklar/MultinetSayfa")), gosterim: true },
   { id: "yhYolYakit", baslik: "Yol & Yakıt", ikon: Fuel, sayfa: lazy(() => import("./sayfalar/yanhaklar/YolYakitSayfa")) },
   { id: "yhSaglik", baslik: "Özel Sağlık / TSS", ikon: HeartPulse, sayfa: lazy(() => import("./sayfalar/yanhaklar/SaglikSayfa")) },
@@ -101,7 +102,7 @@ export const MENU: readonly MenuGrubu[] = [
   tek("calismaAlanlari"),
   { baslik: "Bordro", ikon: Calculator, moduller: ["bordro", "prim", "satisGecmisi", "ucretlendirme"] },
   { baslik: "Puantaj", ikon: CalendarClock, moduller: ["puantaj", "mesai", "eksikGun", "normKadro", "pdks"] },
-  { baslik: "Personel", ikon: Users, moduller: ["personel", "kisiler", "organizasyon", "isAnalizi", "taseron", "izin", "tanimlar"] },
+  { baslik: "Personel", ikon: Users, moduller: ["personel", "kisiler", "organizasyon", "isAnalizi", "kariyer", "taseron", "izin", "tanimlar"] },
   { baslik: "Yasal İşler", ikon: Scale, moduller: ["beyanname", "hukuk"] },
   { baslik: "Ödemeler", ikon: Wallet, moduller: ["finans", "maasListesi", "tahakkuk", "konsolide", "reelMaliyet"] },
   { baslik: "Yan Haklar", ikon: Gift, moduller: ["yhMultinet", "yhYolYakit", "yhSaglik", "yhHediye", "yhAracGsm", "yhOzet", "yhKurallar"] },
@@ -118,19 +119,20 @@ export const MENU: readonly MenuGrubu[] = [
  */
 const MODUL_IZNI: Record<string, string> = {
   calismaAlanlari: "calisma.oku", dokuman: "dokuman.oku", ofisTakvim: "takvim.oku", belgeStudyosu: "personel.oku", otomasyon: "otomasyon.oku", veriModeli: "model.oku", firmalar: "firma.oku", organizasyon: "org.oku", veriKaynaklari: "kaynak.oku", belgeOkuyucu: "belgeoku.oku", sgkRapor: "sgkrapor.oku", isAnalizi: "isa.oku", personel: "personel.oku", kisiler: "kisi.oku", puantaj: "puantaj.oku", normKadro: "puantaj.oku", eksikGun: "puantaj.oku",
-  mesai: "mesai.oku", pdks: "puantaj.yaz", bordro: "bordro.oku", prim: "prim.oku", satisGecmisi: "prim.oku", izin: "izin.oku", ucretlendirme: "bordro.oku",
-  taseron: "taseron.oku", yhMultinet: "multinet.oku", beyanname: "beyanname.oku", hukuk: "hukuk.oku", finans: "finans.oku", maasListesi: "finans.oku",
+  mesai: "mesai.oku", pdks: "puantaj.yaz", bordro: "bordro.oku", prim: "prim.oku", satisGecmisi: "prim.oku", izin: "izin.oku", ucretlendirme: "bordro.oku", kariyer: "kariyer.oku",
+  taseron: "taseron.oku", yhMultinet: "multinet.oku", yhYolYakit: "yanhak.oku", yhSaglik: "yanhak.oku", yhHediye: "yanhak.oku", yhAracGsm: "yanhak.oku", yhOzet: "yanhak.oku", yhKurallar: "yanhak.oku", beyanname: "beyanname.oku", hukuk: "hukuk.oku", finans: "finans.oku", maasListesi: "finans.oku",
   tahakkuk: "muhasebe.oku", konsolide: "muhasebe.oku", reelMaliyet: "muhasebe.oku", rapor: "rapor.oku", iceaktar: "personel.yaz", kullaniciYetki: "kullanici.yonet", disApi: "api.yonet", aiModeller: "ai.yonet", aiBaglantilar: "ai.yonet", aiAgentlar: "ai.yonet", aiSkiller: "ai.yonet", aiAraclar: "ai.yonet",
 };
 /** Modül, ana okuma kanalları için ek izinler de ister (yoksa ekran açılışta 403 alıp boş kalırdı): menüde görünmez. */
 const MODUL_EK_IZIN: Record<string, string[]> = {
   mesai: ["bordro.oku", "alan.ucret"], prim: ["alan.ucret"], ucretlendirme: ["alan.ucret"], karsilastirma: ["bordro.oku", "alan.ucret"], aktarim: ["personel.yaz", "alan.ucret"], sgkRapor: ["alan.tc", "kaynak.oku"],
+  yhYolYakit: ["alan.ucret"], yhSaglik: ["alan.ucret"], yhHediye: ["alan.ucret"], yhAracGsm: ["alan.ucret"], yhOzet: ["alan.ucret"], yhKurallar: ["alan.ucret"],
 };
 export const kullaniciIzinleri = (): readonly string[] | null => (window as unknown as { __izinler?: string[] }).__izinler ?? null;
 /** Sunucu sürümünde (PostgreSQL) karşılığı henüz olmayan modüller: web'de menüde gösterilmez (masaüstünde hepsi açık). Şu an yok. */
 const SUNUCUDA_YOK = new Set<string>();
 /** Yalnız sunucu/web sürümünde olan modüller: masaüstünde (izin listesi yok) menüde gösterilmez. */
-const SADECE_WEB = new Set<string>(["organizasyon", "isAnalizi", "veriKaynaklari", "belgeOkuyucu", "sgkRapor", "calismaAlanlari", "veriModeli", "dokuman", "ofisTakvim", "belgeStudyosu", "otomasyon", "aiModeller", "aiBaglantilar", "aiAgentlar", "aiSkiller", "aiAraclar", "ucretlendirme"]);
+const SADECE_WEB = new Set<string>(["organizasyon", "isAnalizi", "veriKaynaklari", "belgeOkuyucu", "sgkRapor", "calismaAlanlari", "veriModeli", "dokuman", "ofisTakvim", "belgeStudyosu", "otomasyon", "aiModeller", "aiBaglantilar", "aiAgentlar", "aiSkiller", "aiAraclar", "ucretlendirme", "kariyer", "yhYolYakit", "yhSaglik", "yhHediye", "yhAracGsm", "yhOzet", "yhKurallar"]);
 /** Database ekranı: `sql.calistir` + tüm hassas alan izinleri (sunucu ayrıca tüm firmalar ve salt okunur rol kurulumunu ister). */
 const DB_ALAN_IZINLERI = ["alan.ucret", "alan.iban", "alan.tc", "alan.saglik", "alan.iletisim", "alan.notlar", "alan.dogum", "alan.aile", "alan.bes", "alan.icra"];
 export function modulGorunur(id: string, izinler: readonly string[] | null = kullaniciIzinleri()): boolean {

@@ -5,11 +5,11 @@
 | Bölüm | Konu | Durum |
 |---|---|---|
 | 1 | Temel altyapı, ortak lokasyon kataloğu, Excel/Zirve aktarım ve sütun eşleştirme, Database ekranı | Büyük ölçüde TAMAM |
-| 2 | Personel, özlük, istihdam (Kişi Kartı, izin/avans/BES, işten çıkış, belgeler) | 2.4 Belgeler SÜRÜYOR, gerisi TAMAM |
-| 3 | Puantaj, PDKS, Mesai | 3.1–3.2 TAMAM, 3.3 Mesai SÜRÜYOR, 3.4 Passgage entegrasyonu PLANLI |
+| 2 | Personel, özlük, istihdam (Kişi Kartı, izin/avans/BES, işten çıkış, belgeler) | TAMAM |
+| 3 | Puantaj, PDKS, Mesai | 3.1–3.2 TAMAM, 3.3 Mesai TAMAM, 3.4 Passgage entegrasyonu PLANLI |
 | 4 | Bordro motoru, iki ödeme, beyannameler | 4.1–4.3 TAMAM, 4.4 Beyannameler SÜRÜYOR |
 | 5 | Finans, muhasebe, hukuki takip | 5.1–5.3 TAMAM, 5.4 Dış dosya/kurum entegrasyonları (banka biçimleri) PLANLI |
-| 6 | Yan haklar, prim | 6.1–6.2 ÖNİZLEME, 6.3 Prim SÜRÜYOR |
+| 6 | Yan haklar, prim | 6.1–6.2 TAMAM, 6.3 Prim SÜRÜYOR |
 | 7 | Raporlama, veri modeli, rapor tasarım editörü | 7.1 TAMAM, 7.2 ARŞİVDE, 7.3–7.4 PLANLI |
 | 8 | Ekip erişimi, iş akışı, ofis araçları, dış API | 8.1–8.3 PLANLI, 8.4 ARŞİVDE, 8.5 DENEME |
 | 9 | Zirve doğrulama, pilot, kurulum, yıl geçişi, canlı geçiş | 9.1 SÜRÜYOR, 9.2–9.4 PLANLI |
