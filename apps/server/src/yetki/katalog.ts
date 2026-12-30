@@ -193,10 +193,10 @@ ekran("Raporlar", "Rapor Merkezi", [
   ["rapor.sablon", "Ortak rapor şablonlarını kaydetme ve silme", "Rapor Merkezi'nde sütun şablonu kaydeder / siler (şablonu kullanmak için gerekmez; ortak ayardır, bordro verisini değiştirmez)."],
 ]);
 ekran("Yapay zekâ", "Asistan", [
-  ["ai.kullan", "Asistanı kullanma", "Program içinde soru sorar. Asistan yalnız kullanıcının kendi yetkisiyle okur; ad ve ücret yapay zekâ servisine gider, TC ve IBAN gitmez."],
+  ["ai.kullan", "Asistanı kullanma", "Program içinde soru sorar. Asistan ve herkese açık agentlar kullanıcının kendi yetkisiyle çalışır; asistan yalnız okur, agentın yapacağı işler AI > Agentlar ekranındaki ayara göre onaya düşer. ad ve ücret yapay zekâ servisine gider, TC ve IBAN gitmez."],
 ]);
 ekran("Yapay zekâ", "Modeller", [
-  ["ai.yonet", "Model bağlantılarını yönetme", "Asistanın kullanacağı servisleri, anahtarları ve yerel modelleri ekler, değiştirir, kaldırır. Kayıtlı anahtar görünmez. Varsayılan yalnız Yönetici."],
+  ["ai.yonet", "Agent, skill, araç ve modelleri yönetme", "Skill, araç ve agent yazar; asistanın ve agentların neyi kullanacağını seçer. Model servislerini, anahtarları ve yerel modelleri ekler, değiştirir, kaldırır. Kayıtlı anahtar görünmez. Varsayılan yalnız Yönetici."],
 ]);
 // ── Yönetim ───────────────────────────────────────────────────────────────
 ekran("Yönetim", "Kullanıcı ve yetki", [

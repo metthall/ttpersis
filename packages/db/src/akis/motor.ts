@@ -104,7 +104,7 @@ export function safCalistir(d: AkisDugum, ogeler: Oge[], bugun: string, kayitHat
   }
 }
 /** Gruptaki bütün kayıtlarda aynı olan alanlar korunur (ör. firma, dönem); iç alanlar düşer. */
-function ortakAlanlar(l: Oge[]): Oge {
+export function ortakAlanlar(l: Oge[]): Oge {
   return Object.fromEntries(Object.entries(l[0]!).filter(([k, v]) => (!k.startsWith("_") || k === "_tarih") && l.every((o) => o[k] === v)));
 }
 function topla(t: Toplam, l: Oge[]): Deger {

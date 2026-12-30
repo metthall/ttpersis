@@ -17,6 +17,7 @@ import { denetimYaz } from "../denetim.js";
 import { firmaErisimi, HttpHatasi, izinVar, type Kimlik } from "../kimlik.js";
 import type { Log } from "../log.js";
 import type { Ctx } from "../sunucu.js";
+import { AgentMotoru } from "../ai/agent-motoru.js";
 import { adimCalistir, durMesaji, hataMetni, tamAyarli, type AdimSonucu } from "./adim.js";
 import { IZLEMELER, yaklasanlar } from "./olaylar.js";
 import { kullaniciKimligi, type Ortam } from "./ortak.js";
@@ -55,8 +56,12 @@ export class OtomasyonMotoru {
   #tik: Promise<void> | null = null;
   #sonTemizlik = 0;
   readonly #suren = new Set<number>();
+  /** AI > Agentlar çalışmaları; zamanlayıcıyı otomasyonla paylaşır */
+  readonly agentlar: AgentMotoru = new AgentMotoru(this);
   #kuskulu = new Set<number>();
 
+  get db(): Havuz { return this.#db; }
+  get log(): Log { return this.#log; }
   constructor(taban: MotorTabani) { this.#t = taban; this.#db = taban.db; this.#log = taban.log; }
 
   /** Oturumsuz çalışma ortamı: kanallar gerçek istek almış gibi çağrılır, yanıt nesnesi yoktur. */
@@ -71,12 +76,14 @@ export class OtomasyonMotoru {
     await this.eskiKurallariCevir();
     await this.#db.query("UPDATE otomasyon_onerisi SET durum = 'HATA', sonuc = 'Sunucu bu iş yapılırken kapandı. Yapılıp yapılmadığını kontrol edin; yapılmadıysa geri alıp yeniden onaylayın.' WHERE durum = 'UYGULANIYOR'");
     await this.#toparla(null);
+    await this.agentlar.toparla();
     if (env.TT_OTOMASYON_ZAMANLAYICI === "0") this.#log("bilgi", "otomasyon zamanlayıcı kapalı", { neden: "TT_OTOMASYON_ZAMANLAYICI=0" });
     else { this.#zaman = setInterval(() => { this.#tik ??= this.tik().catch((e) => this.#log("hata", "otomasyon zamanlayıcı hatası", { hata: (e as Error).message })).finally(() => { this.#tik = null; }); }, TIK_MS); this.#zaman.unref(); }
     this.pompala();
   }
   async durdur(): Promise<void> {
     this.#kapali = true;
+    this.agentlar.durdur();
     if (this.#zaman) clearInterval(this.#zaman);
     // Süren adım bitsin; uzun sürerse beklenmez (açılışta toparlanır).
     await Promise.race([Promise.allSettled([...this.#isciler, this.#tik ?? Promise.resolve()]), new Promise((c) => setTimeout(c, 4_000).unref())]);
@@ -195,6 +202,7 @@ export class OtomasyonMotoru {
       // 10 dakika geriden gelinir: uzun süren bir kayıt işlemi geç görünür olursa kaçmaz (tekrarları otomasyon_gorulen eler).
       await this.#db.query("UPDATE otomasyon_akisi SET izleme_zamani = GREATEST(izleme_zamani, $2::timestamptz - interval '10 minutes') WHERE id = $1", [a.id, simdi]);
     });
+    await this.agentlar.tik(simdi).catch((e) => this.#log("hata", "agent zamanlayıcı hatası", { hata: (e as Error).message }));
     const sahipsiz = (await this.#db.query<{ id: string }>("SELECT id FROM otomasyon_calismasi WHERE durum = 'ÇALIŞIYOR'")).rows.map((x) => Number(x.id)).filter((x) => !this.#suren.has(x));
     await this.#toparla(sahipsiz.filter((x) => this.#kuskulu.has(x)));
     this.#kuskulu = new Set(sahipsiz);
@@ -434,7 +442,7 @@ export class OtomasyonMotoru {
   }
 }
 
-const EYLEM = new Set(["gorev", "takvim", "ileti", "not", "belge"]);
+const EYLEM = new Set(["gorev", "takvim", "ileti", "not", "belge", "agent"]);
 const BOS = (): AdimSonucu => ({ cikan: {}, hatalar: [], oneriler: [], bekleyen: [], alt: [], onizleme: [] });
 
 /** Çıkışlardaki kayıtları bağlı adımların kuyruğuna koyar; bağlı olmayan çıkışın kayıtları düşer. */
@@ -461,7 +469,8 @@ export async function yayimla(q: Sorgulayici, akisId: number, cizim: AkisCizimi,
   return surum;
 }
 
-async function oneriYaz(q: Pick<Sorgulayici, "query">, x: { akis: AkisSatiri; calismaId: number; dugumId: string; eylem: { tur: string; [k: string]: unknown }; oge: Oge; atanan: number | null; son: Date | null }): Promise<number> {
+/** Onay kutusuna kayıt; `akis.id` boşsa öneri bir akıştan değil agenttan gelmiştir. */
+export async function oneriYaz(q: Pick<Sorgulayici, "query">, x: { akis: Pick<AkisSatiri, "ad" | "firma_id" | "olay" | "tetik"> & { id: string | null }; calismaId: number | null; dugumId: string; eylem: { tur: string; [k: string]: unknown }; oge: Oge; atanan: number | null; son: Date | null }): Promise<number> {
   const degerler = Object.fromEntries(Object.entries(x.oge).filter(([k]) => !k.startsWith("_"))), tarih = String(x.oge._tarih ?? istanbulTarihi(new Date()));
   const vade = [x.eylem.sonTarih, x.eylem.vade, x.eylem.tarih].find((v) => typeof v === "string") ?? null;
   return Number((await q.query<{ id: string }>(

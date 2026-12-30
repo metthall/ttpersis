@@ -10,7 +10,7 @@ export const MODULLER = {
 } as const;
 export type ModulKodu = keyof typeof MODULLER;
 
-export const GRUPLAR = { tetik: "Tetikleyiciler", mantik: "Mantık", donustur: "Dönüştür", veri: "Veri getir", insan: "İnsana sor", eylem: "Yap" } as const;
+export const GRUPLAR = { tetik: "Tetikleyiciler", mantik: "Mantık", donustur: "Dönüştür", veri: "Veri getir", ai: "Yapay zekâ", insan: "İnsana sor", eylem: "Yap" } as const;
 export type GrupKodu = keyof typeof GRUPLAR;
 
 const a = (ad: string, etiket: string, tip: AlanTipi = "metin", ornek = ""): Alan => ({ ad, etiket, tip, ornek });
@@ -82,7 +82,7 @@ export const TARIH_KONULARI: TarihKonusu[] = [
 
 export type AyarTipi =
   | "metin" | "uzun" | "sayi" | "saat" | "evet" | "secim" | "firma" | "donem" | "kosullar" | "dallar" | "alan" | "alanListe" | "formuller" | "toplamlar" | "girdiler"
-  | "secenekler" | "gunler" | "akis" | "sablon" | "calismaAlani" | "kanal" | "kullanici" | "sorgu" | "olay" | "konu";
+  | "secenekler" | "gunler" | "akis" | "sablon" | "calismaAlani" | "kanal" | "kullanici" | "sorgu" | "olay" | "konu" | "agent" | "model";
 export interface AyarAlani {
   ad: string; etiket: string; tip: AyarTipi; zorunlu?: boolean; varsayilan?: unknown; ipucu?: string;
   secenekler?: Array<{ kod: string; ad: string }>;
@@ -122,6 +122,11 @@ const eylem = (kod: string, ad: string, modul: ModulKodu, aciklama: string, onay
   cikislar: onay === "bilgi" ? [CIKIS] : [{ kod: "cikis", ad: "Yapılınca" }, { kod: "red", ad: "Reddedilince", olumsuz: true }],
   alanlar: onay === "bilgi" ? [] : [a("sonuc", "Son adımın sonucu", "metin", "Görev #12")],
 });
+
+const AI_YANITI = a("aiYaniti", "Yapay zekânın yanıtı", "metin", "3 mağazada fazla mesai sınırı aşıldı");
+const AI_MODEL: AyarAlani = { ad: "model", etiket: "Model", tip: "model", ipucu: "Boşsa akış sahibinin ilk modeli" };
+const AI_BICIM: AyarAlani = { ad: "bicim", etiket: "Nasıl", tip: "secim", varsayilan: "birlikte", secenekler: [s("birlikte", "Bütün kayıtlar için bir kez"), s("ayri", "Her kayıt için ayrı")], ipucu: "Ayrı seçilirse en çok 200 kayıt; denemede ilk 3 kayıt" };
+const AI_CIKANLAR: AyarAlani = { ad: "cikanlar", etiket: "Yanıttan ayrılacak bilgiler", tip: "girdiler", varsayilan: [], ipucu: "Yazarsanız sonraki adımlarda ayrı alan olarak kullanılır" };
 
 export const DUGUMLER: DugumTanimi[] = [
   // ---- Tetikleyiciler ----
@@ -204,6 +209,13 @@ export const DUGUMLER: DugumTanimi[] = [
   { ...veri("rapor", "Rapor", "rapor", "Raporlar ekranındaki bir raporun satırları", ["rapor.oku", "bordro.oku", "alan.ucret"], [FIRMA_AYARI, { ad: "rapor", etiket: "Rapor", tip: "secim", varsayilan: "personel", secenekler: [s("personel", "Personel listesi"), s("maliyet", "Personel maliyeti"), s("izin", "İzin"), s("avans", "Avans"), s("turnover", "Giriş çıkış oranı"), s("karsilik", "Kıdem ve izin karşılığı"), s("demografi", "Demografi")] }, DONEM_AYARI], []) },
   { ...veri("sorgu", "Veri Modeli sorgusu", "rapor", "Veri Modeli'nde kaydedilmiş bir sorgunun satırları", ["model.oku"], [{ ad: "sorguId", etiket: "Sorgu", tip: "sorgu", zorunlu: true }, FIRMA_AYARI], []) },
   veri("veriKontrol", "Veri kontrolü", "sistem", "Tutarlılık denetiminde sorun bulunan kurallar", ["sistem.kontrol"], [], [a("kural", "Kural", "metin", "Kilitli ayda hiç bordro satırı yok"), a("seviye", "Seviye (HATA/UYARI)", "metin", "UYARI"), a("adet", "Adet", "sayi", "2")]),
+  // ---- Yapay zekâ (sunucudaki karşılığı otomasyon/yapay-zeka.ts) ----
+  { kod: "agent", ad: "Agenta yaptır", grup: "ai", aciklama: "AI > Agentlar'daki bir agent görevi kendi araçlarıyla yapar", izin: ["ai.kullan"], cikislar: [CIKIS], ayarlar: [
+    { ad: "agentId", etiket: "Agent", tip: "agent", zorunlu: true }, { ad: "metin", etiket: "Görev", tip: "uzun", zorunlu: true, ipucu: "Gelen kayıtlar agenta ayrıca verilir" }, AI_BICIM, AI_CIKANLAR], alanlar: [AI_YANITI] },
+  { kod: "modeleSor", ad: "Modele sor", grup: "ai", aciklama: "Kayıtları modele verip yazı ya da bilgi ister (özetle, yorumla, ayıkla)", izin: ["ai.kullan"], cikislar: [CIKIS], ayarlar: [
+    { ad: "metin", etiket: "Ne yapsın", tip: "uzun", zorunlu: true, ipucu: "Gelen kayıtlar modele ayrıca verilir" }, AI_MODEL, AI_BICIM, AI_CIKANLAR], alanlar: [AI_YANITI] },
+  { kod: "siniflandir", ad: "Sınıflandır", grup: "ai", aciklama: "Model her kaydı verdiğiniz sınıflardan birine koyar; her sınıf ayrı çıkıştır", izin: ["ai.kullan"], cikislar: [], ayarlar: [
+    { ad: "siniflar", etiket: "Sınıflar", tip: "secenekler", zorunlu: true, varsayilan: ["Acil", "Normal"] }, { ad: "metin", etiket: "Neye göre", tip: "uzun", zorunlu: true, ipucu: "Örnek: açıklamada şikâyet varsa Acil" }, AI_MODEL], alanlar: [a("sinif", "Sınıf", "metin", "Acil"), a("sinifNedeni", "Neden", "metin", "Açıklamada şikâyet var")] },
   // ---- İnsan ----
   { kod: "onay", ad: "Onay iste", grup: "insan", aciklama: "Onay kutusuna düşer; akış yanıt gelene kadar bekler", cikislar: [{ kod: "onaylandi", ad: "Onaylandı" }, { kod: "reddedildi", ad: "Reddedildi", olumsuz: true }, { kod: "sureDoldu", ad: "Süre doldu", olumsuz: true }], ayarlar: [
     { ad: "baslik", etiket: "Başlık", tip: "metin", zorunlu: true }, { ad: "metin", etiket: "Ayrıntı", tip: "uzun" }, ATANAN, SURE], alanlar: [a("yanitlayan", "Yanıtlayan", "metin", "Kullanıcı A"), a("yanitNotu", "Yanıt notu", "metin", "Uygundur")] },

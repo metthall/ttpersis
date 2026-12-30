@@ -71,6 +71,13 @@ export async function adimCalistir(o: Ortam, ham: AkisDugum, ogeler: Oge[], s: A
     return r;
   }
 
+  if (t.grup === "ai") {
+    // Yapay zekâ parçaları kanalları, onlar da otomasyonu içeri alır; döngü olmasın diye burada yüklenir.
+    const { aiAdimi } = await import("./yapay-zeka.js");
+    await aiAdimi(o, d, ogeler, s, r);
+    return r;
+  }
+
   if (tur === "bekle") {
     const simdi = new Date(), gruplar = new Map<number, Oge[]>();
     await herBiri(async (oge) => {

@@ -205,6 +205,7 @@ export const otomasyonKanallari = {
   async calistir(c: Ctx, a: unknown[]): Promise<number | null> {
     const r = await akisOku(c, a[0]), girdiler = dogrula(girdilerT, a[1] ?? {}), k = c.kimlik!;
     if (r.surum === null) throw hata422("Önce akışı yayımlayın");
+    if (c.zincir?.includes(Number(r.id))) throw hata422("Akışlar birbirini döngüde çağırıyor");
     const cizim = await otomasyonKanallari.akisSurum(c, [Number(r.id), r.surum]), neden = `${k.adSoyad} çalıştırdı`;
     if (r.tetik !== "elle" && r.tetik !== "zaman" && r.tetik !== "yaklasan") throw hata422("Bu akış olay gelince çalışır. Sonucunu görmek için Dene'yi kullanın.");
     let id: number | null;
@@ -213,7 +214,7 @@ export const otomasyonKanallari = {
       if (Number(r.sahip_id) !== k.kullaniciId) throw hata422("Bu akışı elle yalnız sahibi çalıştırabilir");
       const l = (await yaklasanlar(c.db, k, String(s.konu), Number(s.gun ?? 7), istanbulTarihi(new Date()))).filter((o) => r.firma_id === null || !o.firmaId || Number(o.firmaId) === Number(r.firma_id));
       id = l.length ? await c.otomasyon.calismaAc({ akis: { id: r.id, surum: r.surum }, ogeler: l, baslatan: "elle", neden, gorulen: true }) : null;
-    } else id = await c.otomasyon.calismaAc({ akis: { id: r.id, surum: r.surum }, ogeler: [r.tetik === "elle" ? girdiOgesi(cizim, girdiler) : anOgesi()], baslatan: "elle", neden });
+    } else id = await c.otomasyon.calismaAc({ akis: { id: r.id, surum: r.surum }, ogeler: [r.tetik === "elle" ? girdiOgesi(cizim, girdiler) : anOgesi()], baslatan: "elle", neden, zincir: c.zincir });
     await iz(c, Number(r.id), "OTOMASYON_CALISTIR", undefined, { calismaId: id });
     return id;
   },

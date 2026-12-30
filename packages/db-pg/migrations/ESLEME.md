@@ -183,3 +183,6 @@ Yalnız PG. AI > Modeller ekranından eklenen model bağlantıları (Claude API,
 
 ## 0079 otomasyon_akisi
 Yalnız PG. Otomasyon akış motoru: `otomasyon_akisi` (taslak çizim, yayımlanan sürüm, sahip), `otomasyon_surumu`, `otomasyon_calismasi` ve `otomasyon_adimi` (adım başına giren/çıkan ilk 50 kayıt; ücret içerebilir, ikisi de Database ekranının okuma rolüne kapalı), `otomasyon_gorulen` (aynı olay iki kez işlenmesin). `otomasyon_onerisi` onay ve soru kayıtlarını da tutar. Eski `otomasyon_kurali` satırları sunucu açılışında akışa çevrilir. Kullanan: `apps/server/src/otomasyon/`.
+
+## 0080 ai_gelistirme
+Yalnız PG. AI > Agentlar, Skill'ler, Araçlar: `ai_skill`, `ai_arac`, `ai_kapali` (herkese kapatılanlar), `ai_agent` (asistan da burada tek satırdır; `araclar` ve `skiller` seçimi `{yeni, liste}`), `ai_surum` (önceki hâller), `ai_calisma` (ücret içerebilir, Database ekranının okuma rolüne kapalı). `ai_sohbet.agent_id` eklendi, `ai_kayit.sohbet_id` boş olabilir. Kullanan: `apps/server/src/ai/`, `rotalar/ai-gelistirme.ts`.

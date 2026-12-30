@@ -1,8 +1,8 @@
 /** Otomasyon ekranlarının ortak parçaları: grup renkleri, simgeler, durum etiketleri, kayıt tablosu. */
 import type { ReactNode } from "react";
 import {
-  AlarmClock, ArrowDownUp, Banknote, BellRing, BookText, Briefcase, Building2, CalendarClock, CalendarDays, CheckCheck, CircleHelp, ClipboardList, Clock3, Combine, FileText, Filter, Fingerprint, FunctionSquare, GitBranch, GitFork, HandCoins, Hourglass,
-  Landmark, List, ListChecks, ListEnd, Mail, MessageSquare, OctagonX, Play, Receipt, Scale, ShieldPlus, Sigma, Split, StickyNote, Table2, TriangleAlert, User, UserCheck, Users, Wallet, Workflow, Zap, type LucideIcon,
+  AlarmClock, ArrowDownUp, Banknote, BellRing, BookText, Bot, Briefcase, Building2, CalendarClock, CalendarDays, CheckCheck, CircleHelp, ClipboardList, Clock3, Combine, FileText, Filter, Fingerprint, FunctionSquare, GitBranch, GitFork, HandCoins, Hourglass,
+  Landmark, List, ListChecks, ListEnd, Mail, MessageSquare, OctagonX, Play, Receipt, Scale, ShieldPlus, Sigma, Sparkles, Split, StickyNote, Table2, Tags, TriangleAlert, User, UserCheck, Users, Wallet, Workflow, Zap, type LucideIcon,
 } from "lucide-react";
 import { dugumTanimi, gosterDeger, type Alan, type CalismaHali, type GorunenOge, type GrupKodu, type OneriDurumu } from "@bordro/db/akis";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,7 @@ export const GRUP_RENGI: Record<GrupKodu, { serit: string; simge: string; tutama
   mantik: { serit: "border-l-sky-500", simge: "bg-sky-500/12 text-sky-600 dark:text-sky-400", tutamak: "!bg-sky-500" },
   donustur: { serit: "border-l-cyan-600", simge: "bg-cyan-600/12 text-cyan-700 dark:text-cyan-400", tutamak: "!bg-cyan-600" },
   veri: { serit: "border-l-slate-500", simge: "bg-slate-500/12 text-slate-600 dark:text-slate-300", tutamak: "!bg-slate-500" },
+  ai: { serit: "border-l-fuchsia-600", simge: "bg-fuchsia-600/12 text-fuchsia-700 dark:text-fuchsia-400", tutamak: "!bg-fuchsia-600" },
   insan: { serit: "border-l-amber-500", simge: "bg-amber-500/15 text-amber-700 dark:text-amber-400", tutamak: "!bg-amber-500" },
   eylem: { serit: "border-l-emerald-600", simge: "bg-emerald-600/12 text-emerald-700 dark:text-emerald-400", tutamak: "!bg-emerald-600" },
 };
@@ -23,7 +24,7 @@ const SIMGE: Record<string, LucideIcon> = {
   hesapla: FunctionSquare, ozetle: Sigma, sirala: ArrowDownUp, sinirla: ListEnd, tekille: ListChecks, liste: List, personeller: Users, personelKarti: User, belgeKontrol: FileText, izinler: CalendarDays, izinBakiyesi: CalendarDays, avanslar: HandCoins,
   eksikGun: Fingerprint, mesailer: Clock3, normKadro: Building2, pdksDurumu: Fingerprint, ayOzeti: ClipboardList, bordrolar: Receipt, bordroOnerileri: Receipt, icraDosyalari: Scale, arabuluculuklar: Scale, odemeler: Banknote, sgkRaporlari: ShieldPlus,
   taseronDonem: Briefcase, gorevler: ListChecks, rapor: Table2, sorgu: Table2, veriKontrol: CheckCheck, onay: UserCheck, sor: CircleHelp, uyari: BellRing, gorev: ListChecks, takvim: CalendarDays, ileti: MessageSquare, not: StickyNote, belge: BookText,
-  eposta: Mail, odeme: Banknote, izinKaydi: CalendarDays, avansKaydi: HandCoins, bordroKalemi: Wallet, finans: Landmark,
+  agent: Bot, modeleSor: Sparkles, siniflandir: Tags, eposta: Mail, odeme: Banknote, izinKaydi: CalendarDays, avansKaydi: HandCoins, bordroKalemi: Wallet, finans: Landmark,
 };
 export function Simge({ tur, className }: { tur: string; className?: string }) { const I = SIMGE[tur] ?? GitFork; return <I className={className} />; }
 export function SimgeKutusu({ tur, buyuk }: { tur: string; buyuk?: boolean }) {

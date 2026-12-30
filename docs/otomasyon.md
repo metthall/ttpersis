@@ -20,10 +20,11 @@ Liste ve ayarları tek yerdedir: `packages/db/src/akis/katalog.ts`.
 | Mantık | Koşul, çoklu dal, süz, birleştir, bekle, başka akışı çalıştır, hata ver ve dur |
 | Dönüştür | Alan hesapla (formül), grupla ve topla, sırala, ilk kayıtlar, tekrarları at, listeye çevir |
 | Veri getir | Personel, izin ve avans, puantaj ve mesai, bordro, hukuk, finans, SGK, taşeron, görevler, raporlar, Veri Modeli sorguları, veri kontrolü |
+| Yapay zekâ | Agenta yaptır, modele sor, sınıflandır |
 | İnsana sor | Onay iste, seçenekli soru |
 | Yap | Uyarı, görev, takvim, kanal iletisi, not, belge, e-posta, ödeme, izin, avans, bordro kalemi |
 
-Modele soru soran adım yoktur; agent ekranıyla birlikte gelecektir (planlı).
+Yapay zekâ adımları akış sahibinin yetkisi ve modeliyle çalışır (`ai.kullan` ister); agentın yapacağı işler kendi serbestlik ayarına uyar (`yapay-zeka.md`).
 
 ## Çalışma düzeni
 - Motor `apps/server/src/otomasyon/motor.ts`; zamanlayıcı 20 saniyede bir bakar, aynı anda en çok 2 çalışma yürütür. **Tek sunucu süreci varsayılır.**
@@ -35,6 +36,6 @@ Modele soru soran adım yoktur; agent ekranıyla birlikte gelecektir (planlı).
 
 ## Yeni adım eklemek
 1. `packages/db/src/akis/katalog.ts` içine tanımı yaz (ayarlar, çıkışlar, eklediği alanlar, izinler).
-2. Veri adımıysa `apps/server/src/otomasyon/kaynaklar.ts`, eylemse `eylemler.ts` içine karşılığını yaz. Var olan kanalı çağır; hesap yazma.
+2. Veri adımıysa `apps/server/src/otomasyon/kaynaklar.ts`, eylemse `eylemler.ts`, yapay zekâ adımıysa `yapay-zeka.ts` içine karşılığını yaz. Var olan kanalı çağır; hesap yazma.
 3. Simgesini `sayfalar/otomasyon/ortak.tsx` içine ekle. Ayar paneli katalogdan kendisi oluşur.
 4. `apps/server/test/otomasyon.pg.test.ts` katalogdaki her adımın karşılığını ve deneme halinde yazmadığını denetler.

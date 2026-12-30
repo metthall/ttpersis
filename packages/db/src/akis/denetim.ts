@@ -17,6 +17,7 @@ export function dugumCikislari(d: AkisDugum): Cikis[] {
   const a = d.data.ayar, t = dugumTanimi(d.data.tur);
   const l: Cikis[] = d.data.tur === "dal" ? [...((a.dallar ?? []) as DalAyari[]).map((x, i) => ({ kod: `d${i}`, ad: x.ad || `Dal ${i + 1}` })), { kod: "diger", ad: "Diğer", olumsuz: true }]
     : d.data.tur === "sor" ? [...((a.secenekler ?? []) as string[]).map((x, i) => ({ kod: `s${i}`, ad: x })), ...(Number(a.sureGun) > 0 ? [{ kod: "sureDoldu", ad: "Süre doldu", olumsuz: true }] : [])]
+    : d.data.tur === "siniflandir" ? [...((a.siniflar ?? []) as string[]).map((x, i) => ({ kod: `s${i}`, ad: x })), { kod: "diger", ad: "Hiçbiri", olumsuz: true }]
     : (t?.cikislar ?? []).filter((c) => (c.kod !== "sureDoldu" || Number(a.sureGun) > 0) && (c.kod !== "red" || t?.onay === "daima" || a.onay === true)).filter((c) => c.kod !== "red" || a.bekleme !== true);
   return d.data.hata?.sonra === "dal" ? [...l, { kod: "hata", ad: "Hata olursa", olumsuz: true }] : l;
 }
@@ -28,6 +29,7 @@ export function dugumAlanlari(d: AkisDugum): Alan[] {
   if (d.data.tur === "olay") l.push(...(olayBul(a.olay)?.alanlar ?? []));
   if (d.data.tur === "yaklasan") l.push(...(TARIH_KONULARI.find((k) => k.kod === a.konu)?.alanlar ?? []));
   if (d.data.tur === "elle") l.push(...((a.girdiler ?? []) as Girdi[]).map((g) => ({ ad: g.ad, etiket: g.etiket || g.ad, tip: g.tip })));
+  if (t?.grup === "ai") l.push(...((a.cikanlar ?? []) as Girdi[]).map((g) => ({ ad: g.ad, etiket: g.etiket || g.ad, tip: g.tip })));
   if (d.data.tur === "hesapla") l.push(...((a.alanlar ?? []) as FormulAlani[]).map((f) => ({ ad: f.ad, etiket: f.ad, tip: f.tip as Alan["tip"] })));
   if (d.data.tur === "ozetle") l.push(...((a.toplamlar ?? []) as Toplam[]).map((x) => ({ ad: x.ad, etiket: x.ad, tip: x.islem === "dolu" ? "sayi" as const : "para" as const })));
   // Rapor ve sorgu sütunları denemede öğrenilir
@@ -92,7 +94,7 @@ export function akisiDenetle(c: AkisCizimi): Sorun[] {
       else if (x.tip === "alan") alanVar(String(v), x.etiket);
       else if (x.tip === "alanListe") (v as string[]).forEach((y) => alanVar(y, x.etiket));
       else if (x.tip === "metin" || x.tip === "uzun") {
-        const bak = n.data.tur === "onay" || n.data.tur === "sor" || t.grup === "eylem" || n.data.tur === "liste" || n.data.tur === "dur";
+        const bak = n.data.tur === "onay" || n.data.tur === "sor" || t.grup === "eylem" || t.grup === "ai" || n.data.tur === "liste" || n.data.tur === "dur";
         if (bak) metindekiAlanlar(String(v)).forEach((y) => alanVar(y, x.etiket));
       } else if (x.tip === "sayi" && !Number.isFinite(Number(v))) ekle(n.id, `${x.etiket}: sayı yazın.`);
       else if (x.tip === "saat" && !saatGecerli(v)) ekle(n.id, `${x.etiket}: 09:00 gibi yazın.`);

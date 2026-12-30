@@ -3,7 +3,7 @@
  * kullanıcının göremediğini asistan da göremez. Yazan kanal bu listeye eklenmez: değişiklik ileride öneri + onay yoluyla gelecek.
  * Sonuç modele gitmeden önce `veriSuz` ile TC ve IBAN'dan arındırılır.
  */
-import { gizliAlan, veriSuz, type AjanAraci, type AracCagrisi, type AracSonucu, type AracTanimi, type Skill } from "@bordro/ai";
+import { gizliAlan, veriSuz, type AracCagrisi, type AracSonucu, type Skill } from "@bordro/ai";
 import { pivotla, TAM_MODEL, type ModelSonucu, type ModelSorgusu } from "@bordro/db/veri-modeli";
 import { Decimal } from "decimal.js";
 import { z } from "zod";
@@ -255,28 +255,12 @@ export const ARACLAR: Record<string, Arac> = {
 
 const grafikSorgusu = (s: z.infer<typeof modelSorgu>): ModelSorgusu => ({ ...s, limit: s.limit ?? 5000 });
 
-/** Aracın ekranda göstereceği şey; aracın görseli yoksa ya da girdi bozuksa null. */
-export function aracGorseli(ad: string, girdi: unknown): Gorsel | null {
-  const a = Object.hasOwn(ARACLAR, ad) ? ARACLAR[ad]! : null, g = a?.gorsel ? a.girdi.safeParse(girdi) : null;
-  return g?.success ? a!.gorsel!(g.data as never) : null;
-}
-
 /** Araç seçme ekranları için: her aracın adı, modülü, ekrandaki adı ve ne yaptığı. */
 export const ARAC_KATALOGU = Object.entries(ARACLAR).map(([ad, { modul, etiket, sayfa, aciklama }]) => ({ ad, modul, etiket, sayfa, aciklama }));
 
-/** Modele verilen araç listesi; yetkiye göre DEĞİŞMEZ (değişirse geçmiş geçersiz olur), yetki çağrı anında denetlenir. */
-export const ARAC_TANIMLARI: AracTanimi[] = Object.entries(ARACLAR).map(([ad, a]) => {
-  const { $schema: _s, ...girdi } = z.toJSONSchema(a.girdi, { io: "input" }) as Kayit;
-  return { ad, aciklama: a.aciklama, girdi };
-});
-
-/** Aynı liste, Claude Agent ve ChatGPT üyeliği için. */
-export const AJAN_ARACLARI: AjanAraci[] = Object.entries(ARACLAR).map(([ad, a]) => ({ ad, aciklama: a.aciklama, sekil: a.girdi.shape, girdi: ARAC_TANIMLARI.find((x) => x.ad === ad)!.girdi }));
-
 const EN_UZUN = 150_000;
-export async function aracYurut(c: Ctx, skiller: readonly Skill[], cagri: AracCagrisi): Promise<AracSonucu> {
-  const a = Object.hasOwn(ARACLAR, cagri.ad) ? ARACLAR[cagri.ad]! : null;
-  if (!a) return { metin: `Bilinmeyen araç: ${cagri.ad}`, hata: true };
+/** Aracı çalıştırır; sonuç modele gitmeden TC ve IBAN'dan arındırılır. Hata fırlatmaz, modele araç hatası olarak döner. */
+export async function aracCalistir(c: Ctx, a: Pick<Arac, "girdi" | "yurut">, skiller: readonly Skill[], cagri: Pick<AracCagrisi, "ad" | "girdi">): Promise<AracSonucu> {
   const g = a.girdi.safeParse(cagri.girdi);
   if (!g.success) return { metin: `Geçersiz girdi: ${g.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "girdi"} ${i.message}`).join("; ")}`, hata: true };
   try {

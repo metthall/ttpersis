@@ -34,7 +34,8 @@
     "./taseron-hesap": "./src/taseron-hesap.ts",
     "./veri-modeli": "./src/veri-modeli.ts",
     "./olcu-dili": "./src/olcu-dili.ts",
-    "./akis": "./src/akis/index.ts"
+    "./akis": "./src/akis/index.ts",
+    "./ai-gelistirme": "./src/ai-gelistirme.ts"
   },
   "scripts": {
     "test": "vitest run",

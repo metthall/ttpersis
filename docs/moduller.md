@@ -12,7 +12,7 @@ Durum etiketleri: **TAMAM** · **SÜRÜYOR** · **ÖNİZLEME** (yalnız ekran) �
 | Ödemeler | Finans, Maaş Listesi, Tahakkuk & Kesintiler, Konsolide Maliyet, Mağaza Reel Maliyet |
 | Yan Haklar | Multinet / Yemek, Yol & Yakıt, Özel Sağlık / TSS, Hediye & Destekler, Araç, GSM & Lojman, Maliyet & Mutabakat, Hak Kuralları |
 | Ofis Araçları | Takvim, Belge Stüdyosu, Dokümanlar |
-| AI | Otomasyon, Modeller |
+| AI | Agentlar, Skill'ler, Araçlar, Otomasyon, Modeller |
 | Raporlar | Rapor Merkezi, Veri Modeli, Belgeler |
 | Veri Aktarımı | Veri Kaynakları, SGK Raporlu Günler, Excel Aktarım, Zirve Aktarımı, Zirve Karşılaştırma |
 | Yönetim | Kullanıcılar, API, Parametreler, Database, Ayarlar, Yardım |
@@ -40,6 +40,7 @@ Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
 | Dış API, MCP ucu | DENEME | Varsayılan kapalı; yalnız Yönetici açar |
 | Kullanıcı, rol, yetki | TAMAM | `yetki-modeli.md` |
 | Yapay zekâ asistanı ve skill'ler | DENEME | Üst çubuktaki ✨ düğmesi; yalnız okur, tanımlı model yoksa kapalıdır |
+| AI > Agentlar, Skill'ler, Araçlar | DENEME | Yardımcı, yöntem ve araç yazma; kimin neyi kullanacağını seçme. Ayrıntı `yapay-zeka.md` |
 | AI > Modeller | DENEME | ChatGPT üyeliği, OpenAI API, Claude API, yerel model; asistanda soru başına seçilir |
 | Belge anlama, agent, Notion/Craft/Miro bağlantısı | PLANLI | Öner→onayla ilkesiyle |
 

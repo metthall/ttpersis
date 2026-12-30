@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { hataMesaji } from "@/lib/bicim";
 import { cn } from "@/lib/utils";
 import { useCalisma } from "../../calisma";
+import { useAiDurum } from "../ai/ai-durum";
 import { SimgeKutusu } from "./ortak";
 
 const TIP_ADI: Record<AlanTipi, string> = { sayi: "Sayı", para: "Tutar (TL)", metin: "Metin", tarih: "Tarih", evet: "Evet / Hayır" };
@@ -60,14 +61,14 @@ function MetinKutusu({ deger, degisti, alanlar, uzun, kapali, fonksiyonlar, clas
   );
 }
 
-const alanSecenekleri = (alanlar: Alan[], tipler?: AlanTipi[]): Secenek[] => alanlar.filter((a) => !tipler || tipler.includes(a.tip)).map((a) => ({ deger: a.ad, etiket: a.etiket }));
+export const alanSecenekleri = (alanlar: Alan[], tipler?: AlanTipi[]): Secenek[] => alanlar.filter((a) => !tipler || tipler.includes(a.tip)).map((a) => ({ deger: a.ad, etiket: a.etiket }));
 const secili = (l: Secenek[], v: string): Secenek[] => (v && !l.some((x) => x.deger === v) ? [...l, { deger: v, etiket: `${v} (bu adıma gelmiyor)` }] : l);
 const Satir = ({ children, sil, kapali }: { children: ReactNode; sil: () => void; kapali: boolean }) => (
   <div className="flex items-start gap-1 rounded-md border bg-muted/20 p-1.5"><div className="min-w-0 flex-1 space-y-1">{children}</div>{!kapali && <Button type="button" size="icon" variant="ghost" className="size-6" aria-label="Satırı sil" onClick={sil}><Trash2 className="size-3.5" /></Button>}</div>
 );
 const EkleDugmesi = ({ ad, ekle, kapali }: { ad: string; ekle: () => void; kapali: boolean }) => (kapali ? null : <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" onClick={ekle}><Plus className="size-3.5" /> {ad}</Button>);
 
-function KosulGirdisi({ deger, degisti, alanlar, kapali }: { deger: Kosullar; degisti: (k: Kosullar) => void; alanlar: Alan[]; kapali: boolean }) {
+export function KosulGirdisi({ deger, degisti, alanlar, kapali }: { deger: Kosullar; degisti: (k: Kosullar) => void; alanlar: Alan[]; kapali: boolean }) {
   const l = deger.satirlar, yaz = (i: number, p: Partial<Kosullar["satirlar"][number]>) => degisti({ ...deger, satirlar: l.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   return (
     <div className="space-y-1.5">
@@ -87,7 +88,7 @@ function KosulGirdisi({ deger, degisti, alanlar, kapali }: { deger: Kosullar; de
     </div>
   );
 }
-const kosulOku = (v: unknown): Kosullar => (v && typeof v === "object" && Array.isArray((v as Kosullar).satirlar) ? v as Kosullar : { bagla: "ve", satirlar: [] });
+export const kosulOku = (v: unknown): Kosullar => (v && typeof v === "object" && Array.isArray((v as Kosullar).satirlar) ? v as Kosullar : { bagla: "ve", satirlar: [] });
 
 function FormulGirdisi({ deger, degisti, alanlar, kapali, ornek }: { deger: FormulAlani[]; degisti: (v: FormulAlani[]) => void; alanlar: Alan[]; kapali: boolean; ornek: Oge | null }) {
   const yaz = (i: number, p: Partial<FormulAlani>) => degisti(deger.map((x, j) => (j === i ? { ...x, ...p } : x)));
@@ -110,24 +111,21 @@ function FormulGirdisi({ deger, degisti, alanlar, kapali, ornek }: { deger: Form
   );
 }
 
-interface Props { dugum: AkisDugum; alanlar: Alan[]; secenekler: AkisSecenekleri | null; akisId: number | null; firmaId: number | null; kapali: boolean; ornek: Oge | null; guncelle: (f: (d: AkisDugumVerisi) => AkisDugumVerisi) => void }
-
-export function AyarPaneli({ dugum: n, alanlar, secenekler: s, akisId, firmaId, kapali, ornek, guncelle }: Props) {
-  const { firmalar } = useCalisma(), t = dugumTanimi(n.data.tur), a = n.data.ayar, [bakiyor, setBakiyor] = useState(false);
-  if (!t) return <p className="text-xs text-rose-600">Bu adım tanınmıyor ({n.data.tur}). Silip yenisini ekleyin.</p>;
-  const yaz = (ad: string, v: unknown) => guncelle((d) => ({ ...d, ayar: { ...d.ayar, [ad]: v, ...((d.tur === "rapor" && ad === "rapor") || (d.tur === "sorgu" && ad === "sorguId") ? { bulunanAlanlar: undefined } : {}) } }));
+interface GirdiProps { x: AyarAlani; tur: string; ayar: Record<string, unknown>; yaz: (ad: string, v: unknown) => void; alanlar: Alan[]; secenekler: AkisSecenekleri | null; kapali: boolean; akisId?: number | null; ornek?: Oge | null; /** Kayıt akışı yok (AI aracı): "kayıttaki" seçenekleri çıkmaz */ kayitsiz?: boolean }
+/** Tek ayarın girdisi; akış adımı, AI aracı ve agent zamanı aynı girdileri kullanır. */
+export function AyarGirdisi({ x, tur, ayar: a, yaz, alanlar, secenekler: s, kapali, akisId = null, ornek = null, kayitsiz }: GirdiProps): ReactNode {
+  const { firmalar } = useCalisma(), ai = useAiDurum(x.tip === "agent" || x.tip === "model");
   const liste = (l: Array<{ id: number; ad: string }> | undefined, x: AyarAlani, bos = "Seçilmedi") => { const v = a[x.ad] ? String(a[x.ad]) : null; return <Secim deger={v} bos={bos} devreDisi={kapali} degisti={(y) => yaz(x.ad, y === null ? null : Number(y))} secenekler={secili((l ?? []).map((y) => ({ deger: String(y.id), etiket: y.ad })), v ?? "").map((y) => (y.etiket.endsWith("(bu adıma gelmiyor)") ? { ...y, etiket: `#${y.deger} (erişiminiz yok ya da silinmiş)` } : y))} />; };
-  const girdi = (x: AyarAlani): ReactNode => {
     const v = a[x.ad] ?? x.varsayilan, metin = v === null || v === undefined ? "" : String(v);
     switch (x.tip) {
       case "metin": case "uzun":
-        if (n.data.tur === "bordroKalemi" && x.ad === "kalem") return <Secim deger={metin || null} yerTutucu="Kalem seçin" aramali devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "")} secenekler={[...new Set([...(s?.kalemler ?? []), ...(metin ? [metin] : [])])]} />;
-        return n.data.tur === "belgeKontrol" ? <Input value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value)} className="h-8 text-xs" /> : <MetinKutusu deger={metin} degisti={(y) => yaz(x.ad, y)} alanlar={alanlar} uzun={x.tip === "uzun"} kapali={kapali} />;
+        if (tur === "bordroKalemi" && x.ad === "kalem") return <Secim deger={metin || null} yerTutucu="Kalem seçin" aramali devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "")} secenekler={[...new Set([...(s?.kalemler ?? []), ...(metin ? [metin] : [])])]} />;
+        return tur === "belgeKontrol" ? <Input value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value)} className="h-8 text-xs" /> : <MetinKutusu deger={metin} degisti={(y) => yaz(x.ad, y)} alanlar={alanlar} uzun={x.tip === "uzun"} kapali={kapali} />;
       case "sayi": return <Input type="number" value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value === "" ? "" : Number(e.target.value))} className="h-8 w-28 text-xs" />;
       case "saat": return <Input type="time" value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value)} className="h-8 w-28 text-xs" />;
       case "secim": return <Secim deger={metin === "" ? "_" : metin} devreDisi={kapali} degisti={(y) => yaz(x.ad, y === "_" || y === null ? "" : y)} secenekler={(x.secenekler ?? []).map((y) => ({ deger: y.kod || "_", etiket: y.ad }))} />;
-      case "firma": return <Secim deger={metin} devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "kayit")} secenekler={[{ deger: "kayit", etiket: "Kayıttaki firma" }, { deger: "tumu", etiket: "Bütün firmalar" }, ...firmalar.map((f) => ({ deger: String(f.id), etiket: f.unvan }))]} />;
-      case "donem": { const sabit = !["bu", "gecen", "kayit"].includes(metin); return <div className="flex gap-1"><Secim deger={sabit ? "sabit" : metin} devreDisi={kapali} degisti={(y) => yaz(x.ad, y === "sabit" ? new Date().toISOString().slice(0, 7) : y)} secenekler={[{ deger: "bu", etiket: "Bu ay" }, { deger: "gecen", etiket: "Geçen ay" }, { deger: "kayit", etiket: "Kayıttaki dönem" }, { deger: "sabit", etiket: "Belirli bir ay" }]} />{sabit && <Input type="month" value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value)} className="h-8 w-36 text-xs" />}</div>; }
+      case "firma": return <Secim deger={kayitsiz && metin === "kayit" ? "tumu" : metin} devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "kayit")} secenekler={[...(kayitsiz ? [] : [{ deger: "kayit", etiket: "Kayıttaki firma" }]), { deger: "tumu", etiket: "Bütün firmalar" }, ...firmalar.map((f) => ({ deger: String(f.id), etiket: f.unvan }))]} />;
+      case "donem": { const sabit = !["bu", "gecen", "kayit"].includes(metin); return <div className="flex gap-1"><Secim deger={sabit ? "sabit" : metin} devreDisi={kapali} degisti={(y) => yaz(x.ad, y === "sabit" ? new Date().toISOString().slice(0, 7) : y)} secenekler={[{ deger: "bu", etiket: "Bu ay" }, { deger: "gecen", etiket: "Geçen ay" }, ...(kayitsiz ? [] : [{ deger: "kayit", etiket: "Kayıttaki dönem" }]), { deger: "sabit", etiket: "Belirli bir ay" }]} />{sabit && <Input type="month" value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value)} className="h-8 w-36 text-xs" />}</div>; }
       case "olay": { const o = OLAYLAR.find((y) => y.kod === metin); return <><Secim deger={metin || null} yerTutucu="Olay seçin" devreDisi={kapali} degisti={(y) => yaz(x.ad, y)} secenekler={OLAYLAR.map((y) => ({ deger: y.kod, etiket: `${MODULLER[y.modul]}: ${y.ad}` }))} />{o && <p className="text-[11px] text-muted-foreground">{o.aciklama}.</p>}</>; }
       case "konu": return <Secim deger={metin || null} yerTutucu="Tarih seçin" devreDisi={kapali} degisti={(y) => yaz(x.ad, y)} secenekler={TARIH_KONULARI.map((y) => ({ deger: y.kod, etiket: `${MODULLER[y.modul]}: ${y.ad}` }))} />;
       case "gunler": { const g = new Set((Array.isArray(v) ? v : []).map(Number)); return <div className="flex flex-wrap gap-1">{GUNLER.map((ad, i) => <button key={ad} type="button" disabled={kapali} aria-pressed={g.has(i + 1)} onClick={() => { const y = new Set(g); if (!y.delete(i + 1)) y.add(i + 1); yaz(x.ad, [...y].sort()); }} className={cn("rounded-md border px-2 py-1 text-xs", g.has(i + 1) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent")}>{ad}</button>)}</div>; }
@@ -137,17 +135,26 @@ export function AyarPaneli({ dugum: n, alanlar, secenekler: s, akisId, firmaId, 
       case "alanListe": { const l = (Array.isArray(v) ? v : []) as string[]; return <div className="space-y-1">{l.length > 0 && <div className="flex flex-wrap gap-1">{l.map((y) => <button key={y} type="button" disabled={kapali} title="Çıkar" onClick={() => yaz(x.ad, l.filter((z) => z !== y))} className="rounded-full border bg-muted/40 px-2 py-0.5 text-[11px] hover:line-through">{alanlar.find((z) => z.ad === y)?.etiket ?? y}</button>)}</div>}{!kapali && <Secim deger={null} yerTutucu="Alan ekle" aramali degisti={(y) => y && yaz(x.ad, [...l, y])} secenekler={alanSecenekleri(alanlar).filter((y) => !l.includes(y.deger))} />}</div>; }
       case "formuller": return <FormulGirdisi deger={(Array.isArray(v) ? v : []) as FormulAlani[]} degisti={(y) => yaz(x.ad, y)} alanlar={alanlar} kapali={kapali} ornek={ornek} />;
       case "toplamlar": { const l = (Array.isArray(v) ? v : []) as Toplam[], yaz1 = (i: number, p: Partial<Toplam>) => yaz(x.ad, l.map((y, j) => (j === i ? { ...y, ...p } : y))); return <div className="space-y-1.5">{l.map((y, i) => <Satir key={i} kapali={kapali} sil={() => yaz(x.ad, l.filter((_, j) => j !== i))}><Secim deger={y.islem} devreDisi={kapali} degisti={(z) => yaz1(i, { islem: z as Toplam["islem"] })} secenekler={[{ deger: "toplam", etiket: "Toplam" }, { deger: "ortalama", etiket: "Ortalama" }, { deger: "enAz", etiket: "En az" }, { deger: "enCok", etiket: "En çok" }, { deger: "dolu", etiket: "Dolu kayıt sayısı" }]} /><Secim deger={y.alan || null} yerTutucu="Alan seçin" aramali devreDisi={kapali} degisti={(z) => yaz1(i, { alan: z ?? "" })} secenekler={secili(alanSecenekleri(alanlar), y.alan)} /><Input value={y.ad} disabled={kapali} placeholder="Yeni alan adı" onChange={(e) => yaz1(i, { ad: e.target.value.replace(/\s+/g, "_") })} className="h-8 text-xs" /></Satir>)}<EkleDugmesi ad="Hesap ekle" kapali={kapali} ekle={() => yaz(x.ad, [...l, { alan: "", islem: "toplam", ad: `toplam${l.length ? l.length + 1 : ""}` }])} /></div>; }
-      case "girdiler": { const l = (Array.isArray(v) ? v : []) as Girdi[], yaz1 = (i: number, p: Partial<Girdi>) => yaz(x.ad, l.map((y, j) => (j === i ? { ...y, ...p } : y))); return <div className="space-y-1.5">{l.map((y, i) => <Satir key={i} kapali={kapali} sil={() => yaz(x.ad, l.filter((_, j) => j !== i))}><Input value={y.etiket} disabled={kapali} placeholder="Soru (ekranda görünen)" onChange={(e) => yaz1(i, { etiket: e.target.value })} className="h-8 text-xs" /><div className="flex gap-1"><Input value={y.ad} disabled={kapali} placeholder="Alan adı" onChange={(e) => yaz1(i, { ad: e.target.value.replace(/\s+/g, "_") })} className="h-8 text-xs" /><Secim deger={y.tip} devreDisi={kapali} degisti={(z) => yaz1(i, { tip: z as AlanTipi })} secenekler={TIPLER} className="w-28" /></div><label className="flex items-center gap-2 text-xs"><Checkbox checked={y.zorunlu === true} disabled={kapali} onCheckedChange={(z) => yaz1(i, { zorunlu: z === true })} /> Boş bırakılamaz</label></Satir>)}{!kapali && !l.some((y) => y.ad === "personelId") && <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" onClick={() => yaz(x.ad, [...l, { ad: "personelId", etiket: "Personel", tip: "sayi", zorunlu: true }])}><Plus className="size-3.5" /> Personel sor</Button>}<EkleDugmesi ad="Bilgi ekle" kapali={kapali} ekle={() => yaz(x.ad, [...l, { ad: `bilgi${l.length + 1}`, etiket: "", tip: "metin" }])} /></div>; }
+      case "girdiler": { const l = (Array.isArray(v) ? v : []) as Girdi[], yaz1 = (i: number, p: Partial<Girdi>) => yaz(x.ad, l.map((y, j) => (j === i ? { ...y, ...p } : y))); return <div className="space-y-1.5">{l.map((y, i) => <Satir key={i} kapali={kapali} sil={() => yaz(x.ad, l.filter((_, j) => j !== i))}><Input value={y.etiket} disabled={kapali} placeholder="Soru (ekranda görünen)" onChange={(e) => yaz1(i, { etiket: e.target.value })} className="h-8 text-xs" /><div className="flex gap-1"><Input value={y.ad} disabled={kapali} placeholder="Alan adı" onChange={(e) => yaz1(i, { ad: e.target.value.replace(/\s+/g, "_") })} className="h-8 text-xs" /><Secim deger={y.tip} devreDisi={kapali} degisti={(z) => yaz1(i, { tip: z as AlanTipi })} secenekler={TIPLER} className="w-28" /></div><label className="flex items-center gap-2 text-xs"><Checkbox checked={y.zorunlu === true} disabled={kapali} onCheckedChange={(z) => yaz1(i, { zorunlu: z === true })} /> Boş bırakılamaz</label></Satir>)}{!kapali && x.ad === "girdiler" && !l.some((y) => y.ad === "personelId") && <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" onClick={() => yaz(x.ad, [...l, { ad: "personelId", etiket: "Personel", tip: "sayi", zorunlu: true }])}><Plus className="size-3.5" /> Personel sor</Button>}<EkleDugmesi ad="Bilgi ekle" kapali={kapali} ekle={() => yaz(x.ad, [...l, { ad: `bilgi${l.length + 1}`, etiket: "", tip: "metin" }])} /></div>; }
       case "secenekler": { const l = (Array.isArray(v) ? v : []) as string[]; return <div className="space-y-1">{l.map((y, i) => <div key={i} className="flex gap-1"><Input value={y} disabled={kapali} onChange={(e) => yaz(x.ad, l.map((z, j) => (j === i ? e.target.value : z)))} className="h-8 text-xs" />{!kapali && l.length > 1 && <Button type="button" size="icon" variant="ghost" className="size-8" aria-label="Seçeneği sil" onClick={() => yaz(x.ad, l.filter((_, j) => j !== i))}><Trash2 className="size-3.5" /></Button>}</div>)}<EkleDugmesi ad="Seçenek ekle" kapali={kapali || l.length >= 10} ekle={() => yaz(x.ad, [...l, ""])} /></div>; }
-      case "akis": return liste(s?.akislar.filter((y) => y.id !== akisId && (n.data.tur !== "altAkis" || y.tetik === "elle")), x, n.data.tur === "hata" ? "Herhangi biri" : "Seçilmedi");
+      case "akis": return liste(s?.akislar.filter((y) => y.id !== akisId && (tur !== "altAkis" || y.tetik === "elle")), x, tur === "hata" ? "Herhangi biri" : "Seçilmedi");
       case "sablon": return liste(s?.sablonlar, x);
       case "calismaAlani": return liste(s?.calismaAlanlari, x, "Kişisel alan");
       case "kanal": return liste(s?.kanallar, x);
       case "sorgu": return liste(s?.sorgular, x);
       case "kullanici": return liste(s?.kullanicilar.filter((y) => x.ad === "gorevli" || y.onaylar), x, x.ad === "gorevli" ? "Onaylayan ya da akışın sahibi" : "Onay yetkisi olan herkes");
+      case "agent": return ai.durum ? liste(ai.durum.agentlar, x) : <p className="text-xs text-muted-foreground">{ai.hata || "Yükleniyor…"}</p>;
+      case "model": return <Secim deger={metin || null} bos="Akış sahibinin ilk modeli" devreDisi={kapali} degisti={(y) => yaz(x.ad, y)} secenekler={[...(ai.durum?.modeller ?? []).map((m) => ({ deger: m.id, etiket: `${m.ad} · ${m.servis}` })), ...(metin && !ai.durum?.modeller.some((m) => m.id === metin) ? [{ deger: metin, etiket: `${metin} (listenizde yok)` }] : [])]} />;
       default: return null;
     }
-  };
+}
+
+interface Props { dugum: AkisDugum; alanlar: Alan[]; secenekler: AkisSecenekleri | null; akisId: number | null; firmaId: number | null; kapali: boolean; ornek: Oge | null; guncelle: (f: (d: AkisDugumVerisi) => AkisDugumVerisi) => void }
+
+export function AyarPaneli({ dugum: n, alanlar, secenekler: s, akisId, firmaId, kapali, ornek, guncelle }: Props) {
+  const t = dugumTanimi(n.data.tur), a = n.data.ayar, [bakiyor, setBakiyor] = useState(false);
+  if (!t) return <p className="text-xs text-rose-600">Bu adım tanınmıyor ({n.data.tur}). Silip yenisini ekleyin.</p>;
+  const yaz = (ad: string, v: unknown) => guncelle((d) => ({ ...d, ayar: { ...d.ayar, [ad]: v, ...((d.tur === "rapor" && ad === "rapor") || (d.tur === "sorgu" && ad === "sorguId") ? { bulunanAlanlar: undefined } : {}) } }));
   const alanlariGetir = async () => { setBakiyor(true); try { const l = await window.api["otomasyon:alanBul"]({ tur: n.data.tur as "rapor", ayar: a, firmaId }); yaz("bulunanAlanlar", l); toast.success(`${l.length} alan bulundu`); } catch (e) { toast.error(hataMesaji(e)); } finally { setBakiyor(false); } };
   const h: HataAyari = { deneme: 0, bekleDk: 5, sonra: "dur", ...n.data.hata }, hataYaz = (p: Partial<HataAyari>) => guncelle((d) => ({ ...d, hata: { ...h, ...p } }));
   const bulunan = Array.isArray(a.bulunanAlanlar) ? a.bulunanAlanlar as Alan[] : null;
@@ -156,7 +163,7 @@ export function AyarPaneli({ dugum: n, alanlar, secenekler: s, akisId, firmaId, 
       <div className="flex items-start gap-2"><SimgeKutusu tur={n.data.tur} buyuk /><div className="min-w-0"><div className="text-sm font-semibold">{t.ad}</div><p className="text-[11px] text-muted-foreground">{t.aciklama}.</p></div></div>
       {t.ayarlar.filter((x) => ayarGorunur(x, a, t.ayarlar)).map((x) => (x.tip === "evet"
         ? <div key={x.ad}><label className="flex items-center gap-2 text-xs"><Checkbox checked={(a[x.ad] ?? x.varsayilan) === true} disabled={kapali} onCheckedChange={(y) => yaz(x.ad, y === true)} /> {x.etiket}</label>{x.ipucu && <p className="mt-0.5 pl-6 text-[11px] text-muted-foreground">{x.ipucu}.</p>}</div>
-        : <div key={x.ad} className="space-y-1"><Label className="text-xs">{x.etiket}{x.zorunlu && <span className="text-rose-600">*</span>}</Label>{girdi(x)}{x.ipucu && <p className="text-[11px] text-muted-foreground">{x.ipucu}.</p>}</div>))}
+        : <div key={x.ad} className="space-y-1"><Label className="text-xs">{x.etiket}{x.zorunlu && <span className="text-rose-600">*</span>}</Label><AyarGirdisi x={x} tur={n.data.tur} ayar={a} yaz={yaz} alanlar={alanlar} secenekler={s} akisId={akisId} kapali={kapali} ornek={ornek} />{x.ipucu && <p className="text-[11px] text-muted-foreground">{x.ipucu}.</p>}</div>))}
       {(n.data.tur === "rapor" || n.data.tur === "sorgu") && (
         <div className="space-y-1 rounded-md border p-2 text-[11px]">
           <p className="text-muted-foreground">{bulunan ? `${bulunan.length} alan: ${bulunan.slice(0, 6).map((y) => y.etiket).join(", ")}${bulunan.length > 6 ? "…" : ""}` : "Sütunların sonraki adımlarda seçilebilmesi için bir kez okuyun."}</p>

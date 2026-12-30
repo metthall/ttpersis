@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
-import { aracYurut } from "../src/ai/araclar.js";
+import { ARACLAR, aracCalistir } from "../src/ai/araclar.js";
 import { sessizLog } from "../src/log.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
 import { sunucuOlustur } from "../src/sunucu.js";
@@ -127,7 +127,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD || !YONETICI)("Database ekranı — 
     // 1b) asistanın veritabanı araçları aynı kapıdan geçer; TC gitmez, kuruş TL olur
     const izinler = new Set((await http("GET", "/api/ben", admin)).json.izinler as string[]);
     const ctx = { db: havuz, kimlik: { kullaniciId: 1, kullaniciAdi: "admin", izinler, tumFirmalar: true, firmalar: new Set() }, ip: null, log: sessizLog } as never;
-    const ai = (ad: string, girdi: object) => aracYurut(ctx, [], { id: "a", ad, girdi } as never);
+    const ai = (ad: string, girdi: object) => aracCalistir(ctx, ARACLAR[ad]!, [], { ad, girdi });
     const aiSema = await ai("veritabani_semasi", { metin: "personel" });
     expect(aiSema.hata, aiSema.metin).toBe(false);
     expect(aiSema.metin).toContain("ucret_kurus"); expect(aiSema.metin).not.toMatch(/tc_kimlik_no|iban/);
