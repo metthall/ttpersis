@@ -5,6 +5,8 @@
 import { apiAyari } from "../api/kapi.js";
 import { servisleriNormallestir, type GoogleEtkinServisler } from "../google/oauth.js";
 import { baglantilar as aiBaglantilari, uyelikSahibi } from "../ai/modeller.js";
+import { BAGLANTI_TURLERI } from "@bordro/db/akis";
+import { baglantilar as disBaglantilar } from "../baglanti/depo.js";
 import { jsonYanit } from "../http.js";
 import { izinVar } from "../kimlik.js";
 import type { Rota } from "../sunucu.js";
@@ -15,8 +17,8 @@ export type BaglantiDurumu = "bagli" | "dikkat" | "hata" | "kapali";
 interface Baglanti { kod: string; ad: string; neIcin: string; durum: BaglantiDurumu; ayrintilar: string[]; son: Date | string | null; hata: string | null; nereden: string }
 
 /** docs/sunucu/baglantilar.md ile aynı liste; henüz yazılmamış olanlar. */
-const PLANLI: ReadonlyArray<[string, string]> = [["Gmail uyarıları", "Uyarıları e-postayla gönderme"], ["Telegram", "Anlık uyarı"], ["Notion", "Belge ve not eşitleme"], ["Miro", "Şema ve akış panosu"], ["Craft", "Not ve belge"], ["Multinet", "Yemek kartı verisi"], ["Takvim ve Sheets", "Son tarihler ve tablo çıktıları"]];
-const SERVIS_ADI = { gmail: "Gmail", drive: "Drive", takvim: "Takvim", sheets: "Sheets" } as const;
+const PLANLI: ReadonlyArray<[string, string]> = [["Sunucu uyarıları", "Sunucu uyarılarını e-posta ya da Telegram ile gönderme"], ["Multinet", "Yemek kartı verisi"]];
+const SERVIS_ADI = { gmail: "Gmail", drive: "Drive", takvim: "Takvim", sheets: "Sheets", gmailOku: "Gelen e-postaları okuma" } as const;
 
 export const baglantilarRotasi: Rota = {
   yontem: "GET", desen: "/api/baglantilar", izin: "kullanici.yonet",
@@ -69,6 +71,10 @@ export const baglantilarRotasi: Rota = {
       durum: !aiVar ? "kapali" : aiHata ? "hata" : "bagli",
       ayrintilar: aiVar ? [...(c.ai ? [`Dosyadaki model: ${c.ai.model}`, ...(c.ai.yalnizUyelik ? [] : ["API anahtarı var"]), ...(c.ai.uyelik ? [`Claude üyeliği: yalnız ${c.ai.uyelik.kullanici}`] : [])] : []), ...(c.chatgpt.girisVar ? [`ChatGPT üyeliği: yalnız ${uyelikSahibi()}`] : []), ...ekranda.map((b) => `${b.ad}: ${b.modeller.length} model`), `Son 24 saatte ${ai.soru} soru`] : [], son: ai.son, hata: aiVar ? aiHata : null,
       nereden: "Programda AI > Modeller; Claude için ayrıca sunucuda config\\secrets\\integrations\\anthropic-api-key ya da claude-oauth-token dosyası",
+    });
+
+    for (const b of await disBaglantilar(c.db)) liste.push({
+      kod: `dis-${b.id}`, ad: b.ad, neIcin: BAGLANTI_TURLERI[b.tur].aciklama, durum: !b.acik ? "kapali" : b.sonHata ? "hata" : b.sonBasari ? "bagli" : "dikkat", ayrintilar: [BAGLANTI_TURLERI[b.tur].ad], son: b.sonBasari, hata: b.acik ? hataTemizle(b.sonHata) : null, nereden: "Programda AI > Bağlantılar",
     });
 
     const kaynaklar = await kaynakDurumlari(c.db, k);

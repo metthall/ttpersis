@@ -4,7 +4,7 @@ import { Popover } from "radix-ui";
 import { Braces, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  AKIS_FONKSIYONLARI, ayarGorunur, dugumTanimi, formulHesapla, gosterDeger, KOSUL_OPLARI, MODULLER, OLAYLAR, TARIH_KONULARI, type AkisDugum, type AkisDugumVerisi, type AkisSecenekleri, type Alan, type AlanTipi, type AyarAlani, type DalAyari,
+  AKIS_FONKSIYONLARI, ayarGorunur, baglantiIslemi, dugumTanimi, formulHesapla, gosterDeger, KOSUL_OPLARI, MODULLER, OLAYLAR, mcpMi, sutunlariBilinmez, TARIH_KONULARI, type AkisDugum, type AkisDugumVerisi, type AkisSecenekleri, type Alan, type AlanTipi, type AyarAlani, type DalAyari,
   type FormulAlani, type Girdi, type HataAyari, type KosulOp, type Kosullar, type Oge, type Toplam,
 } from "@bordro/db/akis";
 import { Secim, type Secenek } from "@/components/Secim";
@@ -121,6 +121,9 @@ export function AyarGirdisi({ x, tur, ayar: a, yaz, alanlar, secenekler: s, kapa
       case "metin": case "uzun":
         if (tur === "bordroKalemi" && x.ad === "kalem") return <Secim deger={metin || null} yerTutucu="Kalem seçin" aramali devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "")} secenekler={[...new Set([...(s?.kalemler ?? []), ...(metin ? [metin] : [])])]} />;
         return tur === "belgeKontrol" ? <Input value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value)} className="h-8 text-xs" /> : <MetinKutusu deger={metin} degisti={(y) => yaz(x.ad, y)} alanlar={alanlar} uzun={x.tip === "uzun"} kapali={kapali} />;
+      case "baglanti": { const l = (s?.baglantilar ?? []).filter((y) => (x.baglantiTuru === "mcp" ? mcpMi(y.tur) : y.tur === x.baglantiTuru)); return !l.length && !metin ? <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">Açık bağlantı yok. AI &gt; Bağlantılar'dan ekleyin.</p> : liste(l, x, l.length === 1 ? l[0]!.ad : "Seçilmedi"); }
+      case "baglantiAraci": { const l = (s?.baglantilar ?? []).filter((y) => (a.baglantiId ? y.id === Number(a.baglantiId) : mcpMi(y.tur))).flatMap((y) => y.araclar); return <Secim deger={metin || null} yerTutucu="Araç seçin" aramali devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "")} secenekler={secili(l.map((y) => ({ deger: y.ad, etiket: y.baslik })), metin)} />; }
+      case "sohbet": { const l = (s?.baglantilar ?? []).filter((y) => y.tur === "telegram" && (!a.baglantiId || y.id === Number(a.baglantiId))).flatMap((y) => y.sohbetler); return <Secim deger={metin || null} bos="Kayıttaki sohbet ya da tek sohbet" devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "")} secenekler={secili(l.map((y) => ({ deger: y.id, etiket: y.ad })), metin)} />; }
       case "sayi": return <Input type="number" value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value === "" ? "" : Number(e.target.value))} className="h-8 w-28 text-xs" />;
       case "saat": return <Input type="time" value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value)} className="h-8 w-28 text-xs" />;
       case "secim": return <Secim deger={metin === "" ? "_" : metin} devreDisi={kapali} degisti={(y) => yaz(x.ad, y === "_" || y === null ? "" : y)} secenekler={(x.secenekler ?? []).map((y) => ({ deger: y.kod || "_", etiket: y.ad }))} />;
@@ -154,8 +157,8 @@ interface Props { dugum: AkisDugum; alanlar: Alan[]; secenekler: AkisSecenekleri
 export function AyarPaneli({ dugum: n, alanlar, secenekler: s, akisId, firmaId, kapali, ornek, guncelle }: Props) {
   const t = dugumTanimi(n.data.tur), a = n.data.ayar, [bakiyor, setBakiyor] = useState(false);
   if (!t) return <p className="text-xs text-rose-600">Bu adım tanınmıyor ({n.data.tur}). Silip yenisini ekleyin.</p>;
-  const yaz = (ad: string, v: unknown) => guncelle((d) => ({ ...d, ayar: { ...d.ayar, [ad]: v, ...((d.tur === "rapor" && ad === "rapor") || (d.tur === "sorgu" && ad === "sorguId") ? { bulunanAlanlar: undefined } : {}) } }));
-  const alanlariGetir = async () => { setBakiyor(true); try { const l = await window.api["otomasyon:alanBul"]({ tur: n.data.tur as "rapor", ayar: a, firmaId }); yaz("bulunanAlanlar", l); toast.success(`${l.length} alan bulundu`); } catch (e) { toast.error(hataMesaji(e)); } finally { setBakiyor(false); } };
+  const yaz = (ad: string, v: unknown) => guncelle((d) => ({ ...d, ayar: { ...d.ayar, [ad]: v, ...((d.tur === "rapor" && ad === "rapor") || (d.tur === "sorgu" && ad === "sorguId") || (baglantiIslemi(d.tur)?.acik && ad !== "bulunanAlanlar" && ad !== "enCok") ? { bulunanAlanlar: undefined } : {}) } }));
+  const alanlariGetir = async () => { setBakiyor(true); try { const l = await window.api["otomasyon:alanBul"]({ tur: n.data.tur, ayar: a, firmaId }); yaz("bulunanAlanlar", l); toast.success(`${l.length} alan bulundu`); } catch (e) { toast.error(hataMesaji(e)); } finally { setBakiyor(false); } };
   const h: HataAyari = { deneme: 0, bekleDk: 5, sonra: "dur", ...n.data.hata }, hataYaz = (p: Partial<HataAyari>) => guncelle((d) => ({ ...d, hata: { ...h, ...p } }));
   const bulunan = Array.isArray(a.bulunanAlanlar) ? a.bulunanAlanlar as Alan[] : null;
   return (
@@ -164,7 +167,7 @@ export function AyarPaneli({ dugum: n, alanlar, secenekler: s, akisId, firmaId, 
       {t.ayarlar.filter((x) => ayarGorunur(x, a, t.ayarlar)).map((x) => (x.tip === "evet"
         ? <div key={x.ad}><label className="flex items-center gap-2 text-xs"><Checkbox checked={(a[x.ad] ?? x.varsayilan) === true} disabled={kapali} onCheckedChange={(y) => yaz(x.ad, y === true)} /> {x.etiket}</label>{x.ipucu && <p className="mt-0.5 pl-6 text-[11px] text-muted-foreground">{x.ipucu}.</p>}</div>
         : <div key={x.ad} className="space-y-1"><Label className="text-xs">{x.etiket}{x.zorunlu && <span className="text-rose-600">*</span>}</Label><AyarGirdisi x={x} tur={n.data.tur} ayar={a} yaz={yaz} alanlar={alanlar} secenekler={s} akisId={akisId} kapali={kapali} ornek={ornek} />{x.ipucu && <p className="text-[11px] text-muted-foreground">{x.ipucu}.</p>}</div>))}
-      {(n.data.tur === "rapor" || n.data.tur === "sorgu") && (
+      {sutunlariBilinmez(n.data.tur) && (
         <div className="space-y-1 rounded-md border p-2 text-[11px]">
           <p className="text-muted-foreground">{bulunan ? `${bulunan.length} alan: ${bulunan.slice(0, 6).map((y) => y.etiket).join(", ")}${bulunan.length > 6 ? "…" : ""}` : "Sütunların sonraki adımlarda seçilebilmesi için bir kez okuyun."}</p>
           {!kapali && <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" disabled={bakiyor} onClick={() => void alanlariGetir()}>{bakiyor ? <Loader2 className="animate-spin" /> : <RefreshCw />} Alanları getir</Button>}
