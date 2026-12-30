@@ -5,6 +5,7 @@
 import { bordroGetir } from "./bordro.js";
 import { aphbVerisiG, muhsgkVerisiG, muhsgkXmlG, type BeyannameGirdisi, type PersonelEk } from "./beyanname-saf.js";
 import { iki } from "./bordro-saf.js";
+import { CIKISLAR_SQLITE } from "./tazminat-saf.js";
 import type { AphbVerisi, MuhsgkVerisi } from "./tipler.js";
 import type { Veritabani } from "./veritabani.js";
 
@@ -24,7 +25,7 @@ export function beyannameGirdisiSqlite(vt: Veritabani, firmaId: number, yil: num
     personel: vt.tum<PersonelEk>("SELECT id, tc_kimlik_no, sgk_sicil_no, meslek_kodu, cikis_nedeni, kanun_no, ucret_tipi FROM personel WHERE firma_id = :f", { f: firmaId }),
     subeler: vt.tum<BeyannameGirdisi["subeler"][number]>("SELECT id, kod, ad, sgk_sicil_no, isveren_istisna_orani FROM sube WHERE firma_id = :f ORDER BY kod", { f: firmaId }),
     kidemDamgaKurus: vt.tek<{ t: number | null }>(
-      `SELECT SUM(c.kidem_damga_kurus) t FROM cikis_kaydi c JOIN personel p ON p.id = c.personel_id
+      `SELECT SUM(c.kidem_damga_kurus) t FROM ${CIKISLAR_SQLITE} c JOIN personel p ON p.id = c.personel_id
        WHERE p.firma_id = :f AND substr(c.cikis_tarihi, 1, 7) = :d`, { f: firmaId, d: `${yil}-${iki(ay)}` })?.t ?? 0,
   };
 }

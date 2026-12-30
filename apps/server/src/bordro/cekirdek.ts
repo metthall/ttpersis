@@ -9,7 +9,7 @@
 import { D, asgariIstisnaPotansiyeli, besKesintisi, hesapla, icraKesintileri, istisnaLimiti, parametre, type BordroGirdi, type IcraDosyasi, type Odeme } from "@bordro/motor";
 import { hesaplaBellekli } from "./hesap-bellegi.js";
 import { aylikIzinHesapla, izinliPrimGunu, type IzinSatiri } from "@bordro/db/izin";
-import { BES_FIRMA_ESIK, bosPuantaj, isGunu, iki, tekrarAnahtarlari, tekrarDegerleriCikar, tekrarUygula, varsayilanPrimGunu, type OtomatikBesKapsam } from "@bordro/db/bordro-saf";
+import { BES_FIRMA_ESIK, CIKIS_ODEMELERI, IHBAR_TAZMINATI, bosPuantaj, donemCikisOdemeleri, donemCikisi, isGunu, iki, tekrarAnahtarlari, tekrarDegerleriCikar, tazminatEkle, tazminatIhbari, tazminatSonucu, tekrarUygula, varsayilanPrimGunu, type DonemCikisi, type OtomatikBesKapsam, type TazminatliSonuc } from "@bordro/db/bordro-saf";
 import { kurusa, kurustan } from "@bordro/db/para";
 import { sgkAnahtari, sgkOzeti } from "@bordro/db/sgk-devir";
 import type { BordroSatiri, PuantajGirdi, SgkBakiye } from "@bordro/db/tipler";
@@ -88,8 +88,8 @@ export interface Baglam {
   icra: Map<number, IcraDosyasi[]>;
   /** SGK tavan aşımı devri: anahtar → önceki iki aydaki son satırın bakiyesi */
   sgkAcilis: Map<string, { gelen: SgkBakiye[]; taslak: boolean }>;
-  /** personel id → çıkış kaydından bu aya düşen ödemeler (ihbar, kullanılmayan izin; kuruş) */
-  cikis: Map<number, Record<string, number>>;
+  /** personel id → bu aydaki çıkışları (yeniden işe girişte arşivlenen dahil) */
+  cikislar: Map<number, DonemCikisi[]>;
   /** Firmanın otomatik BES (OKS) kapsamı (4632 s. K. ek m.2; 5 çalışan eşiği). */
   firmaBesKapsam: OtomatikBesKapsam;
   firmaSigortaliSayisi: number;
@@ -117,11 +117,11 @@ export const satirAnahtari = (personelId: number, istihdamId?: number | null) =>
 /** Ay içi çift bordro / eşzamanlı kayıt: önceki satırdan sonraki satıra taşınan değerler. */
 export interface AyIciOnceki { sgkKalan: SgkBakiye[]; devirSonra: Decimal; auDevir: Decimal; istisnaKalan: Decimal }
 
-export function ayIciOnceki(sonuc: ReturnType<typeof hesapla> | null, satir: BordroSatiri, yil: number, ay: number, onceki: AyIciOnceki | null): AyIciOnceki | null {
+export function ayIciOnceki(sonuc: TazminatliSonuc | null, satir: BordroSatiri, yil: number, ay: number, onceki: AyIciOnceki | null): AyIciOnceki | null {
   if (!sonuc) return null;
   const pot = asgariIstisnaPotansiyeli(D(satir.auDevirMatrah), parametre(yil, ay));
   const tavan = onceki ? (pot.lt(onceki.istisnaKalan) ? pot : onceki.istisnaKalan) : pot;
-  const fark = tavan.minus(D(String(sonuc.asgariIstisna)));
+  const fark = tavan.minus(D(String(sonuc.asgariIstisna))).minus(tazminatSonucu(sonuc)?.asgariIstisna ?? 0);
   return { devirSonra: sonuc.devirMatrahSonra, auDevir: D(satir.auDevirMatrah), sgkKalan: satir.sgkDevir!.kalan, istisnaKalan: fark.lt(0) ? D(0) : fark };
 }
 
@@ -165,8 +165,6 @@ export function devirBul(b: Baglam, p: PersonelSatiri, ayIci: AyIciOnceki | null
   return { devir: D(0), au: D(0), kaynak: ay === 1 ? "yıl başı" : "yok (önceki ay bordrosu yok)", eksik: ay > 1 };
 }
 
-/** Çıkış kaydından gelen ödemeler (cikis.ts ile aynı adlar). */
-export const CIKIS_ODEMELERI = ["İHBAR TAZMİNATI", "YILLIK İZİN ÜCRETİ", "YILLIK İZİN ÜCRETİ (BRÜT)"];
 export const AVANS_KESINTISI = "AVANS KESİNTİSİ";
 export const BES_KESINTISI = "BES KESİNTİSİ";
 export const HACIZ_KESINTISI = "HACİZ KESİNTİSİ";
@@ -179,7 +177,7 @@ function besUygulanir(p: PersonelSatiri, yil: number, ay: number): boolean {
 }
 
 /** Bir personelin o ayki bordrosu (yazmaz). */
-export function satirHesapla(b: Baglam, p: PersonelSatiri, girilen: PuantajGirdi, kayitli: boolean, ayIci: AyIciOnceki | null = null): { satir: BordroSatiri; sonuc: ReturnType<typeof hesapla> | null } {
+export function satirHesapla(b: Baglam, p: PersonelSatiri, girilen: PuantajGirdi, kayitli: boolean, ayIci: AyIciOnceki | null = null): { satir: BordroSatiri; sonuc: TazminatliSonuc | null } {
   if (p.ay_ici_onceki && !ayIci) throw new Error("Çift bordro: önceki dönem satırı hesaplanmadan sonraki hesaplanamaz");
   // Kişiye bağlı otomasyonlar çift bordroda yalnız ayın son satırında (iki kez kesilmesin)
   const sonSatir = p.istihdam_id === null;
@@ -208,8 +206,10 @@ export function satirHesapla(b: Baglam, p: PersonelSatiri, girilen: PuantajGirdi
   const oncekiKayit = anahtarlar.length && sonSatir ? b.onceki.find((s) => s.personel_id === p.id) : undefined;
   const tekrar = oncekiKayit?.puantaj ? tekrarDegerleriCikar(anahtarlar, oncekiKayit.puantaj, `${oncekiKayit.yil}-${iki(oncekiKayit.ay)}`) : {};
   const { elleTekrar } = tekrarUygula(girilen, b.odemeTanimlari, b.kesintiTanimlari, tekrar, odemelerHam, kesintiler);
-  // Çıkış ayı: ihbar ve kullanılmayan izin ücreti çıkış kaydından (elle girilmedikçe)
-  const cikis = sonSatir ? (b.cikis.get(p.id) ?? null) : null;
+  // Çıkış ayı: izin ücreti (istisna seçildiyse ihbar) çıkış kaydından (elle girilmedikçe); ihbar normalde Tazminat Bordrosu'na gider
+  const cikisKaydi = donemCikisi(b.cikislar.get(p.id), p.istihdam_id, p.isten_cikis);
+  const tazminatKurus = tazminatIhbari(cikisKaydi);
+  const cikis = donemCikisOdemeleri(cikisKaydi, kayitli);
   if (cikis && !girilen.cikisElle) {
     for (const ad of CIKIS_ODEMELERI) delete odemelerHam[ad];
     Object.assign(odemelerHam, cikis);
@@ -236,8 +236,7 @@ export function satirHesapla(b: Baglam, p: PersonelSatiri, girilen: PuantajGirdi
 
   const odemeler: Odeme[] = [];
   const istisnaGunu = puantaj.istisnaGunu ?? isGunu(p, b.yil, b.ay, puantaj.primGunu);
-  for (const [ad, kurus] of Object.entries(puantaj.odemeler)) {
-    if (!kurus) continue;
+  const odemeKur = (ad: string, kurus: number): Odeme => {
     const t = b.odemeTanimlari.get(ad);
     if (!t) b.uyarilar.add(`"${ad}" için ödeme tanımı yok; SGK'lı, GV'li, damgalı ve net kabul edildi.`);
     const lim = t?.istisna_turu ? istisnaLimiti(t.istisna_turu, b.yil, b.ay, {
@@ -247,15 +246,16 @@ export function satirHesapla(b: Baglam, p: PersonelSatiri, girilen: PuantajGirdi
     if (t?.istisna_turu === "AİLE" && p.evli !== 1) b.uyarilar.add(`"${ad}": personel kartında evli değil; aile yardımı istisnası uygulanmadı.`);
     const kaynak = z?.odemeler[ad];
     const brut = kaynak?.net === kurus && kaynak.brut > 0 && t?.net_mi === 1 ? kaynak.brut : null;
-    odemeler.push({
+    return {
       ad, tutar: kurustan(brut ?? kurus), sgkLi: t ? t.sgk_li === 1 : true, brutMu: brut !== null || t?.net_mi === 0,
       kaynakNet: brut === null ? undefined : kurustan(kurus),
       sgkDevirUygun: t?.sgk_devir_uygun === 1,
       gvLi: t ? t.gv_li === 1 : true, damgaLi: t ? t.damga_li === 1 : true,
       sgkIstisna: lim.sgk ?? null, gvIstisna: lim.gv ?? null, damgaIstisna: lim.damga ?? null,
       gvIstisnaMaasOrani: lim.gvMaasOrani ?? null,
-    });
-  }
+    };
+  };
+  for (const [ad, kurus] of Object.entries(puantaj.odemeler)) if (kurus) odemeler.push(odemeKur(ad, kurus));
   // İcra/nafaka dosyası varsa HACİZ / NAFAKA KESİNTİSİ otomatik (elle girilmedikçe)
   const icraDosyalari = sonSatir ? (b.icra.get(p.id) ?? []) : [];
   const icraOtomatik = icraDosyalari.length > 0 && !puantaj.icraElle;
@@ -299,7 +299,7 @@ export function satirHesapla(b: Baglam, p: PersonelSatiri, girilen: PuantajGirdi
     kanunNo: p.kanun_no ?? "",
     asgariIstisnaUygula: p.asgari_istisna_uygula === 1,
   };
-  let sonuc: ReturnType<typeof hesapla> | null = null;
+  let sonuc: TazminatliSonuc | null = null;
   let hata: string | null = null;
   try {
     sonuc = hesaplaBellekli(girdi);
@@ -335,6 +335,11 @@ export function satirHesapla(b: Baglam, p: PersonelSatiri, girilen: PuantajGirdi
         Object.assign(girdi, { sairKesinti: kurustan(toplamKesinti()), ...matrahIndirimleri() });
         sonuc = hesaplaBellekli(girdi);
       }
+    }
+    // Tazminat Bordrosu'ndaki ihbar: bu ayın kümülatif matrahıyla vergilenir, ücret bordrosuna girmez
+    if (tazminatKurus > 0) {
+      sonuc = tazminatEkle(girdi, sonuc, odemeKur(IHBAR_TAZMINATI, tazminatKurus), hesaplaBellekli);
+      if (puantaj.odemeler[IHBAR_TAZMINATI]) b.uyarilar.add("Bazı personelin ihbar tazminatı hem Tazminat Bordrosu'nda hem ücret bordrosunda (elle yazılmış). Birini silin: ücret bordrosunda hücreyi boşaltın.");
     }
   } catch (e) { hata = e instanceof Error ? e.message : String(e); }
   if (p.istihdam_id !== null || p.ay_ici_onceki) b.uyarilar.add("Ay içinde çıkıp yeniden giren personel iki satırda (her dönem kendi şube/gün/ücretiyle) hesaplandı.");

@@ -512,10 +512,10 @@ export interface CikisGirdi {
   izinGun?: string | null;
   aciklama?: string | null;
   /**
-   * İhbar ve izin ücreti çıkış ayı bordrosuna eklensin mi. Verilmezse kayıttaki seçim korunur (yeni kayıtta eklenir). Açıkça `true` verilirse o ayın bordrosunda
-   * elle değiştirilmiş ihbar/izin tutarının yerine geçer. `false`: tutarlar yalnız hesap olarak saklanır.
+   * İstisna: ihbar tazminatı Tazminat Bordrosu yerine çıkış ayının ücret bordrosuna yazılsın mı. Verilmezse kayıttaki seçim korunur
+   * (yeni kayıtta yazılmaz). Açıkça `true` verilirse o ayın bordrosunda elle değiştirilmiş ihbarın yerine geçer. İzin ücreti her zaman ücret bordrosundadır.
    */
-  bordroyaYaz?: boolean | null;
+  ihbarBordroyaYaz?: boolean | null;
 }
 
 /** Çıkış hesabı (önizleme veya kayıt). Tutarlar metin TL ("1234.56"). */
@@ -528,11 +528,12 @@ export interface CikisHesabi {
   /** Giydirilmiş brütün kaynağı (açıklama) */
   brutKaynagi: string;
   kidem: { esasUcret: string; tavan: string; brut: string; damga: string; net: string } | null;
-  ihbar: { gun: number; yasalGun: number; brut: string } | null;
+  /** `vergi`: Tazminat Bordrosu'ndaki ihbarın kesintileri ve neti; ihbar ücret bordrosundaysa ya da ay hesaplanamadıysa null. */
+  ihbar: { gun: number; yasalGun: number; brut: string; vergi: { gelirVergisi: string; damga: string; net: string } | null } | null;
   izin: { gun: string; tanim: string; tutar: string; netMi: boolean; kalanKayit: number } | null;
-  /** Çıkış ayı bordro satırı (varsa; ihbar ve izin ücretinin GV/damga'sı burada) */
+  /** Çıkış ayı ücret bordrosu satırı (izin ücreti burada); önizlemede kaydedilmiş gibi hesaplanır */
   bordro: { donem: string; durum: string; brutToplam: string; netOdenecek: string; gelirVergisi: string; damga: string; isciSgk: string } | null;
-  /** Kıdem neti + çıkış ayı bordro neti */
+  /** Kıdem neti + ihbar neti (Tazminat Bordrosu) + çıkış ayı bordro neti */
   toplamOdenecek: string;
   uyarilar: string[];
 }

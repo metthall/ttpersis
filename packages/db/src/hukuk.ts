@@ -6,6 +6,7 @@ import { bordroGetir } from "./bordro.js";
 import { denetle, type Kayit } from "./kayitlar.js";
 import { hukukBaglamiUygula, hukukOzetiBirlestir, type HukukKisiBaglami } from "./hukuk-saf.js";
 import { kurusa } from "./para.js";
+import { tazminatSonucu } from "./bordro-saf.js";
 import type {
   ArabulucuUcretPayi, ArabuluculukBordroMutabakat, ArabuluculukDurumu, ArabuluculukKalem,
   ArabuluculukKalemKaynagi, ArabuluculukKalemTuru, ArabuluculukKalemYonu, ArabuluculukKayitGirdi,
@@ -175,8 +176,8 @@ export function arabuluculukBordrodanOner(
 
   const cikis = vt.tek<{
     cikis_tarihi: string; kidem_brut_kurus: number; kidem_damga_kurus: number;
-    ihbar_kurus: number; ihbar_gun: number | null; izin_kurus: number; izin_gun: string; bordroya_yaz: number;
-  }>("SELECT cikis_tarihi, kidem_brut_kurus, kidem_damga_kurus, ihbar_kurus, ihbar_gun, izin_kurus, izin_gun, bordroya_yaz FROM cikis_kaydi WHERE personel_id = :p",
+    ihbar_kurus: number; ihbar_gun: number | null; izin_kurus: number; izin_gun: string; ihbar_bordroya_yaz: number;
+  }>("SELECT cikis_tarihi, kidem_brut_kurus, kidem_damga_kurus, ihbar_kurus, ihbar_gun, izin_kurus, izin_gun, ihbar_bordroya_yaz FROM cikis_kaydi WHERE personel_id = :p",
     { p: personelId });
 
   const hedefDonem = bordroDonemi?.trim() || cikis?.cikis_tarihi.slice(0, 7) || p.isten_cikis?.slice(0, 7) || null;
@@ -239,10 +240,10 @@ export function arabuluculukBordrodanOner(
         });
       }
       for (const k of ekHakedis) kalemler.push({ ...k, sira: sira++ });
-      if (cikis && cikis.bordroya_yaz === 0 && cikis.cikis_tarihi.slice(0, 7) === hedefDonem && (cikis.ihbar_kurus > 0 || cikis.izin_kurus > 0)) {
-        uyarilar.push("Çıkış hesabındaki ihbar ve izin ücreti bordroya yazılmamış; tutarlar çıkış kaydından eklendi.");
-        if (cikis.ihbar_kurus > 0) kalemler.push({ yon: "HAKEDİŞ", tur: "IHBAR", ad: "İhbar Tazminatı (brüt)", kaynak: "EK", tutarKurus: cikis.ihbar_kurus, aciklama: cikis.ihbar_gun ? `${cikis.ihbar_gun} gün` : null, sira: sira++ });
-        if (cikis.izin_kurus > 0) kalemler.push({ yon: "HAKEDİŞ", tur: "YILLIK_IZIN", ad: "Yıllık İzin Ücreti", kaynak: "EK", tutarKurus: cikis.izin_kurus, aciklama: `${cikis.izin_gun} gün`, sira: sira++ });
+      if (cikis && cikis.ihbar_bordroya_yaz === 0 && cikis.cikis_tarihi.slice(0, 7) === hedefDonem && cikis.ihbar_kurus > 0) {
+        const tz = tazminatSonucu(satirlar.find((x) => x.istihdamId === null)?.sonuc);
+        kalemler.push({ yon: "HAKEDİŞ", tur: "IHBAR", ad: tz ? "İhbar Tazminatı" : "İhbar Tazminatı (brüt)", kaynak: "EK", tutarKurus: tz ? kurusa(tz.net) : cikis.ihbar_kurus,
+          aciklama: `Tazminat Bordrosu${tz ? ", net" : ""}${cikis.ihbar_gun ? ` (${cikis.ihbar_gun} gün)` : ""}`, sira: sira++ });
       }
       let ks = 1;
       for (const k of kesintiler) kalemler.push({ ...k, sira: ks++ });

@@ -1925,9 +1925,9 @@ UPDATE personel SET satici_kodu = sicil_no WHERE satici_kodu IS NULL AND sicil_n
   },
   {
     surum: 53,
-    ad: "İşten çıkış: ihbar ve izin ücreti bordroya yalnız istenirse yazılır (eski kayıtlar yazılır kabul edilir)",
+    ad: "İşten çıkış: ihbar Tazminat Bordrosu'na gider, ücret bordrosuna yalnız istisna seçilirse yazılır (eski kayıtlar yazılır kabul edilir)",
     sql: `
-ALTER TABLE cikis_kaydi ADD COLUMN bordroya_yaz INTEGER NOT NULL DEFAULT 1 CHECK (bordroya_yaz IN (0, 1));
+ALTER TABLE cikis_kaydi ADD COLUMN ihbar_bordroya_yaz INTEGER NOT NULL DEFAULT 1 CHECK (ihbar_bordroya_yaz IN (0, 1));
 `,
   },
 ];

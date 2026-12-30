@@ -97,7 +97,7 @@ export async function oncekiKartlarinIzni(q: Sorgulayici, kartlar: ReadonlyArray
     if (odenen === 0) {
       // Parası ödenmiş gün kaydı yok: çıkış ayında izin ücreti ödenmiş mi?
       const cikisAyi = r.isten_cikis.slice(0, 7);
-      const kayit = (await q.query<{ izin_kurus: string }>("SELECT (CASE WHEN bordroya_yaz THEN izin_kurus ELSE 0 END)::text AS izin_kurus FROM cikis_kaydi WHERE personel_id = $1", [Number(r.oid)])).rows[0];
+      const kayit = (await q.query<{ izin_kurus: string }>("SELECT izin_kurus::text FROM cikis_kaydi WHERE personel_id = $1", [Number(r.oid)])).rows[0];
       const satirlar = (await q.query<{ od: Record<string, number> | null; kalem: string[] | null }>(
         `SELECT b.girdi->'puantaj'->'odemeler' AS od,
                 (SELECT array_agg(k->>'ad') FROM jsonb_array_elements(coalesce(b.sonuc->'kalemler','[]'::jsonb)) k) AS kalem

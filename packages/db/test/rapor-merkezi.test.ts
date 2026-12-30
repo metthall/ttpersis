@@ -94,7 +94,11 @@ describe("Rapor Merkezi (Faz 9b)", () => {
     expect(Number(ali.izinTutar)).toBeGreaterThan(0);
     // pVeli 2026-08-01 girişli -> 1 yıl dolmadığı için kıdem 0
     expect(Number(veli.kidemBrut)).toBe(0);
-    expect(r.kpiler).toHaveLength(3);
+    expect(r.kpiler).toHaveLength(5);
+    // ihbar: hizmeti 6 aydan kısa olan 2 hafta; karşılık toplamı ihbarsız kalır
+    expect(Number(veli.ihbarBrut)).toBeGreaterThan(0);
+    expect(Number(ali.toplam)).toBeCloseTo(Number(ali.kidemBrut) + Number(ali.izinTutar), 2);
+    expect(Number(ali.yuk)).toBeCloseTo(Number(ali.toplam) + Number(ali.ihbarBrut), 2);
   });
 
   it("demografiRaporu: dağılım ve 50+ çalışan için %3 engelli kota uyarısı", () => {

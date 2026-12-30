@@ -15,6 +15,7 @@
     "./puantaj-hesap": "./src/puantaj-hesap.ts",
     "./sgk-devir": "./src/sgk-devir.ts",
     "./bordro-saf": "./src/bordro-saf.ts",
+    "./tazminat-saf": "./src/tazminat-saf.ts",
     "./izin": "./src/izin.ts",
     "./para": "./src/para.ts",
     "./beyanname-saf": "./src/beyanname-saf.ts",

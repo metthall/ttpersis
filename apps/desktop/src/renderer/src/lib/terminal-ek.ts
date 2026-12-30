@@ -201,13 +201,13 @@ export function ekKomutlar(y: Yard): KomutTanim[] {
       async calistir(a, o) { const d = y.donemAl(a); return raporYanit(y, a, o, await window.api["rapor:getir"](F(o).id, { tur: "banka", yil: d.yil, ay: d.ay })); } }),
     k({ bayraklar: BASIM, ad: "rapor liste", grup: "Rapor", parametre: "", ornek: "rapor liste", aciklama: "Personel listesi raporu",
       async calistir(a, o) { return raporYanit(y, a, o, await window.api["rapor:getir"](F(o).id, { tur: "personel", tarih: null })); } }),
-    k({ bayraklar: BASIM, ad: "rapor calistir", grup: "Rapor", parametre: "<tür> [dönem]", ornek: "rapor calistir fis 2026-12", aciklama: "Tür: fis, turnover, karsilik, demografi, tesvik, kalem, izin, avans, ucret, mesaiDevamsizlik", tur: "Hesap", donem: true,
+    k({ bayraklar: BASIM, ad: "rapor calistir", grup: "Rapor", parametre: "<tür> [dönem]", ornek: "rapor calistir fis 2026-12", aciklama: "Tür: fis, tazminat, turnover, karsilik, demografi, tesvik, kalem, izin, avans, ucret, mesaiDevamsizlik", tur: "Hesap", donem: true,
       async calistir(a, o) {
         const d = y.donemAl(a); const t = a.poz.find((p) => !/^\d{4}-\d{1,2}$/.test(p));
         if (!t) throw new Error("Kullanım: rapor calistir <tür> [dönem]");
         const ay2 = String(d.ay).padStart(2, "0"); const t1 = `${d.yil}-${ay2}-01`; const t2 = `${d.yil}-${ay2}-28`;
         const istekler: Record<string, unknown> = {
-          fis: { tur: "fis", yil: d.yil, ay: d.ay }, turnover: { tur: "turnover", bas: t1, son: t2, grup: "AY" }, karsilik: { tur: "karsilik", tarih: t2 }, demografi: { tur: "demografi", tarih: t2 },
+          fis: { tur: "fis", yil: d.yil, ay: d.ay }, tazminat: { tur: "tazminat", yil: d.yil, ay: d.ay }, turnover: { tur: "turnover", bas: t1, son: t2, grup: "AY" }, karsilik: { tur: "karsilik", tarih: t2 }, demografi: { tur: "demografi", tarih: t2 },
           tesvik: { tur: "tesvik", bas: t1, son: t2, grup: "KANUN" }, kalem: { tur: "kalem", bas: t1, son: t2, altTur: "ODEME" }, izin: { tur: "izin", bas: t1, son: t2 }, avans: { tur: "avans", bas: t1, son: t2 },
           ucret: { tur: "ucret", bas: null, son: null }, mesaiDevamsizlik: { tur: "mesaiDevamsizlik", yil: d.yil, basAy: d.ay, sonAy: d.ay },
         };

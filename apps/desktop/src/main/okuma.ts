@@ -7,7 +7,7 @@ import {
   aphbVerisi, avansDokumu, bankaListesi, bordroGetir, bordroKarsilastirma, demografiRaporu, finansOzeti,
   hukukOzeti, izinDokumu, kalemAnalizi, kidemIzinKarsiligi, konsolideMaliyet, maasListesi, maliyetRaporu,
   mesaiAyi, mesaiDevamsizlikRaporu, muhasebeFisi, muhsgkVerisi, muhsgkXml, odemeAyi,
-  personelBordroKarnesi, personelListesi, reelMaliyet, tahakkukIcmali, tesvikRaporu, turnoverRaporu,
+  personelBordroKarnesi, personelListesi, reelMaliyet, tahakkukIcmali, tazminatBordrosu, tesvikRaporu, turnoverRaporu,
   ucretGecmisi, yillikMaliyet, type Veritabani,
 } from "@bordro/db";
 import type { RaporIstegi } from "../shared/api";
@@ -23,6 +23,7 @@ function raporGetir(vt: Veritabani, firmaId: number | null, i: RaporIstegi) {
     case "fis": return muhasebeFisi(vt, firmaId, i.yil, i.ay, i.lokasyonGrupId);
     case "karsilastirma": return bordroKarsilastirma(vt, firmaId, i.yil1, i.ay1, i.yil2, i.ay2, i.lokasyonGrupId);
     case "turnover": return turnoverRaporu(vt, firmaId, i.bas, i.son, i.grup, { lokasyonTipId: i.lokasyonTipId, lokasyonGrupId: i.lokasyonGrupId });
+    case "tazminat": return tazminatBordrosu(vt, firmaId, i.yil, i.ay, i.lokasyonGrupId);
     case "karsilik": return kidemIzinKarsiligi(vt, firmaId, i.tarih, i.lokasyonGrupId);
     case "demografi": return demografiRaporu(vt, firmaId, i.tarih, i.lokasyonGrupId);
     case "tesvik": return tesvikRaporu(vt, firmaId, i.bas, i.son, i.grup, { lokasyonTipId: i.lokasyonTipId, lokasyonGrupId: i.lokasyonGrupId });

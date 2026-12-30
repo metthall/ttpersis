@@ -1,18 +1,19 @@
 /**
  * İşten çıkış (şema v9, `cikis_kaydi`): kıdem, ihbar ve kullanılmayan yıllık izin ücreti.
  *
- * - Kıdem bordroya girmez (yalnız damga vergisi; GVK 25/7) -> dökümde ayrı gösterilir.
- * - İHBAR TAZMİNATI (brüt, SGK'sız, GV + damga) ve kullanılmayan izin ücreti çıkış ayının bordrosuna otomatik
- *   eklenir (bordro.ts `cikisOdemeleri`), yalnız `bordroya_yaz` doğruysa; hücre elle değiştirilirse puantaj.cikisElle ile otomasyon durur.
- * - Kayıt değişince ya da geri alınınca o ayın kayıtlı bordro satırında önceki kayıttan kalan tutarlar da kaldırılır (bordroEsitle).
+ * - Kıdem (yalnız damga vergisi; GVK 25/7) ve İHBAR TAZMİNATI (brüt, SGK'sız, GV + damga) Tazminat Bordrosu'na gider.
+ *   İhbar yalnız istisna olarak (`ihbar_bordroya_yaz`) ücret bordrosuna yazılır.
+ * - Kullanılmayan izin ücreti çıkış ayının ücret bordrosuna otomatik eklenir; hücre elle değiştirilirse puantaj.cikisElle ile otomasyon durur.
+ * - Kayıt değişince ya da geri alınınca o ayın kayıtlı bordro satırı eşitlenir (bordro-saf `cikisSatiriniEsitle`).
  * - Kaydetmek personel kartındaki işten çıkış tarihi ve nedenini de yazar; geri almak ikisini temizler.
  * - Varsayılanlar: kıdem başlangıcı karttan (yoksa işe giriş), giydirilmiş brüt son kayıtlı tam aydan
  *   (aylık brüt × 30 / prim günü + her ay tekrarlanan ödemelerin brütü), yoksa karttaki ücretten tahmini;
  *   izin günü izin kayıtlarındaki kalan bakiye; kıdem/ihbar hakkı çıkış kodundan (AÇIK, değiştirilebilir).
  */
 import { D, hesapla, hizmetSuresi, ihbarGunu, ihbarTazminati, izinUcreti, kidemTazminati, type Decimal } from "@bordro/motor";
-import { CIKIS_ODEMELERI, bordroGetir, puantajKaydet } from "./bordro.js";
-import { cikisOdemeleriniTemizle, type CikisTutarlari } from "./bordro-saf.js";
+export { IHBAR_TAZMINATI } from "./bordro-saf.js";
+import { bordroGetir, puantajKaydet, type CikisDenemesi } from "./bordro.js";
+import { CIKIS_ODEMELERI, IHBAR_TAZMINATI, cikisOdemeleri, cikisSatiriniEsitle, tazminatIhbari, tazminatSonucu, type CikisTutarlari } from "./bordro-saf.js";
 import { yillikIzinDurumlari } from "./izin.js";
 import { denetle } from "./kayitlar.js";
 import { personelGuncelle } from "./kisi.js";
@@ -20,7 +21,6 @@ import { kurusa, kurustan } from "./para.js";
 import { CIKIS_KODLARI, type CikisGirdi, type CikisHesabi, type PuantajGirdi } from "./tipler.js";
 import type { Veritabani } from "./veritabani.js";
 
-export const IHBAR_TAZMINATI = "İHBAR TAZMİNATI";
 export const IZIN_UCRETI_NET = "YILLIK İZİN ÜCRETİ";
 export const IZIN_UCRETI_BRUT = "YILLIK İZİN ÜCRETİ (BRÜT)";
 
@@ -50,7 +50,7 @@ interface CikisKaydi extends CikisTutarlari {
   ihbar_gun: number | null;
   izin_gun: string;
   aciklama: string | null;
-  bordroya_yaz: number;
+  ihbar_bordroya_yaz: number;
 }
 
 const tarihMi = (t: string) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t);
@@ -120,7 +120,7 @@ function girdiTamamla(vt: Veritabani, p: Personel, g: CikisGirdi, uyarilar: stri
     girdi: {
       cikisTarihi, cikisKodu: kod.kod, kidemBaslangic, giydirilmisBrutKurus,
       kidemHak: g.kidemHak ?? kod.kidem, ihbarHak: g.ihbarHak ?? kod.ihbar, ihbarGun, izinGun, aciklama: g.aciklama ?? null,
-      bordroyaYaz: g.bordroyaYaz ?? true,
+      ihbarBordroyaYaz: g.ihbarBordroyaYaz ?? false,
     },
     brutKaynagi, kalanKayit,
   };
@@ -156,41 +156,63 @@ function tutarlar(p: Personel, g: Required<CikisGirdi>, uyarilar: string[]): Tut
   return { kidem, ihbar, izin, sure };
 }
 
-function hesapKur(vt: Veritabani, p: Personel, girdi: CikisGirdi, kayitli: boolean): CikisHesabi {
+const kurusYaz = (d: Decimal | undefined) => (d ? kurusa(d.toFixed(2)) : 0);
+/** Hesabın kayda yazılacak ihbar ve izin tutarları. */
+const kayitTutarlari = (g: Required<CikisGirdi>, t: Tutarlar): CikisTutarlari => ({
+  ihbar_kurus: kurusYaz(t.ihbar?.tutar), izin_kurus: kurusYaz(t.izin?.tutar), izin_tanimi: t.izin?.tanim ?? null, ihbar_bordroya_yaz: !!g.ihbarBordroyaYaz,
+});
+
+function hesapKur(vt: Veritabani, p: Personel, girdi: CikisGirdi, kayitli: boolean, eski?: CikisKaydi): CikisHesabi {
   const uyarilar: string[] = [];
   const { girdi: g, brutKaynagi, kalanKayit } = girdiTamamla(vt, p, girdi, uyarilar);
   const t = tutarlar(p, g, uyarilar);
   let bordro: CikisHesabi["bordro"] = null;
-  if (kayitli) {
-    const [y, a] = [Number(g.cikisTarihi.slice(0, 4)), Number(g.cikisTarihi.slice(5, 7))];
-    try {
-      const bd = bordroGetir(vt, p.firma_id, y, a);
-      const satirB = bd.satirlar.find((x) => x.personelId === p.id && x.istihdamId === null);
-      const kalan = Object.keys(satirB?.puantaj.odemeler ?? {}).filter((ad) => CIKIS_ODEMELERI.includes(ad));
-      if (!g.bordroyaYaz && kalan.length) uyarilar.push(`Bordroda elle girilmiş tutar duruyor: ${kalan.join(", ")}. İstemiyorsanız Aylık Bordro'da hücreyi boşaltın.`);
-      const s = satirB?.sonuc as Record<string, string> | null | undefined;
-      if (s) {
-        bordro = {
-          donem: `${y}-${String(a).padStart(2, "0")}`, durum: bd.durum, brutToplam: s.brutToplam!, netOdenecek: s.netOdenecek!,
-          gelirVergisi: s.odenecekGv!, damga: s.damga!, isciSgk: D(s.isciSgk!).plus(s.isciIssizlik!).toFixed(2),
-        };
-      }
-    } catch (e) {
-      uyarilar.push(`Çıkış ayı bordrosu hesaplanamadı: ${e instanceof Error ? e.message : String(e)}`);
+  let ihbarVergi: NonNullable<CikisHesabi["ihbar"]>["vergi"] = null;
+  const ay = g.cikisTarihi.slice(0, 7);
+  const [y, a] = ay.split("-").map(Number) as [number, number];
+  // Önizleme: satır, çıkış kaydedilmiş gibi hesaplanır (yazmaz)
+  const yeni = kayitTutarlari(g, t);
+  let ayKilitli = false;
+  const kayitliylaAyni = !!eski && eski.cikis_tarihi.slice(0, 10) === g.cikisTarihi && Number(eski.ihbar_kurus) === yeni.ihbar_kurus && Number(eski.izin_kurus) === yeni.izin_kurus
+    && (eski.izin_tanimi ?? null) === yeni.izin_tanimi && !!eski.ihbar_bordroya_yaz === yeni.ihbar_bordroya_yaz;
+  const deneme: CikisDenemesi | undefined = kayitli ? undefined : {
+    personelId: p.id, cikisTarihi: g.cikisTarihi, cikisNedeni: g.cikisKodu, kayit: yeni,
+    puantaj: (x) => cikisSatiriniEsitle(x, eski?.cikis_tarihi.slice(0, 7) === ay ? eski : null, yeni, girdi.ihbarBordroyaYaz === true && !eski?.ihbar_bordroya_yaz) ?? x,
+  };
+  try {
+    const bd = bordroGetir(vt, p.firma_id, y, a, deneme);
+    const satirB = bd.satirlar.find((x) => x.personelId === p.id && x.istihdamId === null);
+    const s = satirB?.sonuc as Record<string, string> | null | undefined;
+    ayKilitli = bd.durum === "KİLİTLİ";
+    if (ayKilitli && deneme && !kayitliylaAyni) {
+      // Kilitli ayın satırı saklı sonuçtur, denenen çıkışı içermez; yanlış net göstermektense boş bırakılır
+      uyarilar.push(`${ay.split("-").reverse().join("/")} bordrosu kilitli: çıkış bu aya kaydedilemez, ihbar vergisi ve ücret bordrosu neti gösterilmedi.`);
+    } else if (satirB && s) {
+      bordro = {
+        donem: ay, durum: bd.durum, brutToplam: s.brutToplam!, netOdenecek: s.netOdenecek!,
+        gelirVergisi: s.odenecekGv!, damga: s.damga!, isciSgk: D(s.isciSgk!).plus(s.isciIssizlik!).toFixed(2),
+      };
+      const tz = tazminatSonucu(s);
+      if (tz) ihbarVergi = { gelirVergisi: tz.odenecekGv, damga: tz.damga, net: tz.net };
+      const beklenen = cikisOdemeleri(yeni);
+      const farkli = CIKIS_ODEMELERI.filter((ad) => (satirB.puantaj.odemeler[ad] ?? 0) !== (beklenen[ad] ?? 0));
+      if (satirB.puantaj.cikisElle && farkli.length) uyarilar.push(`${ay.split("-").reverse().join("/")} ücret bordrosunda elle değiştirilmiş tutar var, bu hesaptan farklı: ${farkli.join(", ")}.`);
     }
+  } catch (e) {
+    uyarilar.push(`Çıkış ayı bordrosu hesaplanamadı: ${e instanceof Error ? e.message : String(e)}`);
   }
+  if (tazminatIhbari(yeni) && !ihbarVergi && !(ayKilitli && deneme && !kayitliylaAyni)) uyarilar.push("İhbar tazminatının vergisi hesaplanamadı (kişinin çıkış ayında ücret bordrosu satırı yok); toplam ödenecek tutara dahil değil.");
   if (g.ihbarHak && t.ihbar && g.ihbarGun != null && g.ihbarGun !== t.ihbar.yasalGun) {
     uyarilar.push(`İhbar süresi yasal ${t.ihbar.yasalGun} gün yerine ${g.ihbarGun} gün alındı.`);
   }
-  if (!g.bordroyaYaz && (t.ihbar || t.izin)) uyarilar.push("İhbar tazminatı ve izin ücreti bordroya yazılmıyor; toplam ödenecek tutara dahil değil.");
   const kidemNet = t.kidem?.net ?? D(0);
   return {
     personelId: p.id, girdi: g, kayitli, hizmet: t.sure, brutKaynagi,
     kidem: t.kidem ? { esasUcret: tl(t.kidem.esasUcret), tavan: tl(t.kidem.tavan), brut: tl(t.kidem.brut), damga: tl(t.kidem.damga), net: tl(t.kidem.net) } : null,
-    ihbar: t.ihbar ? { gun: t.ihbar.gun, yasalGun: t.ihbar.yasalGun, brut: tl(t.ihbar.tutar) } : null,
+    ihbar: t.ihbar ? { gun: t.ihbar.gun, yasalGun: t.ihbar.yasalGun, brut: tl(t.ihbar.tutar), vergi: ihbarVergi } : null,
     izin: t.izin ? { gun: g.izinGun!, tanim: t.izin.tanim, tutar: tl(t.izin.tutar), netMi: t.izin.netMi, kalanKayit } : null,
     bordro,
-    toplamOdenecek: tl(kidemNet.plus(bordro ? D(bordro.netOdenecek) : D(0))),
+    toplamOdenecek: tl(kidemNet.plus(ihbarVergi?.net ?? 0).plus(bordro?.netOdenecek ?? 0)),
     uyarilar,
   };
 }
@@ -198,7 +220,7 @@ function hesapKur(vt: Veritabani, p: Personel, girdi: CikisGirdi, kayitli: boole
 const kayittanGirdi = (k: CikisKaydi): CikisGirdi => ({
   cikisTarihi: k.cikis_tarihi, cikisKodu: k.cikis_kodu, kidemBaslangic: k.kidem_baslangic,
   giydirilmisBrutKurus: k.giydirilmis_brut_kurus, kidemHak: k.kidem_hak === 1, ihbarHak: k.ihbar_hak === 1,
-  ihbarGun: k.ihbar_gun, izinGun: k.izin_gun, aciklama: k.aciklama, bordroyaYaz: k.bordroya_yaz === 1,
+  ihbarGun: k.ihbar_gun, izinGun: k.izin_gun, aciklama: k.aciklama, ihbarBordroyaYaz: k.ihbar_bordroya_yaz === 1,
 });
 
 /** Kayıtlı çıkışın hesabı (yoksa null). */
@@ -210,7 +232,8 @@ export function cikisGetir(vt: Veritabani, personelId: number): CikisHesabi | nu
 
 /** Yazmadan önizleme (boş alanlar varsayılanla). */
 export function cikisOnizle(vt: Veritabani, personelId: number, girdi: CikisGirdi): CikisHesabi {
-  return hesapKur(vt, personelGetir(vt, personelId), girdi, false);
+  const eski = kayitGetir(vt, personelId);
+  return hesapKur(vt, personelGetir(vt, personelId), { ...girdi, ihbarBordroyaYaz: girdi.ihbarBordroyaYaz ?? (eski ? eski.ihbar_bordroya_yaz === 1 : null) }, false, eski);
 }
 
 function ayKilitliMi(vt: Veritabani, firmaId: number, tarih: string): boolean {
@@ -220,15 +243,21 @@ function ayKilitliMi(vt: Veritabani, firmaId: number, tarih: string): boolean {
     { f: firmaId, y: Number(tarih.slice(0, 4)), a: Number(tarih.slice(5, 7)) });
 }
 
-/** Kayıtlı satırdan önceki çıkış kaydının tutarlarını kaldırıp satırı yeniden hesaplar (kural: bordro-saf cikisOdemeleriniTemizle). */
-function bordroEsitle(vt: Veritabani, p: Personel, donem: string, elle: "HEPSİ" | CikisTutarlari | null): void {
+/** Kaydın bordroya ya da Tazminat Bordrosu'na giden tutarları değişti mi. */
+const tutarDegisti = (a: CikisTutarlari | null, b: CikisTutarlari | null) =>
+  JSON.stringify([cikisOdemeleri(a), tazminatIhbari(a)]) !== JSON.stringify([cikisOdemeleri(b), tazminatIhbari(b)]);
+
+/** Taslak ayın kayıtlı satırını çıkış kaydındaki değişikliğe eşitler (kural: bordro-saf cikisSatiriniEsitle) ve yeniden hesaplar. */
+function bordroEsitle(vt: Veritabani, p: Personel, donem: string, eski: CikisTutarlari | null, yeni: CikisTutarlari | null, ihbarYenile = false): void {
   const [yil, ay] = [Number(donem.slice(0, 4)), Number(donem.slice(5, 7))];
   const r = vt.tek<{ girdi: string }>(
     `SELECT b.girdi FROM bordro_satiri b JOIN bordro_donemi d ON d.id = b.donem_id JOIN sube s ON s.id = d.sube_id
      WHERE b.personel_id = :p AND b.istihdam_id IS NULL AND s.firma_id = :f AND d.yil = :y AND d.ay = :a AND d.puantaj_no = 1`,
     { p: p.id, f: p.firma_id, y: yil, a: ay });
-  const puantaj = r && cikisOdemeleriniTemizle((JSON.parse(r.girdi) as { puantaj: PuantajGirdi }).puantaj, elle);
-  if (puantaj) puantajKaydet(vt, p.firma_id, yil, ay, [{ personelId: p.id, istihdamId: null, puantaj }]);
+  if (!r) return;
+  const kayitli = (JSON.parse(r.girdi) as { puantaj: PuantajGirdi }).puantaj;
+  const puantaj = cikisSatiriniEsitle(kayitli, eski, yeni, ihbarYenile);
+  if (puantaj || tutarDegisti(eski, yeni)) puantajKaydet(vt, p.firma_id, yil, ay, [{ personelId: p.id, istihdamId: null, puantaj: puantaj ?? kayitli }]);
 }
 
 /** Çıkışı kaydeder (varsa günceller), personel kartına çıkış tarihi/nedenini yazar; kayıtlı hesabı döndürür. */
@@ -236,18 +265,17 @@ export function cikisKaydet(vt: Veritabani, personelId: number, girdi: CikisGird
   const p = personelGetir(vt, personelId);
   const uyarilar: string[] = [];
   const eski = kayitGetir(vt, personelId);
-  const { girdi: g } = girdiTamamla(vt, p, { ...girdi, bordroyaYaz: girdi.bordroyaYaz ?? (eski ? eski.bordroya_yaz === 1 : null) }, uyarilar);
+  const { girdi: g } = girdiTamamla(vt, p, { ...girdi, ihbarBordroyaYaz: girdi.ihbarBordroyaYaz ?? (eski ? eski.ihbar_bordroya_yaz === 1 : null) }, uyarilar);
   const t = tutarlar(p, g, uyarilar);
   for (const tarih of new Set([g.cikisTarihi, ...(eski ? [eski.cikis_tarihi] : [])])) {
     if (ayKilitliMi(vt, p.firma_id, tarih)) throw new Error(`${tarih.slice(0, 7)} bordrosu kilitli; çıkış kaydı değiştirilemez (önce kilidi açın).`);
   }
-  const kurus = (d: Decimal | undefined) => (d ? kurusa(d.toFixed(2)) : 0);
   const satir = {
     personel_id: personelId, cikis_tarihi: g.cikisTarihi, cikis_kodu: g.cikisKodu, kidem_baslangic: g.kidemBaslangic,
     giydirilmis_brut_kurus: g.giydirilmisBrutKurus, kidem_hak: g.kidemHak ? 1 : 0, ihbar_hak: g.ihbarHak ? 1 : 0,
-    ihbar_gun: g.ihbarGun, izin_gun: g.izinGun, kidem_brut_kurus: kurus(t.kidem?.brut), kidem_damga_kurus: kurus(t.kidem?.damga),
-    ihbar_kurus: kurus(t.ihbar?.tutar), izin_kurus: kurus(t.izin?.tutar), izin_tanimi: t.izin?.tanim ?? null, aciklama: g.aciklama,
-    bordroya_yaz: g.bordroyaYaz ? 1 : 0,
+    ihbar_gun: g.ihbarGun, izin_gun: g.izinGun, kidem_brut_kurus: kurusYaz(t.kidem?.brut), kidem_damga_kurus: kurusYaz(t.kidem?.damga),
+    ihbar_kurus: kurusYaz(t.ihbar?.tutar), izin_kurus: kurusYaz(t.izin?.tutar), izin_tanimi: t.izin?.tanim ?? null, aciklama: g.aciklama,
+    ihbar_bordroya_yaz: g.ihbarBordroyaYaz ? 1 : 0,
   };
   vt.islem(() => {
     if (eski) {
@@ -264,9 +292,9 @@ export function cikisKaydet(vt: Veritabani, personelId: number, girdi: CikisGird
       personelGuncelle(vt, personelId, { isten_cikis: g.cikisTarihi, cikis_nedeni: g.cikisKodu });
     }
     const [yeniAy, eskiAy] = [g.cikisTarihi.slice(0, 7), eski?.cikis_tarihi.slice(0, 7)];
-    const eskiTutar = eski?.bordroya_yaz ? eski : null;
-    if (eskiAy && eskiAy !== yeniAy) bordroEsitle(vt, p, eskiAy, eskiTutar);
-    bordroEsitle(vt, p, yeniAy, girdi.bordroyaYaz === true ? "HEPSİ" : !g.bordroyaYaz && eskiAy === yeniAy ? eskiTutar : null);
+    const yeni = kayitTutarlari(g, t);
+    if (eskiAy && eskiAy !== yeniAy) bordroEsitle(vt, p, eskiAy, eski!, null);
+    bordroEsitle(vt, p, yeniAy, eskiAy === yeniAy ? eski! : null, yeni, girdi.ihbarBordroyaYaz === true);
   });
   return cikisGetir(vt, personelId)!;
 }
@@ -281,6 +309,6 @@ export function cikisSil(vt: Veritabani, personelId: number): void {
     vt.calistir("DELETE FROM cikis_kaydi WHERE id = :id", { id: eski.id });
     denetle(vt, "cikis_kaydi", eski.id, "SİL", eski);
     personelGuncelle(vt, personelId, { isten_cikis: null, cikis_nedeni: null });
-    bordroEsitle(vt, p, eski.cikis_tarihi.slice(0, 7), eski.bordroya_yaz ? eski : null);
+    bordroEsitle(vt, p, eski.cikis_tarihi.slice(0, 7), eski, null);
   });
 }

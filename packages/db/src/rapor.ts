@@ -540,7 +540,7 @@ export function muhasebeFisi(vt: Veritabani, firmaId: number | null, yil: number
   const hedefFirmalar = firmalar(vt, firmaId);
   const coklu = firmaId === null;
   const grupFiltre = lokasyonGrupCoz(vt, lokasyonGrupId);
-  const uyarilar = ["Hesap kodları tek düzen hesap planı varsayılanıdır; firmanın planına göre düzenleyin (AÇIK)."];
+  const uyarilar = ["Hesap kodları tek düzen hesap planı varsayılanıdır; firmanın planına göre düzenleyin (AÇIK).", "Tazminat Bordrosu'ndaki kıdem ve ihbar bu fişte yoktur; onlar için Tazminat Bordrosu'nu kullanın."];
   const satirlar: Record<string, string | number | null>[] = [];
   let taslak = 0;
   let borc = D(0);

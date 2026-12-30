@@ -190,6 +190,7 @@ export const bordroKanallari = {
 
   async cikisKaydet(db: Havuz, k: Kimlik, args: unknown[], ip: string | null) {
     const pid = await cikisYetki(db, k, args[0], "bordro.yaz");
+    cikisTutarYetkisi(k);
     const girdi = dogrula(cikisGirdiSema, args[1]);
     const f = await personelFirma(db, pid);
     // çıkış tarihi ayı (ve varsa önceki kaydın ayı) için dönem düzenleme kilidi
@@ -202,6 +203,7 @@ export const bordroKanallari = {
 
   async cikisSil(db: Havuz, k: Kimlik, args: unknown[], ip: string | null) {
     const pid = await cikisYetki(db, k, args[0], "bordro.yaz");
+    cikisTutarYetkisi(k);
     const f = await personelFirma(db, pid);
     const eski = (await db.query<{ a: string }>("SELECT to_char(cikis_tarihi,'YYYY-MM') a FROM cikis_kaydi WHERE personel_id = $1", [pid])).rows[0];
     if (eski) await kilitGerekli(db, k, f, Number(eski.a.slice(0, 4)), Number(eski.a.slice(5, 7)));
@@ -218,13 +220,18 @@ const cikisGirdiSema = z.object({
   kidemHak: z.boolean().nullish(), ihbarHak: z.boolean().nullish(),
   ihbarGun: z.number().int().min(0).max(365).nullish(),
   izinGun: z.string().max(10).nullish(),
-  aciklama: z.string().max(500).nullish(), bordroyaYaz: z.boolean().nullish(),
+  aciklama: z.string().max(500).nullish(), ihbarBordroyaYaz: z.boolean().nullish(),
 }).strict();
 
 async function personelFirma(db: Havuz, pid: number): Promise<number> {
   const r = (await db.query<{ firma_id: number }>("SELECT firma_id FROM personel WHERE id = $1", [pid])).rows[0];
   if (!r) throw new HttpHatasi(404, "bulunamadi", "Personel bulunamadı");
   return Number(r.firma_id);
+}
+
+/** Çıkış kaydı tazminat ve izin tutarı yazar: ücreti yalnız görebilen kullanıcı kaydedemez, geri alamaz. */
+function cikisTutarYetkisi(k: Kimlik): void {
+  if (!alanDuzenle(k, "alan.ucret")) throw new HttpHatasi(403, "alan-izni-yok", "Çıkış kaydı için ücret değiştirme izni (alan.ucret.degistir) gerekli");
 }
 
 /** Personel kimliğini doğrular; rol izni + firma yetkisi + ücret alanı izni (çıkış hesabı tamamen tutardır). */

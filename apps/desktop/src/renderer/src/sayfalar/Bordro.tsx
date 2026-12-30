@@ -449,8 +449,10 @@ export default function Bordro() {
           : CIKIS.has(colId.slice(2))
           ? (p) => {
             if (!p.data || p.node?.rowPinned) return undefined;
-            const yeniden = 'Çıkış hesabındaki tutarı yeniden yazmak için İşten çıkış penceresinde "bordrosuna yaz" kutusunu kaldırıp yeniden seçin ve kaydedin.';
-            if (!al(p.data.puantaj)) return p.data.puantaj.cikisElle && p.data.istenCikis ? `Elle silindi. ${yeniden}` : undefined;
+            const yeniden = colId === "o:İHBAR TAZMİNATI"
+              ? "İhbar normalde Tazminat Bordrosu'ndadır; oraya almak için İşten çıkış penceresinde istisna kutusunu kaldırıp kaydedin."
+              : "Çıkış hesabındaki tutarı yeniden yazmak için çıkışı geri alıp yeniden kaydedin.";
+            if (!al(p.data.puantaj)) return p.data.puantaj.cikisElle && p.data.istenCikis ? `Çıkış ödemesi bu satırda yok; elle değiştirilmiş. ${yeniden}` : undefined;
             return `${p.data.puantaj.cikisElle ? "Bu satırın çıkış ödemeleri elle değiştirildi." : "İşten çıkış kaydından geldi."} Silmek için hücreyi boşaltın. ${yeniden}`;
           }
           : tekrar.has(colId)
