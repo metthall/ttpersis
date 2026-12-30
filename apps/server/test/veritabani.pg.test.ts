@@ -68,7 +68,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yönetim sayfası > Veritabanı �
     expect(satir(r.json, "surum").durum).toBe("iyi");
     expect(satir(r.json, "denetim-izi").durum).toBe("iyi");
     const ozet = await http("GET", "/api/veritabani/ozet", admin);
-    expect(ozet.json).toEqual({ sorun: r.json.sorun, kotu: r.json.kotu });
+    expect(ozet.json).toEqual({ sorun: r.json.sorun, kotu: r.json.kotu, okunamayan: r.json.okunamayan });
   });
 
   it("geri yükleme denemesinin sonucu görünür", async () => {
@@ -93,6 +93,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yönetim sayfası > Veritabanı �
       const d = await oku();
       expect(satir(d, "yavas").durum).toBe("bilinmiyor");
       expect(satir(d, "olu").durum).toBe("bilinmiyor");
+      expect(d).toMatchObject({ yavas: null, tablolar: null }); expect(d.okunamayan).toBeGreaterThanOrEqual(3);
       expect(satir(d, "surum").durum).toBe("iyi");
     } finally { await q.query("ROLLBACK"); q.release(); }
   });

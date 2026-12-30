@@ -52,7 +52,7 @@ export function provaOku(klasor: string | undefined): Prova | null {
 }
 export function provaDenetimi(p: Prova | null, yedekAcik: boolean, simdi: Date): Denetim {
   const t = { alan: "yedek" as const, kod: "prova", ad: "Geri yükleme denemesi" }, nasil = "Sunucuda ttpersis menüsü, 5. Yedeği ayrı bir deneme veritabanına açar, gerçek veriye dokunmaz.";
-  if (!p) return { ...t, durum: yedekAcik ? "dikkat" : "bilgi", deger: "Kayıt yok", not: `Denenmemiş yedeğe güvenilmez; ayda bir denenir. ${nasil}` };
+  if (!p || Number.isNaN(Date.parse(p.zaman))) return { ...t, durum: yedekAcik ? "dikkat" : "bilgi", deger: "Kayıt yok", not: `Denenmemiş yedeğe güvenilmez; ayda bir denenir. ${nasil}` };
   if (!p.tamam) return { ...t, durum: "kotu", deger: "Son deneme başarısız", not: nasil };
   const gun = Math.floor((simdi.getTime() - new Date(p.zaman).getTime()) / 86_400_000);
   return { ...t, durum: gun > PROVA_GUN ? "dikkat" : "iyi", deger: gun < 1 ? "Bugün başarılı" : `${gun} gün önce başarılı`, not: gun > PROVA_GUN ? `Ayda bir denenir. ${nasil}` : p.sureSn ? `Geri yükleme ${tr(p.sureSn)} sn sürdü.` : null };
@@ -84,7 +84,7 @@ async function topla(db: Havuz, q: Sorgulayici) {
     `SELECT (SELECT sum(numbackends)::int FROM pg_stat_database) AS baglanti, current_setting('max_connections')::int AS "enCok",
        (SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query_start < now() - interval '10 seconds') AS bekleyen,
        (SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND xact_start < now() - interval '5 minutes' AND backend_type = 'client backend' AND application_name <> 'pg_dump' AND query NOT ILIKE 'VACUUM%') AS uzun,
-       (SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND usename IS DISTINCT FROM current_user AND NOT pg_has_role(current_user, 'pg_read_all_stats', 'USAGE') AND backend_type IS NULL) AS gizli,
+       (SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND usename <> current_user AND NOT pg_has_role(current_user, 'pg_read_all_stats', 'USAGE') AND backend_type IS NULL) AS gizli,
        d.deadlocks::int AS kilitlenme, CASE WHEN d.blks_hit + d.blks_read > 100000 THEN d.blks_hit::float8 / (d.blks_hit + d.blks_read) END AS onbellek,
        d.checksum_failures::int AS "saglamaHatasi", current_setting('data_checksums') AS saglama,
        age(b.datfrozenxid)::float8 AS xid, mxid_age(b.datminmxid)::float8 AS mxid, pg_database_size(b.oid)::float8 AS boyut,
@@ -133,8 +133,10 @@ export function denetimler(v: Toplanan, disk: { bosMb: number } | null, prova: P
   else ekle("performans", "yavas", "Yavaş sorgular (7 gün)", agir ? "dikkat" : "iyi", v.yavas.length ? `${v.yavas.length} farklı sorgu` : "Yok", agir ? `${agir} sorgu sık çalışıyor ve ortalama 1 saniyeyi aşıyor; aşağıdaki listeyi Claude'a gönderin.` : "Yarım saniyeyi aşan sorgular sayılır.");
   if (!v.taranan) okunamadi("performans", "tarama", "İndeks adayı tablolar");
   else ekle("performans", "tarama", "İndeks adayı tablolar", v.taranan.length ? "dikkat" : "iyi", v.taranan.length ? v.taranan.map((t) => t.tablo).join(", ") : "Yok", v.taranan.length ? `Bu büyük tablolar günde ${TARAMA_GUNLUK} kezden çok baştan sona okunuyor; indeks gerekebilir.` : "Büyük tabloların baştan sona okunma sayısı günlük izlenir.");
-  ekle("performans", "kilit", "Kilit bekleyen işlem", s.bekleyen ? "dikkat" : "iyi", s.bekleyen ? `${s.bekleyen} işlem bekliyor` : "Yok", s.bekleyen ? "10 saniyeden uzun süredir başka bir işlemi bekliyor. Sürerse sunucu hizmetini yeniden başlatın." : null);
-  ekle("performans", "uzun", "5 dakikadan uzun açık işlem", s.uzun ? "dikkat" : "iyi", s.uzun ? tr(s.uzun) : "Yok", s.gizli ? "Başka veritabanı kullanıcılarının işlemleri görülemiyor." : null);
+  // Başka veritabanı kullanıcısının oturumunu uygulama rolü göremez: "yok" denemez.
+  const temiz: Durum = s.gizli ? "bilinmiyor" : "iyi", yok = s.gizli ? "Tam görülemiyor" : "Yok", gizliNot = s.gizli ? `Başka bir programdan açılmış ${tr(s.gizli)} veritabanı bağlantısı var; ayrıntısı görülemiyor.` : null;
+  ekle("performans", "kilit", "Kilit bekleyen işlem", s.bekleyen ? "dikkat" : temiz, s.bekleyen ? `${s.bekleyen} işlem bekliyor` : yok, s.bekleyen ? "10 saniyeden uzun süredir başka bir işlemi bekliyor. Sürerse sunucu hizmetini yeniden başlatın." : gizliNot);
+  ekle("performans", "uzun", "5 dakikadan uzun açık işlem", s.uzun ? "dikkat" : temiz, s.uzun ? tr(s.uzun) : yok, s.uzun ? "Büyük bir yükleme ya da rapor olabilir. Bir saatten uzun sürerse sunucu hizmetini yeniden başlatın." : gizliNot);
   const oran = s.baglanti / s.enCok;
   ekle("performans", "baglanti", "Bağlantılar", v.havuzBekleyen > 0 && oran < 0.7 ? "dikkat" : seviye(oran, 0.7, 0.9), `${s.baglanti} / ${s.enCok}`, v.havuzBekleyen > 0 ? `${v.havuzBekleyen} istek boş bağlantı bekliyor.` : null);
   ekle("performans", "onbellek", "Bellekten okuma oranı", "bilgi", s.onbellek === null ? "Henüz yeterli ölçüm yok" : `%${tr(s.onbellek * 100, 1)}`, `Veritabanına ayrılan bellek (shared_buffers): ${s.bellek}.`);
@@ -147,7 +149,9 @@ export function denetimler(v: Toplanan, disk: { bosMb: number } | null, prova: P
   else ekle("kapasite", "buyume", "Büyüme", "bilgi", gunSayisi ? `${gunSayisi} günde ${buyume < 0 ? "-" : "+"}${boyutYazisi(Math.abs(buyume))}` : "İlk ölçüm bekleniyor", gunSayisi ? null : "Günde bir ölçülür; büyüme ikinci günden sonra görünür.");
   const gun = v.tahmin?.gun ?? null;
   const diskDurum: Durum = !disk ? "bilinmiyor" : disk.bosMb < DISK_KOTU_MB ? "kotu" : gun !== null ? (gun < 30 ? "kotu" : gun < 90 || disk.bosMb < DISK_UYARI_MB ? "dikkat" : "iyi") : disk.bosMb < DISK_UYARI_MB ? "dikkat" : "iyi";
-  ekle("kapasite", "disk", "Disk", diskDurum, disk ? `${tr(disk.bosMb / 1024)} GB boş` : "Okunamadı", gun !== null ? `Bu hızla yaklaşık ${tr(gun)} günde dolar.` : !v.tahmin ? null : v.tahmin.olcumGunu < 14 ? `Dolma tahmini 14 günlük ölçümden sonra başlar (şu an ${v.tahmin.olcumGunu}).` : "Düzenli bir azalma yok; dolma beklenmiyor.");
+  const yer = diskDurum === "dikkat" || diskDurum === "kotu" ? " Sunucuda gereksiz dosyaları silerek yer açın." : "";
+  const tahminNotu = gun !== null ? `Bu hızla yaklaşık ${tr(gun)} günde dolar.` : !v.tahmin ? null : v.tahmin.olcumGunu < 14 ? `Dolma tahmini 14 günlük ölçümden sonra başlar (şu an ${v.tahmin.olcumGunu}).` : "Düzenli bir azalma yok.";
+  ekle("kapasite", "disk", "Disk", diskDurum, disk ? `${tr(disk.bosMb / 1024)} GB boş` : "Okunamadı", `${tahminNotu ?? ""}${yer}`.trim() || null);
 
   const olu = tablolar.filter((t) => t.bakimGerek);
   if (!v.tablolar) okunamadi("bakim", "olu", "Temizlik bekleyen tablolar");
@@ -176,16 +180,17 @@ export function denetimler(v: Toplanan, disk: { bosMb: number } | null, prova: P
   ekle("guvenlik", "ag", "Ağdan erişim", yerel ? "iyi" : "dikkat", yerel ? "Kapalı, yalnız bu bilgisayar" : "Açık", yerel ? null : "Veritabanı başka bilgisayarlardan bağlantı kabul ediyor.");
   ekle("guvenlik", "denetim-izi", "Denetim izi koruması", s.tetik === 2 ? "iyi" : "kotu", s.tetik === 2 ? "Açık" : "Kapalı", s.tetik === 2 ? "Kayıtlar değiştirilemez ve silinemez." : "Denetim izi kayıtları değiştirilebilir durumda.");
   if (!v.silmeler) okunamadi("guvenlik", "silme", "Toplu silmeler (7 gün)");
-  else ekle("guvenlik", "silme", "Toplu silmeler (7 gün)", "bilgi", v.silmeler.length ? `${v.silmeler.length} kez` : "Yok", v.silmeler.length ? v.silmeler.slice(0, 3).map((x) => `${x.gun.split("-").reverse().join(".")} ${x.kullanici}: ${x.tablo}, ${tr(x.adet)} kayıt`).join(" · ") : "Bir günde 50 ve üzeri kayıt silinirse burada görünür.");
+  else ekle("guvenlik", "silme", "Toplu silmeler (7 gün)", "bilgi", v.silmeler.length ? `${v.silmeler.length} kez` : "Yok", v.silmeler.length ? v.silmeler.slice(0, 3).map((x) => `${x.gun.split("-").reverse().join(".")} ${x.kullanici}: ${x.tablo}, ${tr(x.adet)} kayıt`).join(" · ") : "Bir kişi bir günde aynı tablodan 50 ve üzeri kaydı tek tek silerse burada görünür. Satış dosyası gibi tek işlemde silinenler Denetim izinde tek satırdır.");
 
   const dosya = new Map(migrasyonDosyalari().map((m) => [m.surum, m.saglama]));
   const uygulanan = new Set(v.gocler.map((x) => x.surum)), bekleyen = [...dosya.keys()].filter((x) => !uygulanan.has(x)).length;
   const farkli = v.gocler.filter((x) => dosya.has(x.surum) && dosya.get(x.surum) !== x.saglama).length, fazla = v.gocler.filter((x) => !dosya.has(x.surum)).length;
-  ekle("yapi", "surum", "Veritabanı ile program uyumu", bekleyen || farkli ? "kotu" : fazla ? "dikkat" : "iyi", bekleyen ? `${bekleyen} değişiklik bekliyor` : farkli ? `${farkli} değişiklik farklı` : fazla ? "Veritabanı programdan yeni" : "Uyumlu", bekleyen ? "Sunucuda ttpersis menüsü, 4 (Güncelle)." : "Güncelleme her zaman önce yedek alır; geri dönüş bu yedektendir.");
+  ekle("yapi", "surum", "Veritabanı ile program uyumu", bekleyen || farkli ? "kotu" : fazla ? "dikkat" : "iyi", bekleyen ? `${bekleyen} değişiklik bekliyor` : farkli ? `${farkli} değişiklik farklı` : fazla ? "Veritabanı programdan yeni" : "Uyumlu", bekleyen ? "Sunucuda ttpersis menüsü, 4 (Güncelle)." : farkli ? "Uygulanmış bir değişiklik sonradan farklılaşmış; Claude'a bildirin." : fazla ? "Program eski sürüme dönmüş; sunucuda ttpersis menüsü, 4 (Güncelle)." : "Güncelleme her zaman önce yedek alır; geri dönüş bu yedektendir.");
   return d;
 }
 
-interface Yanit { zaman: Date; sorun: number; kotu: number; denetimler: Denetim[]; yavas: NonNullable<Toplanan["yavas"]>; tablolar: NonNullable<Toplanan["tablolar"]>; gocler: Array<{ surum: number; ad: string; uygulama: Date }>; butunluk: NonNullable<Toplanan["butunluk"]> | null }
+/** okunamayan: "bilinmiyor" sayısı. yavas, tablolar null ise o liste okunamadı. */
+interface Yanit { zaman: Date; sorun: number; kotu: number; okunamayan: number; denetimler: Denetim[]; yavas: Toplanan["yavas"]; tablolar: Toplanan["tablolar"]; gocler: Array<{ surum: number; ad: string; uygulama: Date }>; butunluk: NonNullable<Toplanan["butunluk"]> | null }
 const bellek = new WeakMap<Havuz, { zaman: number; soz: Promise<Yanit> }>();
 /** Sayfa ve menü rozeti aynı sonucu okur: ölçüm dakikada en çok bir kez yapılır ve 5 saniyede kesilir. */
 export function vtDurumu(db: Havuz, taze = false): Promise<Yanit> {
@@ -204,8 +209,8 @@ export function vtDurumu(db: Havuz, taze = false): Promise<Yanit> {
     }
     const simdi = new Date(), d = denetimler(v, disk, provaOku(process.env.TT_BACKUP_DIR), yedekAcikMi(), simdi);
     return {
-      zaman: simdi, sorun: d.filter((x) => x.durum === "dikkat" || x.durum === "kotu").length, kotu: d.filter((x) => x.durum === "kotu").length, denetimler: d, yavas: v.yavas ?? [],
-      tablolar: (v.tablolar ?? []).filter((t, i) => i < 15 || t.bakimGerek), gocler: v.gocler.slice(0, 15).map(({ surum, ad, uygulama }) => ({ surum, ad, uygulama })), butunluk: v.butunluk ?? null,
+      zaman: simdi, sorun: d.filter((x) => x.durum === "dikkat" || x.durum === "kotu").length, kotu: d.filter((x) => x.durum === "kotu").length, okunamayan: d.filter((x) => x.durum === "bilinmiyor").length, denetimler: d, yavas: v.yavas,
+      tablolar: v.tablolar && v.tablolar.filter((t, i) => i < 15 || t.bakimGerek), gocler: v.gocler.slice(0, 15).map(({ surum, ad, uygulama }) => ({ surum, ad, uygulama })), butunluk: v.butunluk ?? null,
     };
   })();
   bellek.set(db, { zaman: Date.now(), soz });
@@ -237,7 +242,10 @@ export const veritabaniRotalari: Rota[] = [
     async yurut(c) {
       const kontrol = izinVar(c.kimlik!, "sistem.kontrol"), d = await vtDurumu(c.db, c.sorgu.get("taze") === "1");
       jsonYanit(c.yanit, 200, {
-        ...d, butunluk: d.butunluk && kontrol ? { ...d.butunluk, sonuc: d.butunluk.sonuc.filter((x) => x.adet > 0).map((x) => ({ ...x, ornekler: x.ornekler.slice(0, 5) })) } : null,
+        ...d,
+        // Kimin ne sildiği denetim izinden gelir: o izni olmayan yalnız sayıyı görür.
+        denetimler: izinVar(c.kimlik!, "denetim.oku") ? d.denetimler : d.denetimler.map((x) => (x.kod === "silme" ? { ...x, not: "Ayrıntı için denetim izi yetkisi gerekir." } : x)),
+        butunluk: d.butunluk && kontrol ? { ...d.butunluk, sonuc: d.butunluk.sonuc.filter((x) => x.adet > 0).map((x) => ({ ...x, ornekler: x.ornekler.slice(0, 5) })) } : null,
         denetimSuruyor: denetimSuruyor(), denetleyebilir: kontrol, bakimYapabilir: izinVar(c.kimlik!, "yedek.yonet"), bakim,
       });
     },
@@ -245,7 +253,7 @@ export const veritabaniRotalari: Rota[] = [
   {
     // Rozet: panel açılınca sorulur.
     yontem: "GET", desen: "/api/veritabani/ozet", izin: "kullanici.yonet",
-    async yurut(c) { const d = await vtDurumu(c.db); jsonYanit(c.yanit, 200, { sorun: d.sorun, kotu: d.kotu }); },
+    async yurut(c) { const d = await vtDurumu(c.db); jsonYanit(c.yanit, 200, { sorun: d.sorun, kotu: d.kotu, okunamayan: d.okunamayan }); },
   },
   {
     yontem: "POST", desen: "/api/veritabani/denetim", izin: "kullanici.yonet",

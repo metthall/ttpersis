@@ -74,7 +74,7 @@ async function kapat(sinyal: string): Promise<void> {
   isitma.durdur();
   await sunucu.durdur();
   await bakimiDurdur(havuz); // yoksa havuz bakımın bitmesini bekler
-  await havuz.end();
+  await Promise.race([havuz.end(), new Promise((r) => setTimeout(r, 10_000))]); // süren bütünlük denetimi kapanışı bekletmesin (yalnız okur)
   process.exit(0);
 }
 process.on("SIGINT", () => void kapat("SIGINT"));

@@ -24,7 +24,7 @@ export const izlemeSorgusu = (db: Sorgulayici): Sorgulayici => ({ query: (metin:
 export function sorguTemizle(metin: string): string {
   return metin.slice(0, 20_000)
     .replace(/\$([A-Za-z_]\w*)?\$[\s\S]*?(?:\$\1\$|$)|(?<!\w)[eE]'[^'\\]*(?:(?:\\[\s\S]|'')[^'\\]*)*(?:'|$)|'[^']*(?:''[^']*)*(?:'|$)|"[^"]*(?:""[^"]*)*(?:"|$)|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, (p) => (p.startsWith("--") || p.startsWith("/*") ? " " : p.startsWith("\"") ? "…" : "?"))
-    .replace(/(?<![\w$.])\d+(?:\.\d+)?/g, "?")
+    .replace(/(?<![\w$.])\d[\d_]*(?:\.\d+)?/g, "?")
     .replace(/\s+/g, " ").trim().slice(0, 600);
 }
 
@@ -129,15 +129,16 @@ export function denetimZamani(simdi: Date, son: Date | null): boolean {
 }
 
 export function vtIzlemeBaslat(db: Havuz, log: Log): { durdur(): void } {
-  let calisiyor = false, bozuk = false;
+  let calisiyor = false, bozuk = false, sonDeneme = 0;
   const tur = async (): Promise<void> => {
     if (calisiyor) return;
     calisiyor = true;
     try {
       await yavasSorguYaz(db);
       await boyutYaz(db);
-      const son = (await db.query<{ son: Date | null }>("SELECT max(zaman) AS son FROM vt_denetim")).rows[0]!.son;
-      if (denetimZamani(new Date(), son)) {
+      const son = (await db.query<{ son: Date | null }>("SELECT max(zaman) AS son FROM vt_denetim WHERE baslatan = 'zaman'")).rows[0]!.son;
+      if (denetimZamani(new Date(), son) && Date.now() - sonDeneme > 3_600_000) { // sonuç yazılamazsa ağır denetim her dakika yinelenmesin
+        sonDeneme = Date.now();
         const sorun = (await butunlukDenetle(db, "zaman")).filter((x) => x.adet > 0).length;
         log(sorun ? "uyari" : "bilgi", "veri bütünlüğü denetlendi", { sorunluKural: sorun });
       }
