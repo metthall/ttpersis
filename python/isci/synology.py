@@ -451,10 +451,10 @@ def synology_indir(
         if dosya is None:
             raise FileNotFoundError(f"Dosya NAS'ta bulunamadı: {ad}")
         if dosya["boyut"] > azami_bayt:
-            raise ValueError(f"{ad} çok büyük (en çok {azami_bayt // (1024 * 1024)} MB)")
+            raise ValueError(f"{ad} çok büyük (en çok {azami_bayt // (1024 * 1024)} MB); dosyayı bilgisayardan seçin")
         ham = istemci.dosya_indir(dosya["yol"])
         if len(ham) > azami_bayt:
-            raise ValueError(f"{ad} çok büyük (en çok {azami_bayt // (1024 * 1024)} MB)")
+            raise ValueError(f"{ad} çok büyük (en çok {azami_bayt // (1024 * 1024)} MB); dosyayı bilgisayardan seçin")
         if ham[:1] == b"{":  # DSM hatayı dosya yerine JSON olarak döndürür
             try:
                 yanit = json.loads(ham)

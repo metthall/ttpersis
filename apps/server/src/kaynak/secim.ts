@@ -17,6 +17,8 @@ export interface SecimListesi { klasorler: string[]; dosyalar: Array<{ ad: strin
 
 const ENCOK = 500;
 const DURULMA_MS = 3000;
+/** Az önce değişmiş dosya kopyalanıyor olabilir; saati ileride olan dosya bu yüzden gizli kalmaz. */
+const duruldu = (ms: number): boolean => { const gecen = Date.now() - ms; return gecen < 0 || gecen >= DURULMA_MS; };
 const uzanti = (ad: string): string => extname(ad).slice(1).toLowerCase();
 /** Boş liste: ekran her dosyayı kabul ediyor. */
 const kabul = (ad: string, uzantilar: string[]): boolean =>
@@ -31,8 +33,10 @@ function nasYeri(t: Tanim): { klasor: string; tek: string | null } {
 }
 const altKlasorlu = (s: SecimKaynagi): boolean => s.altKlasor && s.tanim.tur !== "EXCEL_DOSYA" && !isaretli(s.tanim) && !(nasMi(s.tanim) && nasYeri(s.tanim).tek);
 
+const gizliSutunlu = (t: Tanim): boolean => !!(t.ayar.gizliSutunlar as string[] | undefined)?.length;
+
 function dosyaUygun(t: Tanim, ad: string): boolean {
-  if (/^[.~]/.test(ad)) return false;
+  if (/^[.~]/.test(ad) || (gizliSutunlu(t) && !TABLO_DOSYASI.test(ad))) return false;   // gizli sütun yalnız tablodan ayıklanabilir: PDF, metin ve resim verilmez
   if (nasMi(t)) { const { tek } = nasYeri(t); return tek ? ad === tek : desenUyar(String(t.ayar.desen || "*"), ad); }
   return desenUyar(t.desen, ad) && (isaretli(t)?.includes(ad) ?? true);
 }
@@ -61,13 +65,13 @@ export async function secimListesi(s: SecimKaynagi, alt: string[], uzantilar: st
     const yol = [nasYeri(t).klasor, ...alt].join("/");
     const l = await isci.cagir<Array<Oge & { boyut: number; mtime: number }>>("synology.klasorler", { ...nasParametre(t.ayar as Ayar<"SYNOLOGY_DSM">, s.gizli), yol: yol || null, ayrinti: true }, ZAMAN_ASIMI_MS);
     klasorler = l.filter((o) => o.klasor).map((o) => o.ad);
-    dosyalar = l.filter((o) => !o.klasor && uygun(o.ad)).map((o) => ({ ad: o.ad, boyut: o.boyut, ms: o.mtime * 1000 }));
+    dosyalar = l.filter((o) => !o.klasor && uygun(o.ad) && duruldu(o.mtime * 1000)).map((o) => ({ ad: o.ad, boyut: o.boyut, ms: o.mtime * 1000 }));
   } else {
     const klasor = await yerelKlasor(s, alt, isci), l = await readdir(klasor, { withFileTypes: true });
     klasorler = l.filter((d) => d.isDirectory()).map((d) => d.name);
     dosyalar = (await Promise.all(l.filter((d) => d.isFile() && uygun(d.name)).map(async (d) => {
       const x = await stat(join(klasor, d.name)).catch(() => null);
-      return x && Date.now() - x.mtimeMs >= DURULMA_MS ? [{ ad: d.name, boyut: x.size, ms: x.mtimeMs }] : [];   // kopyalanması süren dosya yarım okunmasın
+      return x && duruldu(x.mtimeMs) ? [{ ad: d.name, boyut: x.size, ms: x.mtimeMs }] : [];   // kopyalanması süren dosya yarım okunmasın
     }))).flat();
   }
   dosyalar.sort((a, b) => b.ms - a.ms);
@@ -83,7 +87,7 @@ export async function secimDosyasi(s: SecimKaynagi, yol: string[], uzantilar: st
   altDenetle(s, alt);
   if (!dosyaUygun(t, ad)) throw new Error("Bu dosya kaynağın kapsamında değil");
   if (!kabul(ad, uzantilar)) throw new Error("Bu ekran bu dosya türünü almıyor");
-  const buyuk = () => new Error(`${ad} çok büyük (en çok ${YUKLEME_BOYUT_SINIRI / 1024 / 1024} MB)`);
+  const buyuk = () => new Error(`${ad} çok büyük (en çok ${YUKLEME_BOYUT_SINIRI / 1024 / 1024} MB); dosyayı bilgisayardan seçin`);
   let icerik: Buffer;
   if (nasMi(t)) {
     const r = await isci.cagir<{ dosyaB64: string }>("synology.indir", { ...nasParametre(t.ayar as Ayar<"SYNOLOGY_DSM">, s.gizli), yol: [nasYeri(t).klasor, ...yol].join("/"), azami_bayt: YUKLEME_BOYUT_SINIRI }, ZAMAN_ASIMI_MS * 2);
@@ -98,16 +102,16 @@ export async function secimDosyasi(s: SecimKaynagi, yol: string[], uzantilar: st
   if (icerik.length > YUKLEME_BOYUT_SINIRI) throw buyuk();
   if (!TABLO_DOSYASI.test(ad)) return { ad, icerik };
 
-  // Kaynakta gizlenen sütunlar buradan da görünmez; o zaman yalnız seçili sayfa tablo olarak verilir
-  const gizliSutunlar = t.ayar.gizliSutunlar as string[] | undefined, xlsxAd = ad.replace(/\.[^.]+$/, ".xlsx");
-  if (!gizliSutunlar?.length && (!uzantilar.length || uzantilar.includes(uzanti(ad)))) return { ad, icerik };
-  if (gizliSutunlar?.length && uzantilar.length && !uzantilar.includes("xlsx")) throw new Error("Bu kaynakta gizlenen sütunlar var; dosya yalnız Excel alan ekranlara verilebilir");
-  if (!gizliSutunlar?.length && METIN_DOSYASI.test(ad)) return { ad: xlsxAd, icerik: await csvdenXlsx(icerik) };
+  // Kaynakta gizlenen sütunlar ve seçilmeyen sayfalar buradan da görünmez (vk:dosyaAl ile aynı kural): dosya yerine süzülmüş tablo verilir
+  const xlsxAd = ad.replace(/\.[^.]+$/, ".xlsx"), sinirli = gizliSutunlu(t) || (!!t.ayar.sayfa && t.hedef === "excel" && !METIN_DOSYASI.test(ad));
+  if (!sinirli && (!uzantilar.length || uzantilar.includes(uzanti(ad)))) return { ad, icerik };
+  if (sinirli && uzantilar.length && !uzantilar.includes("xlsx")) throw new Error("Bu kaynakta yalnız seçilen sayfa ve sütunlar açık; dosya yalnız Excel alan ekranlara verilebilir");
+  if (!sinirli && METIN_DOSYASI.test(ad)) return { ad: xlsxAd, icerik: await csvdenXlsx(icerik) };
   const gecici = await mkdtemp(join(tmpdir(), "tt-secim-")), kopya = join(gecici, `${randomUUID()}.${uzanti(ad)}`);
   try {
     await writeFile(kopya, icerik, { mode: 0o600 });
-    if (!gizliSutunlar?.length) return { ad: xlsxAd, icerik: Buffer.from((await isci.cagir<{ dosyaB64: string }>("excel.cevir", { yol: kopya }, ZAMAN_ASIMI_MS)).dosyaB64, "base64") };
-    const v = sutunGizle(await dosyaTablosu({ ad, yol: kopya, boyut: icerik.length }, t.ayar, isci, AbortSignal.timeout(ZAMAN_ASIMI_MS)), gizliSutunlar);
+    if (!sinirli) return { ad: xlsxAd, icerik: Buffer.from((await isci.cagir<{ dosyaB64: string }>("excel.cevir", { yol: kopya }, ZAMAN_ASIMI_MS)).dosyaB64, "base64") };
+    const v = sutunGizle(await dosyaTablosu({ ad, yol: kopya, boyut: icerik.length }, t.ayar, isci, AbortSignal.timeout(ZAMAN_ASIMI_MS)), t.ayar.gizliSutunlar as string[] | undefined);
     if (v.satirlar.length < v.toplam) throw new Error(`Dosyada ${v.toplam} satır var, en çok ${v.satirlar.length} satır aktarılabilir`);
     return { ad: xlsxAd, icerik: await tabloXlsx(v.sutunlar, v.satirlar) };
   } finally { await rm(gecici, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }).catch(() => undefined); }

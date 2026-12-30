@@ -45,6 +45,9 @@ const cevir = (r: Record<string, unknown>): Kaynak => ({ ...r, id: Number(r.id),
 const gorur = (k: Kimlik, x: Kaynak): boolean => (x.firma_id === null ? true : k.tumFirmalar || firmaErisimi(k, x.firma_id));
 const icerikGorur = (k: Kimlik, x: Kaynak): boolean => k.tumFirmalar || (x.firma_id !== null && firmaErisimi(k, x.firma_id));
 const VERI_IZNI = ["kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret"];
+/** Dosya seçme menüsü: kaynağın bağlı olduğu ekranı açamayan, o kaynağın dosyasını buradan da alamaz. SGK raporu kişiye göre süzülemediğinden tüm firmalar ister. */
+const secimIzni = (k: Kimlik, x: Kaynak): boolean => x.hedef === null || (x.hedef === "sgk_rapor" ? k.tumFirmalar && izinVar(k, "sgkrapor.oku")
+  : (x.hedef === "belge" ? ["belgeoku.oku"] : AMACLAR[x.hedef]!.izinler).every((i) => izinVar(k, i)));
 const hedefIzni = (k: Kimlik, x: Kaynak): boolean => x.hedef !== null && !okunanHedef(x.hedef) && izinVar(k, "kaynak.isle") && icerikGorur(k, x) && AMACLAR[x.hedef]!.izinler.every((i) => izinVar(k, i));
 
 async function kaynakGetir(db: Havuz, k: Kimlik, id: number): Promise<Kaynak> {
@@ -232,7 +235,7 @@ export const veriKaynagiKanallari = {
   /** `vk:secilebilir()` → dosya seçtiren ekranların kaynak menüsü: içeriğini açabileceği, duraklatılmamış kaynaklar. Adres ve ayar dönmez. */
   async secilebilir(db: Havuz, k: Kimlik) {
     gerekli(k, ...VERI_IZNI);
-    const r = (await db.query("SELECT * FROM veri_kaynagi WHERE aktif ORDER BY lower(ad)")).rows.map(cevir).filter((x) => gorur(k, x) && icerikGorur(k, x));
+    const r = (await db.query("SELECT * FROM veri_kaynagi WHERE aktif ORDER BY lower(ad)")).rows.map(cevir).filter((x) => gorur(k, x) && icerikGorur(k, x) && secimIzni(k, x));
     return r.map((x) => ({ id: x.id, ad: x.ad, tur: x.tur, durum: cekiliyor(x.id) ? "CEKIYOR" as const : x.durum, dosyali: dosyaTuru(x.tur) || x.tur === "SYNOLOGY_DSM", sonVeri: x.son_degisim?.toISOString() ?? null }));
   },
 
@@ -262,9 +265,10 @@ function secimYolu(ham: unknown): string[] {
   if (p.length > 20 || p.some((x) => /^[.~]|[\\:\u0000-\u001f]|[. ]$/.test(x))) throw hata422("Klasör yolu geçersiz");
   return p;
 }
-/** Dosya seçme menüsünden açılan kaynak; hedef ekranı ne olursa olsun kullanılabilir. Alt klasöre yalnız kaynağı tanımlayabilen (`kaynak.yaz`) iner. */
+/** Dosya seçme menüsünden açılan kaynak; hedefi olan kaynakta o ekranın izni de aranır. Alt klasöre yalnız kaynağı tanımlayabilen (`kaynak.yaz`) iner. */
 async function secimKaynagi(db: Havuz, k: Kimlik, id: number): Promise<SecimKaynagi> {
   const x = await icerikIcinGetir(db, k, id, false);
+  if (!secimIzni(k, x)) throw new HttpHatasi(403, "izin-yok", "Bu kaynağın bağlı olduğu ekran için izniniz yok");
   if (!x.aktif) throw new HttpHatasi(409, "duraklatildi", "Kaynak duraklatılmış; önce düzenleyip açın");
   const b = await baglantiOku(db, x.id); let gizli: string | null = null;
   try { gizli = b.gizliMetin ? gizliCoz(b.gizliMetin, x.id) : null; } catch (e) { throw hata422((e as Error).message); }

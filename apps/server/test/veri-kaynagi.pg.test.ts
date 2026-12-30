@@ -386,7 +386,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("veri kaynakları", () => {
     await rpc(admin, "vk:sil", id);
   });
   it("kaynak menüsü: tablo kaynağının son verisi, izin ve firma kapsamı", async () => {
-    const tam = await kullanici("secen", "VKSECEN", ["kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret"], [fA]);
+    const tam = await kullanici("secen", "VKSECEN", ["kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret", "personel.yaz"], [fA]);
     apiYanit = { kod: 200, govde: [{ Sicil: "0012", Net: 7 }] };
     const a = await ekle({ ad: "Seç A", tur: "REST_API", klasor: null, hedef: null, firmaId: fA, ayar: { url: `${apiUrl}/v1` } });
     const genel = await ekle({ ad: "Seç genel", klasor: "SecGenel" }), firmali = await ekle({ ad: "Seç klasör", klasor: "SecA", firmaId: fA });
@@ -403,6 +403,37 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("veri kaynakları", () => {
     await rpc(admin, "vk:kaydet", tanim({ ad: "Seç klasör", klasor: "SecA", firmaId: fA, aktif: false }), firmali);
     expect((await secim(firmali, { yol: "x.csv", uzantilar: "xlsx" })).status).toBe(409);
     for (const id of [a, genel, firmali]) await rpc(admin, "vk:sil", id);
+  }, 30_000);
+  it("kaynak menüsü: gizli sütunlu kaynakta tablo olmayan dosya verilmez; .ods çevrilir, seçilen sayfa dışındaki sayfa görünmez", async () => {
+    const gizli = await ekle({ ad: "Gizli sütunlu", klasor: "Gizli", hedef: null, ayar: { gizliSutunlar: ["Tutar"] } });
+    koy("Gizli/a.csv", "Sicil;Tutar\n0012;5\n"); koy("Gizli/a.txt", "0012;5"); koy("Gizli/a.pdf", "%PDF-1.4 x");
+    expect((await secimListe(gizli, "", [])).json.sonuc.dosyalar.map((d: any) => d.ad)).toEqual(["a.csv"]);
+    for (const yol of ["a.txt", "a.pdf"]) expect((await secim(gizli, { yol, uzantilar: "" })).status, yol).toBe(422);
+    const ods = await ekle({ ad: "Seç ods", klasor: "SecOds", hedef: null }); koy("SecOds/liste.ods", readFileSync(new URL("./veri/liste.ods", import.meta.url)));
+    const r = await secim(ods, { yol: "liste.ods", uzantilar: "xlsx" }), o = new ExcelJS.Workbook(); await o.xlsx.load(await r.arrayBuffer());
+    expect([dosyaAdi(r), o.worksheets[0]!.getRow(2).getCell(1).value]).toEqual(["liste.xlsx", "0012"]);
+    const iki = new ExcelJS.Workbook(); iki.addWorksheet("Açık").addRows([["Sicil"], ["0012"]]); iki.addWorksheet("Ücretler").addRows([["Tutar"], ["99999"]]);
+    const sayfa = await ekle({ ad: "Seç sayfa", klasor: "SecSayfa", ayar: { sayfa: "Açık" } }); koy("SecSayfa/iki.xlsx", Buffer.from(await iki.xlsx.writeBuffer()));
+    const w = new ExcelJS.Workbook(); await w.xlsx.load(await (await secim(sayfa, { yol: "iki.xlsx", uzantilar: "xlsx" })).arrayBuffer());
+    expect(w.worksheets.map((x) => x.getRow(1).getCell(1).value)).toEqual(["Sicil"]);
+    for (const id of [gizli, ods, sayfa]) await rpc(admin, "vk:sil", id);
+  }, 30_000);
+  it("kaynak menüsü: kaynağın bağlı olduğu ekranın izni yoksa kaynak ne görünür ne açılır", async () => {
+    const VERI = ["kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret"], idler: Record<string, number> = {};
+    for (const hedef of ["excel", "pdks", "zirve", "sgk_rapor", "belge", null]) { idler[String(hedef)] = await ekle({ ad: `İzin ${hedef}`, klasor: `Izin${hedef}`, hedef, firmaId: fA }); koy(`Izin${hedef}/a.pdf`, "%PDF-1.4 x"); }
+    const dene = async (b: string) => {
+      const gorunen = (await rpc(b, "vk:secilebilir")).json.sonuc.map((k: any) => k.id), acik: string[] = [];
+      for (const [h, id] of Object.entries(idler)) {
+        const d = [(await secimListe(id, "", ["pdf"], b)).durum, (await secim(id, { yol: "a.pdf", uzantilar: "pdf" }, b)).status];
+        expect(d, h).toEqual(gorunen.includes(id) ? [200, 200] : [403, 403]);
+        if (gorunen.includes(id)) acik.push(h);
+      }
+      return acik.sort();
+    };
+    expect(await dene(await kullanici("yalin", "VKYALIN", VERI, [fA]))).toEqual(["null"]);
+    expect(await dene(await kullanici("hedefli", "VKHEDEFLI", [...VERI, "personel.yaz", "puantaj.yaz", "bordro.yaz", "belgeoku.oku", "sgkrapor.oku"], [fA]))).toEqual(["belge", "excel", "null", "pdks", "zirve"]);   // SGK raporu tüm firmalar ister
+    expect(await dene(admin)).toEqual(["belge", "excel", "null", "pdks", "sgk_rapor", "zirve"]);
+    for (const id of Object.values(idler)) await rpc(admin, "vk:sil", id);
   }, 30_000);
   it("kaynak menüsü: Synology klasöründe gezilir ve dosya alınır; parola yanıtta görünmez", async () => {
     const dsm = createServer((q, y) => {

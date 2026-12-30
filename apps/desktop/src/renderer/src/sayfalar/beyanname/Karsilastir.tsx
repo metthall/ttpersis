@@ -1,6 +1,6 @@
 /**
  * Karşılaştır sekmesi: Zirve'nin ürettiği ya da kuruma verilmiş XML ile bordrodan üretilen e-Bildirge verisi kişi kişi karşılaştırılır.
- * Dosya yalnız tarayıcıda okunur; sunucuya gönderilmez ve saklanmaz.
+ * Dosya tarayıcıda okunur ve saklanmaz (veri kaynağından seçilirse sunucudan gelir).
  */
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { FileCode2, TriangleAlert, X } from "lucide-react";
@@ -43,7 +43,7 @@ export function Karsilastir({ aphblar, dosyalar, setDosyalar }: { aphblar: AphbV
           <button type="button" onClick={() => void sec()} className="by-accent inline-flex cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold hover:opacity-90">
             <FileCode2 className="h-3.5 w-3.5" /> XML dosyası seç
           </button>
-          <span className="by-text-muted text-xs">Zirve'den alınan ya da kuruma verilmiş e-Bildirge veya MuhSGK XML'i. Birden çok şube dosyası birlikte seçilebilir. Karşılaştırma bu ekranda yapılır, dosya sunucuya yüklenmez.</span>
+          <span className="by-text-muted text-xs">Zirve'den alınan ya da kuruma verilmiş e-Bildirge veya MuhSGK XML'i. Birden çok şube dosyası birlikte seçilebilir. Karşılaştırma bu ekranda yapılır, dosya kaydedilmez.</span>
         </div>
         {!!dosyalar.length && (
           <div className="flex flex-wrap gap-1.5">

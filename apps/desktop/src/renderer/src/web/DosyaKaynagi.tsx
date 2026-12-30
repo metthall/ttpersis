@@ -18,9 +18,11 @@ import { kaynaktanDosya } from "./api-istemci";
 
 const IZINLER = ["kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret"];
 const boyut = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} MB`);
+/** Kaynak listesi bu kadar sürede gelmezse pencere beklemeden açılır (tarayıcı da tıklamadan az sonra dosya penceresini açtırmaz). */
+const BEKLEME_MS = 700;
 const satir = "flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent";
 
-interface Istek { uzantilar: string; coklu: boolean; kaynaklar: SecilebilirKaynak[]; hata: string | null; bitir: (d: File[]) => void }
+interface Istek { uzantilar: string; coklu: boolean; kaynaklar: SecilebilirKaynak[]; hata: string | null; yukleniyor: boolean; bitir: (d: File[]) => void }
 
 export function DosyaKaynagi() {
   const [istek, setIstek] = useState<Istek | null>(null);
@@ -28,13 +30,14 @@ export function DosyaKaynagi() {
   useEffect(() => {
     dosyaSeciciKur(async (uzantilar, coklu) => {
       if (!IZINLER.every(islemIzni)) return bilgisayardanSec(uzantilar, coklu);
-      let kaynaklar: SecilebilirKaynak[] = [], hata: string | null = null;
-      try { kaynaklar = await window.api["vk:secilebilir"](); } catch (e) { hata = hataMesaji(e); }
-      if (!kaynaklar.length && !hata) return bilgisayardanSec(uzantilar, coklu);
+      const al = window.api["vk:secilebilir"]().then((kaynaklar) => ({ kaynaklar, hata: null }), (e: unknown) => ({ kaynaklar: [] as SecilebilirKaynak[], hata: hataMesaji(e) }));
+      const ilk = await Promise.race([al, new Promise<null>((coz) => { setTimeout(() => coz(null), BEKLEME_MS); })]);
+      if (ilk && !ilk.kaynaklar.length && !ilk.hata) return bilgisayardanSec(uzantilar, coklu);
       acik.current?.bitir([]);
       return new Promise<File[]>((coz) => {
-        const i: Istek = { uzantilar, coklu, kaynaklar, hata, bitir: (d) => { if (acik.current === i) { acik.current = null; setIstek(null); } coz(d); } };
+        const i: Istek = { uzantilar, coklu, kaynaklar: ilk?.kaynaklar ?? [], hata: ilk?.hata ?? null, yukleniyor: !ilk, bitir: (d) => { if (acik.current === i) { acik.current = null; setIstek(null); } coz(d); } };
         acik.current = i; setIstek(i);
+        if (!ilk) void al.then((s) => { if (acik.current === i) setIstek({ ...i, ...s, yukleniyor: false }); });
       });
     });
     return () => { dosyaSeciciKur(null); acik.current?.bitir([]); };
@@ -52,7 +55,7 @@ function Pencere({ istek }: { istek: Istek }) {
   const [secili, setSecili] = useState<string[]>([]);
   const [ara, setAra] = useState("");
   const [mesgul, setMesgul] = useState<string | null>(null);
-  const [hata, setHata] = useState<string | null>(istek.hata);
+  const [hata, setHata] = useState<string | null>(null);
   const sira = useRef(0);
   useEffect(() => () => { sira.current++; }, []);
 
@@ -77,6 +80,7 @@ function Pencere({ istek }: { istek: Istek }) {
   };
   const geri = () => { if (kaynak && yol.length) void ac(kaynak, yol.slice(0, -1)); else { sira.current++; setKaynak(null); setListe(null); setHata(null); setMesgul(null); } };
 
+  const gorunenHata = hata ?? (kaynak ? null : istek.hata);
   const suz = (ad: string) => ad.toLocaleLowerCase("tr").includes(ara.trim().toLocaleLowerCase("tr"));
   const klasorler = liste?.klasorler.filter(suz) ?? [], dosyalar = liste?.dosyalar.filter((d) => suz(d.ad)) ?? [];
   return (
@@ -86,18 +90,20 @@ function Pencere({ istek }: { istek: Istek }) {
           <DialogTitle>{kaynak ? [kaynak.ad, ...yol].join(" / ") : "Dosya nereden alınsın?"}</DialogTitle>
           <DialogDescription>{kaynak ? (coklu ? "Almak istediğiniz dosyaları işaretleyin." : "Almak istediğiniz dosyaya tıklayın.") : "Bu bilgisayardan ya da bağlı veri kaynaklarından seçin."}{uzantilar.length ? ` Bu ekran ${uzantilar.join(", ")} alır.` : ""}</DialogDescription>
         </DialogHeader>
-        {hata && <p role="alert" className="text-sm text-destructive">{hata}</p>}
+        {gorunenHata && <p role="alert" className="text-sm text-destructive">{gorunenHata}</p>}
         {mesgul && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {mesgul}</p>}
         {!kaynak ? (
           <div className="space-y-1">
             <button type="button" autoFocus disabled={!!mesgul} className={`${satir} border font-medium`} onClick={() => { void bilgisayardanSec(istek.uzantilar, coklu).then(istek.bitir); }}><MonitorUp className="size-4 shrink-0" /> Bu bilgisayardan</button>
+            {istek.yukleniyor && <p role="status" className="flex items-center gap-2 px-2 pt-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Veri kaynakları getiriliyor</p>}
+            {!istek.yukleniyor && !kaynaklar.length && !istek.hata && <p className="px-2 pt-2 text-sm text-muted-foreground">Kullanabileceğiniz veri kaynağı yok.</p>}
             {!!kaynaklar.length && <h3 className="px-2 pt-2 text-xs font-semibold text-muted-foreground">Veri kaynakları</h3>}
             {kaynaklar.map((k) => {
-              const I = TUR[k.tur].ikon, engel = k.dosyali ? null : !excelAlir ? "Tablo verir; bu ekran Excel almıyor" : !k.sonVeri ? "Henüz veri çekilmedi" : null;
+              const I = TUR[k.tur].ikon, engel = k.dosyali ? null : !excelAlir ? "Tablo verir; bu ekran Excel almıyor" : !k.sonVeri ? "Henüz veri çekilmedi; Veri Kaynakları ekranından çekin" : null;
               return (
                 <button key={k.id} type="button" disabled={!!mesgul || !!engel} className={satir} onClick={() => void (k.dosyali ? ac(k, []) : al(k, [null]))}>
                   <I className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1"><span className="block truncate">{k.ad}</span><span className="block truncate text-xs text-muted-foreground">{TUR[k.tur].ad}{engel ? ` · ${engel}` : k.dosyali ? "" : ` · son veri: ${onceki(k.sonVeri)}`}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate">{k.ad}</span><span className="block text-xs text-muted-foreground">{TUR[k.tur].ad}{engel ? ` · ${engel}` : k.dosyali ? "" : ` · son veri: ${onceki(k.sonVeri)}`}</span></span>
                   {(k.durum === "HATA" || k.durum === "CEKIYOR") && <DurumRozeti durum={k.durum} />}
                   {k.dosyali && <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
                 </button>
