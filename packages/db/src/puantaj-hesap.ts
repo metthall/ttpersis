@@ -35,7 +35,7 @@ export const VARSAYILAN_KURALLAR: PuantajKurallari = {
 export const GUN_KODLARI: Record<string, string> = {
   "Hİ": "Hafta tatili", "Yİ": "Yıllık izin", R: "Rapor", "Aİ": "Alacak izin", "Kİ": "Kısmi gelen (basım beklenmez)",
   "Gİ": "Günlük izin (haftadaki ikinci tatil)", "Üİ": "Ücretsiz izin", DZ: "Devamsız",
-  "Bİ": "Bayram izni", "Mİ": "Mazeret izni", "Dİ": "Doğum / babalık izni", "Cİ": "Cenaze izni",
+  "Bİ": "Bayram izni", "Mİ": "Mazeret izni", "Dİ": "Doğum / babalık izni", "Cİ": "Cenaze izni", "Eİ": "Evlilik izni",
 };
 /** Kaynak dosyaya hatalı girilmiş kodlar (kullanıcı, 2026-12-06): ham kayıtta kalır, görünümde ve hesapta yok sayılır. */
 export const YOK_SAYILAN_KODLAR: ReadonlySet<string> = new Set(["RR", "Ü"]);

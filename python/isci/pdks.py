@@ -27,6 +27,7 @@ IZIN_KODLARI = {
     "HAFTALIK İZİN": "Hİ", "YILLIK İZİN": "Yİ", "ALACAK İZİN": "Aİ", "ÜCRETSİZ İZİN": "Üİ", "RAPOR": "R",
     "GÜNLÜK İZİN": "Gİ", "VEFAT İZNİ": "Cİ", "CENAZE İZNİ": "Cİ", "MAZERET İZNİ": "Mİ", "MAZARET İZNİ": "Mİ",
     "BABALIK İZNİ": "Dİ", "DOĞUM İZNİ": "Dİ", "DOĞUM İZİN": "Dİ", "DOĞUM SONRASI": "Dİ",
+    "EVLİLİK İZNİ": "Eİ", "EVLENME İZNİ": "Eİ",
     "BAYRAM İZNİ": "Bİ", "23 NİSAN": "Bİ", "1 MAYIS": "Bİ", "19 MAYIS": "Bİ", "15 TEMMUZ": "Bİ",
     "30 AĞUSTOS": "Bİ", "29 EKİM": "Bİ",
 }

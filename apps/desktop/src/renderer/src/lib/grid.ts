@@ -241,7 +241,7 @@ function kurusAlaniMi(field: unknown): field is string {
 const YAZIM_KISALTMALARI = new Set([
   "SGK", "GV", "BES", "TC", "IBAN", "PDKS", "VD", "TL", "AGİ", "APHB",
   "MUHSGK", "GSM", "FM", "FM1", "FM2", "PM", "KDV", "A.Ü.", "G.D.",
-  "Hİ", "Yİ", "Aİ", "Bİ", "Mİ", "Dİ", "Cİ", "R", "Üİ", "DZ", "Kİ", "Gİ",
+  "Hİ", "Yİ", "Aİ", "Bİ", "Mİ", "Dİ", "Cİ", "Eİ", "R", "Üİ", "DZ", "Kİ", "Gİ",
   "ÇG", "ÇS", "HT", "SQL", "PDF", "XML", "ID", "B",
 ]);
 

@@ -47,9 +47,9 @@ Zirve Müşavir yalnız **hesap davranışı** için referanstır. Hesap dışı
   - Muhtasar (MuhSGK) ikisini toplar; finansta net kıdem + net ihbar tek "TAZMİNAT" ödemesidir, vergisi vergi ödemesine katılır. Arabuluculuk anlaşmasında KIDEM / IHBAR kalemi varsa o tutar oradan ödenir; anlaşma var ama ihbar kalemi yoksa ihbar ödemeye eklenmez, uyarı çıkar. Çıkış geri alınır ya da ihbar ücret bordrosuna geçerse ödenmemiş tazminat planı kendiliğinden iptal edilir (ödenmişse uyarı verilir). Yeniden işe girişte eski çıkışın tazminatı kendi ayında kalır. Muhasebe fişi taslağı ve tahakkuk tazminatı içermez.
   - Ücret bordrosunda çıkıştan gelen hücreyi boşaltmak ya da 0 yazmak tutarı siler (`cikisElle`); çıkışı geri almak kayıttan gelen tutarları kaldırır, elle yazılmış farklı tutar kalır.
   - **AÇIK (mali müşavir):** çıkış kodu varsayılanları ve Zirve karşılaştırması; kullanılmamış asgari ücret istisnasının ihbara da uygulanması; açık icra/nafaka dosyasında tazminattan kesinti (program uyarır, kesmez); ihbarın MuhSGK'da ücretle aynı satırda beyanı.
-- **Puantajdan izin** (Metin, 30 Aralık 2026): R, Üİ, DZ günleri onaylanınca izin kaydı olur ve prim gününden düşer; yalnız kod yazan günler düşer, aradaki hafta tatili düşmez. Uzun doğum izni Üİ yazılır. Dİ (babalık) ve Cİ (cenaze) ücretlidir, mazeret izni olarak kaydedilir.
+- **Puantajdan izin** (Metin, 30 Aralık 2026): R, Üİ, DZ günleri onaylanınca izin kaydı olur ve prim gününden düşer; yalnız kod yazan günler düşer, aradaki hafta tatili düşmez. Uzun doğum izni Üİ yazılır. Dİ (babalık), Cİ (cenaze) ve Eİ (evlilik) ücretlidir, mazeret izni olarak kaydedilir.
   - Yasal süre (4857 ek m.2): babalık 10 gün (7578 s. K. m.16, 01.05.2026'dan; öncesi 5), ölüm ve evlenme 3 gün. Aşan satır uyarılır, kendiliğinden işaretlenmez.
-  - **AÇIK:** evlilik izninin puantaj kodu; sürenin iş günü mü takvim günü mü olduğu (kod yazan günler sayılır); 01.05.2026 öncesi doğum.
+  - **AÇIK:** sürenin iş günü mü takvim günü mü olduğu (kod yazan günler sayılır); 01.05.2026 öncesi doğum.
 - **Yıllık izin:** Pazar ve bayram hariç, Cumartesi dahil (AÇIK); dini bayramlar yalnız 2025–2026 tanımlı.
 
 ## Doğrulama durumu (altın küme: Zirve 2026, 7.126 satır)

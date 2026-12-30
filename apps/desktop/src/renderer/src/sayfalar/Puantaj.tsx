@@ -53,7 +53,7 @@ const RENK = {
   uyari: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
   diger: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
 };
-const KOD_RENGI: Record<string, string> = { "Hİ": RENK.tatil, "Yİ": RENK.izin, "Aİ": RENK.izin, "Bİ": RENK.izin, "Mİ": RENK.izin, "Dİ": RENK.izin, "Cİ": RENK.izin, R: RENK.kayip, DZ: RENK.kayip, "Üİ": RENK.kayip };
+const KOD_RENGI: Record<string, string> = { "Hİ": RENK.tatil, "Yİ": RENK.izin, "Aİ": RENK.izin, "Bİ": RENK.izin, "Mİ": RENK.izin, "Dİ": RENK.izin, "Cİ": RENK.izin, "Eİ": RENK.izin, R: RENK.kayip, DZ: RENK.kayip, "Üİ": RENK.kayip };
 
 type Kisi = PuantajAyKisi & FirmaBilgisi;
 type Ay = Omit<PuantajAyi, "kisiler"> & { kisiler: Kisi[] };
@@ -260,7 +260,7 @@ export default function Puantaj() {
         headerName: "Ay toplamı",
         children: [
           sayi("t_calisma", "Çalışma", (s) => s.cg),
-          ...["Hİ", "Yİ", "Aİ", "Bİ", "Mİ", "Dİ", "Cİ", "R", "Üİ", "DZ", "Kİ", "Gİ"].map((kod) =>
+          ...["Hİ", "Yİ", "Aİ", "Bİ", "Mİ", "Dİ", "Cİ", "Eİ", "R", "Üİ", "DZ", "Kİ", "Gİ"].map((kod) =>
             sayi(`t_kod_${kod}`, kod, (s) => s.kodlar[kod] ?? 0, { width: 56, headerTooltip: GUN_KODLARI[kod] })),
         ],
       },
