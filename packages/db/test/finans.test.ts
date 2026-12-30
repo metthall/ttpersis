@@ -120,7 +120,8 @@ describe("finans modülü (Faz 10e)", () => {
       ],
     });
 
-    finansSenkronize(vt, firma, 2026, 10);
+    const { farkUyarilari } = finansSenkronize(vt, firma, 2026, 10);
+    expect(farkUyarilari.join(" ")).toContain("ihbar kalemi yok");
     const ozet = finansOzeti(vt, { firmaId: firma, bugun: "2026-11-10" });
 
     // MAAS_1 içinde yalnız Veli olmalı (Ali arabuluculukta olduğu için hariç)
@@ -134,7 +135,7 @@ describe("finans modülü (Faz 10e)", () => {
     const tazminatlar = ozet.satirlar.filter((s) => s.tur === "TAZMINAT");
     expect(tazminatlar).toHaveLength(1);
     expect(tazminatlar[0]!.personelId).toBe(veli);
-    expect(tazminatlar[0]!.tutarKurus).toBe(veliNetKidem);
+    expect(tazminatlar[0]!.tutarKurus).toBe(veliNetKidem + Math.round(Number(veliCikis.ihbar!.vergi!.net) * 100));
 
     // Arabuluculuk 2 vade + Ortak arabulucu ücreti (%50)
     const arabVadeler = ozet.satirlar.filter((s) => s.tur === "ARABULUCULUK");

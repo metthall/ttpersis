@@ -119,7 +119,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Rapor ve çıktı dosyası sızın
     { tur: "maliyet", bas: "2026-05", son: "2026-05", grup: "PERSONEL" }, { tur: "personel", tarih: null }, { tur: "ucret", bas: null, son: null },
     { tur: "izin", bas: "2026-01-01", son: "2026-12-31" }, { tur: "avans", bas: "2026-01-01", son: "2026-12-31" }, { tur: "banka", yil: 2026, ay: 5 },
     { tur: "fis", yil: 2026, ay: 5 }, { tur: "karsilastirma", yil1: 2026, ay1: 4, yil2: 2026, ay2: 5 }, { tur: "turnover", bas: "2026-01", son: "2026-12", grup: "DETAY" },
-    { tur: "karsilik", tarih: "2026-05-31" }, { tur: "demografi", tarih: "2026-05-31" }, { tur: "tesvik", bas: "2026-05", son: "2026-05", grup: "KANUN" },
+    { tur: "tazminat", yil: 2026, ay: 5 }, { tur: "karsilik", tarih: "2026-05-31" }, { tur: "demografi", tarih: "2026-05-31" }, { tur: "tesvik", bas: "2026-05", son: "2026-05", grup: "KANUN" },
     { tur: "kalem", bas: "2026-05", son: "2026-05", altTur: "ODEME" }, { tur: "mesaiDevamsizlik", yil: 2026, basAy: 1, sonAy: 12 },
   ];
 

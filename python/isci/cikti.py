@@ -248,10 +248,11 @@ def _kolon_genislikleri(veri: list, turler: list, genislik: float, normal: str, 
     for fs in (8.0, 7.5, 7.0, 6.5, 6.0, 5.5):
         want, minw, sabit = [], [], []
         for j in range(n):
-            govde = [str(r[j]) for r in veri[1:] if r[j] is not None]
+            # Toplam satırı kalın yazılır; normal yazıyla ölçülürse tutar iki satıra bölünür
+            govde = [(str(r[j]), kalin if toplam_var and i == len(veri) - 1 else normal) for i, r in enumerate(veri) if i and r[j] is not None]
             ust = max([stringWidth(x, kalin, fs) for x in str(veri[0][j]).split(" ")] or [0])
-            tam = max([stringWidth(x, normal, fs) for x in govde] or [0])
-            en_uzun_sozcuk = max([stringWidth(w, normal, fs) for x in govde for w in x.split(" ")] or [0])
+            tam = max([stringWidth(x, y, fs) for x, y in govde] or [0])
+            en_uzun_sozcuk = max([stringWidth(w, y, fs) for x, y in govde for w in x.split(" ")] or [0])
             if turler[j] in ("para", "sayi"):
                 w = max(tam, ust) + _PAD + 1
                 want.append(w); minw.append(w); sabit.append(True)

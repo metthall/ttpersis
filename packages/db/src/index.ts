@@ -34,7 +34,7 @@ export {
   raporSablonKaydet, raporSablonSil, raporSablonlari, ucretGecmisi, type MaliyetGrubu,
 } from "./rapor.js";
 export {
-  bordroKarsilastirma, demografiRaporu, kalemAnalizi, kidemIzinKarsiligi,
+  bordroKarsilastirma, demografiRaporu, kalemAnalizi, kidemIzinKarsiligi, tazminatBordrosu,
   mesaiDevamsizlikRaporu, personelBordroKarnesi, tesvikRaporu, turnoverRaporu,
 } from "./rapor-merkezi.js";
 export {

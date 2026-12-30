@@ -31,16 +31,17 @@ export function cikisDokumuHtml(h: CikisHesabi, b: CikisBilgi, a: Antet): string
     ? bolum("İhbar tazminatı",
       satir("Giydirilmiş günlük brüt ücret", para(String(g.giydirilmisBrutKurus! / 100 / 30)))
       + satir("İhbar süresi", `${h.ihbar.gun} gün${h.ihbar.gun !== h.ihbar.yasalGun ? ` (yasal ${h.ihbar.yasalGun})` : ""}`)
-      + satir("Brüt ihbar tazminatı (çıkış ayı bordrosunda; GV ve damga orada)", para(h.ihbar.brut), "toplam"))
+      + satir(h.ihbar.vergi ? "Brüt ihbar tazminatı" : g.ihbarBordroyaYaz ? "Brüt ihbar tazminatı (çıkış ayı ücret bordrosunda; vergileri orada)" : "Brüt ihbar tazminatı (vergisi hesaplanamadı)", para(h.ihbar.brut), h.ihbar.vergi ? "" : "toplam")
+      + (h.ihbar.vergi ? satir("Gelir vergisi", `− ${para(h.ihbar.vergi.gelirVergisi)}`) + satir("Damga vergisi", `− ${para(h.ihbar.vergi.damga)}`) + satir("Net ihbar tazminatı", para(h.ihbar.vergi.net), "toplam") : ""))
     : `<h2>İhbar tazminatı</h2><p class="kucuk">Çıkış nedenine göre hak yok.</p>`;
   const izin = h.izin
     ? bolum("Kullanılmayan yıllık izin ücreti",
       satir("Kullanılmayan izin", `${h.izin.gun.replace(".", ",")} gün`)
-      + satir(`${h.izin.netMi ? "Net" : "Brüt"} izin ücreti (aylık ücret / 30 × gün; çıkış ayı bordrosunda)`, para(h.izin.tutar), "toplam"))
+      + satir(`${h.izin.netMi ? "Net" : "Brüt"} izin ücreti (aylık ücret / 30 × gün; çıkış ayı ücret bordrosunda)`, para(h.izin.tutar), "toplam"))
     : "";
   const bordro = h.bordro
-    ? bolum(`Çıkış ayı bordrosu (${h.bordro.donem}${h.bordro.durum === "TASLAK" ? ", taslak" : ""})`,
-      satir("Brüt toplam (ücret + ihbar + izin ücreti + diğer)", para(h.bordro.brutToplam))
+    ? bolum(`Çıkış ayı ücret bordrosu (${h.bordro.donem}${h.bordro.durum === "TASLAK" ? ", taslak" : ""})`,
+      satir(g.ihbarBordroyaYaz && h.ihbar ? "Brüt toplam (ücret + ihbar + izin ücreti + diğer)" : "Brüt toplam (ücret + izin ücreti + diğer)", para(h.bordro.brutToplam))
       + satir("İşçi SGK + işsizlik", `− ${para(h.bordro.isciSgk)}`)
       + satir("Ödenecek gelir vergisi", `− ${para(h.bordro.gelirVergisi)}`)
       + satir("Damga vergisi", `− ${para(h.bordro.damga)}`)
@@ -82,10 +83,10 @@ export function cikisDokumuHtml(h: CikisHesabi, b: CikisBilgi, a: Antet): string
   ${ihbar}
   ${izin}
   ${bordro}
-  <div class="kutu"><span>Toplam ödenecek (net kıdem + bordro neti)</span><span>${para(h.toplamOdenecek)} TL</span></div>
+  <div class="kutu"><span>Toplam ödenecek (${h.ihbar?.vergi ? "net kıdem + net ihbar" : "net kıdem"} + ücret bordrosu neti)</span><span>${para(h.toplamOdenecek)} TL</span></div>
   ${g.aciklama ? `<p class="kucuk">Açıklama: ${kacis(g.aciklama)}</p>` : ""}
   <p class="kucuk">Kıdem tazminatı gelir vergisinden istisnadır (GVK 25/7), SGK primine tabi değildir; yalnız damga vergisi kesilir.
-    İhbar tazminatı ve izin ücreti çıkış ayının bordrosunda gösterilir. Yukarıdaki tutarları eksiksiz aldım.</p>
+    ${h.ihbar?.vergi ? "İhbar tazminatından gelir vergisi ve damga vergisi kesilir; SGK primi kesilmez. " : ""}${h.ihbar && !h.ihbar.vergi && !g.ihbarBordroyaYaz ? "İhbar tazminatının vergisi hesaplanamadığı için toplam ödenecek tutara dahil değildir. Bu döküm hesap bilgisidir, ödeme belgesi değildir." : "Yukarıdaki tutarları eksiksiz aldım."}</p>
   <div class="imza"><div>İşveren / yetkili<br>kaşe – imza</div><div>${kacis(`${b.personel.ad} ${b.personel.soyad}`)}<br>imza</div></div>
   </body></html>`;
 }

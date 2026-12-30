@@ -13,6 +13,7 @@ import type { BordroCiktiTasarimi } from "@bordro/db/tipler";
 import { D } from "@bordro/motor";
 import { HttpHatasi } from "../kimlik.js";
 import { markaYukle } from "../rpc/marka.js";
+import { CIKISLAR_PG } from "@bordro/db/tazminat-saf";
 import { cikisGetir } from "../bordro/cikis.js";
 import { bordroGetir, tanimlar, type BordroCikti, type SatirCikti } from "../bordro/servis.js";
 import { kurallariOku } from "../rpc/mesai.js";
@@ -76,7 +77,7 @@ export async function beyannameGirdisi(q: Sorgulayici, firmaId: number, yil: num
   const personel = (await q.query<PersonelEk>(
     "SELECT id, tc_kimlik_no, sgk_sicil_no, meslek_kodu, cikis_nedeni, kanun_no, ucret_tipi FROM personel WHERE firma_id = $1", [firmaId])).rows;
   const kd = (await q.query<{ t: string | null }>(
-    `SELECT SUM(c.kidem_damga_kurus)::text t FROM cikis_kaydi c JOIN personel p ON p.id = c.personel_id
+    `SELECT SUM(c.kidem_damga_kurus)::text t FROM ${CIKISLAR_PG} c JOIN personel p ON p.id = c.personel_id
       WHERE p.firma_id = $1 AND to_char(c.cikis_tarihi,'YYYY-MM') = $2`, [firmaId, `${yil}-${String(ay).padStart(2, "0")}`])).rows[0]?.t;
   return {
     firma: { unvan: f.unvan, adres: f.adres, vergi_no: f.vergi_no, vergi_dairesi_kodu: f.vergi_dairesi_kodu, telefon: f.telefon, eposta: f.eposta },

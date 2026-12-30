@@ -6,6 +6,7 @@
 import { type Havuz, type Istemci, islem } from "@bordro/db-pg";
 import { hukukBaglamiUygula, hukukOzetiBirlestir, type HukukKisiBaglami } from "@bordro/db/hukuk-saf";
 import { kurusa } from "@bordro/db/para";
+import { tazminatSonucu } from "@bordro/db/bordro-saf";
 import type {
   ArabulucuUcretPayi, ArabuluculukBordroMutabakat, ArabuluculukDurumu, ArabuluculukKalem, ArabuluculukKalemKaynagi, ArabuluculukKalemTuru,
   ArabuluculukKalemYonu, ArabuluculukKayitGirdi, ArabuluculukOneri, ArabuluculukSatiri, ArabuluculukVade, HukukOzeti, HukukSuresi, IcraDurumu, IcraTakipSatiri,
@@ -66,8 +67,8 @@ function kesintiKalemTuru(ad: string): ArabuluculukKalemTuru {
 async function oner(db: Havuz | Istemci, firmaId: number, personelId: number, bordroDonemi?: string | null): Promise<ArabuluculukOneri> {
   const p = (await db.query<{ id: number; firma_id: number; isten_cikis: string | null }>("SELECT id, firma_id, isten_cikis FROM personel WHERE id = $1", [personelId])).rows[0];
   if (!p || Number(p.firma_id) !== firmaId) throw new HttpHatasi(404, "bulunamadi", "Personel bu firmada bulunamadı");
-  const cikisHam = (await db.query<{ cikis_tarihi: string; kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; ihbar_gun: number | null; izin_kurus: number; izin_gun: string }>(
-    "SELECT cikis_tarihi, kidem_brut_kurus, kidem_damga_kurus, ihbar_kurus, ihbar_gun, izin_kurus, izin_gun FROM cikis_kaydi WHERE personel_id = $1", [personelId])).rows[0];
+  const cikisHam = (await db.query<{ cikis_tarihi: string; kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; ihbar_gun: number | null; izin_kurus: number; izin_gun: string; ihbar_bordroya_yaz: boolean }>(
+    "SELECT ihbar_bordroya_yaz, cikis_tarihi, kidem_brut_kurus, kidem_damga_kurus, ihbar_kurus, ihbar_gun, izin_kurus, izin_gun FROM cikis_kaydi WHERE personel_id = $1", [personelId])).rows[0];
   const cikis = cikisHam ? sayilar(cikisHam, ["kidem_brut_kurus", "kidem_damga_kurus", "ihbar_kurus", "ihbar_gun", "izin_kurus"]) : undefined;
   const hedefDonem = bordroDonemi?.trim() || cikis?.cikis_tarihi.slice(0, 7) || p.isten_cikis?.slice(0, 7) || null;
   if (hedefDonem && !DONEM_DESENI.test(hedefDonem)) throw hata422("Bordro dönemi YYYY-AA biçiminde olmalı");
@@ -101,6 +102,11 @@ async function oner(db: Havuz | Istemci, firmaId: number, personelId: number, bo
       if (maasNet < 0) uyarilar.push("Kesintiler bordro kazancını aştığı için maaş kalemi 0 alındı");
       if (maasNet > 0) kalemler.push({ yon: "HAKEDİŞ", tur: "MAAS", ad: "Maaş", kaynak: "BORDRO", tutarKurus: maasNet, aciklama: primGunu < 30 ? `${primGunu} günlük maaş` : null, sira: sira++ });
       for (const k of ekHakedis) kalemler.push({ ...k, sira: sira++ });
+      if (cikis && !cikisHam!.ihbar_bordroya_yaz && cikis.cikis_tarihi.slice(0, 7) === hedefDonem && cikis.ihbar_kurus > 0) {
+        const tz = tazminatSonucu(satirlar.find((x) => x.istihdamId === null)?.sonuc);
+        kalemler.push({ yon: "HAKEDİŞ", tur: "IHBAR", ad: tz ? "İhbar Tazminatı" : "İhbar Tazminatı (brüt)", kaynak: "EK", tutarKurus: tz ? kurusa(tz.net) : cikis.ihbar_kurus,
+          aciklama: `Tazminat Bordrosu${tz ? ", net" : ""}${cikis.ihbar_gun ? ` (${cikis.ihbar_gun} gün)` : ""}`, sira: sira++ });
+      }
       let ks = 1;
       for (const k of kesintiler) kalemler.push({ ...k, sira: ks++ });
     } else {

@@ -10,6 +10,8 @@ import { HACIZ_KESINTISI, NAFAKA_KESINTISI } from "./icra.js";
 import { denetle } from "./kayitlar.js";
 import { odemeAyi } from "./odeme.js";
 import { kurusa, tlMetni } from "./para.js";
+import { cikisSatiri, tazminatOdemeAdi, tazminatSonucu, vergiyeEsasSonuc } from "./bordro-saf.js";
+import { CIKISLAR_SQLITE, TAZMINAT_IPTAL_NOTU } from "./tazminat-saf.js";
 import { ibanGecerli } from "./rapor.js";
 import type {
   BankaOdemeTuru, FinansAyAkisi, FinansFiltre, FinansHareketGirdi, FinansHareketSatiri, FinansKategoriOzeti,
@@ -135,6 +137,7 @@ function kaynakUpsert(vt: Veritabani, aday: KaynakAdayi, sonuc: FinansSenkronSon
     return;
   }
 
+  if (mevcut.durum === "IPTAL" && mevcut.aciklama === TAZMINAT_IPTAL_NOTU) mevcut.durum = "PLANLANDI";
   if (mevcut.durum === "IPTAL") {
     sonuc.atlanan++;
     return;
@@ -256,9 +259,11 @@ function firmaSenkronizeEt(vt: Veritabani, firmaId: number, yil: number, ay: num
     let vergiDec = D(0);
     let besKurus = 0;
     let bordroIcraToplamKurus = 0;
+    let tazminatVergisi = false;
 
     for (const s of sonucluSatirlar) {
-      const r = s.sonuc!;
+      const r = vergiyeEsasSonuc(s.sonuc!); // Tazminat Bordrosu'ndaki ihbarın vergisi muhtasarla ödenir
+      if (tazminatSonucu(s.sonuc)) tazminatVergisi = true;
       const isverenNet = D(String(r.isverenSgk ?? "0"))
         .plus(String(r.isverenIssizlik ?? "0"))
         .minus(String(r.isverenIstisna ?? "0"));
@@ -282,7 +287,7 @@ function firmaSenkronizeEt(vt: Veritabani, firmaId: number, yil: number, ay: num
 
     const cikisDamga = vt.tek<{ t: number | null }>(
       `SELECT SUM(c.kidem_damga_kurus) AS t
-       FROM cikis_kaydi c JOIN personel p ON p.id = c.personel_id
+       FROM ${CIKISLAR_SQLITE} c JOIN personel p ON p.id = c.personel_id
        WHERE p.firma_id = :f AND substr(c.cikis_tarihi, 1, 7) = :d`,
       { f: firmaId, d: donem })?.t ?? 0;
     const muhtasarKurus = Math.max(0, kurusa(vergiDec.toFixed(2)) + cikisDamga);
@@ -293,7 +298,7 @@ function firmaSenkronizeEt(vt: Veritabani, firmaId: number, yil: number, ay: num
         alici: "Gelir İdaresi Başkanlığı", aliciIban: null,
         vadeTarihi: sonrakiAyGunu(yil, ay, 26), tutarKurus: muhtasarKurus,
         kaynakTuru: "BORDRO", kaynakAnahtar: `MUHTASAR:${donem}`, kaynakId: null,
-        aciklama: cikisDamga > 0 ? "Bordro GV/DV + kıdem damga vergisi" : "Bordro GV + damga vergisi",
+        aciklama: tazminatVergisi ? "Bordro GV/DV + Tazminat Bordrosu vergileri" : cikisDamga > 0 ? "Bordro GV/DV + kıdem damga vergisi" : "Bordro GV + damga vergisi",
       }, sonuc);
     }
 
@@ -361,38 +366,86 @@ function firmaSenkronizeEt(vt: Veritabani, firmaId: number, yil: number, ay: num
     }
   }
 
-  // B) İşten çıkış kıdem tazminatları (arabuluculukta KIDEM kalemi olan kişiler hariç — çift sayım önlenir)
-  const arabKidemKisiler = new Set(vt.tum<{ personel_id: number }>(
-    `SELECT DISTINCT a.personel_id
+  // B) Tazminat ödemesi: Tazminat Bordrosu'ndaki net kıdem + net ihbar (arabuluculuk anlaşmasında kalemi olan hariç; o oradan ödenir).
+  // Anlaşması olup ihbar kalemi yazılmamış kişinin ihbarı kendiliğinden eklenmez (çift ödeme olmasın), uyarı verilir.
+  const arabKalemler = new Set(vt.tum<{ k: string }>(
+    `SELECT DISTINCT k.tur || ':' || a.personel_id AS k
      FROM arabuluculuk a
      JOIN arabuluculuk_kalem k ON k.arabuluculuk_id = a.id
      WHERE a.firma_id = :f AND a.personel_id IS NOT NULL
-       AND a.durum IN ('ANLAŞMA', 'KAPANDI') AND k.tur = 'KIDEM' AND k.tutar_kurus > 0`,
-    { f: firmaId }).map((r) => r.personel_id));
+       AND a.durum IN ('ANLAŞMA', 'KAPANDI') AND k.tur IN ('KIDEM', 'IHBAR') AND k.tutar_kurus > 0
+     UNION SELECT 'ANLASMA:' || personel_id FROM arabuluculuk WHERE firma_id = :f AND personel_id IS NOT NULL AND durum IN ('ANLAŞMA', 'KAPANDI')`,
+    { f: firmaId }).map((r) => r.k));
 
   const cikislar = vt.tum<{
-    id: number; personel_id: number; cikis_tarihi: string;
-    kidem_brut_kurus: number; kidem_damga_kurus: number;
-    personel_ad: string; iban: string | null;
+    id: number; personel_id: number; istihdam_id: number | null; cikis_tarihi: string; kidem_brut_kurus: number; kidem_damga_kurus: number;
+    personel_ad: string; iban: string | null; ihbar_var: number; ihbar_net: string | null;
   }>(
-    `SELECT c.id, c.personel_id, c.cikis_tarihi, c.kidem_brut_kurus, c.kidem_damga_kurus,
-            p.ad || ' ' || p.soyad AS personel_ad, p.iban
-     FROM cikis_kaydi c JOIN personel p ON p.id = c.personel_id
-     WHERE p.firma_id = :f AND (c.kidem_brut_kurus - c.kidem_damga_kurus) > 0`,
+    `SELECT c.id, c.personel_id, c.istihdam_id, c.cikis_tarihi, c.kidem_brut_kurus, c.kidem_damga_kurus,
+            p.ad || ' ' || p.soyad AS personel_ad, p.iban,
+            (c.ihbar_bordroya_yaz = 0 AND c.ihbar_kurus > 0) AS ihbar_var,
+            (SELECT json_extract(b.sonuc, '$.tazminat.net') FROM bordro_satiri b JOIN bordro_donemi d ON d.id = b.donem_id
+              WHERE b.personel_id = c.personel_id AND (b.istihdam_id IS NULL OR b.istihdam_id = c.istihdam_id) AND d.puantaj_no = 1 AND d.durum = 'KİLİTLİ'
+                AND printf('%04d-%02d', d.yil, d.ay) = substr(c.cikis_tarihi, 1, 7) ORDER BY b.istihdam_id IS NULL LIMIT 1) AS ihbar_net
+     FROM ${CIKISLAR_SQLITE} c JOIN personel p ON p.id = c.personel_id
+     WHERE p.firma_id = :f AND ((c.kidem_brut_kurus - c.kidem_damga_kurus) > 0 OR (c.ihbar_bordroya_yaz = 0 AND c.ihbar_kurus > 0))`,
     { f: firmaId });
 
+  const aylar = new Map([[donem, bordro]]); // kilitsiz ay kayıtlı satırdan değil güncel hesaptan okunur
+  const gecerli = new Set<string>();
   for (const c of cikislar) {
-    if (arabKidemKisiler.has(c.personel_id)) continue;
-    const netKidem = c.kidem_brut_kurus - c.kidem_damga_kurus;
-    const tarih = c.cikis_tarihi.slice(0, 10);
+    const tarih = c.cikis_tarihi.slice(0, 10), cikisAyi = tarih.slice(0, 7);
+    let anahtar = `TAZMINAT:cikis:${c.id}`;
+    const planBul = () => vt.tek<FinansOdemeHam>("SELECT * FROM finans_odeme WHERE firma_id = :f AND kaynak_anahtar = :k", { f: firmaId, k: anahtar });
+    let plan = planBul();
+    // Silinen kaydın numarası yeniden verilmiş olabilir: plan başka kişinin ya da kişinin başka çıkışınınsa bu çıkış ayrı anahtarla planlanır
+    if (plan && (plan.personel_id !== c.personel_id || (plan.donem !== cikisAyi && cikislar.some((x) => x !== c && x.id === c.id)))) {
+      anahtar += `:${c.personel_id}:${cikisAyi}`;
+      plan = planBul();
+    }
+    // Yeniden işe girişte arşivlenen eski çıkış: yalnız kendi ayında planlanır, planı varsa güncel tutulur
+    if (c.istihdam_id != null && !plan && cikisAyi !== donem) continue;
+    const kidem = arabKalemler.has(`KIDEM:${c.personel_id}`) ? 0 : Math.max(0, c.kidem_brut_kurus - c.kidem_damga_kurus);
+    let ihbar = 0;
+    if (c.ihbar_var && arabKalemler.has(`ANLASMA:${c.personel_id}`) && !arabKalemler.has(`IHBAR:${c.personel_id}`)) {
+      sonuc.farkUyarilari.push(`${c.personel_ad}: arabuluculuk anlaşması var ama ihbar kalemi yok; Tazminat Bordrosu'ndaki ihbar ödemeye eklenmedi, kontrol edin.`);
+    } else if (c.ihbar_var && !arabKalemler.has(`IHBAR:${c.personel_id}`)) {
+      let net = c.ihbar_net;
+      if (net == null) {
+        const [cy, ca] = cikisAyi.split("-").map(Number) as [number, number];
+        if (!aylar.has(cikisAyi)) aylar.set(cikisAyi, bordroGetir(vt, firmaId, cy, ca));
+        net = tazminatSonucu(cikisSatiri(aylar.get(cikisAyi)!.satirlar, c.personel_id, c.istihdam_id)?.sonuc)?.net ?? null;
+      }
+      if (net == null && plan) { // neti bilinmiyor: var olan plan ne düşürülür ne iptal edilir
+        sonuc.farkUyarilari.push(`${c.personel_ad}: ihbar tazminatının neti hesaplanamadı (${cikisAyi} bordro satırı yok); ödeme planı değiştirilmedi.`);
+        gecerli.add(anahtar);
+        continue;
+      }
+      if (net == null) sonuc.farkUyarilari.push(`${c.personel_ad}: ihbar tazminatının neti hesaplanamadı (${cikisAyi} bordro satırı yok); ödemeye eklenmedi.`);
+      else ihbar = Math.max(0, kurusa(net));
+    }
+    if (kidem + ihbar <= 0) continue;
+    gecerli.add(anahtar);
     kaynakUpsert(vt, {
-      firmaId, personelId: c.personel_id, tur: "TAZMINAT", donem: tarih.slice(0, 7),
-      baslik: `Kıdem Tazminatı — ${c.personel_ad}`,
+      firmaId, personelId: c.personel_id, tur: "TAZMINAT", donem: cikisAyi,
+      baslik: `${tazminatOdemeAdi(kidem, ihbar)} — ${c.personel_ad}`,
       alici: c.personel_ad, aliciIban: ibanTemizle(c.iban),
-      vadeTarihi: tarih, tutarKurus: netKidem,
-      kaynakTuru: "CIKIS", kaynakAnahtar: `TAZMINAT:cikis:${c.id}`, kaynakId: c.id,
+      vadeTarihi: tarih, tutarKurus: kidem + ihbar,
+      kaynakTuru: "CIKIS", kaynakAnahtar: anahtar, kaynakId: c.id,
       aciklama: `Çıkış: ${tarih.split("-").reverse().join(".")}`,
     }, sonuc);
+  }
+  // Çıkış geri alındı, ihbar ücret bordrosuna geçti ya da arabuluculuğa yazıldı: eski plan kalırsa aynı tazminat iki kez ödenir
+  for (const o of vt.tum<FinansOdemeHam>("SELECT * FROM finans_odeme WHERE firma_id = :f AND kaynak_anahtar LIKE 'TAZMINAT:cikis:%' AND durum <> 'IPTAL' ORDER BY id", { f: firmaId })) {
+    if (gecerli.has(o.kaynak_anahtar!)) continue;
+    if (o.odenen_kurus > 0) {
+      sonuc.farkUyarilari.push(`${o.baslik}: ${tlMetni(o.odenen_kurus)} TL ödenmiş ama Tazminat Bordrosu'nda karşılığı kalmamış (çıkış geri alınmış, ihbar ücret bordrosuna ya da arabuluculuğa geçmiş olabilir); kontrol edin.`);
+      continue;
+    }
+    vt.calistir("UPDATE finans_odeme SET durum = 'IPTAL', aciklama = :a, guncelleme = :z WHERE id = :id", { id: o.id, a: TAZMINAT_IPTAL_NOTU, z: simdi() });
+    denetle(vt, "finans_odeme", o.id, "GÜNCELLE", { durum: o.durum, aciklama: o.aciklama }, { durum: "IPTAL", aciklama: TAZMINAT_IPTAL_NOTU });
+    sonuc.farkUyarilari.push(`${o.baslik}: ${tlMetni(o.tutar_kurus)} TL plan iptal edildi; Tazminat Bordrosu'nda ödenecek tutar kalmadı.`);
+    sonuc.guncellenen++;
   }
 
   // C) Arabuluculuk vadeleri ve arabulucu ücret payı

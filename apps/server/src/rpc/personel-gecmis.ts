@@ -5,6 +5,7 @@
  */
 import type { Istemci } from "@bordro/db-pg";
 import { denetimYaz } from "../denetim.js";
+import { HttpHatasi } from "../kimlik.js";
 import { durumSenkronize, KISI_ALANLARI } from "./kisi.js";
 
 export const GECMIS_TURLERI = ["GİRİŞ", "LOKASYON", "ŞUBE", "GÖREV", "ÜCRET", "ÇIKIŞ", "DİĞER"] as const;
@@ -82,6 +83,10 @@ export async function personelGuncellemeSonrasi(q: Istemci, kullanici: string, i
     if (yeni.isten_cikis) {
       await gecmisYaz(q, kullanici, ip, { kaynak, personelId, tarih: String(yeni.isten_cikis), tur: "ÇIKIŞ", eski: eski.isten_cikis ? String(eski.isten_cikis) : "Aktif", yeni: `${String(yeni.isten_cikis)}${yeni.cikis_nedeni ? ` (kod ${String(yeni.cikis_nedeni)})` : ""}`, aciklama: "İşten çıkış / fesih" });
     } else {
+      // Kart tek başına temizlenirse çıkış hesabı kalır ve ihbar/izin tutarı bordroya gelmeye devam eder
+      if ((await q.query("SELECT 1 FROM cikis_kaydi WHERE personel_id = $1", [personelId])).rowCount) {
+        throw new HttpHatasi(409, "cikis-kaydi-var", "Bu kişinin kayıtlı çıkış hesabı var; çıkış tarihini karttan silmek yerine Personel > İşten çıkış penceresindeki \"Çıkışı geri al\" düğmesini kullanın.");
+      }
       await gecmisYaz(q, kullanici, ip, { kaynak, personelId, tarih: t, tur: "ÇIKIŞ", eski: String(eski.isten_cikis), yeni: "Aktif", aciklama: "Çıkış geri alındı" });
     }
     if (yeni.kisi_id) await durumSenkronize(q, kullanici, ip, Number(yeni.kisi_id));

@@ -7,7 +7,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { islem, type Havuz, type Sorgulayici } from "@bordro/db-pg";
 import type { IzinSatiri } from "@bordro/db/izin";
-import { aydakiDonemler, ayAraligi, firmaBesKapsamindaMi, iki, maliyetiTazele, puantajDogrula, tanimlariBirlestir, tekrarAnahtarlari, type OtomatikBesKapsam } from "@bordro/db/bordro-saf";
+import { aydakiDonemler, ayAraligi, firmaBesKapsamindaMi, iki, maliyetiTazele, puantajDogrula, tanimlariBirlestir, tekrarAnahtarlari, type CikisTutarlari, type DonemCikisi, type OtomatikBesKapsam } from "@bordro/db/bordro-saf";
+import { CIKISLAR_PG } from "@bordro/db/tazminat-saf";
 import { sgkAnahtari } from "@bordro/db/sgk-devir";
 import { kurusa, kurustan } from "@bordro/db/para";
 import type { BordroDonemi, BordroSatiri, DonemDurumu, PuantajGirdi, PuantajKaydi, SgkBakiye, SgkDevirOzeti } from "@bordro/db/tipler";
@@ -46,14 +47,9 @@ export async function tanimlar<T extends { ad: string }>(q: Sorgulayici, tablo: 
   return tanimlariBirlestir(satirlar, sistemAdlari, erkenler);
 }
 
-/** cikis_kaydi satırlarından çıkış ayı ödemeleri (bordro.ts cikisOdemeleri ile aynı). */
-function cikisOdemeleriHesapla(satirlar: ReadonlyArray<{ personel_id: number; ihbar_kurus: string; izin_kurus: string; izin_tanimi: string | null }>) {
-  return satirlar.map((k) => {
-    const odemeler: Record<string, number> = {};
-    if (Number(k.ihbar_kurus)) odemeler["İHBAR TAZMİNATI"] = Number(k.ihbar_kurus);
-    if (Number(k.izin_kurus) && k.izin_tanimi) odemeler[k.izin_tanimi] = Number(k.izin_kurus);
-    return { personel_id: k.personel_id, odemeler };
-  }).filter((k) => Object.keys(k.odemeler).length > 0);
+/** Kaydedilmemiş çıkışın bordroya etkisi (önizleme): kişinin satırı bu değerlerle hesaplanır, hiçbir şey yazılmaz. */
+export interface CikisDenemesi {
+  personelId: number; cikisTarihi: string; cikisNedeni: string; kayit: CikisTutarlari; puantaj: (p: PuantajGirdi) => PuantajGirdi;
 }
 
 async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: number): Promise<Baglam> {
@@ -94,8 +90,8 @@ async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: numbe
         WHERE s.firma_id = $1 AND d.puantaj_no = 1 AND d.yil * 12 + d.ay BETWEEN $2 - 2 AND $2 - 1
         ORDER BY d.yil DESC, d.ay DESC, ((b.sgk_devir->>'sonSatir')::boolean) DESC NULLS LAST, p.ise_giris DESC, (b.istihdam_id IS NULL) DESC, b.id DESC`,
       [firmaId, yil * 12 + ay]),
-    q.query<{ personel_id: number; ihbar_kurus: string; izin_kurus: string; izin_tanimi: string | null }>(
-      `SELECT c.personel_id, c.ihbar_kurus::text, c.izin_kurus::text, c.izin_tanimi FROM cikis_kaydi c JOIN personel p ON p.id = c.personel_id
+    q.query<DonemCikisi & { personel_id: number }>(
+      `SELECT c.personel_id, c.istihdam_id, to_char(c.cikis_tarihi,'YYYY-MM-DD') AS cikis_tarihi, c.ihbar_kurus, c.izin_kurus, c.izin_tanimi, c.ihbar_bordroya_yaz FROM ${CIKISLAR_PG} c JOIN personel p ON p.id = c.personel_id
         WHERE p.firma_id = $1 AND to_char(c.cikis_tarihi,'YYYY-MM') = $2`, [firmaId, donem]),
     // Aynı kişinin başka bir firmadaki kartı bu ayda bu kartla tarih olarak çakışıyor (eski firmada çıkış girilmemiş olabilir)
     q.query<{ n: number }>(
@@ -117,8 +113,11 @@ async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: numbe
             )
           )`, [firmaId, bas, son]),
   ]);
-  const cikis = new Map<number, Record<string, number>>();
-  for (const k of cikisOdemeleriHesapla(cikisSatirlari.rows)) cikis.set(Number(k.personel_id), k.odemeler);
+  const cikislar = new Map<number, DonemCikisi[]>();
+  for (const k of cikisSatirlari.rows) {
+    const pid = Number(k.personel_id);
+    cikislar.set(pid, [...(cikislar.get(pid) ?? []), k]);
+  }
   const sgkAcilis = new Map<string, { gelen: SgkBakiye[]; taslak: boolean }>();
   for (const r of sgkSatirlari.rows) {
     const anahtar = sgkAnahtari(r.kisi_id == null ? null : Number(r.kisi_id), Number(r.personel_id), Number(r.sube_id));
@@ -147,7 +146,7 @@ async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: numbe
     yil, ay, odemeTanimlari: odeme, kesintiTanimlari: kesinti,
     subeler: new Map(subeler.rows.map((s) => [s.id, s])),
     lokasyonlar: new Map(lokasyonlar.rows.map((l) => [l.id, l.ad])),
-    uyarilar: new Set(), onceki: onceki.rows, izinler, icra, sgkAcilis, cikis,
+    uyarilar: new Set(), onceki: onceki.rows, izinler, icra, sgkAcilis, cikislar,
     avanslar: new Map(avans.rows.map((a) => [Number(a.personel_id), Number(a.t)])),
     kisiler: new Map(kisiler.rows.map((k) => [k.id, { kisi_id: k.kisi_id, isten_cikis: k.isten_cikis }])),
     firmaBesKapsam,
@@ -232,12 +231,13 @@ const zamanMetni = (d: Date | null): string | null => (d ? d.toISOString() : nul
  * Firma-ay bordrosu (yazmaz). `kisi` verilirse yalnız o personelin (ve aynı Kişi Kartına bağlı kayıtlarının, çünkü
  * ay içi devir onlardan gelir) satırları hesaplanır; satırlar tam listedekiyle aynıdır, uyarılar yalnız bu satırlara aittir.
  */
-export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, ay: number, kisi?: number): Promise<BordroCikti> {
+export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, ay: number, kisi?: number, deneme?: CikisDenemesi): Promise<BordroCikti> {
   const b = await baglamKur(q, firmaId, yil, ay);
+  if (deneme) b.cikislar.set(deneme.personelId, [{ ...deneme.kayit, istihdam_id: null, cikis_tarihi: deneme.cikisTarihi }, ...(b.cikislar.get(deneme.personelId) ?? []).filter((x) => x.istihdam_id != null)]);
   const dl = await donemler(q, firmaId, yil, ay);
   const kilitli = dl.some((d) => d.durum === "KİLİTLİ");
   const kayitli = await kayitliSatirlar(q, firmaId, yil, ay);
-  let ps = await personeller(q, firmaId, yil, ay, [...kayitli.values()].map((k) => k.personel_id));
+  let ps = await personeller(q, firmaId, yil, ay, [...[...kayitli.values()].map((k) => k.personel_id), ...(deneme ? [deneme.personelId] : [])]);
   if (kisi !== undefined) {
     const kisiId = b.kisiler.get(kisi)?.kisi_id ?? null;
     const ilgili = (id: number): boolean => id === kisi || (kisiId !== null && b.kisiler.get(id)?.kisi_id === kisiId);
@@ -268,7 +268,9 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
   } else {
     let onceki = null as { id: number; kisiId: number | null; subeId: number; ayIci: AyIciOnceki | null } | null;
     let islenen = 0;
-    for (const p of ps) {
+    for (const kart of ps) {
+      const denenen = !!deneme && kart.id === deneme.personelId && kart.istihdam_id === null;
+      const p: PersonelSatiri = denenen ? { ...kart, isten_cikis: deneme.cikisTarihi, cikis_nedeni: deneme.cikisNedeni } : kart;
       // Hesap tek iş parçacığında koşar: her 25 satırda olay döngüsüne nefes aldırılır ki ağır bir bordro okuması
       // sırasında hafif istekler (giriş, özet, liste) saniyelerce beklemesin (ölçüm: docs/arsiv/faz-notlari.md)
       if (++islenen % 25 === 0) await new Promise<void>((coz) => setImmediate(coz));
@@ -280,7 +282,8 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
         satirlar.push({ ...satir, sonuc: null, hata: "Aynı ayın önceki dönem satırı hesaplanamadı; önce onu düzeltin.", kayitSurum: k ? Number(k.surum) : null });
         continue;
       }
-      const { satir, sonuc } = satirHesapla(b, p, kayitliPuantaj(p, k, yil, ay), !!k, ayIci);
+      const puantaj = kayitliPuantaj(p, k, yil, ay);
+      const { satir, sonuc } = satirHesapla(b, p, denenen ? deneme.puantaj(puantaj) : puantaj, !!k, ayIci);
       satirlar.push({ ...satir, kayitSurum: k ? Number(k.surum) : null });
       onceki = { id: p.id, kisiId: p.kisi_id ?? null, subeId: p.sube_id, ayIci: ayIciOnceki(sonuc, satir, yil, ay, ayIci) };
     }
@@ -477,7 +480,8 @@ export async function puantajYaz(q: Sorgulayici, kullanici: string, ip: string |
       if (kp.zirveAcilis?.donem === `${yil}-${iki(ay)}` && !puantaj.zirveAcilis) puantaj = { ...puantaj, zirveAcilis: kp.zirveAcilis };
       if (kp.zirveIstisnaKurus != null && puantaj.zirveIstisnaKurus == null) puantaj = { ...puantaj, zirveIstisnaKurus: kp.zirveIstisnaKurus };
     }
-    const { satir, sonuc: s } = satirHesapla(b, p, puantaj, true, ayIci);
+    const { satir, sonuc: s } = satirHesapla(b, p, puantaj, !!eski, ayIci);
+    satir.kayitli = true;
     const yaz: boolean = !!yeni || ((p.ay_ici_onceki || ayniKisiFarkliKayit) && !!onceki?.yazildi && (!!eski || !!ayIci?.sgkKalan.length));
     let yeniSurum = eski ? Number(eski.surum) : null;
     if (yaz) {

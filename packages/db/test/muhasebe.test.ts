@@ -133,10 +133,13 @@ describe("muhasebe ve maliyet modülü (Faz 10d, şema v26)", () => {
   });
 
   it("tazminat çift sayım koruması: arabuluculuk kıdemi çıkışı bastırır, bordroya giren ihbar tekrar eklenmez", () => {
-    // Ali çıkış kaydı: kıdem + ihbar (ihbar Kasım bordrosuna otomatik girer)
-    const cikis = cikisKaydet(vt, ali, {
-      cikisTarihi: "2026-11-20", cikisKodu: "04", kidemHak: true, ihbarHak: true, izinGun: "0",
-    });
+    // Ali çıkış kaydı: kıdem + ihbar. Önce ihbar Tazminat Bordrosu'nda: tazminat gideri; sonra istisna: ücret bordrosunda
+    const g = { cikisTarihi: "2026-11-20", cikisKodu: "04", kidemHak: true, ihbarHak: true, izinGun: "0" };
+    const ayri = cikisKaydet(vt, ali, g);
+    const ak = konsolideMaliyet(vt, firma, 2026, 11);
+    expect(ak.toplam.ihbarKurus).toBe(kurusa(ayri.ihbar!.brut));
+    expect(ak.tazminatlar.find((t) => t.tur === "IHBAR")).toMatchObject({ bordroyaDahil: false, netKurus: kurusa(ayri.ihbar!.vergi!.net), gvKurus: kurusa(ayri.ihbar!.vergi!.gelirVergisi), damgaKurus: kurusa(ayri.ihbar!.vergi!.damga) });
+    const cikis = cikisKaydet(vt, ali, { ...g, ihbarBordroyaYaz: true });
     const b11 = bordroGetir(vt, firma, 2026, 11);
     puantajKaydet(vt, firma, 2026, 11, b11.satirlar.map((s) => ({ personelId: s.personelId, puantaj: s.puantaj })));
 

@@ -3,7 +3,7 @@
  * böylece modül sayısı artsa da açılış hızı değişmez.
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { ScanText, Bot, BookOpenText, Wrench, Files, FolderKanban, Shapes, Gauge, Network, ShieldCheck, Banknote, BarChart3, BookOpen, BookOpenCheck, Car, ChartLine, Database, Building2, Calculator, CalendarDays, Contact, Cpu, FileSignature, FileWarning, FileSpreadsheet, Fuel, Gift, Handshake, Import, GitCompareArrows, FolderInput, FileText, HeartPulse, LayoutDashboard, CalendarClock, FileClock, ListChecks, PieChart, Plug, Plug2, Route, Scale, Settings, SlidersHorizontal, Sparkles, Store, Timer, TrendingUp, Trophy, Users, Utensils, Wallet, Workflow, type LucideIcon } from "lucide-react";
+import { ScanText, Bot, BookOpenText, Wrench, Files, FolderKanban, Shapes, Gauge, Network, ShieldCheck, Banknote, BarChart3, BookOpen, BookOpenCheck, Car, ChartLine, Database, Building2, Calculator, CalendarDays, Contact, Cpu, FileSignature, FileWarning, FileSpreadsheet, Fuel, Gift, Handshake, Import, GitCompareArrows, HandCoins, FolderInput, FileText, HeartPulse, LayoutDashboard, CalendarClock, FileClock, ListChecks, PieChart, Plug, Plug2, Route, Scale, Settings, SlidersHorizontal, Sparkles, Store, Timer, TrendingUp, Trophy, Users, Utensils, Wallet, Workflow, type LucideIcon } from "lucide-react";
 
 export interface Modul {
   id: string;
@@ -30,6 +30,7 @@ export const MODULLER: readonly Modul[] = [
   { id: "mesai", baslik: "Mesai Hesabı", ikon: Timer, sayfa: lazy(() => import("./sayfalar/Mesai")), gosterim: true },
   { id: "pdks", baslik: "PDKS İçe Aktar", ikon: FileClock, sayfa: lazy(() => import("./sayfalar/PdksAktarim")), gosterimNot: "PDKS satırları dosyadaki yerle gelir; kişinin SGK / Kadro yeri Puantaj Tablosu'nda görünür" },
   { id: "bordro", baslik: "Aylık Bordro", ikon: Calculator, sayfa: lazy(() => import("./sayfalar/Bordro")), gosterim: true },
+  { id: "tazminat", baslik: "Tazminat", ikon: HandCoins, sayfa: lazy(() => import("./sayfalar/TazminatSayfa")) },
   { id: "prim", baslik: "Prim / İkramiye", ikon: Trophy, sayfa: lazy(() => import("./sayfalar/prim/PrimSayfa")), gosterimNot: "Bu ekran operasyon lokasyon grubu bazlıdır; kapsam seçimi ekranın içindedir" },
   { id: "satisGecmisi", baslik: "Satış Geçmişi", ikon: ChartLine, sayfa: lazy(() => import("./sayfalar/satis/SatisGecmisi")), gosterimNot: "Bu ekran her zaman mağaza (Kadro lokasyon) bazlıdır; mağaza süzgeci ekranın içindedir" },
   { id: "izin", baslik: "İzin & Avans", ikon: CalendarDays, sayfa: lazy(() => import("./sayfalar/IzinAvans")), gosterim: true },
@@ -100,7 +101,7 @@ export const MENU: readonly MenuGrubu[] = [
   tek("ana"),
   tek("firmalar"),
   tek("calismaAlanlari"),
-  { baslik: "Bordro", ikon: Calculator, moduller: ["bordro", "prim", "satisGecmisi", "ucretlendirme"] },
+  { baslik: "Bordro", ikon: Calculator, moduller: ["bordro", "tazminat", "prim", "satisGecmisi", "ucretlendirme"] },
   { baslik: "Puantaj", ikon: CalendarClock, moduller: ["puantaj", "mesai", "eksikGun", "normKadro", "pdks"] },
   { baslik: "Personel", ikon: Users, moduller: ["personel", "kisiler", "organizasyon", "isAnalizi", "kariyer", "taseron", "izin", "tanimlar"] },
   { baslik: "Yasal İşler", ikon: Scale, moduller: ["beyanname", "hukuk"] },
@@ -119,13 +120,13 @@ export const MENU: readonly MenuGrubu[] = [
  */
 const MODUL_IZNI: Record<string, string> = {
   calismaAlanlari: "calisma.oku", dokuman: "dokuman.oku", ofisTakvim: "takvim.oku", belgeStudyosu: "personel.oku", otomasyon: "otomasyon.oku", veriModeli: "model.oku", firmalar: "firma.oku", organizasyon: "org.oku", veriKaynaklari: "kaynak.oku", belgeOkuyucu: "belgeoku.oku", sgkRapor: "sgkrapor.oku", isAnalizi: "isa.oku", personel: "personel.oku", kisiler: "kisi.oku", puantaj: "puantaj.oku", normKadro: "puantaj.oku", eksikGun: "puantaj.oku",
-  mesai: "mesai.oku", pdks: "puantaj.yaz", bordro: "bordro.oku", prim: "prim.oku", satisGecmisi: "prim.oku", izin: "izin.oku", ucretlendirme: "bordro.oku", kariyer: "kariyer.oku",
+  mesai: "mesai.oku", pdks: "puantaj.yaz", bordro: "bordro.oku", tazminat: "rapor.oku", prim: "prim.oku", satisGecmisi: "prim.oku", izin: "izin.oku", ucretlendirme: "bordro.oku", kariyer: "kariyer.oku",
   taseron: "taseron.oku", yhMultinet: "multinet.oku", yhYolYakit: "yanhak.oku", yhSaglik: "yanhak.oku", yhHediye: "yanhak.oku", yhAracGsm: "yanhak.oku", yhOzet: "yanhak.oku", yhKurallar: "yanhak.oku", beyanname: "beyanname.oku", hukuk: "hukuk.oku", finans: "finans.oku", maasListesi: "finans.oku",
   tahakkuk: "muhasebe.oku", konsolide: "muhasebe.oku", reelMaliyet: "muhasebe.oku", rapor: "rapor.oku", iceaktar: "personel.yaz", kullaniciYetki: "kullanici.yonet", disApi: "api.yonet", aiModeller: "ai.yonet", aiBaglantilar: "ai.yonet", aiAgentlar: "ai.yonet", aiSkiller: "ai.yonet", aiAraclar: "ai.yonet",
 };
 /** Modül, ana okuma kanalları için ek izinler de ister (yoksa ekran açılışta 403 alıp boş kalırdı): menüde görünmez. */
 const MODUL_EK_IZIN: Record<string, string[]> = {
-  mesai: ["bordro.oku", "alan.ucret"], prim: ["alan.ucret"], ucretlendirme: ["alan.ucret"], karsilastirma: ["bordro.oku", "alan.ucret"], aktarim: ["personel.yaz", "alan.ucret"], sgkRapor: ["alan.tc", "kaynak.oku"],
+  mesai: ["bordro.oku", "alan.ucret"], tazminat: ["bordro.oku", "alan.ucret", "cikis.oku"], prim: ["alan.ucret"], ucretlendirme: ["alan.ucret"], karsilastirma: ["bordro.oku", "alan.ucret"], aktarim: ["personel.yaz", "alan.ucret"], sgkRapor: ["alan.tc", "kaynak.oku"],
   yhYolYakit: ["alan.ucret"], yhSaglik: ["alan.ucret"], yhHediye: ["alan.ucret"], yhAracGsm: ["alan.ucret"], yhOzet: ["alan.ucret"], yhKurallar: ["alan.ucret"],
 };
 export const kullaniciIzinleri = (): readonly string[] | null => (window as unknown as { __izinler?: string[] }).__izinler ?? null;

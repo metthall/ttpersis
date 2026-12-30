@@ -19,7 +19,7 @@
  *   Kullanıcı bildirimi MUHSGK ile verdiğinden uyarı gösterilmez (kullanıcı kararı, 2026-12-24).
  */
 import { D, engelliTahakkuk, parametre, r2, type Decimal } from "@bordro/motor";
-import { varsayilanPrimGunu } from "./bordro-saf.js";
+import { varsayilanPrimGunu, vergiyeEsasSonuc } from "./bordro-saf.js";
 import { aphbXml, buyuk, kacis } from "./aphb-xml.js";
 import { CIKIS_KODLARI } from "./tipler.js";
 import type { AphbVerisi, Bildirge, BordroDonemi, BordroSatiri, IsyeriSicili, MuhsgkVerisi, Sigortali, SubeBildirgesi } from "./tipler.js";
@@ -216,9 +216,12 @@ function muhsgkListesi(aphb: AphbVerisi, satirlar: BordroSatiri[]): MuhsgkVerisi
   return liste;
 }
 
+/** Muhtasar, ücret bordrosuna ek olarak Tazminat Bordrosu'ndaki ihbarı da bildirir (SGK tarafı değişmez). */
+const muhtasarDonemi = (d: BordroDonemi): BordroDonemi => ({ ...d, satirlar: d.satirlar.map((x) => ({ ...x, sonuc: vergiyeEsasSonuc(x.sonuc) })) });
+
 /** MuhSGK özet verisi (ekran ve mutabakat). GİB XML'i: `muhsgkXml`. */
 export function muhsgkVerisiG(g: BeyannameGirdisi, firmaId: number, yil: number, ay: number): MuhsgkVerisi {
-  const donem = g.donem;
+  const donem = muhtasarDonemi(g.donem);
   const aphb = aphbVerisiG(g, firmaId, yil, ay);
   const firmaBilgi = g.firma;
   const tipler = new Map(g.personel.map((p) => [p.id, p.ucret_tipi]));
@@ -285,7 +288,7 @@ export function muhsgkVerisiG(g: BeyannameGirdisi, firmaId: number, yil: number,
  * GİB e-Beyanname MUHSGK XML'i (şema MUHSGK_22.xsd + EBYN.xsd, GİB "Uygulama Hazırlama Kılavuzu").
  * Kodlama ISO-8859-9 (kılavuz); `iso88599` ile byte'a çevrilir. Ondalık ayıracı nokta.
  * - matrahBildirimi: 011 asgari ücretli (kartta ücret tipi ASGARİ), 012 diğer ücretler; kesinti = ödenecek GV.
- *   İhbar tazminatı bordroda brüt kalem olduğundan 012/011 içinde kalır (015 ayrı yazılmıyor — AÇIK).
+ *   İhbar tazminatı (Tazminat Bordrosu'ndan ya da istisna olarak ücret bordrosundan) kişinin 012/011 satırında kalır (015 ayrı yazılmıyor — AÇIK).
  *   Kıdem tazminatı GV'den istisna, yalnız damgası yazılır (013 matrah bildirimi yok — AÇIK).
  * - calisanBilgileri: 000 (asgari) / 001 (diğer); gelirVergisiKesintisi = istisna sonrası GV (AÇIK).
  * - sgkCalisanBilgisi: e-Bildirge sigortalıları; işyeri kodları 21 haneli sicilden (M 1, işkolu 4, yeni ünite 2,
@@ -298,7 +301,7 @@ export function muhsgkXmlG(gi: BeyannameGirdisi, firmaId: number, yil: number, a
   const vd = firma.vergi_dairesi_kodu!.replace(/\D/g, "");
   const vno = firma.vergi_no!.replace(/\D/g, "");
   const tel = telefonCoz(firma.telefon)!;
-  const donem = gi.donem;
+  const donem = muhtasarDonemi(gi.donem);
   const aphb = aphbVerisiG(gi, firmaId, yil, ay);
   const p = parametre(yil, ay);
   const tipler = new Map(gi.personel.map((x) => [x.id, x.ucret_tipi]));

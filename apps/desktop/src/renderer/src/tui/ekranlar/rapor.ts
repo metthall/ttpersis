@@ -1,12 +1,14 @@
-/** Rapor Merkezi (15 rapor) ve belge üretimi. */
+/** Rapor Merkezi (16 rapor), Tazminat ve belge üretimi. */
 import { BELGE_TURLERI, type OzlukTakipSatiri, type Personel, type RaporGrafik, type RaporIstegi, type RaporTablosu, type SablonBilgisi } from "../../../../shared/api";
 import { islemIzni } from "@/lib/alan-izin";
 import { tl } from "@/lib/bicim";
 import { tarihGoster } from "@/lib/dogrulama";
+import { tazminatDosyalari } from "@/lib/tazminat-cikti";
 import { ayinSonu, bosNull, evetMi } from "../bicimle";
 import { sekme, type Alan, type Baglam, type Cift, type Ekran, type FormDegeri, type HucreTuru, type Islem, type Kolon, type Renk } from "../tipler";
 import { api, bolum, cift, cubuklar, dosya, formKaydet, onayla, para, personelSecenekleri, silIslemi, topla } from "./ortak";
 import { ozlukDosyasi } from "./ozluk";
+import { tazminatHesabi } from "./personel";
 
 type Tur = RaporIstegi["tur"];
 interface Rapor { tur: Tur; ad: string; grup: string; alanlar: ("aralik" | "ay" | "onceki" | "tarih" | "yil" | "kisi" | Alan)[]; istek: (d: FormDegeri) => RaporIstegi }
@@ -26,7 +28,8 @@ const RAPORLAR: Rapor[] = [
   { tur: "izin", ad: "İzin dökümü", grup: "İzin ve mesai", alanlar: ["aralik"], istek: (d) => ({ tur: "izin", bas: `${d.bas}-01`, son: ayinSonu(d.son!) }) },
   { tur: "mesaiDevamsizlik", ad: "Fazla mesai (270 saat) ve devam", grup: "İzin ve mesai", alanlar: ["aralik"], istek: (d) => ({ tur: "mesaiDevamsizlik", yil: ym(d.son)[0], basAy: ym(d.bas)[0] === ym(d.son)[0] ? ym(d.bas)[1] : 1, sonAy: ym(d.son)[1] }) },
   { tur: "avans", ad: "Avans dökümü", grup: "İzin ve mesai", alanlar: ["aralik"], istek: (d) => ({ tur: "avans", bas: `${d.bas}-01`, son: ayinSonu(d.son!) }) },
-  { tur: "karsilik", ad: "Kıdem ve izin karşılığı", grup: "Yasal ve karşılık", alanlar: ["tarih"], istek: (d) => ({ tur: "karsilik", tarih: d.tarih! }) },
+  { tur: "tazminat", ad: "Tazminat Bordrosu", grup: "Yasal ve karşılık", alanlar: ["ay"], istek: (d) => ({ tur: "tazminat", yil: ym(d.ay)[0], ay: ym(d.ay)[1] }) },
+  { tur: "karsilik", ad: "Tazminat ve izin yükü", grup: "Yasal ve karşılık", alanlar: ["tarih"], istek: (d) => ({ tur: "karsilik", tarih: d.tarih! }) },
   { tur: "tesvik", ad: "SGK teşvik kazancı", grup: "Yasal ve karşılık", alanlar: ["aralik", S("sgrup", "Gruplama", [["KANUN", "Kanun"], ["SUBE", "Şube"], ["AY", "Ay"]])], istek: (d) => ({ tur: "tesvik", bas: d.bas!, son: d.son!, grup: d.sgrup as "AY" }) },
 ];
 const TUR: Record<string, HucreTuru> = { para: "tutar", sayi: "sayi", tarih: "tarih", metin: "metin" };
@@ -59,7 +62,10 @@ const raporEkrani = (baslik: string, istek: RaporIstegi): Ekran => {
       { ad: "Kayıtlı sütun şablonunu sil", calis: async () => { const s = await sablonSec(b, "Hangi şablon silinsin?"); return s ? onayla(b, `"${s.ad}" şablonu silinsin mi?`, () => api()["rapor:sablonSil"](s.id), "Silindi.", { tehlike: true }) : false; } },
     ] satisfies Islem[] : []),
   ];
-  const dosyalar = (b: Baglam, v: RaporTablosu): Islem[] => [{ ad: "Excel'e aktar", fn: "yeni", calis: () => dosya(b, () => api()["rapor:excel"](b.firmaId, v, secili ?? undefined)) }, { ad: "PDF olarak kaydet", calis: () => dosya(b, () => api()["rapor:pdf"](b.firmaId, v, secili ?? undefined)) }];
+  const tazminatDosyasi = (b: Baglam, v: RaporTablosu, bicim: "excel" | "pdf") => tazminatDosyalari({ bicim, firmaId: b.firmaId, firmalar: b.firmalar, kolonlar: secili ?? undefined, getir: (f) => api()["rapor:getir"](f, istek) });
+  const dosyalar = (b: Baglam, v: RaporTablosu): Islem[] => istek.tur === "tazminat" ? [
+    { ad: "Excel'e aktar (firma başına ayrı dosya)", fn: "yeni", calis: () => dosya(b, () => tazminatDosyasi(b, v, "excel")) }, { ad: "PDF olarak kaydet (firma başına ayrı dosya)", calis: () => dosya(b, () => tazminatDosyasi(b, v, "pdf")) },
+  ] : [{ ad: "Excel'e aktar", fn: "yeni", calis: () => dosya(b, () => api()["rapor:excel"](b.firmaId, v, secili ?? undefined)) }, { ad: "PDF olarak kaydet", calis: () => dosya(b, () => api()["rapor:pdf"](b.firmaId, v, secili ?? undefined)) }];
   const deger = (g: RaporGrafik, n: number) => (g.birim === "para" ? tl(n) : g.birim === "yuzde" ? `%${n.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}` : n.toLocaleString("tr-TR", { maximumFractionDigits: 2 }));
   return {
     baslik, firma: "hepsi",
@@ -94,6 +100,19 @@ async function raporAc(b: Baglam, r: Rapor) {
 export const rapor: Ekran = {
   baslik: "Rapor Merkezi", firma: "hepsi",
   sekmeler: [sekme<Rapor>({ ad: "Raporlar", anahtar: (r) => r.tur, yukle: async () => ({ satirlar: RAPORLAR }), kolonlar: [{ b: "Rapor", d: (r) => r.ad, g: 40 }, { b: "Bölüm", d: (r) => r.grup }], ac: (r, b) => raporAc(b, r), islemler: (r, _s, b) => (r ? [{ ad: `Aç: ${r.ad}`, fn: "duzenle", calis: () => raporAc(b, r) }] : []) })],
+};
+
+/** Tazminat: hesap (kaydetmez), Tazminat Bordrosu ve yük. */
+export const tazminat: Ekran = {
+  baslik: "Tazminat", firma: "hepsi",
+  sekmeler: [sekme<{ ad: string; aciklama: string; ac: (b: Baglam) => unknown }>({
+    ad: "Tazminat", anahtar: (r) => r.ad,
+    yukle: async () => ({ satirlar: [
+      ...(islemIzni("cikis.oku") && islemIzni("personel.oku") ? [{ ad: "Tazminat Hesabı", aciklama: "Kişinin olası çıkış tutarları; kaydetmez", ac: tazminatHesabi }] : []),
+      ...RAPORLAR.filter((r) => r.tur === "tazminat" || r.tur === "karsilik").map((r) => ({ ad: r.tur === "karsilik" ? "Tazminat Yükü" : r.ad, aciklama: r.tur === "karsilik" ? "Bugün herkes çıkarılsa doğacak kıdem, ihbar ve izin yükü" : "Ayın kıdem ve ihbar tazminatları, vergileri ve neti", ac: (b: Baglam) => raporAc(b, r) })),
+    ] }),
+    kolonlar: [{ b: "Bölüm", d: (r) => r.ad, g: 30 }, { b: "Açıklama", d: (r) => r.aciklama }], ac: (r, b) => void r.ac(b), islemler: (r, _s, b) => (r ? [{ ad: `Aç: ${r.ad}`, fn: "duzenle", calis: async () => { await r.ac(b); } }] : []),
+  })],
 };
 
 async function belgeUret(b: Baglam, s: SablonBilgisi, kisiler: Personel[]) {
