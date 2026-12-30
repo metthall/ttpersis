@@ -1,8 +1,10 @@
-/** Yan Haklar ve Ücretlendirme tasarım önizlemeleri: veritabanına bağlı değildir, örnek verileri klasik sayfalarla ortaktır. */
+/** Yan Haklar ve Ücretlendirme tasarım önizlemeleri: "Ücret kararları" dışında veritabanına bağlı değildir, örnek verileri klasik sayfalarla ortaktır. */
 import * as V from "@/sayfalar/yanhaklar/ornekVeri";
 import type { RozetTon } from "@/sayfalar/yanhaklar/YanHaklarOrtak";
 import { sekme, type Baglam, type Cift, type Ekran, type Islem, type Kolon, type Renk, type Sekme } from "../tipler";
-import { bolum, cift } from "./ortak";
+import { islemIzni } from "@/lib/alan-izin";
+import type { UcretKararDurumu, UcretKararOzeti } from "@bordro/db/ucret-zam";
+import { onayla, silIslemi } from "./ortak";
 
 const RENK: Record<RozetTon, Renk | undefined> = { yesil: "iyi", uyari: "uyari", tehlike: "hata", bilgi: "vurgu", notr: "soluk" };
 const NOT = "Tasarım önizlemesi: tutarlar örnektir, bu ekranda hiçbir şey kaydedilmez.";
@@ -54,13 +56,26 @@ export const yhKurallar: Ekran = { baslik: "Hak Kuralları", sekmeler: [
   liste("Tarife ve kurallar", V.HAK_KURALLARI),
 ] };
 
-const yeni = (e: number) => Math.round(e * (1 + V.ORAN));
+const KARAR_DURUM: Record<UcretKararDurumu, [string, Renk]> = { TASLAK: ["Taslak", "uyari"], UYGULANDI: ["Uygulandı", "iyi"], GERI_ALINDI: ["Geri alındı", "soluk"] };
+/** Gerçek veri: ücret kararları. Taslak klasik görünümde hazırlanır; burada uygulanır, geri alınır, silinir. */
+const kararlar = sekme<UcretKararOzeti>({
+  ad: "Ücret kararları", anahtar: (r) => String(r.id), bos: "Karar yok. Zam taslağı klasik görünümde hazırlanır.",
+  kolonlar: [{ b: "Karar", d: (r) => r.ad, g: 44 }, { b: "Yürürlük", d: (r) => r.yururluk, t: "tarih" }, { b: "Durum", d: (r) => KARAR_DURUM[r.durum][0], renk: (r) => KARAR_DURUM[r.durum][1] }, { b: "Kişi", d: (r) => r.kisi, t: "sayi" }, { b: "Net artış", d: (r) => r.farkNetKurus, t: "kurus" }, { b: "Brüt artış", d: (r) => r.farkBrutKurus, t: "kurus" }, { b: "Hazırlayan", d: (r) => r.olusturan }],
+  yukle: async () => ({ satirlar: await window.api["ucret:kararlar"]() }),
+  islemler: (r, _s, b) => {
+    if (!r) return [];
+    const uygular = islemIzni("personel.yaz") && islemIzni("alan.ucret.degistir");
+    const bitti = (s: { kisi: number; yedek: string }) => `${s.kisi} kişinin ücreti değişti. ${s.yedek}.`;
+    if (r.durum === "TASLAK") return [
+      ...(uygular ? [{ ad: "Onayla ve uygula", yazma: true, calis: () => onayla(b, `"${r.ad}": ${r.kisi} kişinin ücreti değişsin mi?`, () => window.api["ucret:kararUygula"](r.id, r.surum), bitti, { tehlike: true }) }] : []),
+      silIslemi(b, "Taslağı sil", `"${r.ad}" taslağı silinsin mi?`, () => window.api["ucret:kararSil"](r.id)),
+    ];
+    return r.durum === "UYGULANDI" && uygular ? [{ ad: "Geri al", yazma: true, calis: () => onayla(b, `"${r.ad}": ${r.kisi} kişinin ücreti eski tutarına dönsün mü?`, () => window.api["ucret:kararGeriAl"](r.id), bitti, { tehlike: true }) }] : [];
+  },
+});
 export const ucretlendirme: Ekran = { baslik: "Ücretlendirme", sekmeler: [
-  tablo("Ücret kararları", V.KARARLAR, [["Karar", "ad"], ["Kapsam", "kapsam"], ["Yöntem", "yontem"], ["Yürürlük", "yururluk"], ["Kişi", "kisi", "sayi"], ["Durum", "durum", "durum"]], { ozet: kpi(V.UCRET_KPI), islem: ["Yeni ücret kararı"] }),
-  { ...tablo("Toplu zam", V.ZAM.map((z) => ({ ...z, yeni: yeni(z.eski), fark: yeni(z.eski) - z.eski })), [["Personel", "ad"], ["Grup", "grup"], ["Ücret şekli", "sekli"], ["Eski", "eski", "kurus"], ["Yeni", "yeni", "kurus"], ["Fark", "fark", "kurus"], ["Uyarı", "uyari"]], { ozet: [["Örnek zam", `%${V.ORAN * 100}`, "vurgu"]], not: "Net ücretlide zam net tutardandır, brüte çözümü motor yapar. Yuvarlama kuralı AÇIK.", islem: ["Öneri üret", "Taslak kaydet", "Onayla ve uygula"] }),
-    ayrinti: (r) => [bolum("Zam", [cift("Personel", r.ad), cift("Uyarı", r.uyari, "uyari")])] },
+  kararlar,
   tablo("Skala", V.SKALA.map((s) => ({ grup: s.grup, k1: s.k[0], k2: s.k[1], k3: s.k[2], k4: s.k[3] })), [["Grup", "grup"], ["Kademe 1", "k1", "kurus"], ["Kademe 2", "k2", "kurus"], ["Kademe 3", "k3", "kurus"], ["Kademe 4", "k4", "kurus"]], { ozet: [["Skala", "Örnek Firma A.Ş. 2026"]], islem: ["Yeni sürüm"] }),
   tablo("Kişi ücret çizelgesi", V.CIZELGE, [["Başlangıç", "bas"], ["Bitiş", "bit"], ["Ücret", "ucret", "kurus"], ["Kaynak", "kaynak", "durum"]], { ozet: [["Personel", "Personel A"]] }),
-  tablo("Asgari ücret uyumu", V.UYUM.map((u) => ({ ...u, asgari: V.ASGARI, fark: V.ASGARI - u.mevcut })), [["Personel", "ad"], ["Firma", "firma"], ["Ücret tipi", "tipi"], ["Mevcut", "mevcut", "kurus"], ["Asgari", "asgari", "kurus"], ["Fark", "fark", "kurus"]], { islem: ["Uyum kararı oluştur"] }),
   tablo("Maliyet etkisi", V.MALIYET, [["Birim", "birim"], ["Kişi", "kisi", "sayi"], ["Aylık", "aylik", "kurus"], ["Yıllık", "yillik", "kurus"]]),
 ] };

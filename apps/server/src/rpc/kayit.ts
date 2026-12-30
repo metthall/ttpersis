@@ -433,7 +433,7 @@ export async function kayitEkleTx(db: Havuz, q: Istemci, k: Kimlik, tabloAdi: st
  * İşlem içinde, `kayit:guncelle` ile AYNI doğrulamalarla (rol izni, kolon beyaz listesi, alan izni, kayıt/firma erişimi, denetim, personel geçmişi) günceller.
  * Sürüm (iyimser kilit) denetlenmez: satır işlem içinde kilitlenerek okunur (toplu aktarım). Çift onaylı ve özel kuralı olan tablolar için KULLANILMAZ.
  */
-export async function kayitGuncelleTx(db: Havuz, q: Istemci, k: Kimlik, tabloAdi: string, id: number, degisiklik: Record<string, unknown>, ip: string | null, kaynak = "ELLE"): Promise<void> {
+export async function kayitGuncelleTx(db: Havuz, q: Istemci, k: Kimlik, tabloAdi: string, id: number, degisiklik: Record<string, unknown>, ip: string | null, kaynak = "ELLE", gecmis: { tarih?: string; aciklama?: string } = {}): Promise<void> {
   const { ad, t } = tabloBul(tabloAdi);
   if (t.ciftOnay || t.kontrol) throw new HttpHatasi(500, "ic-hata", "Bu tablo bu yolla yazılamaz");
   if (!izinVar(k, t.yaz)) throw new HttpHatasi(403, "izin-yok", `Bu işlem için izniniz yok (${t.yaz})`);
@@ -449,7 +449,7 @@ export async function kayitGuncelleTx(db: Havuz, q: Istemci, k: Kimlik, tabloAdi
   const yeni = (await q.query(`SELECT * FROM ${ad} WHERE id = $1`, [id])).rows[0];
   const fark = (r: Record<string, unknown>) => Object.fromEntries(adlar.map((a) => [a, r[a]]));
   await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: ad, kayitId: id, islem: "GÜNCELLE", eski: fark(eski), yeni: fark(yeni), ip });
-  if (ad === "personel") await personelGuncellemeSonrasi(q, k.kullaniciAdi, ip, id, eski, yeni, degisiklik, kaynak);
+  if (ad === "personel") await personelGuncellemeSonrasi(q, k.kullaniciAdi, ip, id, eski, yeni, degisiklik, kaynak, gecmis);
 }
 
 /** Bütünlük ihlallerini anlamlı HTTP hatasına çevirir (ham SQL iletisi sızdırılmaz). */

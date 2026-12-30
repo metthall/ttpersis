@@ -24,6 +24,16 @@ const yazmaKapisi = async (c: Ctx, firmaId: number, yil: number, ay: number): Pr
   if (!(await kilitSahibiMi(c.db, c.kimlik!, firmaId, yil, ay))) throw kilitYokHatasi(firmaId, [[yil, ay]]);
 };
 
+/** Toplu değişiklikten önce yedek alır; yedek ayarlıysa ve alınamazsa işlem yapılmaz. Dönen metin kullanıcıya gösterilir. */
+export async function islemOncesiYedek(c: Ctx): Promise<string> {
+  try {
+    return (await onayOncesiYedekAl(c.log)).durum === "alindi" ? "İşlem öncesi yedek alındı" : "Yedek ayarlı olmadığı için işlem öncesi yedek alınmadı";
+  } catch (e) {
+    const suruyor = (e as { yedekKodu?: number }).yedekKodu === 4;
+    throw new HttpHatasi(suruyor ? 409 : 503, suruyor ? "yedek-suruyor" : "yedek-alinamadi", (e as Error).message);
+  }
+}
+
 export const oneriKanallari = {
   async liste(c: Ctx, a: unknown[]): Promise<ModulOnerisiSatiri[]> {
     const [firmaId, yil, ay] = dogrula(z.tuple([...donemT]), a);
@@ -33,13 +43,7 @@ export const oneriKanallari = {
   async onayla(c: Ctx, a: unknown[]): Promise<{ onaylanan: number; toplamKurus: number; cakisan: OneriCakismasi[]; yedek: string }> {
     const [firmaId, yil, ay, idler, ustuneYaz] = dogrula(z.tuple([...donemT, idlerT, z.boolean().nullish()]), a);
     await yazmaKapisi(c, firmaId, yil, ay);
-    let yedek = "Yedek ayarlı olmadığı için işlem öncesi yedek alınmadı";
-    try {
-      if ((await onayOncesiYedekAl(c.log)).durum === "alindi") yedek = "İşlem öncesi yedek alındı";
-    } catch (e) {
-      const suruyor = (e as { yedekKodu?: number }).yedekKodu === 4;
-      throw new HttpHatasi(suruyor ? 409 : 503, suruyor ? "yedek-suruyor" : "yedek-alinamadi", (e as Error).message);
-    }
+    const yedek = await islemOncesiYedek(c);
     return { ...(await islem(c.db, (q) => onayla(q, firmaId, yil, ay, idler, ustuneYaz ?? false, { kullanici: c.kimlik!.kullaniciAdi, ip: c.ip }))), yedek };
   },
   async reddet(c: Ctx, a: unknown[]): Promise<number> {

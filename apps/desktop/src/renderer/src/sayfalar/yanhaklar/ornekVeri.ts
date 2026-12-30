@@ -131,24 +131,6 @@ export const PROFIL_MATRISI = [
   { profil: "Depo / Lojistik", multinet: "Net 10.000 ₺", yol: "Servis", tss: "6 ay+", giyim: "İş kıyafeti", arac: "Ortak filo", gsm: "—" },
 ];
 
-export const KARARLAR: { ad: string; kapsam: string; yontem: string; yururluk: string; kisi: number; durum: string; ton: RozetTon }[] = [
-  { ad: "Ocak 2027 asgari ücret uyumu", kapsam: "Tüm firmalar · ASGARİ tipi", yontem: "Asgari ücret", yururluk: "01.01.2027", kisi: 148, durum: "Taslak", ton: "notr" },
-  { ad: "Mağaza yıllık zam", kapsam: "Örnek Firma A.Ş. · Mağaza grubu", yontem: "Yüzde %20", yururluk: "01.02.2027", kisi: 62, durum: "Öneri", ton: "uyari" },
-  { ad: "Depo kademe taşıma", kapsam: "Örnek Firma A.Ş. · Depo", yontem: "Skala kademesi", yururluk: "01.12.2026", kisi: 14, durum: "Onaylı", ton: "bilgi" },
-  { ad: "Yönetici sabit zam", kapsam: "Seçili liste (5 kişi)", yontem: "Sabit +5.000,00 ₺", yururluk: "01.11.2026", kisi: 5, durum: "Uygulandı", ton: "yesil" },
-  { ad: "Merkez ofis zam (iptal)", kapsam: "Örnek Firma A.Ş. · Merkez", yontem: "Yüzde %10", yururluk: "01.10.2026", kisi: 21, durum: "İptal", ton: "tehlike" },
-];
-
-export const ZAM = [
-  { ad: "Personel A", grup: "Mağaza", sekli: "Net · Aylık", eski: 2_800_000, uyari: "" },
-  { ad: "Personel B", grup: "Mağaza", sekli: "Net · Aylık", eski: 2_950_000, uyari: "" },
-  { ad: "Personel C", grup: "Depo", sekli: "Brüt · Aylık", eski: 3_303_000, uyari: "Asgari ücret tipi: tutar parametreden gelir" },
-  { ad: "Personel D", grup: "Merkez", sekli: "Net · Günlük", eski: 110_000, uyari: "Günlük tutar güncellenir" },
-  { ad: "Personel E", grup: "Mağaza", sekli: "Net · Aylık", eski: 3_100_000, uyari: "Kilitli aya dokunmuyor: fark önerisi" },
-];
-
-export const ORAN = 0.2;
-
 export const SKALA = [
   { grup: "Mağaza Satış Danışmanı", k: [3_303_000, 3_500_000, 3_800_000, 4_200_000] },
   { grup: "Mağaza Sorumlusu", k: [4_200_000, 4_600_000, 5_000_000, 5_500_000] },
@@ -163,25 +145,10 @@ export const CIZELGE = [
   { bas: "01.02.2027", bit: "—", ucret: 3_600_000, kaynak: "Planlı (öneri)", ton: "uyari" as RozetTon },
 ];
 
-export const ASGARI = 3_303_000;
-
-export const UYUM = [
-  { ad: "Personel F", firma: "Örnek Firma A.Ş.", tipi: "ASGARİ", mevcut: 2_850_000 },
-  { ad: "Personel G", firma: "Örnek Firma A.Ş.", tipi: "ASGARİ", mevcut: 2_850_000 },
-  { ad: "Personel H", firma: "Örnek Firma 2 Ltd.", tipi: "DİĞER", mevcut: 3_100_000 },
-];
-
 export const MALIYET = [
   { birim: "Mağaza", kisi: 62, aylik: 4_650_000, yillik: 55_800_000 },
   { birim: "Depo", kisi: 14, aylik: 980_000, yillik: 11_760_000 },
   { birim: "Merkez", kisi: 21, aylik: 2_100_000, yillik: 25_200_000 },
-];
-
-export const UCRET_KPI: OrnekKpi[] = [
-  { etiket: "Açık karar", deger: "2", alt: "Taslak + öneri", ton: "uyari" },
-  { etiket: "Onay bekleyen", deger: "1", alt: "62 kişi", ton: "uyari" },
-  { etiket: "Bu ay uygulanan", deger: "1", alt: "5 kişi", ton: "yesil" },
-  { etiket: "Asgari uyum uyarısı", deger: "3", alt: "Ocak 2027 sonrası", ton: "tehlike" },
 ];
 
 export const SAGLIK_MALIYET = [

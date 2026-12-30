@@ -180,3 +180,6 @@ Yalnız PG. `ai_kayit.bicim`: asistanın çalışma biçimi (`hizli` ya da `ajan
 
 ## 0078 ai_baglanti
 Yalnız PG. AI > Modeller ekranından eklenen model bağlantıları (Claude API, OpenAI API, yerel model). `anahtar` sütunu şifrelidir ve Database ekranının okuma rolüne kapalıdır. Kullanan: `apps/server/src/ai/modeller.ts`, `rotalar/ai-modeller.ts`.
+
+## 0079 ucret_karari
+Yalnız PG. Ücretlendirme > Zam ve sıkışma: `ucret_karari` (taslak, uygulandı, geri alındı) ve kişi bazında eski/yeni ücret (`ucret_karari_satiri`). Kullanan: `apps/server/src/rpc/ucret.ts`.

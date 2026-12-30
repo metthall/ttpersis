@@ -17,6 +17,7 @@ import type {
   YemekEkSatiri, YemekEkGirdi, YemekEkTuru, MultinetSiparisGirdi, MultinetSiparisOzeti, MultinetBakiyeRaporu, YanHakTarifeGirdi,
 } from "@bordro/db/tipler";
 import type { BordroCiktiTasarimi } from "@bordro/db/tipler";
+import type { UcretKarari, UcretKararOzeti, UcretPersoneli, ZamGirdisi } from "@bordro/db/ucret-zam";
 import type { OneriKarari, OtomasyonKuralGirdi, OtomasyonKurali, OtomasyonOnerisi, TetikKodu } from "@bordro/db/otomasyon-hesap";
 import type { Avans, Izin, KayitTablolari, TabloAdi } from "./tablolar";
 
@@ -620,6 +621,16 @@ export interface Api {
   "sgkrapor:izneAktar": (idler: number[], onizle?: boolean) => SgkRaporAktarimSonucu;
   /** Eski kurala göre (bitiş 1 gün eksik) aktarılmış izinleri yeni kurala getirir; elle değişmiş ve kilitli aydakilere dokunmaz. */
   "sgkrapor:izinDuzelt": (idler: number[], onizle?: boolean) => SgkRaporAktarimSonucu;
+  /** Yürürlük tarihinde çalışan herkes (erişilebilir firmalar) ve kart ücretleri; zam önizlemesini ekran `zamHesapla` ile yapar. */
+  "ucret:personel": (yururluk: string) => UcretPersoneli;
+  "ucret:kararlar": () => UcretKararOzeti[];
+  "ucret:karar": (id: number) => UcretKarari;
+  /** Taslak kaydeder; id ve sürüm verilirse var olan taslağı değiştirir. Tutarları sunucu yeniden hesaplar. */
+  "ucret:kararKaydet": (ad: string, girdi: ZamGirdisi, id?: number, surum?: number) => { id: number; surum: number };
+  "ucret:kararSil": (id: number) => void;
+  /** Personel kartlarındaki ücreti değiştirir (önceki ayların bordrosu kilitli olmalı). */
+  "ucret:kararUygula": (id: number, surum: number) => { kisi: number; yedek: string };
+  "ucret:kararGeriAl": (id: number) => { kisi: number; yedek: string };
   "org:sema": (firmaId?: number | null) => OrgAgac;
   "org:birimKaydet": (girdi: OrgBirimGirdi, id?: number) => number;
   "org:birimSil": (id: number) => void;
@@ -1000,6 +1011,7 @@ export const KANALLAR: readonly Kanal[] = [
   "odeme:ay", "odeme:kalemSirasi", "odeme:birinciSabitle", "odeme:birinciAc", "odeme:eksiCoz", "odeme:eksiGeriAl",
   "isa:ozet", "isa:rapor", "isa:surecKaydet", "isa:surecSil", "isa:threadKaydet", "isa:threadSil", "isa:pipelineKaydet", "isa:pipelineSil", "isa:adimKaydet",
   "vk:liste", "vk:kaydet", "vk:sil", "vk:durum", "vk:dosyaAl", "vk:veriAl", "vk:ayar", "vk:test", "vk:gozat", "vk:suruculer", "vk:yapi", "vk:cek", "vk:detay", "sgkrapor:liste", "sgkrapor:dosyalar", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
+  "ucret:personel", "ucret:kararlar", "ucret:karar", "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl",
   "org:sema", "org:birimKaydet", "org:birimSil", "org:gorevKaydet", "org:gorevSil", "org:tanimListe", "org:tanimKaydet", "org:tanimDurum", "org:kontrol", "org:personelEsle", "org:sablon", "org:excelOnizle", "org:excelUygula", "isa:sablon", "isa:excelOnizle", "isa:excelUygula",
   "hukuk:ozet", "hukuk:arabuluculukOner", "hukuk:arabuluculukKaydet",
   "icra:gecmis", "icra:kesintiKaydet", "icra:kesintiSil", "icra:kapamaYukle", "icra:kapamaSil", "icra:gecmisExcelOnizle", "icra:gecmisExcelUygula",
@@ -1049,6 +1061,7 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "hukuk:arabuluculukKaydet",
   "icra:kesintiKaydet", "icra:kesintiSil", "icra:kapamaYukle", "icra:kapamaSil", "icra:gecmisExcelUygula",
   "vk:kaydet", "vk:sil", "vk:durum", "vk:cek", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
+  "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl",
   "org:birimKaydet", "org:birimSil", "org:gorevKaydet", "org:gorevSil", "org:tanimKaydet", "org:tanimDurum", "org:personelEsle",
   "isa:surecKaydet", "isa:surecSil", "isa:threadKaydet", "isa:threadSil", "isa:pipelineKaydet", "isa:pipelineSil", "isa:adimKaydet", "org:excelUygula", "isa:excelUygula",
   "taseron:surumKaydet", "taseron:surumSil", "taseron:personelKaydet", "taseron:puantajAktar", "taseron:sgkYukle", "taseron:faturaKaydet", "taseron:faturaSil",

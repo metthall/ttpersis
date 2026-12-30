@@ -32,6 +32,7 @@
     "./hukuk-saf": "./src/hukuk-saf.ts",
     "./icra-gecmis-saf": "./src/icra-gecmis-saf.ts",
     "./taseron-hesap": "./src/taseron-hesap.ts",
+    "./ucret-zam": "./src/ucret-zam.ts",
     "./veri-modeli": "./src/veri-modeli.ts",
     "./olcu-dili": "./src/olcu-dili.ts"
   },
