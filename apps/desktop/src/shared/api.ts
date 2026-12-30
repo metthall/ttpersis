@@ -17,6 +17,8 @@ import type {
   YemekEkSatiri, YemekEkGirdi, YemekEkTuru, MultinetSiparisGirdi, MultinetSiparisOzeti, MultinetBakiyeRaporu, YanHakTarifeGirdi,
 } from "@bordro/db/tipler";
 import type { BordroCiktiTasarimi } from "@bordro/db/tipler";
+import type { AyrilmaSatiri, Hazirlik, KariyerAdayi, KariyerAdimGirdisi, KariyerAdimi, KritikGorev, KritikGorevGirdisi, PerformansGirdisi, PerformansSatiri } from "@bordro/db/kariyer";
+import type { GorevSatiri, Tahakkuk, UcretBandi, UcretYapisi } from "@bordro/db/ucret-bant";
 import type { UcretKarari, UcretKararOzeti, UcretPersoneli, ZamGirdisi } from "@bordro/db/ucret-zam";
 import type { PrimCalismaGirdisi, PrimCalismaKapsami, PrimCalismaOzeti, PrimCalismasi, PrimCalismaTuru } from "@bordro/db/prim-calisma";
 import type { YanHakAyi, YanHakExcelSonucu, YanHakExcelTuru, YanHakTablosu } from "@bordro/db/yan-hak-kayit";
@@ -681,6 +683,28 @@ export interface Api {
   "yanhak:maliyeteAktar": (yil: number, ay: number) => { yazilan: number; atlanan: string[] };
   /** Nakit hakları Aylık Bordro'ya önerir; bordroya yazmaz. */
   "yanhak:bordroyaOner": (yil: number, ay: number) => { onerilen: number; atlanan: string[] };
+  /** Kademeler, bantlar ve görev → kademe eşlemesi (grup geneli). */
+  "ucret:yapi": () => UcretYapisi;
+  "ucret:kademeKaydet": (girdi: { id?: number; kod: string; ad: string; sira: number }) => { id: number };
+  "ucret:kademeSil": (id: number) => void;
+  /** bant null: o yürürlükteki bant silinir. */
+  "ucret:bantKaydet": (kademeId: number, yururluk: string, tahakkuk: Tahakkuk, bant: UcretBandi | null) => void;
+  "ucret:gorevKademe": (gorev: string, kademeId: number | null) => void;
+  "kariyer:gorevler": () => Array<Omit<GorevSatiri, "kademeId">>;
+  "kariyer:notlar": (yil: number) => PerformansSatiri[];
+  /** harf null: not silinir. */
+  "kariyer:notKaydet": (yil: number, notlar: PerformansGirdisi[]) => { degisen: number };
+  "kariyer:adimlar": () => KariyerAdimi[];
+  "kariyer:adimKaydet": (girdi: KariyerAdimGirdisi) => { id: number };
+  "kariyer:adimSil": (id: number) => void;
+  "kariyer:adaylar": () => KariyerAdayi[];
+  "kariyer:yedekler": () => KritikGorev[];
+  "kariyer:kritikKaydet": (girdi: KritikGorevGirdisi) => { id: number };
+  "kariyer:kritikSil": (id: number) => void;
+  /** hazirlik null: aday listeden çıkar. */
+  "kariyer:adayKaydet": (kritikId: number, personelId: number, hazirlik: Hazirlik | null, aciklama?: string | null) => void;
+  /** YYYY-AA ile biten 12 ay; firmaId boşsa bütün firmalar */
+  "kariyer:ayrilma": (sonAy: string, firmaId?: number | null) => AyrilmaSatiri[];
   "org:sema": (firmaId?: number | null) => OrgAgac;
   "org:birimKaydet": (girdi: OrgBirimGirdi, id?: number) => number;
   "org:birimSil": (id: number) => void;
@@ -1062,6 +1086,8 @@ export const KANALLAR: readonly Kanal[] = [
   "odeme:ay", "odeme:kalemSirasi", "odeme:birinciSabitle", "odeme:birinciAc", "odeme:eksiCoz", "odeme:eksiGeriAl",
   "isa:ozet", "isa:rapor", "isa:surecKaydet", "isa:surecSil", "isa:threadKaydet", "isa:threadSil", "isa:pipelineKaydet", "isa:pipelineSil", "isa:adimKaydet",
   "vk:liste", "vk:kaydet", "vk:sil", "vk:durum", "vk:dosyaAl", "vk:veriAl", "vk:ayar", "vk:test", "vk:gozat", "vk:suruculer", "vk:yapi", "vk:cek", "vk:detay", "sgkrapor:liste", "sgkrapor:dosyalar", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
+  "ucret:yapi", "ucret:kademeKaydet", "ucret:kademeSil", "ucret:bantKaydet", "ucret:gorevKademe",
+  "kariyer:gorevler", "kariyer:notlar", "kariyer:adimlar", "kariyer:adaylar", "kariyer:yedekler", "kariyer:ayrilma", "kariyer:notKaydet", "kariyer:adimKaydet", "kariyer:adimSil", "kariyer:kritikKaydet", "kariyer:kritikSil", "kariyer:adayKaydet",
   "ucret:personel", "ucret:kararlar", "ucret:karar", "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl",
   "yanhak:ay", "yanhak:kaydet", "yanhak:sil", "yanhak:kapat", "yanhak:destekDoldur", "yanhak:destekTeslim", "yanhak:sablon", "yanhak:excelOku", "yanhak:excelUygula", "yanhak:maliyeteAktar", "yanhak:bordroyaOner",
   "org:sema", "org:birimKaydet", "org:birimSil", "org:gorevKaydet", "org:gorevSil", "org:tanimListe", "org:tanimKaydet", "org:tanimDurum", "org:kontrol", "org:personelEsle", "org:sablon", "org:excelOnizle", "org:excelUygula", "isa:sablon", "isa:excelOnizle", "isa:excelUygula",
@@ -1114,7 +1140,8 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "hukuk:arabuluculukKaydet",
   "icra:kesintiKaydet", "icra:kesintiSil", "icra:kapamaYukle", "icra:kapamaSil", "icra:gecmisExcelUygula",
   "vk:kaydet", "vk:sil", "vk:durum", "vk:cek", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
-  "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl",
+  "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl", "ucret:kademeKaydet", "ucret:kademeSil", "ucret:bantKaydet", "ucret:gorevKademe",
+  "kariyer:notKaydet", "kariyer:adimKaydet", "kariyer:adimSil", "kariyer:kritikKaydet", "kariyer:kritikSil", "kariyer:adayKaydet",
   "prim:calismaKaydet", "prim:calismaSil", "prim:calismaKisiEkle", "prim:calismaKisiYaz", "prim:calismaKisiCikar", "prim:calismaGonder", "prim:calismaGeriCek",
   "yanhak:kaydet", "yanhak:sil", "yanhak:kapat", "yanhak:destekDoldur", "yanhak:destekTeslim", "yanhak:excelUygula", "yanhak:maliyeteAktar", "yanhak:bordroyaOner",
   "org:birimKaydet", "org:birimSil", "org:gorevKaydet", "org:gorevSil", "org:tanimKaydet", "org:tanimDurum", "org:personelEsle",

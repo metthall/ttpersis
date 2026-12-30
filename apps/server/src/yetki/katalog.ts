@@ -188,6 +188,10 @@ ekran("Personel", "Organizasyon", [
   ["org.sil", "Organizasyon kaydı silme", "Kullanılmayan departman/birim/görev kaydını siler."],
   ["org.onayla", "Görev tanımını onaylama / yürürlüğe alma", "Görev tanımı sürümünü onaylar, yürürlüğe alır ya da arşivler (hazırlayan kendi tanımını onaylayamaz)."],
 ]);
+ekran("Personel", "Kariyer ve yedekleme", [
+  ["kariyer.oku", "Performans notu, kariyer ve yedekleme planını görme", "Performans notlarını, kariyer basamaklarını, terfi adaylarını, yedekleme planını ve işten ayrılma oranını görür. Tutarlar için alan.ucret ayrıca gerekir.", "personel.yaz"],
+  ["kariyer.yaz", "Performans notu, kariyer ve yedekleme planı girme", "Not girer; kariyer basamağı, kritik görev ve aday ekler, değiştirir, siler. Kimsenin görevini ya da ücretini değiştirmez.", "personel.yaz"],
+]);
 ekran("Personel", "İş analizi", [
   ["isa.oku", "İş analizini görme", "Süreç, thread, pipeline ve iş analizi raporunu görür.", "org.oku"],
   ["isa.yaz", "İş analizi kaydı girme", "Süreç, thread ve pipeline açar, değiştirir.", "org.yaz"],

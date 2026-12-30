@@ -157,6 +157,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     const cagrilar: Array<[string, object]> = [
       ...["maliyet", "araclar", "gsm", "saglik", "yolLojman", "hediyeGiyim", "uyarilar"].map((ne): [string, object] => ["yan_haklar", { ...f, ne }]),
       ["prim_calismalari", { tur: "IKRAMIYE" }], ["prim_calismalari", { tur: "IKRAMIYE", calismaId: ikramiyeId }], ["eksik_evrak", { firmaId: fX }], ["eksik_evrak", { firmaId: null, hepsi: true }],
+      ["ucret_kademeleri", { tarih: "2027-01-01" }], ...["notlar", "basamaklar", "adaylar", "yedekleme", "ayrilma"].map((ne): [string, object] => ["kariyer", { ne, yil: 2026, sonAy: "2026-12", firmaId: fX }]),
       ["ucret_kararlari", {}], ["ucret_kararlari", { kararId: karar.json.sonuc.id }],
       ["puantaj_tablosu", f], ["puantaj_tablosu", { ...f, personelId: pX, gunler: true }], ["puantaj_tablosu", { firmaId: null, ...d, gun: 3 }],
       ["puantaj_sorunlari", { ne: "sorunluGunler", ...f }], ["puantaj_sorunlari", { ne: "izinOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "kadroOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "aktarimlar", firmaId: fX }],

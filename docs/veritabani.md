@@ -32,6 +32,8 @@ Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) 
 - `prim_ozel_calisma`, `prim_ozel_kisi` (göç 0086): İkramiye ve Merkez–Depo primi çalışmaları.
 - `mesai_ozel_kural`, `mesai_kapanis` (göç 0087): mesai biçimi "Kişiye özel" olanın hesap kuralı (başladığı aydan geçerli) ve kapatılan mesai ayları (satır varsa ay kapalı; `kurallar` o günkü çarpanları saklar, kapalı ay hep bunlarla hesaplanır).
 - `ucret_karari`, `ucret_karari_satiri`: toplu zam kararı ve kişi başına eski/yeni tutar. Durum TASLAK → UYGULANDI → GERI_ALINDI; uygulanmış karar silinmez.
+- `ucret_kademesi`, `ucret_bandi`, `gorev_kademesi`: kademeler, yürürlük tarihli net/brüt bantlar, görev → kademe (grup geneli).
+- `performans_notu` (kişi × yıl, A–D), `kariyer_adimi`, `kritik_gorev`, `halef_adayi`: Kariyer ve Yedekleme ekranı.
 - `otomasyon_akisi`, `otomasyon_surumu`, `otomasyon_calismasi`, `otomasyon_adimi`, `otomasyon_onerisi`: akış taslağı, yayımlanmış sürümler, çalışmalar, adım geçmişi ve onay kutusu (göç 0079). Eski `otomasyon_kurali` kayıtları sunucu açılırken akışa çevrilir, tablo silinmez.
 - `ai_skill`, `ai_arac`, `ai_agent`, `ai_kapali`, `ai_surum`, `ai_calisma`: AI ekranlarında yazılan skill, araç ve agentlar, önceki sürümleri ve agent çalışmaları (göç 0080, `yapay-zeka.md`).
 - `metrics`: sunucu izleme ölçümleri, dakikada bir satır, 30 gün saklanır (`sunucu/mimari.md`).

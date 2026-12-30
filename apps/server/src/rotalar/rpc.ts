@@ -51,9 +51,11 @@ import { muhasebeRaporKanallari } from "../rpc/muhasebe-rapor.js";
 import { raporKanallari } from "../rpc/rapor.js";
 import { belgeKanallari } from "../rpc/belge.js";
 import { mesaiExcelKanallari } from "../rpc/mesai-excel.js";
+import { kariyerKanallari } from "../rpc/kariyer.js";
 import { ucretKanallari } from "../rpc/ucret.js";
 import { primCalismaKanallari } from "../rpc/prim-calisma.js";
 import { yanHakKanallari } from "../rpc/yan-hak.js";
+import { ucretYapiKanallari } from "../rpc/ucret-yapi.js";
 import { taseronKanallari } from "../rpc/taseron.js";
 import { dokumanKanallari } from "../rpc/dokuman.js";
 import { takvimKanallari } from "../rpc/calisma-takvim.js";
@@ -273,6 +275,23 @@ export const KANALLAR: Record<string, Kanal> = {
   "ucret:kararSil": (c, a) => ucretKanallari.kararSil(c, a),
   "ucret:kararUygula": (c, a) => ucretKanallari.kararUygula(c, a),
   "ucret:kararGeriAl": (c, a) => ucretKanallari.kararGeriAl(c, a),
+  "ucret:yapi": (c) => ucretYapiKanallari.yapi(c),
+  "ucret:kademeKaydet": (c, a) => ucretYapiKanallari.kademeKaydet(c, a),
+  "ucret:kademeSil": (c, a) => ucretYapiKanallari.kademeSil(c, a),
+  "ucret:bantKaydet": (c, a) => ucretYapiKanallari.bantKaydet(c, a),
+  "ucret:gorevKademe": (c, a) => ucretYapiKanallari.gorevKademe(c, a),
+  "kariyer:gorevler": (c) => kariyerKanallari.gorevler(c),
+  "kariyer:notlar": (c, a) => kariyerKanallari.notlar(c, a),
+  "kariyer:adimlar": (c) => kariyerKanallari.adimlar(c),
+  "kariyer:adaylar": (c) => kariyerKanallari.adaylar(c),
+  "kariyer:yedekler": (c) => kariyerKanallari.yedekler(c),
+  "kariyer:ayrilma": (c, a) => kariyerKanallari.ayrilma(c, a),
+  "kariyer:notKaydet": (c, a) => kariyerKanallari.notKaydet(c, a),
+  "kariyer:adimKaydet": (c, a) => kariyerKanallari.adimKaydet(c, a),
+  "kariyer:adimSil": (c, a) => kariyerKanallari.adimSil(c, a),
+  "kariyer:kritikKaydet": (c, a) => kariyerKanallari.kritikKaydet(c, a),
+  "kariyer:kritikSil": (c, a) => kariyerKanallari.kritikSil(c, a),
+  "kariyer:adayKaydet": (c, a) => kariyerKanallari.adayKaydet(c, a),
   "org:sema": (c, a) => organizasyonKanallari.sema(c.db, c.kimlik!, a),
   "org:birimKaydet": (c, a) => organizasyonKanallari.birimKaydet(c.db, c.kimlik!, a, c.ip),
   "org:birimSil": (c, a) => organizasyonKanallari.birimSil(c.db, c.kimlik!, a, c.ip),

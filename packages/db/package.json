@@ -36,6 +36,8 @@
     "./ucret-zam": "./src/ucret-zam.ts",
     "./prim-calisma": "./src/prim-calisma.ts",
     "./yan-hak-kayit": "./src/yan-hak-kayit.ts",
+    "./ucret-bant": "./src/ucret-bant.ts",
+    "./kariyer": "./src/kariyer.ts",
     "./veri-modeli": "./src/veri-modeli.ts",
     "./olcu-dili": "./src/olcu-dili.ts",
     "./akis": "./src/akis/index.ts",
