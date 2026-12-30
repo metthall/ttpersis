@@ -125,7 +125,11 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Modeller", () => {
     gelenler = [];
     const y = await http("POST", "/api/ai/sohbet", kisi, { metin: "soru 10000000146", model: `${id}:gemma4:12b` });
     expect(y.json.at(-1)).toEqual({ t: "bitti", durma: "bitti" });
-    expect(gelenler[0]!.govde.tools.length).toBeGreaterThan(10);
+    // Adres sunucunun kendisi: kısa düzen (birkaç araç, düşünmesiz, kısa yanıt).
+    expect(d.json.modeller[0].hafif).toBe(true);
+    expect(gelenler[0]!.govde).toMatchObject({ reasoning_effort: "none", max_tokens: expect.any(Number) });
+    expect(gelenler[0]!.govde.tools.length).toBeLessThanOrEqual(5);
+    expect(JSON.stringify(gelenler[0]!.govde).length).toBeLessThan(9_000);
     expect(JSON.stringify(gelenler)).not.toContain("10000000146");
     expect((await http("POST", "/api/ai/sohbet", kisi, { metin: "x", model: "99:yok" })).json.hata).toBe("model-yok");
     expect((await http("POST", "/api/ai/sohbet", kisi, { metin: "x", bicim: "ajan" })).json.hata).toBe("ajan-yok");

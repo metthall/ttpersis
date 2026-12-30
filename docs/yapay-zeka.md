@@ -28,6 +28,16 @@ Skill, araç ve agent "Yazıyla kur" ile de hazırlanır: model alanları doldur
 
 Dış adrese istek atan araç yoktur (Bağlantılar adımında gelecek, planlı).
 
+## Sunucuda çalışan yerel model
+Server makinede ekran kartı yok (i5, 16 GB bellek), PostgreSQL ve sunucu da aynı makinede. Bu yüzden küçük bir model (Qwen3.5 4B, 3,3 GB) ve **kısa düzen** kullanılır.
+
+- **Kurmak:** `ttpersis.cmd` > 9 > 15 (yönetici). Ollama'nın sabit sürümünü indirip SHA-256 ile doğrular, `TTPersisModel` Windows hizmetini kurar, modeli indirir ve bilgisayarın hızını ölçer. Kaldırmak: 9 > 16. Sonra programda AI > Modeller > Bağlantı ekle > Yerel model, adres `http://localhost:11434`.
+- **Sınırlar:** yalnız 127.0.0.1'den erişilir, bulut özellikleri kapalıdır, işlemciyi düşük öncelikle kullanır, aynı anda tek soru yanıtlar, 15 dakika boş kalınca belleği bırakır (kullanırken 4-5 GB).
+- **Kısa düzen** (`apps/server/src/ai/hafif.ts`): bağlantının adresi sunucunun kendisiyse açılır. Bütün araç tanımları tek başına yaklaşık 15 bin parçadır ve bu işlemcide dakikalar sürer; onun yerine soruya uyan en çok 5 araç, kısa yönerge, son 4 yazı ve kısaltılmış araç sonucu gider. Skill listesi, Veri Modeli, grafik, Rapor Merkezi ve SQL araçları bu düzende yoktur (araç listesi 6 ya da daha az olan agentlarda kalır). Kısaltılan sonuçta modele listeden toplam çıkarmaması söylenir. Yetki ve süzgeç aynıdır.
+- Yeni araç yazınca kullanıcının diliyle geçen sözcükleri `SOZCUKLER` listesine, örnek sorusunu `apps/server/test/ai-hafif.test.ts` içine ekleyin.
+- Başka bilgisayardaki yerel model (ekran kartlı) tam düzende çalışır.
+- **Denenmedi:** kurulum maddesi gerçek Windows'ta ve model gerçek sorularla henüz denenmedi; hız ve yanıt kalitesi server makinede ölçülecek.
+
 ## Kod düzeni
 | Yer | İş |
 |---|---|

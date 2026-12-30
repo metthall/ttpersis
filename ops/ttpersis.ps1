@@ -90,6 +90,8 @@ function Goster-Durum {
     if ($h) { if ($h.Status -eq "Running") { Tamam "$ad çalışıyor" } else { Uyari "$ad durumu: $($h.Status)" } }
     else { Write-Host "  $ad kurulu değil (menü 9: Kurulum)" }
   }
+  $mh = Get-Service -Name $script:ModelHizmet -ErrorAction SilentlyContinue
+  if ($mh) { if ($mh.Status -eq "Running") { Tamam "$($script:ModelHizmet) çalışıyor (yerel yapay zekâ modeli)" } else { Uyari "$($script:ModelHizmet) durumu: $($mh.Status) (yalnız yerel model etkilenir)" } }
 
   $port = Port-Bul $e
   Baslik "Sunucu (port $port)"
@@ -363,6 +365,7 @@ function Kurulum {
   Write-Host "  10) Otomatik yedeği aç: her gün 20:00 (yönetici gerekir)"
   Write-Host "  11) Yedekleri Google Drive'a kopyala (yönetici gerekir)   12) Drive kopyasını kapat"
   Write-Host "  13) Eski sistemin yedeğini bu sunucuya al (yönetici gerekir)   14) Aktarımı geri al (yönetici gerekir)"
+  Write-Host "  15) Yerel yapay zekâ modelini kur (yönetici gerekir)   16) Yerel modeli kaldır (yönetici gerekir)"
   Write-Host "  q) Geri"
   Write-Host "  İlk kurulumda sıra: 7, 8 (veritabanı), 3 (sertifika), 1, 2 (sunucu), 10 (yedek), 11 (Drive kopyası)." -ForegroundColor DarkGray
   if (Get-ScheduledTask -TaskName "HRStudioSunucu", "HRStudioSaglik" -ErrorAction SilentlyContinue) { Write-Host "  Eski sistemin zamanlanmış görevi bu bilgisayarda var; bu menü ona dokunmaz." -ForegroundColor DarkGray }
@@ -382,6 +385,8 @@ function Kurulum {
     "12" { Alt-Surec "_drive-kaldir" }
     "13" { Veri-Aktar "al" }
     "14" { Veri-Aktar "geri" }
+    "15" { Alt-Surec "_model-kur" }
+    "16" { Alt-Surec "_model-kaldir" }
     default { }
   }
 }
@@ -768,6 +773,21 @@ function Hizmet-Durdur([string]$ad, [int]$port) {
 
 function Xml-Kacis([string]$m) { return [Security.SecurityElement]::Escape($m) }
 
+function Winsw-Hazirla([string]$klasor, [string]$exe) {
+  # WinSW'yi indirir ve SHA-256 ile doğrular; doğru dosya zaten varsa dokunmaz. O dosyayı çalıştıran hizmet önce durdurulmuş olmalı.
+  if ((Test-Path -LiteralPath $exe) -and ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ieq $script:WinswOzet)) { return }
+  $indir = Join-Path $klasor "indirilen.tmp"
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $ProgressPreference = "SilentlyContinue"
+    try { Invoke-WebRequest -Uri $script:WinswAdres -OutFile $indir -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop }
+    catch { throw "WinSW indirilemedi ($($_.Exception.Message)). İnternet bağlantısını denetleyin: $($script:WinswAdres)" }
+    $ozet = (Get-FileHash -LiteralPath $indir -Algorithm SHA256).Hash
+    if ($ozet -ine $script:WinswOzet) { throw "İndirilen WinSW dosyası beklenen dosya değil (SHA-256 $ozet); kullanılmadı." }
+    Move-Item -LiteralPath $indir $exe -Force -ErrorAction Stop
+  } finally { Remove-Item -LiteralPath $indir -Force -ErrorAction SilentlyContinue }
+}
+
 function Sunucu-Kur {
   # TTPersis hizmeti: WinSW, node'u doğrudan çalıştırır; hizmete özel parolasız hesap. -SadeceKontrol: yalnız denetler.
   # -HizmetAdi: yalnız deneme (TT_ROOT ile geçici klasör ister).
@@ -896,20 +916,8 @@ function Sunucu-Kur {
     Klasor-Kilitle $klasor @()
 
     $adim = "WinSW'yi hazırlama"
-    $hazir = (Test-Path -LiteralPath $exe) -and ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ieq $script:WinswOzet)
     if ($h -and $h.Durum -ne "Stopped") { if (-not (Hizmet-Durdur $ad $port)) { throw "Hizmet durdu ama port $port hâlâ dolu." } }
-    if (-not $hazir) {
-      $indir = Join-Path $klasor "indirilen.tmp"
-      try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $ProgressPreference = "SilentlyContinue"
-        try { Invoke-WebRequest -Uri $script:WinswAdres -OutFile $indir -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop }
-        catch { throw "WinSW indirilemedi ($($_.Exception.Message)). İnternet bağlantısını denetleyin: $($script:WinswAdres)" }
-        $ozet = (Get-FileHash -LiteralPath $indir -Algorithm SHA256).Hash
-        if ($ozet -ine $script:WinswOzet) { throw "İndirilen WinSW dosyası beklenen dosya değil (SHA-256 $ozet); kullanılmadı." }
-        Move-Item -LiteralPath $indir $exe -Force -ErrorAction Stop
-      } finally { Remove-Item -LiteralPath $indir -Force -ErrorAction SilentlyContinue }
-    }
+    Winsw-Hazirla $klasor $exe
     Tamam "WinSW $($script:WinswSurum) doğrulandı."
 
     $adim = "Hizmet ayarını yazma"
@@ -1613,6 +1621,223 @@ function Db-Kaldir {
   exit 0
 }
 
+# ---------------------------------------------------------------- TTPersisModel: sunucuda çalışan yerel yapay zekâ modeli (Ollama)
+# Ekran kartsız i5 ve 16 GB bellek için: tek model, tek soru, kısa okuma penceresi, düşük işlemci önceliği. Yalnız bu bilgisayardan erişilir.
+$script:ModelHizmet = "TTPersisModel"
+$script:ModelPort = 11434
+$script:ModelAdi = "qwen3.5:4b-q4_K_M"
+$script:ModelBaglam = 16384   # apps\server\src\ai\hafif.ts HAFIF_BAGLAM ile aynı
+# Ollama: resmî yayın, sürüm ve SHA-256 sabit (GitHub'ın yayımladığı değer).
+$script:OllamaSurum = "0.40.26"
+$script:OllamaAdres = "https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-windows-amd64.zip"
+$script:OllamaOzet = "29af00634c3e9122d0c48bc4973b96b5a1fd62ce359b0a25043c36c522bfc891"
+
+function Model-Hazir([int]$saniye) {
+  $bitis = (Get-Date).AddSeconds($saniye)
+  while ((Get-Date) -lt $bitis) {
+    try { return (Invoke-RestMethod -Uri "http://127.0.0.1:$($script:ModelPort)/api/version" -TimeoutSec 5 -ErrorAction Stop).version } catch { Start-Sleep -Seconds 2 }
+  }
+  return $null
+}
+
+function Ollama-Ac([string]$zip, [string]$hedef) {
+  # Ekran kartı kitaplıkları (cuda, rocm, mlx, vulkan) açılmaz: bu makinede işe yaramaz, birkaç GB yer kaplar.
+  Add-Type -AssemblyName System.IO.Compression
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $z = [IO.Compression.ZipFile]::OpenRead($zip)
+  try {
+    $kokYol = [IO.Path]::GetFullPath($hedef).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    foreach ($g in $z.Entries) {
+      if (-not $g.Name -or $g.FullName -match "(^|[\\/])(cuda|rocm|mlx|vulkan)[^\\/]*[\\/]") { continue }
+      $yol = [IO.Path]::GetFullPath((Join-Path $hedef $g.FullName))
+      if (-not $yol.StartsWith($kokYol, [StringComparison]::OrdinalIgnoreCase)) { throw "Pakette beklenmeyen dosya yolu: $($g.FullName)" }
+      New-Item -ItemType Directory -Force (Split-Path $yol) -ErrorAction Stop | Out-Null
+      [IO.Compression.ZipFileExtensions]::ExtractToFile($g, $yol, $true)
+    }
+  } finally { $z.Dispose() }
+}
+
+function Model-Olc {
+  # Programın göndereceği boya yakın bir metin okutur ve bu bilgisayarın gerçek hızını ölçer.
+  $metin = ((1..60 | ForEach-Object { "Personel $_ kasım ayında $(160 + $_ % 40) saat çalıştı, $($_ % 5) gün yıllık izin kullandı." }) -join " ") + " Bu listede kaç kişi var? İki cümleyle yanıtla."
+  $govde = @{ model = $script:ModelAdi; stream = $false; think = $false; messages = @(@{ role = "user"; content = $metin }); options = @{ num_predict = 80 } } | ConvertTo-Json -Depth 5
+  $y = Invoke-RestMethod -Uri "http://127.0.0.1:$($script:ModelPort)/api/chat" -Method Post -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($govde)) -TimeoutSec 900 -ErrorAction Stop
+  if (-not $y.prompt_eval_duration -or -not $y.eval_duration) { throw "Model yanıtında ölçüm yok." }
+  return @{ oku = $y.prompt_eval_count / ($y.prompt_eval_duration / 1e9); yaz = $y.eval_count / ($y.eval_duration / 1e9) }
+}
+
+function Model-Ayari([string]$ollama, [string]$ana, [string]$gunluk) {
+  # Hizmet dosyası (WinSW). OLLAMA_*: yalnız bu bilgisayar, tek model, tek soru, bulut kapalı.
+  $ortam = [ordered]@{
+    OLLAMA_HOST = "127.0.0.1:$($script:ModelPort)"; OLLAMA_MODELS = (Join-Path $ana "models"); USERPROFILE = (Join-Path $ana "home"); HOME = (Join-Path $ana "home"); OLLAMA_NO_CLOUD = "1"
+    OLLAMA_CONTEXT_LENGTH = $script:ModelBaglam; OLLAMA_NUM_PARALLEL = "1"; OLLAMA_MAX_LOADED_MODELS = "1"; OLLAMA_MAX_QUEUE = "4"; OLLAMA_KEEP_ALIVE = "15m"
+  }
+  return (@(
+    '<?xml version="1.0" encoding="utf-8"?>'
+    '<!-- ops\ttpersis.ps1 yazar; elle değiştirmeyin (kurulum maddesi üzerine yazar). -->'
+    '<service>'
+    "  <id>$($script:ModelHizmet)</id>"
+    '  <name>TT Persis Yerel Model</name>'
+    '  <description>TT Persis asistanının bu bilgisayarda çalışan yapay zekâ modeli (Ollama).</description>'
+    "  <executable>$(Xml-Kacis $ollama)</executable>"
+    '  <arguments>serve</arguments>'
+    "  <workingdirectory>$(Xml-Kacis $ana)</workingdirectory>"
+    $(foreach ($k in $ortam.Keys) { "  <env name=`"$k`" value=`"$(Xml-Kacis ([string]$ortam[$k]))`"/>" })
+    '  <priority>belownormal</priority>'
+    '  <startmode>Automatic</startmode>'
+    "  <logpath>$(Xml-Kacis $gunluk)</logpath>"
+    '  <log mode="roll-by-size"><sizeThreshold>10240</sizeThreshold><keepFiles>3</keepFiles></log>'
+    '  <onfailure action="restart" delay="30 sec"/>'
+    '  <resetfailure>1 hour</resetfailure>'
+    '  <stoptimeout>20 sec</stoptimeout>'
+    '</service>'
+  ) -join "`r`n")
+}
+
+function Model-Kur {
+  $ErrorActionPreference = "Continue"
+  $ad = $script:ModelHizmet; $hesap = "NT SERVICE\$ad"; $port = $script:ModelPort
+  $kok = (Sunucu-Kok).TrimEnd("\"); $e = Env-Oku
+  $servis = Join-Path $kok "runtime\service"; $exe = Join-Path $servis "$ad.exe"; $xml = Join-Path $servis "$ad.xml"
+  $ana = Join-Path $kok "runtime\model"; $bin = Join-Path $ana "bin"; $modeller = Join-Path $ana "models"; $ev = Join-Path $ana "home"
+  $ollama = Join-Path $bin "ollama.exe"; $damga = Join-Path $ana "surum.txt"; $zip = Join-Path $ana "indirilen.zip"
+  $gunluk = Join-Path $(if ($e["TT_LOG_DIR"]) { $e["TT_LOG_DIR"] } else { Join-Path $kok "logs" }) "model"
+  $sorun = @()
+
+  Baslik "Yerel yapay zekâ modeli: denetim (hiçbir şey değişmez)"
+  if (-not (Yonetici-Mi)) { $sorun += "Yönetici izni yok. ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır' deyin." }
+  $os = Get-CimInstance Win32_OperatingSystem
+  $toplam = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1); $bosBellek = [math]::Round($os.FreePhysicalMemory / 1MB, 1)
+  Write-Host "  İşlemci: $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)"
+  if ($toplam -lt 12) { $sorun += "Bellek $toplam GB. Model, veritabanı ve sunucunun yanında çalışmak için en az 12 GB ister." }
+  else { Tamam "Bellek $toplam GB, şu an boş: $bosBellek GB (model çalışırken 4-5 GB kullanır)." }
+  if ($bosBellek -lt 6) { Uyari "Boş bellek az. Açık programları kapatın; yoksa soru sorulduğunda bilgisayar yavaşlar." }
+  $kurulu = (Test-Path -LiteralPath $ollama) -and (Test-Path -LiteralPath $damga) -and ((Get-Content -LiteralPath $damga -Raw).Trim() -eq $script:OllamaSurum)
+  $bosDisk = [math]::Round((Get-PSDrive -Name (Split-Path -Qualifier $kok).TrimEnd(":")).Free / 1GB, 1); $gerek = if ($kurulu) { 6 } else { 12 }
+  if ($bosDisk -lt $gerek) { $sorun += "Diskte $bosDisk GB boş yer var; en az $gerek GB gerekir." } else { Tamam "Diskte boş yer: $bosDisk GB" }
+  $h = Sunucu-HizmetBilgi $ad
+  if ($h -and -not $h.Bizim) { $sorun += "'$ad' adlı hizmet başka bir programı çalıştırıyor; dokunmadım: $($h.Yol)" }
+  $d = Port-Dinleyen $port
+  if ($d -and -not ($h -and $h.Bizim -and $h.Durum -eq "Running")) { $sorun += "Port $port dolu (işlem $($d.OwningProcess)). Bu bilgisayarda Ollama ayrıca kuruluysa saat yanındaki simgesinden kapatın (Quit Ollama) ve başlangıçtan kaldırın." }
+  if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue)) { $sorun += "curl.exe bulunamadı (Windows 10 1803 ve sonrasında hazır gelir)." }
+  if ($sorun.Count -gt 0) {
+    foreach ($s in $sorun) { Hata $s }
+    Write-Host ""; Write-Host "KURULUM YAPILMADI, hiçbir şey değişmedi. Yukarıdaki [HATA] satırlarını düzeltip yeniden çalıştırın." -ForegroundColor Red
+    exit 1
+  }
+
+  Baslik "Yapılacaklar"
+  if (-not $kurulu) { Write-Host "  - Ollama $($script:OllamaSurum) indirilir (1,7 GB) ve doğrulanır; ekran kartı dosyaları açılmaz." }
+  Write-Host "  - $($script:ModelAdi) modeli indirilir (3,3 GB; daha önce indiyse yeniden inmez)."
+  Write-Host "  - Windows hizmeti '$ad': yalnız bu bilgisayardan erişilir (127.0.0.1:$port), işlemciyi düşük öncelikle kullanır,"
+  Write-Host "    aynı anda tek soru yanıtlar, 15 dakika soru gelmezse belleği boşaltır."
+  Write-Host "  - Dosyalar: $ana   Günlükler: $gunluk"
+  Write-Host "  - TTPersis ve TTPersisDb hizmetlerine, veritabanına ve güvenlik duvarına DOKUNULMAZ."
+  if (-not (Arg-Var "-Evet")) { $o = Read-Host "  Kurulsun mu? (e/H)"; if ($o -ne "e") { Write-Host "  Vazgeçildi. Hiçbir şey değişmedi."; exit 0 } }
+
+  $adim = ""; $kaydettim = $false
+  try {
+    $adim = "Klasörler"
+    foreach ($k in $servis, $ana, $modeller, $ev, $gunluk) { New-Item -ItemType Directory -Force $k -ErrorAction Stop | Out-Null }
+
+    if (-not $kurulu) {
+      $adim = "Ollama'yı indirme"
+      # Yarım kalan indirme kaldığı yerden sürer.
+      $tamamlandi = (Test-Path -LiteralPath $zip) -and ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ieq $script:OllamaOzet)
+      if (-not $tamamlandi) {
+        & curl.exe -L --fail --retry 5 -C - -o $zip $script:OllamaAdres
+        if ($LASTEXITCODE -ne 0) { throw "İndirilemedi (curl $LASTEXITCODE). İnternet bağlantısını denetleyip aynı maddeyi yeniden çalıştırın; kaldığı yerden sürer." }
+        $ozet = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+        if ($ozet -ine $script:OllamaOzet) { Remove-Item -LiteralPath $zip -Force; throw "İndirilen dosya beklenen dosya değil (SHA-256 $ozet); silindi, kullanılmadı." }
+      }
+      Tamam "Ollama $($script:OllamaSurum) doğrulandı."
+      $adim = "Ollama'yı açma"
+      if ($h -and $h.Durum -ne "Stopped") { if (-not (Hizmet-Durdur $ad $port)) { throw "Hizmet durdu ama port $port hâlâ dolu." } }
+      Remove-Item -LiteralPath $damga -Force -ErrorAction SilentlyContinue
+      if (Test-Path -LiteralPath $bin) { Remove-Item -LiteralPath $bin -Recurse -Force -ErrorAction Stop }
+      Ollama-Ac $zip $bin
+      if (-not (Test-Path -LiteralPath $ollama)) { throw "Pakette ollama.exe bulunamadı." }
+      Dosya-Yaz $damga $script:OllamaSurum
+      Remove-Item -LiteralPath $zip -Force
+    }
+
+    $adim = "Hizmeti kurma"
+    $simdi = Sunucu-HizmetBilgi $ad
+    if ($simdi -and $simdi.Durum -ne "Stopped") { if (-not (Hizmet-Durdur $ad $port)) { throw "Hizmet durdu ama port $port hâlâ dolu." } }
+    Winsw-Hazirla $servis $exe
+    Dosya-Yaz $xml (Model-Ayari $ollama $ana $gunluk)
+    if (-not $simdi) {
+      $c = (& $exe install 2>&1 | Out-String)
+      if ($LASTEXITCODE -ne 0 -or -not (Get-Service -Name $ad -ErrorAction SilentlyContinue)) { throw "Hizmet kaydedilemedi: $($c.Trim())" }
+      $kaydettim = $true
+    }
+    $c = (& sc.exe config $ad obj= $hesap 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw "Hesap '$hesap' yapılamadı: $($c.Trim())" }
+    foreach ($y in @(@($servis, "RX"), @($bin, "RX"), @($modeller, "M"), @($ev, "M"), @($gunluk, "M"))) {
+      $c = (& icacls.exe $y[0] /grant "${hesap}:(OI)(CI)$($y[1])" /Q 2>&1 | Out-String)
+      if ($LASTEXITCODE -ne 0) { throw "Klasör izni verilemedi ($($y[0])): $($c.Trim())" }
+    }
+    $adim = "Hizmeti başlatma"
+    Start-Service -Name $ad -ErrorAction Stop
+    $surum = Model-Hazir 60
+    if (-not $surum) { throw "Hizmet başladı ama bir dakikada yanıt vermedi. Günlük: $gunluk" }
+    Tamam "Hizmet çalışıyor (Ollama $surum)."
+
+    $adim = "Modeli indirme"
+    $env:OLLAMA_HOST = "127.0.0.1:$port"
+    & $ollama pull $script:ModelAdi
+    if ($LASTEXITCODE -ne 0) { throw "Model indirilemedi. İnternet bağlantısını denetleyip aynı maddeyi yeniden çalıştırın; kaldığı yerden sürer." }
+    Tamam "Model hazır: $($script:ModelAdi)"
+  } catch {
+    Write-Host ""; Hata "$adim adımında durdu: $($_.Exception.Message)"
+    if ($kaydettim -and $adim -ne "Modeli indirme") {
+      Stop-Service -Name $ad -Force -ErrorAction SilentlyContinue; & sc.exe delete $ad 2>&1 | Out-Null
+      Write-Host "  Bu denemede oluşturulan hizmet kaydı geri alındı." -ForegroundColor Yellow
+    }
+    Write-Host "  TT Persis bundan etkilenmez. Ne yapmalı: nedeni giderip aynı maddeyi yeniden çalıştırın. Çözülmezse bu ekranın görüntüsünü Claude'a gönderin." -ForegroundColor Yellow
+    exit 1
+  }
+
+  Baslik "Hız ölçümü (birkaç dakika sürebilir)"
+  try {
+    $o = Model-Olc
+    # Kısa düzende bir soru: yaklaşık 3.500 parça okuma, 250 parça yazma.
+    $sn = [int](3500 / $o.oku + 250 / $o.yaz)
+    Write-Host ("  Okuma: saniyede {0:N0} parça   Yazma: saniyede {1:N0} parça" -f $o.oku, $o.yaz)
+    $m = "Asistana sorulan bir soru bu bilgisayarda yaklaşık $([math]::Max(1, [math]::Round($sn / 60))) dakika sürer."
+    if ($sn -gt 300) { Uyari "$m Bu makine için yavaş; kısa işler dışında başka model kullanın." } else { Tamam $m }
+  } catch { Uyari "Hız ölçülemedi: $($_.Exception.Message) Model kurulu; programdaki Dene düğmesiyle sınayın." }
+  Write-Host ""
+  Write-Host "KURULUM TAMAM. Son adım programda (yönetici hesabıyla):" -ForegroundColor Green
+  Write-Host "  1. AI > Modeller > Bağlantı ekle, Servis: Yerel model. Adres http://localhost:$port olarak kalsın."
+  Write-Host "  2. Modelleri getir, $($script:ModelAdi) işaretli olsun, Kaydet."
+  Write-Host "  3. Modelin yanındaki Dene düğmesine basın."
+  exit 0
+}
+
+function Model-Kaldir {
+  $ErrorActionPreference = "Continue"
+  $ad = $script:ModelHizmet; $kok = (Sunucu-Kok).TrimEnd("\"); $ana = Join-Path $kok "runtime\model"
+  Baslik "Yerel yapay zekâ modelini kaldır"
+  if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir (ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır')."; exit 1 }
+  $h = Sunucu-HizmetBilgi $ad
+  if (-not $h -and -not (Test-Path -LiteralPath $ana)) { Write-Host "  Kurulu değil; yapılacak bir şey yok."; exit 0 }
+  if ($h -and -not $h.Bizim) { Hata "'$ad' başka bir programı çalıştırıyor; dokunmadım: $($h.Yol)"; exit 1 }
+  Write-Host "  Hizmet ve indirilen model dosyaları silinir ($ana). TT Persis ve verileri etkilenmez; model yeniden indirilebilir."
+  if (-not (Arg-Var "-Evet")) { $o = Read-Host "  Kaldırılsın mı? (e/H)"; if ($o -ne "e") { Write-Host "  Vazgeçildi."; exit 0 } }
+  try {
+    if ($h) {
+      if ($h.Durum -ne "Stopped") { Stop-Service -Name $ad -Force -ErrorAction Stop }
+      $c = (& sc.exe delete $ad 2>&1 | Out-String); if ($LASTEXITCODE -ne 0) { throw "Hizmet kaydı silinemedi: $($c.Trim())" }
+      Start-Sleep -Seconds 2
+      foreach ($u in "exe", "xml") { Remove-Item -LiteralPath (Join-Path $kok "runtime\service\$ad.$u") -Force -ErrorAction SilentlyContinue }
+    }
+    if (Test-Path -LiteralPath $ana) { Remove-Item -LiteralPath $ana -Recurse -Force -ErrorAction Stop }
+  } catch { Hata "Kaldırma tamamlanamadı: $($_.Exception.Message) Aynı maddeyi yeniden çalıştırın."; exit 1 }
+  Tamam "Kaldırıldı. Programda AI > Modeller ekranından bağlantısını da kaldırın."
+  exit 0
+}
+
 # ---------------------------------------------------------------- Menü
 
 function Yardim {
@@ -1692,6 +1917,8 @@ switch ($Komut.ToLowerInvariant()) {
   "_sunucu-kur" { Sunucu-Kur }
   "_sunucu-kaldir" { Sunucu-Kaldir }
   "_db-kur" { Db-Kur }
+  "_model-kur" { Model-Kur }
+  "_model-kaldir" { Model-Kaldir }
   "_yedek-kur" { Yedek-Kur }
   "_db-kaldir" { Db-Kaldir }
   "_drive-kur" { Drive-Kur }
