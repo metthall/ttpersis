@@ -176,7 +176,7 @@ ekran("Hukuk işleri", "İcra, nafaka, arabuluculuk", [
 ]);
 ekran("Veri Aktarımı", "Veri Kaynakları", [
   ["kaynak.oku", "Veri kaynaklarını görme", "Bağlı kaynakları, bağlantı durumunu ve klasöre gelen dosyaların listesini görür; içeriği görmez.", "personel.yaz"],
-  ["kaynak.isle", "Veri kaynağı dosyasını açma ve işaretleme", "Dosyayı ilgili aktarım ekranında açar, işlendi ya da atlandı diye işaretler (o ekranın yazma izni de gerekir).", "personel.yaz"],
+  ["kaynak.isle", "Veri kaynağı dosyasını açma ve işaretleme", "Dosyayı ilgili aktarım ekranında açar, işlendi ya da atlandı diye işaretler (o ekranın yazma izni de gerekir). Dosya seçme menüsünde veri kaynaklarını gösterir (TC ve ücret görme izniyle).", "personel.yaz"],
   ["kaynak.yaz", "Veri kaynağı tanımlama", "Klasör, Excel dosyası, veritabanı, Google Sheets, REST API, e-posta ve Synology bağlantılarını tanımlar, dener, siler."],
 ]);
 ekran("Veri Aktarımı", "Belge Okuyucu", [

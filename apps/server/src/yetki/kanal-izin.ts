@@ -83,6 +83,7 @@ export const KANAL_IZIN: Record<string, KanalIzni> = {
   "belgeoku:sablonDene": G("belgeoku.oku", "alan.tc", "alan.ucret", "belgeoku.sablon"), "belgeoku:sablonKaydet": G("belgeoku.oku", "belgeoku.sablon"), "belgeoku:sablonSil": G("belgeoku.oku", "belgeoku.sablon"),
   "vk:liste": G("kaynak.oku"), "vk:kaydet": G("kaynak.oku", "kaynak.yaz"), "vk:sil": G("kaynak.oku", "kaynak.yaz"), "vk:durum": G("kaynak.oku", "kaynak.isle"),
   "vk:ayar": G("kaynak.oku", "kaynak.yaz"), "vk:test": G("kaynak.oku", "kaynak.yaz"), "vk:gozat": G("kaynak.oku", "kaynak.yaz"), "vk:suruculer": G("kaynak.oku", "kaynak.yaz"), "vk:yapi": G("kaynak.oku", "kaynak.yaz"), "vk:cek": G("kaynak.oku", "kaynak.isle"), "vk:detay": G("kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret"),
+  "vk:secilebilir": G("kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret"), "vk:secimDosyalari": G("kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret"),
   "org:sablon": G("org.oku"), "org:excelOnizle": G("org.oku", "org.yaz"), "org:excelUygula": G("org.oku", "org.yaz"),
   "org:sema": G("org.oku"), "org:tanimListe": G("org.oku"), "org:kontrol": G("org.oku"),
   "org:birimKaydet": G("org.oku", "org.yaz"), "org:gorevKaydet": G("org.oku", "org.yaz"), "org:tanimKaydet": G("org.oku", "org.yaz"),

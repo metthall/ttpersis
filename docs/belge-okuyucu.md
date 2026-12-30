@@ -3,7 +3,7 @@
 Excel, CSV, PDF ve taranmış belgeleri **kullanıcının tanımladığı şablonla** okur. Yapay zekâ kullanılmaz; dosya sunucudan çıkmaz. Onaylanmadan hiçbir kayıt yapılmaz. Yalnız sunucu (web) sürümünde çalışır.
 
 ## Akış
-1. **Belge gelir:** ekrandan yüklenir, bir ekrandaki **Dosyadan al** düğmesiyle seçilir ya da Veri Kaynakları'nda hedefi "Belge Okuyucu" olan klasöre düşer.
+1. **Belge gelir:** ekrandan yüklenir, bir ekrandaki **Dosyadan al** düğmesiyle (bilgisayardan ya da bağlı veri kaynağından) seçilir ya da Veri Kaynakları'nda hedefi "Belge Okuyucu" olan klasöre düşer.
 2. **Okunur:** Excel (xlsx, xlsm, xls) `python-calamine`, CSV/TXT doğrudan, metinli PDF `pypdfium2`, metinsiz PDF ve PNG/JPG sunucudaki `tesseract.js` (Türkçe dil dosyası npm paketidir, ayrıca program kurulmaz).
 3. **Şablon aranır:** başlıkları (tablo) ya da tanıtan yazısı (form) tutan açık şablon uygulanır. Hiçbiri ya da birden çoğu tutarsa **tahmin edilmez**, belge "Elle bakılacak" sekmesine düşer.
 4. **Denetlenir:** TC sağlaması, tarih, tutar, kişi eşleşmesi (TC, yoksa sicil), belgedeki ad ile kayıttaki ad.

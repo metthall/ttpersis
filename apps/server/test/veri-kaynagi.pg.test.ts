@@ -347,4 +347,114 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("veri kaynakları", () => {
     await rpc(admin, "vk:sil", a);
     expect((await havuz.query("SELECT (SELECT count(*) FROM veri_kaynagi_veri WHERE kaynak_id=$1)::int + (SELECT count(*) FROM veri_kaynagi_baglanti WHERE kaynak_id=$1)::int AS n", [a])).rows[0].n).toBe(0);
   }, 30_000);
+
+  // ---- dosya seçtiren ekranların kaynak menüsü ----
+  const secim = (id: number, sorgu: Record<string, string>, b = admin) => istek("GET", `/api/veri-kaynagi/secim/${id}?${new URLSearchParams(sorgu)}`, b);
+  const secimListe = (id: number, alt = "", uzantilar = ["xlsx"], b = admin) => rpc(b, "vk:secimDosyalari", id, alt, uzantilar);
+  const dosyaAdi = (r: Response) => decodeURIComponent(/''(.+)$/.exec(r.headers.get("content-disposition")!)![1]!);
+
+  it("kaynak menüsü: klasörden ekranın aldığı dosya seçilir, alt klasöre inilir, dışarı çıkılamaz", async () => {
+    const id = await ekle({ ad: "Menü", klasor: "Menu", hedef: null });
+    mkdirSync(join(kok, "Menu/Alt")); symlinkSync(dis, join(kok, "Menu/Kacak")); symlinkSync(join(dis, "gizli.csv"), join(kok, "Menu/kisayol.csv"));
+    koy("Menu/a.csv", "Sicil;Ad\n0012;Personel A\n"); koy("Menu/b.pdf", "%PDF-1.4 x", 30); koy("Menu/c.exe", "x"); koy("Menu/~$d.xlsx", "x"); koy("Menu/Alt/e.pdf", "%PDF-1.4 y");
+    expect((await rpc(admin, "vk:secilebilir")).json.sonuc).toContainEqual({ id, ad: "Menü", tur: "KLASOR", durum: "BEKLIYOR", dosyali: true, sonVeri: null });
+    expect((await secimListe(id)).json.sonuc).toMatchObject({ klasorler: ["Alt"], dosyalar: [{ ad: "a.csv" }], kisaltildi: false });
+    expect((await secimListe(id, "", ["pdf"])).json.sonuc.dosyalar.map((d: any) => d.ad)).toEqual(["b.pdf"]);
+    expect((await secimListe(id, "", [])).json.sonuc.dosyalar.map((d: any) => d.ad)).toEqual(["b.pdf", "a.csv"]);
+    expect((await secimListe(id, "Alt", ["pdf"])).json.sonuc).toMatchObject({ klasorler: [], dosyalar: [{ ad: "e.pdf" }] });
+
+    const x = await secim(id, { yol: "a.csv", uzantilar: "xlsx" }), wb = new ExcelJS.Workbook(); await wb.xlsx.load(await x.arrayBuffer());
+    expect([dosyaAdi(x), wb.worksheets[0]!.getRow(2).getCell(1).value]).toEqual(["a.xlsx", "0012"]);
+    expect(await (await secim(id, { yol: "a.csv", uzantilar: "xlsx,csv" })).text()).toContain("0012;Personel A");
+    expect(await (await secim(id, { yol: "Alt/e.pdf", uzantilar: "pdf" })).text()).toBe("%PDF-1.4 y");
+    for (const yol of ["", "../dis/gizli.csv", "Alt/../a.csv", "Kacak/gizli.csv", "kisayol.csv", "c.exe", "~$d.xlsx", "yok.csv", "b.pdf", "Alt\\e.pdf", "/etc/passwd"]) expect((await secim(id, { yol, uzantilar: "xlsx" })).status, yol).toBe(422);
+    for (const alt of ["..", "Kacak", ".gizli"]) expect((await secimListe(id, alt)).durum, alt).toBe(422);
+    const iz = (await havuz.query("SELECT * FROM denetim_izi WHERE tablo = 'veri_kaynagi' AND olay = 'DOSYA_ACILDI' AND kayit_id::text = $1", [String(id)])).rows;
+    expect(iz).toHaveLength(3); expect(JSON.stringify(iz)).not.toContain("a.csv");
+    await rpc(admin, "vk:sil", id);
+  });
+  it("kaynak menüsü: işaretli dosya, gizli sütun ve desen buradan da aşılamaz", async () => {
+    const id = await ekle({ ad: "Kısıtlı", klasor: "Kisit", desen: "l*", ayar: { dosyalar: ["liste.csv"], gizliSutunlar: ["Tutar"] } });
+    mkdirSync(join(kok, "Kisit/Alt")); koy("Kisit/liste.csv", "Sicil;Tutar\n0012;5\n"); koy("Kisit/lale.csv", "a;b\n1;2\n"); koy("Kisit/Alt/liste.csv", "a;b\n1;2\n");
+    expect((await secimListe(id)).json.sonuc).toMatchObject({ klasorler: [], dosyalar: [{ ad: "liste.csv" }] });
+    for (const yol of ["lale.csv", "Alt/liste.csv"]) expect((await secim(id, { yol, uzantilar: "xlsx" })).status, yol).toBe(422);
+    expect((await secim(id, { yol: "liste.csv", uzantilar: "csv" })).status).toBe(422);
+    for (const uzantilar of ["xlsx", "xlsx,csv", ""]) {
+      const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await (await secim(id, { yol: "liste.csv", uzantilar })).arrayBuffer());
+      expect(wb.worksheets[0]!.getSheetValues().slice(1).map((r: any) => r.slice(1))).toEqual([["Sicil"], ["0012"]]);
+    }
+    await rpc(admin, "vk:sil", id);
+  });
+  it("kaynak menüsü: tablo kaynağının son verisi, izin ve firma kapsamı", async () => {
+    const tam = await kullanici("secen", "VKSECEN", ["kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret", "personel.yaz"], [fA]);
+    apiYanit = { kod: 200, govde: [{ Sicil: "0012", Net: 7 }] };
+    const a = await ekle({ ad: "Seç A", tur: "REST_API", klasor: null, hedef: null, firmaId: fA, ayar: { url: `${apiUrl}/v1` } });
+    const genel = await ekle({ ad: "Seç genel", klasor: "SecGenel" }), firmali = await ekle({ ad: "Seç klasör", klasor: "SecA", firmaId: fA });
+    mkdirSync(join(kok, "SecA/Alt")); koy("SecA/x.csv", "a;b\n1;2\n");
+    expect((await secim(a, {})).status).toBe(409);
+    await rpc(admin, "vk:cek", a);
+    const r = await secim(a, {}, tam), wb = new ExcelJS.Workbook(); await wb.xlsx.load(await r.arrayBuffer());
+    expect([dosyaAdi(r), wb.worksheets[0]!.getRow(2).getCell(1).value]).toEqual(["Seç A.xlsx", "0012"]);
+    expect((await rpc(tam, "vk:secilebilir")).json.sonuc.map((k: any) => k.id).sort()).toEqual([a, firmali].sort());
+    expect((await secimListe(firmali, "", ["xlsx"], tam)).json.sonuc).toMatchObject({ klasorler: [], dosyalar: [{ ad: "x.csv" }] });   // kaynak.yaz yok: alt klasör kapalı
+    expect((await secimListe(firmali, "Alt", ["xlsx"], tam)).durum).toBe(422);
+    expect([(await secimListe(genel, "", ["xlsx"], tam)).durum, (await secim(genel, { yol: "x.csv" }, tam)).status]).toEqual([403, 403]);
+    for (const b of [okur, isler, yetkisiz]) expect([(await rpc(b, "vk:secilebilir")).durum, (await secimListe(firmali, "", ["xlsx"], b)).durum, (await secim(a, {}, b)).status]).toEqual([403, 403, 403]);
+    await rpc(admin, "vk:kaydet", tanim({ ad: "Seç klasör", klasor: "SecA", firmaId: fA, aktif: false }), firmali);
+    expect((await secim(firmali, { yol: "x.csv", uzantilar: "xlsx" })).status).toBe(409);
+    for (const id of [a, genel, firmali]) await rpc(admin, "vk:sil", id);
+  }, 30_000);
+  it("kaynak menüsü: gizli sütunlu kaynakta tablo olmayan dosya verilmez; .ods çevrilir, seçilen sayfa dışındaki sayfa görünmez", async () => {
+    const gizli = await ekle({ ad: "Gizli sütunlu", klasor: "Gizli", hedef: null, ayar: { gizliSutunlar: ["Tutar"] } });
+    koy("Gizli/a.csv", "Sicil;Tutar\n0012;5\n"); koy("Gizli/a.txt", "0012;5"); koy("Gizli/a.pdf", "%PDF-1.4 x");
+    expect((await secimListe(gizli, "", [])).json.sonuc.dosyalar.map((d: any) => d.ad)).toEqual(["a.csv"]);
+    for (const yol of ["a.txt", "a.pdf"]) expect((await secim(gizli, { yol, uzantilar: "" })).status, yol).toBe(422);
+    const ods = await ekle({ ad: "Seç ods", klasor: "SecOds", hedef: null }); koy("SecOds/liste.ods", readFileSync(new URL("./veri/liste.ods", import.meta.url)));
+    const r = await secim(ods, { yol: "liste.ods", uzantilar: "xlsx" }), o = new ExcelJS.Workbook(); await o.xlsx.load(await r.arrayBuffer());
+    expect([dosyaAdi(r), o.worksheets[0]!.getRow(2).getCell(1).value]).toEqual(["liste.xlsx", "0012"]);
+    const iki = new ExcelJS.Workbook(); iki.addWorksheet("Açık").addRows([["Sicil"], ["0012"]]); iki.addWorksheet("Ücretler").addRows([["Tutar"], ["99999"]]);
+    const sayfa = await ekle({ ad: "Seç sayfa", klasor: "SecSayfa", ayar: { sayfa: "Açık" } }); koy("SecSayfa/iki.xlsx", Buffer.from(await iki.xlsx.writeBuffer()));
+    const w = new ExcelJS.Workbook(); await w.xlsx.load(await (await secim(sayfa, { yol: "iki.xlsx", uzantilar: "xlsx" })).arrayBuffer());
+    expect(w.worksheets.map((x) => x.getRow(1).getCell(1).value)).toEqual(["Sicil"]);
+    for (const id of [gizli, ods, sayfa]) await rpc(admin, "vk:sil", id);
+  }, 30_000);
+  it("kaynak menüsü: kaynağın bağlı olduğu ekranın izni yoksa kaynak ne görünür ne açılır", async () => {
+    const VERI = ["kaynak.oku", "kaynak.isle", "alan.tc", "alan.ucret"], idler: Record<string, number> = {};
+    for (const hedef of ["excel", "pdks", "zirve", "sgk_rapor", "belge", null]) { idler[String(hedef)] = await ekle({ ad: `İzin ${hedef}`, klasor: `Izin${hedef}`, hedef, firmaId: fA }); koy(`Izin${hedef}/a.pdf`, "%PDF-1.4 x"); }
+    const dene = async (b: string) => {
+      const gorunen = (await rpc(b, "vk:secilebilir")).json.sonuc.map((k: any) => k.id), acik: string[] = [];
+      for (const [h, id] of Object.entries(idler)) {
+        const d = [(await secimListe(id, "", ["pdf"], b)).durum, (await secim(id, { yol: "a.pdf", uzantilar: "pdf" }, b)).status];
+        expect(d, h).toEqual(gorunen.includes(id) ? [200, 200] : [403, 403]);
+        if (gorunen.includes(id)) acik.push(h);
+      }
+      return acik.sort();
+    };
+    expect(await dene(await kullanici("yalin", "VKYALIN", VERI, [fA]))).toEqual(["null"]);
+    expect(await dene(await kullanici("hedefli", "VKHEDEFLI", [...VERI, "personel.yaz", "puantaj.yaz", "bordro.yaz", "belgeoku.oku", "sgkrapor.oku"], [fA]))).toEqual(["belge", "excel", "null", "pdks", "zirve"]);   // SGK raporu tüm firmalar ister
+    expect(await dene(admin)).toEqual(["belge", "excel", "null", "pdks", "sgk_rapor", "zirve"]);
+    for (const id of Object.values(idler)) await rpc(admin, "vk:sil", id);
+  }, 30_000);
+  it("kaynak menüsü: Synology klasöründe gezilir ve dosya alınır; parola yanıtta görünmez", async () => {
+    const dsm = createServer((q, y) => {
+      let govde = ""; q.on("data", (p) => { govde += p; }).on("end", () => {
+        const s = new URLSearchParams(govde || new URL(q.url!, "http://x").search), json = (data: unknown) => y.end(JSON.stringify({ success: true, data }));
+        if (s.get("api") === "SYNO.API.Auth") return json({ sid: "S" });
+        if (s.get("method") === "list") return json({ files: s.get("folder_path") === "/ortak/ik" ? [{ name: "Kasım", path: "/ortak/ik/Kasım", isdir: true }, { name: "a.pdf", path: "/ortak/ik/a.pdf", isdir: false, additional: { size: 3, time: { mtime: 1e9 } } }]
+          : s.get("folder_path") === "/ortak/ik/Kasım" ? [{ name: "liste.csv", path: "/ortak/ik/Kasım/liste.csv", isdir: false, additional: { size: 20, time: { mtime: 1e9 } } }] : [] });
+        if (s.get("path") === "/ortak/ik/Kasım/liste.csv") return y.end("Sicil;Ad\n0012;Personel A\n");
+        y.statusCode = 500; y.end();
+      });
+    });
+    await new Promise<void>((r) => dsm.listen(0, "127.0.0.1", r));
+    try {
+      const id = await ekle({ ad: "NAS", tur: "SYNOLOGY_DSM", klasor: null, hedef: null, ayar: { url: `http://127.0.0.1:${(dsm.address() as { port: number }).port}`, kullanici: "u", yol: "/ortak/ik" }, gizli: "nas-parolasi" });
+      expect((await secimListe(id)).json.sonuc).toEqual({ klasorler: ["Kasım"], dosyalar: [], kisaltildi: false });
+      expect((await secimListe(id, "Kasım")).json.sonuc.dosyalar).toEqual([{ ad: "liste.csv", boyut: 20, degisim: new Date(1e12).toISOString() }]);
+      const r = await secim(id, { yol: "Kasım/liste.csv", uzantilar: "xlsx" }), wb = new ExcelJS.Workbook(); expect(r.status).toBe(200); await wb.xlsx.load(await r.arrayBuffer());
+      expect(wb.worksheets[0]!.getRow(2).getCell(1).value).toBe("0012");
+      const yok = await secim(id, { yol: "Kasım/yok.csv", uzantilar: "xlsx" }); expect(yok.status).toBe(422); expect(await yok.text()).not.toContain("nas-parolasi");
+      await rpc(admin, "vk:sil", id);
+    } finally { dsm.close(); }
+  }, 30_000);
 });

@@ -1,6 +1,7 @@
 """Synology NAS DSM File Station API üzerinden doğrudan dosya listeleme ve okuma modülü."""
 from __future__ import annotations
 
+import base64
 import json
 import re
 import ssl
@@ -377,12 +378,14 @@ class SynologyIstemci:
         for o in ogeler:
             zaman = ((o.get("additional") or {}).get("time") or {})
             mtime = int(zaman.get("mtime") or 0)
+            boyut = int((o.get("additional") or {}).get("size") or 0)
             sonuc.append(
                 {
                     "ad": o["name"],
                     "yol": o["path"],
                     "klasor": bool(o.get("isdir")),
                     "mtime": mtime,
+                    "boyut": boyut,
                 }
             )
         return sonuc
@@ -409,6 +412,7 @@ def synology_klasorler(
     ssl_yoksay: bool = False,
     otp_kodu: str | None = None,
     zaman_asimi: int = 20,
+    ayrinti: bool = False,
     acici: Callable[[urllib.request.Request, int], bytes] | None = None,
 ) -> list[dict[str, Any]]:
     """Synology paylaşılan klasörlerini veya belirtilen dizin içeriğini listeler."""
@@ -416,7 +420,49 @@ def synology_klasorler(
     istemci.giris(kullanici, parola, otp_kodu=otp_kodu)
     try:
         ogeler = istemci.klasor_listele(yol)
-        return [{"ad": o["ad"], "yol": o["yol"], "klasor": o["klasor"]} for o in ogeler]
+        return [
+            {"ad": o["ad"], "yol": o["yol"], "klasor": o["klasor"]}
+            | ({"boyut": o.get("boyut", 0), "mtime": o["mtime"]} if ayrinti else {})
+            for o in ogeler
+        ]
+    finally:
+        istemci.cikis()
+
+
+def synology_indir(
+    url: str,
+    kullanici: str,
+    parola: str,
+    yol: str,
+    azami_bayt: int,
+    ssl_yoksay: bool = False,
+    otp_kodu: str | None = None,
+    zaman_asimi: int = 60,
+    acici: Callable[[urllib.request.Request, int], bytes] | None = None,
+) -> dict[str, str]:
+    """NAS'taki tek dosyayı olduğu gibi okur. Boyut indirmeden önce klasör listesinden denetlenir."""
+    klasor, _, ad = (yol or "").strip().rpartition("/")
+    if not klasor or not ad:
+        raise ValueError("Synology dosya yolu zorunludur (örn. /paylasim/rapor.xlsx).")
+    istemci = SynologyIstemci(url, ssl_yoksay=ssl_yoksay, zaman_asimi=zaman_asimi, acici=acici)
+    istemci.giris(kullanici, parola, otp_kodu=otp_kodu)
+    try:
+        dosya = next((o for o in istemci.klasor_listele(klasor) if o["ad"] == ad and not o["klasor"]), None)
+        if dosya is None:
+            raise FileNotFoundError(f"Dosya NAS'ta bulunamadı: {ad}")
+        if dosya["boyut"] > azami_bayt:
+            raise ValueError(f"{ad} çok büyük (en çok {azami_bayt // (1024 * 1024)} MB); dosyayı bilgisayardan seçin")
+        ham = istemci.dosya_indir(dosya["yol"])
+        if len(ham) > azami_bayt:
+            raise ValueError(f"{ad} çok büyük (en çok {azami_bayt // (1024 * 1024)} MB); dosyayı bilgisayardan seçin")
+        if ham[:1] == b"{":  # DSM hatayı dosya yerine JSON olarak döndürür
+            try:
+                yanit = json.loads(ham)
+            except ValueError:
+                yanit = None
+            if isinstance(yanit, dict) and yanit.get("success") is False:
+                raise RuntimeError(synology_hata_mesaji(int((yanit.get("error") or {}).get("code") or 0)))
+        return {"dosyaB64": base64.b64encode(ham).decode("ascii")}
     finally:
         istemci.cikis()
 

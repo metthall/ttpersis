@@ -233,3 +233,10 @@ def synology_klasorler(**p) -> list[dict]:
     from .synology import synology_klasorler as f
 
     return f(**p)
+
+
+@yontem("synology.indir")
+def synology_indir(**p) -> dict:
+    from .synology import synology_indir as f
+
+    return f(**p)
