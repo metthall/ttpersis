@@ -111,7 +111,7 @@ const OLAY_ADLARI = {
   PRIM_PARAMETRE: "Prim parametreleri değişti", PRIM_KADRO: "Prim kadrosu bordrodan alındı", PRIM_DEGISIKLIK: "Prim elle değişti", PRIM_SEBEP: "Prim değişikliğinin sebebi yazıldı", PRIM_GOREV: "Prim görevi değişti",
   PRIM_ESLESTIRME: "Prim satırı eşleştirildi", PRIM_AKTARIM: "Prim dosyası alındı", PRIM_GONDERILDI: "Prim bordroya önerildi", PRIM_GERI_CEKILDI: "Prim önerisi geri çekildi",
   ONERI_ONAYLANDI: "Modül önerisi bordroya işlendi", ONERI_REDDEDILDI: "Modül önerisi reddedildi", ONERI_GERI_ALINDI: "Modül önerisi geri alındı",
-  MULTINET_KART: "Multinet kartı işlemi", MULTINET_EXCEL_INDIR: "Multinet Excel'i indirildi", LOKASYON_EXCEL_ONIZLEME: "Lokasyon Excel'i önizlendi", VERI_KONTROLU: "Veri kontrolü", SUNUCU_GUNLUGU_GORULDU: "Sunucu günlüğüne bakıldı", SUNUCU_AYARI_DEGISTI: "Sunucu ayarı değişti", YEDEK_ALINDI: "Yedek alındı", YEDEK_BASARISIZ: "Yedek alınamadı", API_ACILDI: "Dış API açıldı", API_KAPATILDI: "Dış API kapatıldı",
+  MULTINET_KART: "Multinet kartı işlemi", MULTINET_EXCEL_INDIR: "Multinet Excel'i indirildi", LOKASYON_EXCEL_ONIZLEME: "Lokasyon Excel'i önizlendi", VERI_KONTROLU: "Veri kontrolü", VERITABANI_BAKIMI: "Veritabanı bakımı", SUNUCU_GUNLUGU_GORULDU: "Sunucu günlüğüne bakıldı", SUNUCU_AYARI_DEGISTI: "Sunucu ayarı değişti", YEDEK_ALINDI: "Yedek alındı", YEDEK_BASARISIZ: "Yedek alınamadı", API_ACILDI: "Dış API açıldı", API_KAPATILDI: "Dış API kapatıldı",
   CIHAZ_ONAYLANDI: "Bilgisayar onaylandı", CIHAZ_KALDIRILDI: "Bilgisayar kaldırıldı", CIHAZ_REDDEDILDI: "Bilgisayar isteği reddedildi", CIHAZ_ONAYI_DEGISTI: "Cihaz onayı açıldı/kapatıldı",
 };
 const ISLEM_ADLARI = { EKLE: "Eklendi", GUNCELLE: "Değiştirildi", "GÜNCELLE": "Değiştirildi", SIL: "Silindi", "SİL": "Silindi" };
@@ -148,7 +148,7 @@ async function panelYukle() {
   if (yonetici) await kullanicilariYukle();
   $("yetki").hidden = !yonetici;
   $("genel").hidden = !yonetici;
-  for (const id of ["sunucu", "isler", "ayarlar", "moduller", "baglantilar", "cihazlar"]) $(id).hidden = !yonetici;
+  for (const id of ["sunucu", "veritabani", "isler", "ayarlar", "moduller", "baglantilar", "cihazlar"]) $(id).hidden = !yonetici;
   $("kayitlar").hidden = !yonetici || !ben.izinler.includes("sistem.gunluk");
   $("roller").hidden = !yonetici;
   if (yonetici) genelBaslat();
@@ -159,6 +159,7 @@ async function panelYukle() {
   if (!$("parametre").hidden) await parametreYukle();
   bordroHazirla();
   if (typeof duzenGuncelle === "function") duzenGuncelle();
+  if (yonetici && typeof veritabaniRozeti === "function") veritabaniRozeti(); // sayı arkadan gelir, paneli bekletmez
   goster("panel");
 }
 

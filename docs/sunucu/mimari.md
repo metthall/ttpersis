@@ -1,6 +1,6 @@
 # Sunucu mimarisi
 
-**Durum (29 Aralık 2026):** ayar düzeni, `TTPersisDb` ve `TTPersis` hizmet kurulumları yazıldı; 20:00 yedeği yazıldı (menü 9 > 10); yönetim sayfasının Sunucu, Kayıtlar, Ayarlar, İşler, Modüller ve Bağlantılar bölümleri yazıldı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
+**Durum (29 Aralık 2026):** ayar düzeni, `TTPersisDb` ve `TTPersis` hizmet kurulumları yazıldı; 20:00 yedeği yazıldı (menü 9 > 10); yönetim sayfasının Sunucu, Veritabanı, Kayıtlar, Ayarlar, İşler, Modüller ve Bağlantılar bölümleri yazıldı. Bu belgede "planlı" yazanı mevcut gibi anlatma. Eski `hizmet/` klasörü kaldırıldı; sağlam betikler `ops/ttpersis.ps1` içine taşındı, yeni düzene göre sonradan yeniden yazılacaktır.
 
 ## Üç ortam
 | Ortam | Yer | Veritabanı |
@@ -108,6 +108,22 @@ Durum, Yedekler ve Monitoring ekranları tek bölümde toplandı: **`/admin` > S
 - **Sınır:** sayfayı sunucunun kendisi verir. Sunucu ya da veritabanı kapalıyken sayfa yeniden açılamaz; açık duran sayfa hangisinin yanıt vermediğini yazar. O durumda sunucu makinede menü 1 (Durum) kullanılır.
 - Sağlık ucu `/api/saglik`tır (bekçi ve güncelleme kullanır); ayrıca `/api/v1/health` ve `/ready` açılmadı. Uyarılar **yalnız ekranda**dır; e-posta/Telegram sonra (`baglantilar.md`).
 
+### Veritabanı bölümü (yazıldı)
+**`/admin` > Veritabanı:** sorun büyümeden görünsün diye performans, kapasite, bakım, yedek ve geri yükleme, veri bütünlüğü, güvenlik ve yapı değişikliklerini denetler. Dikkat isteyen konular sayfanın üstünde ve sol menüde sayılır. Uçlar: `GET /api/veritabani`, `GET /api/veritabani/ozet` (`rotalar/veritabani.ts`); arka plan toplayıcısı `vt-izleme.ts`.
+- **Toplama:** sunucu açıkken dakikada bir uyanır. Yavaş sorgu (yarım saniye ve üstü) değerleri silinerek yazılır; tablo boyutları günde bir; bütünlük denetimi gece 02.00–06.00 arasında, sunucu geceleri kapalıysa 36 saat sonra gündüz. Ölçüm en çok dakikada bir yapılır, her sorgu 5 saniyede kesilir.
+- **Eylemler:** **Bakım yap** (`VACUUM ANALYZE`, `yedek.yonet`; veriyi değiştirmez, aynı anda tek tablo) ve **Şimdi denetle** (`sistem.kontrol`). İkisi de denetim izine yazılır. İndeks silme, sunucu ayarı değiştirme gibi işlemler sayfadan yapılmaz.
+- **Okunamayan değer** iyi sayılmaz, "Bilinmiyor" yazılır. Program süper kullanıcıyla bağlanmaz.
+
+| Uyarı | Eşik | Gerekçe |
+|---|---|---|
+| Yavaş sorgu | 7 günde en az 5 kez ve ortalama 1 sn | Tek seferlik ağır rapor uyarı üretmesin |
+| İndeks adayı | 100 bin satırı aşan tablo, günde 50 kezden çok baştan sona okuma | Küçük tabloda indeks yarar sağlamaz |
+| Bağlantı | %70 dikkat, %90 sorun | Dolunca program açılmaz |
+| Disk | 20 GB altı ya da 90 gün dikkat; 5 GB altı ya da 30 gün sorun | En az 14 günlük düzenli azalma yoksa tahmin verilmez |
+| Temizlik | Ölü satır, kendiliğinden bakım eşiğinin 2 katı ve en az 10 bin | Normal bekleme uyarı olmasın |
+| İşlem numarası yaşı | 500 milyon dikkat, 1 milyar sorun | Kendiliğinden bakım 200 milyonda başlar, sınır 2 milyar |
+| Geri yükleme denemesi | 35 gün | Ayda bir deneme kuralı |
+
 ### Kayıtlar bölümü (yazıldı)
 **`/admin` > Kayıtlar:** sunucunun hataları, uyarıları ve olayları; 24 saat / 7 gün / 30 gün, arama. Yalnız okur. Uç: `GET /api/sunucu-kayitlari?gun=1|7|30&tur=sorun|tumu` (`rotalar/kayitlar.ts`); `kullanici.yonet` ve `sistem.gunluk` birlikte gerekir.
 - **Kaynak:** `logs\server\` altındaki `TTPersis*.out.log` ve `.err.log` (dönen eski dosyalar dahil). Tek okuyucu `gunluk.ts`; programdaki Ayarlar > Sunucu günlüğü de aynı yeri okur (önceden artık yazılmayan `kayit\sunucu.log` dosyasına bakıyordu).
@@ -132,7 +148,7 @@ Durum, Yedekler ve Monitoring ekranları tek bölümde toplandı: **`/admin` > S
 **`/admin` > Bağlantılar:** Drive yedek kopyası, Google Workspace, Dış API ve veri kaynaklarının durumu ve son hatası; planlanan bağlantılar. Yalnız okur. Uç: `GET /api/baglantilar`. Parola, anahtar, belirteç ve adres dönmez.
 
 ### Ortak kural
-- **Tehlikeli işlemler** (güncelleme, geri yükleme, yeniden başlatma) `/admin`'den yapılmaz; yalnız betik/menüden yapılır. `/admin` okur ve ayar değiştirir.
+- **Tehlikeli işlemler** (güncelleme, geri yükleme, yeniden başlatma) `/admin`'den yapılmaz; yalnız betik/menüden yapılır. `/admin` okur, ayar değiştirir; yedek alma, tablo bakımı ve bütünlük denetimi gibi veriyi değiştirmeyen işleri başlatır.
 
 ## Tek giriş: `ttpersis.cmd` menüsü (yazıldı; Windows'ta yalnız salt okunur maddeler denendi)
 Çok sayıda .cmd yerine tek menü: `ttpersis.cmd` → `ops\ttpersis.ps1` (tüm menü tek dosyada). Tehlikeli maddeler onay ister. Durum, log, ayar, yedek, geri yükleme provası, hizmet başlat/durdur çalışır; güncelleme, kurulum ve güvenlik duvarı da aynı dosyadadır; eve alma `apps\server\scripts\` araçlarını çağırır; iki hizmetin kurulumu da kurulum maddesindedir. Geri yükleme maddesi bilerek yalnız **prova**dır (yedeği deneme veritabanına açar, canlıya dokunmaz).
