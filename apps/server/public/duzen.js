@@ -9,6 +9,7 @@ function sekmeGoster(ad) {
   for (const d of document.querySelectorAll(".sekme")) d.hidden = d.dataset.sekme !== ad;
   for (const b of document.querySelectorAll("#y-nav button")) b.setAttribute("aria-current", b.dataset.sekme === ad ? "page" : "false");
   if (ad === "sunucu") sunucuYukle();
+  if (ad === "veritabani") veritabaniYukle();
   if (ad === "kayitlar") kayitlarYukle();
   if (ad === "isler") islerYukle();
   if (ad === "ayarlar") ayarlarYukle();

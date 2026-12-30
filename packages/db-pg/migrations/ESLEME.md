@@ -189,3 +189,6 @@ Yalnız PG. AI > Agentlar, Skill'ler, Araçlar: `ai_skill`, `ai_arac`, `ai_kapal
 
 ## 0081 ucret_karari
 Yalnız PG. Ücretlendirme > Zam ve sıkışma: `ucret_karari` (taslak, uygulandı, geri alındı) ve kişi bazında eski/yeni ücret (`ucret_karari_satiri`). Kullanan: `apps/server/src/rpc/ucret.ts`.
+
+## 0082 vt_izleme
+Yalnız PG. Yönetim sayfası > Veritabanı: `vt_boyut` (günlük tablo boyutu), `vt_yavas_sorgu` (yavaş sorguların günlük toplamı, sabitleri silinmiş metin), `vt_denetim` (veri bütünlüğü sonuçları). Kullanan: `apps/server/src/vt-izleme.ts`, `rotalar/veritabani.ts`.

@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Havuz } from "./havuz.js";
+import type { Havuz, Sorgulayici } from "./havuz.js";
 
 export interface MigrasyonDosyasi {
   surum: number;
@@ -49,7 +49,7 @@ export interface UygulananMigrasyon {
   saglama: string;
 }
 
-export async function uygulananlar(havuz: Havuz): Promise<UygulananMigrasyon[]> {
+export async function uygulananlar(havuz: Sorgulayici): Promise<UygulananMigrasyon[]> {
   const var_ = await havuz.query("SELECT to_regclass('sema_surumu') IS NOT NULL AS var");
   if (!var_.rows[0].var) return [];
   const r = await havuz.query<UygulananMigrasyon>("SELECT surum, ad, saglama FROM sema_surumu ORDER BY surum");
