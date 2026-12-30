@@ -22,6 +22,7 @@ import { genelKanallar } from "../rpc/genel.js";
 import { anaOzet, anaOzetAyrinti } from "../rpc/ozet.js";
 import { lokasyonKanallari } from "../rpc/lokasyon.js";
 import { veriKaynagiKanallari } from "../rpc/veri-kaynagi.js";
+import { belgeOkuKanallari } from "../rpc/belge-oku.js";
 import { sgkRaporKanallari } from "../rpc/sgk-rapor.js";
 import { organizasyonKanallari } from "../rpc/organizasyon.js";
 import { isaKanallari } from "../rpc/isa.js";
@@ -70,6 +71,7 @@ import type { Ctx, Rota } from "../sunucu.js";
 type Kanal = (c: Ctx, args: unknown[]) => Promise<unknown>;
 
 export const KANALLAR: Record<string, Kanal> = {
+  ...Object.fromEntries(Object.entries(belgeOkuKanallari).map(([ad, fn]): [string, Kanal] => [`belgeoku:${ad}`, fn])),
   "kayit:liste": (c, a) => kayitKanallari.liste(c.db, c.kimlik!, a),
   "kayit:getir": (c, a) => kayitKanallari.getir(c.db, c.kimlik!, a),
   "kayit:ekle": (c, a) => kayitKanallari.ekle(c.db, c.kimlik!, a, c.ip),

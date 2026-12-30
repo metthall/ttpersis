@@ -72,6 +72,7 @@ cd python; uv run pytest -q -W ignore      # Python testleri (hızlı: -m "not g
 | Veritabanı ve göçler | `docs/veritabani.md` |
 | Yetki | `docs/yetki-modeli.md` |
 | Otomasyon | `docs/otomasyon.md` |
+| Belge Okuyucu | `docs/belge-okuyucu.md` |
 | Asistan, agentlar, skill'ler, araçlar | `docs/yapay-zeka.md` |
 | Sunucu (mimari, ayarlar, yedek, bağlantılar) | `docs/sunucu/` |
 | Tarihçe, faz notları, eski kararlar, açık noktalar | `docs/arsiv/` |

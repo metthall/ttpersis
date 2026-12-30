@@ -1,0 +1,49 @@
+# Belge Okuyucu
+
+Excel, CSV, PDF ve taranmış belgeleri **kullanıcının tanımladığı şablonla** okur. Yapay zekâ kullanılmaz; dosya sunucudan çıkmaz. Onaylanmadan hiçbir kayıt yapılmaz. Yalnız sunucu (web) sürümünde çalışır.
+
+## Akış
+1. **Belge gelir:** ekrandan yüklenir, bir ekrandaki **Dosyadan al** düğmesiyle seçilir ya da Veri Kaynakları'nda hedefi "Belge Okuyucu" olan klasöre düşer.
+2. **Okunur:** Excel (xlsx, xlsm, xls) `python-calamine`, CSV/TXT doğrudan, metinli PDF `pypdfium2`, metinsiz PDF ve PNG/JPG sunucudaki `tesseract.js` (Türkçe dil dosyası npm paketidir, ayrıca program kurulmaz).
+3. **Şablon aranır:** başlıkları (tablo) ya da tanıtan yazısı (form) tutan açık şablon uygulanır. Hiçbiri ya da birden çoğu tutarsa **tahmin edilmez**, belge "Elle bakılacak" sekmesine düşer.
+4. **Denetlenir:** TC sağlaması, tarih, tutar, kişi eşleşmesi (TC, yoksa sicil), belgedeki ad ile kayıttaki ad.
+5. **Önizlenir ve onaylanır:** hatalı satır seçilemez; adı tutmayan ya da OCR'da net okunamayan satır seçilmeden gelir.
+
+## Şablon
+Bir kez tanımlanır, aynı düzendeki sonraki belgeler kendiliğinden okunur. Alan kuralları: tabloda **sütun** (başlık adıyla bulunur, sütunun yeri değişebilir), formda **yazının yanındaki** ya da **altındaki** değer, ikisinde de **hep aynı değer**. Şablon değişince bekleyen belgeler yeniden denenir. Şablonlarda kişisel veri tutulmamalıdır.
+
+## Hedefler
+| Yol | Hedefler | Onaylayınca |
+|---|---|---|
+| Doğrudan kayıt | izin, avans, puantaj, bordro kalemi, icra, kişi, personel, şube, lokasyon | Excel Aktarım'ın (`ice:*`) aynı denetim ve yazma kuralları çalışır: yedek, kilitli ay, denetim izi |
+| İlgili ekrana verilir | PDKS, satış, prim kişisel kota, Multinet kart | Satırlar o ekranın beklediği Excel'e çevrilir; kayıt orada onaylanır. Prim kotasında hangi aya alınacağı sorulur |
+| Özlük | özlük belgesi | Dosyanın kendisi, içinde yazan kişinin özlüğüne eklenir |
+
+**Dosyadan al** düğmesi: Puantaj, İzin, Avans, Hukuk İşleri, Özlük dosyası, Satış Geçmişi, Multinet kartları; Prim'de adı "Belgeden kota al".
+
+## Yetki ve kişisel veri
+- `belgeoku.oku` liste, `belgeoku.yaz` yükleme ve onay, `belgeoku.sablon` şablon tanımlama. İçerik için ayrıca `alan.tc` ve `alan.ucret`; kayıt için hedefin kendi yazma izni gerekir.
+- Klasörün firması varsa belgeyi o firmanın yetkilileri görür. Firması olmayan belgeyi yalnız yükleyen ve tüm firmalara yetkili kullanıcılar görür.
+- `belge_gelen` içeriği Database ekranının okuma rolüne kapalıdır. Biten ya da yok sayılan belgenin dosyası 30 gün sonra silinir, satırı kalır.
+- Otomasyona TC, IBAN, kart no, telefon, e-posta ve adres verilmez.
+
+## Otomasyon
+Tetikleyici **Klasöre dosya geldi**, veri adımı **Belgeyi oku** (yalnız okur ve denetler). Hazır akış: "Klasöre belge gelince haber ver".
+
+## Sınırlar
+- Dosya 25 MB, 60 sayfa, OCR için 20 sayfa, 20.000 satır.
+- İki satıra bölünmüş sütun başlığı ve alt satıra taşan hücre birleştirilmez. PDF ve resimdeki tabloda başlıklar tek satırda olmalıdır.
+- OCR eğik, soluk ya da el yazısı belgede yanılır; ekranda her zaman uyarı gösterilir.
+- Word ve şifreli dosya okunmaz.
+
+## Kod
+| Parça | Yer |
+|---|---|
+| Kurallar (saf): hedefler, şablon uygulama, tipler | `packages/db/src/belge-okuyucu.ts` |
+| Dosyadan metin ve tablo | `python/isci/belge_oku.py` |
+| OCR, gelen belge, klasör | `apps/server/src/belge-oku/` |
+| Kanallar (`belgeoku:*`) | `apps/server/src/rpc/belge-oku.ts` |
+| Ekran | `apps/desktop/src/renderer/src/sayfalar/BelgeOkuyucu.tsx`, `belge-oku/`, `components/DosyadanAl.tsx` |
+| Tablolar | göç 0082: `belge_okuma_sablonu`, `belge_gelen` |
+
+Yeni hedef: `belge-okuyucu.ts` içine tanım; Excel Aktarım türleri kendiliğinden hedef olur.

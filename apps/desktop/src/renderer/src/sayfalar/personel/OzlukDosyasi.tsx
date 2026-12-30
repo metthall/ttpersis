@@ -8,6 +8,7 @@ import { FileDown, FileText, Plus, Trash2 } from "lucide-react";
 import { OZLUK_TURLERI, type OzlukBelgesi } from "../../../../shared/api";
 import { Onay } from "@/components/Onay";
 import { Secim } from "@/components/Secim";
+import { DosyadanAl } from "@/components/DosyadanAl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { hataMesaji } from "@/lib/bicim";
@@ -58,6 +59,7 @@ export function OzlukDosyasi({
               : window.api["ozluk:ekle"](personelId!, tur, tarih || bugun())),
             (n) => (Number(n) ? `${n} belge eklendi` : null),
           )}><Plus /> Dosya ekle</Button>
+          <DosyadanAl hedefler={["ozluk"]} />
           <span className="text-xs text-muted-foreground">PDF, resim veya Word; dosya başına en çok 25 MB.</span>
         </div>
       )}

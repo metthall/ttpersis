@@ -4,11 +4,14 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Firma, IceTur } from "../../shared/api";
+import type { BelgeHedef } from "@bordro/db/belge-okuyucu";
 import type { ModelSorgusu, SorguGorunumu } from "@bordro/db/veri-modeli";
 import { useVeriTazele } from "@/lib/tazele";
 
 /** Asistanın hazırladığı Veri Modeli ekranı. firmaId null: Tüm firmalar. */
 export interface HazirSorgu { baslik: string; firmaId: number | null; sorgu: ModelSorgusu; gorunum: SorguGorunumu }
+
+export interface AcilacakBelge { hedefler: readonly BelgeHedef[]; yollar: string[] }
 
 interface Calisma {
   firmalar: Firma[];
@@ -35,6 +38,9 @@ interface Calisma {
   /** Firmalar veya Kişi Kartları'ndan doğrudan ilgili türde Excel Aktarım açar. */
   acilacakIceTur: IceTur | null;
   excelAktarimAc: (tur: IceTur | null) => void;
+  /** "Dosyadan al" düğmesinden: Belge Okuyucu'yu bu hedef ve seçilen dosyalarla açar. */
+  acilacakBelge: AcilacakBelge | null;
+  belgeOkuyucuAc: (b: AcilacakBelge | null) => void;
   /** Asistandan: Veri Modeli ekranını hazır sorguyla açar. */
   acilacakSorgu: HazirSorgu | null;
   veriModeliAc: (s: HazirSorgu | null) => void;
@@ -71,6 +77,12 @@ export function CalismaSaglayici({ children, git }: { children: ReactNode; git: 
   const excelAktarimAc = useCallback((tur: IceTur | null) => {
     setAcilacakIceTur(tur);
     if (tur !== null) git("iceaktar");
+  }, [git]);
+
+  const [acilacakBelge, setAcilacakBelge] = useState<AcilacakBelge | null>(null);
+  const belgeOkuyucuAc = useCallback((b: AcilacakBelge | null) => {
+    setAcilacakBelge(b);
+    if (b !== null) git("belgeOkuyucu");
   }, [git]);
 
   const [acilacakSorgu, setAcilacakSorgu] = useState<HazirSorgu | null>(null);
@@ -117,8 +129,8 @@ export function CalismaSaglayici({ children, git }: { children: ReactNode; git: 
     firmalar,
     firma: firmalar.find((f) => f.id === firmaId) ?? null,
     tumFirmalar: !firmalar.some((f) => f.id === firmaId),
-    sonFirmaId, firmaSec, firmalariYenile, git, acilacakPersonel, personelAc, iseAlinacakTc, tcIleIseAl, adaydanIseAl, adaydanIseAlAc, acilacakIceTur, excelAktarimAc, acilacakSorgu, veriModeliAc,
-  }), [gosterim, gosterimSec, firmalar, firmaId, sonFirmaId, firmaSec, firmalariYenile, git, acilacakPersonel, personelAc, iseAlinacakTc, tcIleIseAl, adaydanIseAl, adaydanIseAlAc, acilacakIceTur, excelAktarimAc, acilacakSorgu, veriModeliAc]);
+    sonFirmaId, firmaSec, firmalariYenile, git, acilacakPersonel, personelAc, iseAlinacakTc, tcIleIseAl, adaydanIseAl, adaydanIseAlAc, acilacakIceTur, excelAktarimAc, acilacakBelge, belgeOkuyucuAc, acilacakSorgu, veriModeliAc,
+  }), [gosterim, gosterimSec, firmalar, firmaId, sonFirmaId, firmaSec, firmalariYenile, git, acilacakPersonel, personelAc, iseAlinacakTc, tcIleIseAl, adaydanIseAl, adaydanIseAlAc, acilacakIceTur, excelAktarimAc, acilacakBelge, belgeOkuyucuAc, acilacakSorgu, veriModeliAc]);
 
   return <CalismaBaglami.Provider value={deger}>{children}</CalismaBaglami.Provider>;
 }

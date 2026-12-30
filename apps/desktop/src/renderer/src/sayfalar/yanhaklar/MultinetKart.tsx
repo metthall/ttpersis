@@ -4,9 +4,11 @@
  * Yükleme Excel'i yalnız ONAYLI ay listesinden, Multinet şablonuyla birebir üretilir; kart eksik/yinelenen kişi varsa dosya üretilmez.
  */
 import { AramaIkonu } from "@/components/AramaIkonu";
+import { DosyadanAl } from "@/components/DosyadanAl";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useBekleyenDosya } from "@/lib/bekleyen-dosya";
 import { hataMesaji } from "@/lib/bicim";
 import { kurustanMetin } from "@/lib/dogrulama";
 import { FileSpreadsheet, Upload } from "lucide-react";
@@ -109,10 +111,14 @@ export function KartNumaralari({ firmaId, saltOkunur }: { firmaId: number; saltO
   const excelSec = async () => {
     try {
       const yol = await window.api["dosya:excelSec"]();
-      if (!yol) return;
-      setExcel(await window.api["yemek:kartExcelOnizle"](firmaId, yol));
-    } catch (e) { toast.error(`Excel okunamadı: ${hataMesaji(e)}`); }
+      if (yol) await onizle(yol);
+    } catch (e) { toast.error(hataMesaji(e)); }
   };
+  const onizle = async (yol: string) => {
+    try { setExcel(await window.api["yemek:kartExcelOnizle"](firmaId, yol)); } catch (e) { toast.error(`Excel okunamadı: ${hataMesaji(e)}`); }
+  };
+  // Belge Okuyucu'dan gelen dosya
+  useBekleyenDosya("yhMultinet", onizle);
   const excelUygula = async () => {
     if (!excel) return;
     try {
@@ -127,6 +133,7 @@ export function KartNumaralari({ firmaId, saltOkunur }: { firmaId: number; saltO
         <AramaIkonu yerTutucu="Ad ya da sicil ara..." deger={ara} degisti={setAra} />
         <span className="text-muted-foreground">{kartli} / {liste.length} kişide kart var</span>
         <div className="flex-1" />
+        {yaz && <DosyadanAl hedefler={["multinet"]} className="h-7 text-xs" />}
         <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!yaz} onClick={() => void excelSec()}>
           <Upload className="size-3.5" /> Excel'den kart no al
         </Button>

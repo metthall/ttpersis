@@ -17,6 +17,7 @@ export const HEDEF: Record<VeriKaynagiHedefi, { ad: string; modul: string; acikl
   pdks: { ad: "PDKS İçe Aktar", modul: "pdks", aciklama: "Giriş-çıkış ve puantaj dosyası" },
   zirve: { ad: "Zirve Aktarımı", modul: "aktarim", aciklama: "Zirve bordro Excel'i" },
   sgk_rapor: { ad: "SGK Raporlu Günler", modul: "sgkRapor", aciklama: "SGK iş göremezlik raporu PDF'leri (OCR'lı okuma, yalnız yeni dosyalar)" },
+  belge: { ad: "Belge Okuyucu", modul: "belgeOkuyucu", aciklama: "Excel, CSV, PDF ve taranmış belge; kayıtlı şablonla okunur, siz onaylarsınız" },
 };
 const DURUM: Record<VeriKaynagi["durum"], { ad: string; ikon: LucideIcon; sinif: string }> = {
   BAGLI: { ad: "Bağlı", ikon: CheckCircle2, sinif: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
@@ -38,6 +39,9 @@ export function onceki(t: string | null): string {
 export const sayi = (n: number) => n.toLocaleString("tr-TR");
 export const siklik = (dk: number) => (dk === 0 ? "yalnız elle" : dk < 60 ? `${dk} dakikada bir` : dk === 60 ? "saatte bir" : dk === 1440 ? "günde bir" : `${dk / 60} saatte bir`);
 export const secimSinifi = "h-8 w-full rounded-md border border-input bg-background px-2 text-sm";
+
+/** Dosyaları sunucuda kendiliğinden okunan hedefler: klasördeki her yeni dosya okunur, dosya işaretlenmez. */
+export const okunanHedef = (h: VeriKaynagiHedefi | null): h is "sgk_rapor" | "belge" => h === "sgk_rapor" || h === "belge";
 
 /** Klasör + dosya adı; ayraç klasörün yazımına uyar (`D:\Raporlar\a.xlsx`, `PDKS/a.xlsx`). */
 export const yolBirlestir = (klasor: string | null, ad: string): string => (!klasor ? ad : /[\\/]$/.test(klasor) ? klasor + ad : `${klasor}${klasor.includes("\\") ? "\\" : "/"}${ad}`);

@@ -173,6 +173,11 @@ ekran("Veri Aktarımı", "Veri Kaynakları", [
   ["kaynak.isle", "Veri kaynağı dosyasını açma ve işaretleme", "Dosyayı ilgili aktarım ekranında açar, işlendi ya da atlandı diye işaretler (o ekranın yazma izni de gerekir).", "personel.yaz"],
   ["kaynak.yaz", "Veri kaynağı tanımlama", "Klasör, Excel dosyası, veritabanı, Google Sheets, REST API, e-posta ve Synology bağlantılarını tanımlar, dener, siler."],
 ]);
+ekran("Veri Aktarımı", "Belge Okuyucu", [
+  ["belgeoku.oku", "Gelen belgeleri görme", "Belge listesini ve şablonları görür. Belgenin içeriği için ayrıca TC/sicil ve ücret görme izni gerekir.", "personel.yaz"],
+  ["belgeoku.yaz", "Belge yükleme ve onaylama", "Dosya yükler, şablon seçer, okunan satırları onaylar ya da belgeyi yok sayar. Kayıt için hedef ekranın kendi yazma izni de gerekir.", "personel.yaz"],
+  ["belgeoku.sablon", "Belge şablonu tanımlama", "Hangi alanın belgenin neresinden okunacağını belirler, şablonu değiştirir ve siler.", "personel.yaz"],
+]);
 ekran("Veri Aktarımı", "SGK iş göremezlik raporları", [
   ["sgkrapor.oku", "SGK iş göremezlik raporlarını görme", "Veri Kaynakları klasöründen okunan resmî rapor kayıtlarını (TC, rapor günleri, vaka) görür; TC için ayrıca TC/sicil görme izni gerekir. Sağlık verisidir.", "personel.oku"],
 ]);

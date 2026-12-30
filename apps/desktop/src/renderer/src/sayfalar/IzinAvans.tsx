@@ -17,6 +17,7 @@ import { Secim } from "@/components/Secim";
 import { LISTE_SUZGEC } from "@/components/TabloSuzgeci";
 import { VeriTablosu } from "@/components/VeriTablosu";
 import { useYerSuzgeci } from "@/components/YerSuzgeci";
+import { DosyadanAl } from "@/components/DosyadanAl";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { islemIzni } from "../lib/alan-izin";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hataMesaji } from "@/lib/bicim";
+import type { BelgeHedef } from "@bordro/db/belge-okuyucu";
 import { kurustanMetin, metindenKurus, tarihGoster } from "@/lib/dogrulama";
 import { donemAdi } from "@/lib/donem";
 import { ORTA_KOLON, SAYI_KOLONU } from "@/lib/grid";
@@ -183,7 +185,7 @@ export default function IzinAvans() {
         </div>
 
         <TabsContent value="izin" className="flex min-h-0 flex-col gap-2">
-          <Arac yilSecici={yilSecici} saltOkunur={saltOkunur} ekle={() => setIzinForm({ tur: "YILLIK" })} ekleYazi="İzin ekle" />
+          <Arac yilSecici={yilSecici} saltOkunur={saltOkunur} ekle={() => setIzinForm({ tur: "YILLIK" })} ekleYazi="İzin ekle" hedef="izin" />
           <VeriTablosu<IzinSatiri>
             {...odakla("izin", (r: IzinSatiri) => r.id)}
             baslik={`İzinler — ${yil}`}
@@ -204,7 +206,7 @@ export default function IzinAvans() {
         </TabsContent>
 
         <TabsContent value="avans" className="flex min-h-0 flex-col gap-2">
-          <Arac yilSecici={yilSecici} saltOkunur={saltOkunur} ekleYazi="Avans ekle"
+          <Arac yilSecici={yilSecici} saltOkunur={saltOkunur} ekleYazi="Avans ekle" hedef="avans"
             ekle={() => setAvansForm({ tarih: bugun(), kesinti_donemi: bugun().slice(0, 7) })} />
           <VeriTablosu<AvansSatiri>
             {...odakla("avans", (r: AvansSatiri) => r.id)}
@@ -274,11 +276,11 @@ export default function IzinAvans() {
   );
 }
 
-function Arac({ yilSecici, saltOkunur, ekle, ekleYazi }: { yilSecici: ReactNode; saltOkunur: boolean; ekle: () => void; ekleYazi: string }) {
+function Arac({ yilSecici, saltOkunur, ekle, ekleYazi, hedef }: { yilSecici: ReactNode; saltOkunur: boolean; ekle: () => void; ekleYazi: string; hedef: BelgeHedef }) {
   return (
     <div className="flex items-center justify-between">
       {yilSecici}
-      {!saltOkunur && <Button size="sm" onClick={ekle}><Plus /> {ekleYazi}</Button>}
+      {!saltOkunur && <div className="flex gap-2"><DosyadanAl hedefler={[hedef]} /><Button size="sm" onClick={ekle}><Plus /> {ekleYazi}</Button></div>}
     </div>
   );
 }

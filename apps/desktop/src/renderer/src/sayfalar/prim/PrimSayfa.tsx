@@ -6,10 +6,12 @@ import type { PrimAktarimSonucu, PrimAyi, PrimGirisOzeti, PrimHucreSonucu, PrimL
 import { Onay } from "@/components/Onay";
 import { Serit, type SeritSekme } from "@/components/Serit";
 import { PanelDugmesi, PanelKabuk, useSagPanel } from "@/components/SagPanel";
+import { DOSYADAN_AL, useDosyadanAl } from "@/components/DosyadanAl";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { islemIzni } from "@/lib/alan-izin";
+import { bekleyenVar, useBekleyenDosya } from "@/lib/bekleyen-dosya";
 import { hataMesaji } from "@/lib/bicim";
 import { AY_ADI } from "@/lib/donem";
 import { kullaniciIzinleri } from "../../moduller";
@@ -41,7 +43,7 @@ export default function PrimSayfa() {
 }
 
 function PrimKabuk() {
-  const [bolum, setBolum] = useState<PrimBolumu>("giris");
+  const [bolum, setBolum] = useState<PrimBolumu>(() => (bekleyenVar("prim") ? "magaza" : "giris"));
   const [donem, setDonem] = useState(ilkDonem);
   const [ozet, setOzet] = useState<PrimGirisOzeti | null>(null);
   const [yukleniyor, setYukleniyor] = useState(false);
@@ -89,7 +91,10 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
   const [secili, setSecili] = useState<number | null>(null);
   const [mesgul, setMesgul] = useState("");
   const [aktarim, setAktarim] = useState<PrimAktarimSonucu | null>(null);
-  const [dosyaAcik, setDosyaAcik] = useState(false);
+  const [dosyaAcik, setDosyaAcik] = useState(false), [belgeKota, setBelgeKota] = useState<string | null>(null);
+  const dosyadanAl = useDosyadanAl(["primKota"]);
+  // Belge Okuyucu'dan gelen kota dosyası: hangi aya alınacağı sorulmadan yazılmaz
+  useBekleyenDosya("prim", async (yol) => setBelgeKota(yol));
   const [senaryo, setSenaryo] = useState<Senaryo>(BOS_SENARYO);
   const [gecmis, setGecmis] = useState<PrimGecmisi | null>(null);
   const [onay, setOnay] = useState<"gonder" | "geri" | null>(null);
@@ -116,10 +121,12 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
 
   const dosyaAl = (tur: PrimListeTuru) => calistir("Dosya okunuyor…", async () => {
     const yol = await window.api["dosya:excelSec"]();
-    if (!yol) return;
+    if (yol) await aktar(yol, tur);
+  });
+  const aktar = async (yol: string, tur: PrimListeTuru) => {
     const r = await window.api["prim:dosyaAktar"](yil, ay, yol), yok = listeYok(r, tur);
     setAktarim(yok ? { ...r, uyarilar: [yok, ...r.uyarilar] } : r);
-  });
+  };
   const gecmistenAl = () => calistir("Satış alınıyor…", async () => setAktarim(await window.api["prim:gecmistenAl"](yil, ay)));
   const sablonIndir = (tur: PrimListeTuru) => calistir("Şablon hazırlanıyor…", async () => { const y = await window.api["prim:sablon"](yil, ay, tur); if (y) toast.success(`Şablon indirildi: ${y}`); });
   const kadroAl = () => calistir("Kadro alınıyor…", async () => { const r = await window.api["prim:kadroYenile"](yil, ay); toast.success(`${r.kisi} kişinin görevi, mağazası, ücreti ve prim günü personel listesi ve puantajdan alındı${r.korunan ? `; elle düzenlenen ${r.korunan} kişi korundu` : ""}`); });
@@ -167,6 +174,7 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
     { id: "giris", ad: "Giriş", gruplar: [
       ...(yaz ? [{ ad: "Veri", ogeler: [
         { id: "dosya", ad: "Dosya al", ikon: FileUp, devreDisi: !!mesgul, onClick: () => setDosyaAcik(true) },
+        ...(dosyadanAl ? [{ id: "belge", ad: "Belgeden kota al", ikon: DOSYADAN_AL.ikon, devreDisi: !!mesgul, onClick: dosyadanAl }] : []),
         { id: "kadro", ad: "Kadroyu personel listesinden al", ikon: Users, devreDisi: !!mesgul, onClick: () => void kadroAl() },
       ] }] : []),
       ...GRUPLAR.map(([ad, l]) => ({ ad, ogeler: l.map(([k, a]) => ({ id: k, ad: a, ikon: SEK_IKON[k], secili: sekme === k, onClick: () => setSekme(k) })) })),
@@ -211,6 +219,11 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
           {!!o?.oneri.geriAlinan && <DurumRozeti>{o.oneri.geriAlinan} kişi geri alındı</DurumRozeti>}
           {mesgul && <span className="text-xs text-muted-foreground" role="status">{mesgul}</span>}
           <PanelDugmesi panel={panel} /></div>} />
+      {belgeKota && yaz && <div role="status" className="flex flex-wrap items-center gap-2 rounded border border-primary/40 bg-primary/5 px-3 py-2 text-sm" data-belge-kota>
+        <span className="flex-1">Belge Okuyucu'dan kişisel kota dosyası geldi. Ay farklıysa önce yukarıdan değiştirin.</span>
+        <Button size="sm" variant="ghost" onClick={() => setBelgeKota(null)}>Vazgeç</Button>
+        <Button size="sm" disabled={!!mesgul} onClick={() => void calistir("Dosya okunuyor…", async () => { await aktar(belgeKota, "kisisel"); setBelgeKota(null); })}>{ad} ayına al</Button>
+      </div>}
       {hata ? <Kart><Bos>{hata}</Bos></Kart> : !veri || !p ? <Kart><Bos>Hesaplanıyor…</Bos></Kart>
         : sekme === "parametre" ? <PrimParametreleri veri={veri} yaz={!saltOkunur && islemIzni("prim.parametre")} degisti={yenile} />
         : sekme === "sayim" ? <Sayim {...p} />

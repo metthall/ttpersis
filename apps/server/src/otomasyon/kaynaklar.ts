@@ -1,5 +1,6 @@
 /** "Veri getir" adımları: her gelen kayıt için modülün kayıtlarını okur. Hepsi akışın kimliğinin yetkisi ve firmalarıyla sınırlıdır; hiçbiri yazmaz. */
-import { ayEkle, donemEkle, gunEkle, type Alan, type AlanTipi, type Oge } from "@bordro/db/akis";
+import { ayEkle, donemEkle, gunEkle, type Alan, PERSONEL_ALANLARI, type AlanTipi, type Oge } from "@bordro/db/akis";
+import { hedefTanimi, type BelgeDenetimi, type BelgeHedef, type GelenBelge } from "@bordro/db/belge-okuyucu";
 import type { FirmaAyOzeti, MesaiAyi, MutabakatOzeti, NormKadroOzeti, RaporTablosu, TaseronOzeti } from "@bordro/db/tipler";
 import type { KayitliSorgu, ModelSonucu } from "@bordro/db/veri-modeli";
 import { HttpHatasi } from "../kimlik.js";
@@ -32,6 +33,28 @@ async function kisiyle<S extends { personel_id: string | number }>(o: Ortam, sat
   if (!satirlar.length) return [];
   const m = await kisiler(o.c.db, "p.id = ANY($1)", [[...new Set(satirlar.map((s) => Number(s.personel_id)))]], o.bugun, o.c.kimlik!);
   return satirlar.flatMap((s, i) => { const p = m.get(Number(s.personel_id)); return p ? [{ ...p, ...ek(s, i) }] : []; });
+}
+
+/** Akış kaydına yazılmayan belge alanları */
+const GIZLI_BELGE_ALANI = /^(tc|iban|kart|kart_id|telefon|eposta|adres|sgk_sicil_no)$/;
+
+async function belgeSatirlari(o: Ortam, id: number): Promise<Oge[]> {
+  const d = await kanal<BelgeDenetimi>(o.c, "belgeoku:denetle", id, o.akisFirma, {}), k = o.c.kimlik!;
+  const b = (await o.c.db.query<{ dosya_adi: string; hedef: BelgeHedef | null }>("SELECT g.dosya_adi, s.hedef FROM belge_gelen g LEFT JOIN belge_okuma_sablonu s ON s.id = g.sablon_id WHERE g.id = $1", [id])).rows[0]!;
+  const kart = (await o.c.db.query<{ id: string; tc: string; firma: string }>(`SELECT p.id, p.tc_kimlik_no AS tc, f.kod AS firma FROM personel p JOIN firma f ON f.id = p.firma_id
+    WHERE p.tc_kimlik_no = ANY($1) AND ${F("p.firma_id").replace(/\$1/g, "$2")} ORDER BY p.isten_cikis IS NULL DESC, p.ise_giris DESC`, [[...new Set(d.satirlar.map((x) => x.tc).filter(Boolean))], o.akisFirma !== null ? [o.akisFirma] : k.tumFirmalar ? null : [...k.firmalar]])).rows;
+  const no = d.satirlar.map((x) => { const l = kart.filter((p) => p.tc === x.tc); return Number((x.firma ? l.find((p) => p.firma === x.firma) : l[0])?.id ?? 0); });
+  const m = await kisiler(o.c.db, "p.id = ANY($1)", [no.filter(Boolean)], o.bugun, k), alanAdlari = new Map(d.alanlar.map((x) => [x.alan, x.ad]));
+  const tarih = (x?: string) => { const t = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(x ?? ""); return t ? `${t[3]}-${t[2]}-${t[1]}` : null; };
+  const tutar = (x?: string) => { const t = (x ?? "").replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, ""); return t && Number.isFinite(Number(t)) ? Number(t).toFixed(2) : null; };
+  const bos = Object.fromEntries(PERSONEL_ALANLARI.map((x) => [x.ad, null]));
+  return d.satirlar.map((x, i): Oge => ({
+    ...bos, ...(m.get(no[i]!) ?? {}), belgeNo: id, dosya: b.dosya_adi, hedef: b.hedef ? hedefTanimi(b.hedef).ad : null, satirYeri: x.yer, satirDurumu: x.durum,
+    // Hata metninde okunan değer geçebilir: uzun rakam dizileri (TC, IBAN, kart) yazılmaz
+    sorun: [...x.hatalar, ...x.uyarilar].join(" · ").replace(/\d[\d ]{7,}\d/g, "…"),
+    okunan: Object.entries(x.degerler).filter(([a, v]) => v && !GIZLI_BELGE_ALANI.test(a)).map(([a, v]) => `${alanAdlari.get(a) ?? a}: ${v}`).join(", "),
+    okunanBaslangic: tarih(x.degerler.baslangic), okunanBitis: tarih(x.degerler.bitis), okunanTarih: tarih(x.degerler.tarih), okunanTutar: tutar(x.degerler.tutar),
+  }));
 }
 
 const KAYNAKLAR: Record<string, Kaynak> = {
@@ -129,6 +152,17 @@ const KAYNAKLAR: Record<string, Kaynak> = {
     const f = firmaKapsami(o, a.firma, oge);
     return (await sgkRaporlari(o.c.db, `${F("p.firma_id")} AND r.eklenme > now() - make_interval(days => $2) AND (NOT $3 OR r.izin_id IS NULL)`, [f, Math.max(1, Math.round(Number(a.gun ?? 30)) || 30), a.yalnizYeni !== false]))
       .map(({ _anahtar: _x, _tarih: _t, ...x }) => x);
+  },
+  /** Kaydetmez: satırlar Belge Okuyucu ekranındaki denetimin aynısından geçer. TC, IBAN, kart ve iletişim bilgisi akışa verilmez. */
+  async belgeOku(o, a, oge) {
+    if (a.hangi === "bekleyen") {
+      const l: Oge[] = [];
+      for (const b of await kanal<GelenBelge[]>(o.c, "belgeoku:liste", false)) if (b.durum === "HAZIR" && (o.akisFirma === null || b.firmaId === null || b.firmaId === o.akisFirma)) l.push(...await belgeSatirlari(o, b.id));
+      return l;
+    }
+    const id = Number(oge.belgeNo);
+    if (!Number.isSafeInteger(id) || id <= 0) throw hata422("Kayıtta belge yok. Bu adımı \"Klasöre dosya geldi\" tetikleyicisinden sonra kullanın ya da \"Onay bekleyen bütün belgeler\"i seçin");
+    return belgeSatirlari(o, id);
   },
   async taseronDonem(o, a, oge) {
     const l: Oge[] = []; // yarım aylık dönemler; biten son döneme bakılır

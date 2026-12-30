@@ -17,6 +17,7 @@ import type {
   YemekEkSatiri, YemekEkGirdi, YemekEkTuru, MultinetSiparisGirdi, MultinetSiparisOzeti, MultinetBakiyeRaporu, YanHakTarifeGirdi,
 } from "@bordro/db/tipler";
 import type { BordroCiktiTasarimi } from "@bordro/db/tipler";
+import type { BelgeDenetimi, BelgeDetayi, BelgeHedef, BelgeOnaySecenegi, BelgeOnaySonucu, BelgeSablonTanimi, BelgeSablonu, BelgeSonucu, GelenBelge } from "@bordro/db/belge-okuyucu";
 import type { UcretKarari, UcretKararOzeti, UcretPersoneli, ZamGirdisi } from "@bordro/db/ucret-zam";
 import type { AkisCizimi, AkisDetayi, AkisGirdisi, AkisKarari, AkisOnerisi, AkisOzeti, AkisSecenekleri, Alan, CalismaDetayi, CalismaOzeti, DenemeSonucu, Deger, KararSonucu } from "@bordro/db/akis";
 import type { Avans, Izin, KayitTablolari, TabloAdi } from "./tablolar";
@@ -478,6 +479,8 @@ export interface Api {
   "dosya:tabloSec": () => string | null;
   "dosya:icraSec": () => string | null;
   "dosya:kapamaSec": () => string | null;
+  /** Belge Okuyucu için Excel, CSV, PDF ya da resim (yalnız sunucu sürümü). */
+  "dosya:belgeSec": () => string[];
   /** Maaş Çalışmaları çalışma alanları: yerel JSON dosyası (userData). */
   /** Maaş Çalışmaları: diğer modüllerden salt okunur veri (şimdilik Maaş Listesi). TC ve IBAN dahil edilmez; tutarlar TL. */
   "maas:modulVeri": (tur: "maasListesi", firmaId: number, yil: number, ay: number, odeme: BankaOdemeTuru) => { basliklar: string[]; satirlar: Array<Array<string | number | null>> };
@@ -625,6 +628,25 @@ export interface Api {
   "vk:gozat": (yol: string, girdi?: VeriKaynagiGirdi, id?: number) => VeriKaynagiOge[];
   "vk:cek": (id: number) => void;
   "vk:detay": (id: number) => VeriKaynagiDetay;
+  /** Belge Okuyucu (yalnız sunucu sürümü). `biten`: aktarılan ve yok sayılan belgeler. */
+  "belgeoku:liste": (biten: boolean) => GelenBelge[];
+  /** `yol`: `dosya:belgeSec` sonucu. `hedef` verilirse yalnız o hedefin şablonları denenir. */
+  "belgeoku:yukle": (yol: string, hedef: BelgeHedef | null) => GelenBelge;
+  "belgeoku:icerik": (id: number) => BelgeDetayi;
+  /** Kaydedilmemiş şablonu belgede dener, yazmaz. */
+  "belgeoku:sablonDene": (id: number, tanim: BelgeSablonTanimi) => BelgeSonucu & { eksikler: string[]; toplam: number };
+  "belgeoku:sablonlar": () => BelgeSablonu[];
+  /** `eslesen`: yeni şablonla onaya hazır olan bekleyen belge sayısı. */
+  "belgeoku:sablonKaydet": (s: { id: number | null; ad: string; tanim: BelgeSablonTanimi; aktif: boolean }) => { id: number; eslesen: number };
+  "belgeoku:sablonSil": (id: number) => void;
+  "belgeoku:sec": (id: number, sablonId: number) => GelenBelge;
+  "belgeoku:denetle": (id: number, firmaId: number | null, secenek: BelgeOnaySecenegi) => BelgeDenetimi;
+  /** `dosya.veri` ekrana `dosya:excelSec` sonucu gibi bir belirteç olarak gelir. */
+  "belgeoku:uygula": (id: number, firmaId: number | null, secenek: BelgeOnaySecenegi, idler: number[]) => BelgeOnaySonucu;
+  "belgeoku:yoksay": (id: number) => void;
+  "belgeoku:yenidenAc": (id: number) => GelenBelge;
+  /** Belgenin aslını açar ya da indirir. */
+  "belgeoku:dosya": (id: number) => void;
   "sgkrapor:liste": (suzgec?: SgkRaporSuzgeci) => { satirlar: SgkRaporSatiri[]; kesildi: boolean };
   "sgkrapor:dosyalar": () => SgkRaporDosyasi[];
   /** Okunamayan dosyaları yeniden dener; kaç dosya sıfırlandığını döner. */
@@ -883,7 +905,7 @@ export interface OrgGorev {
   personel_sayisi: number; yururluk_surum: number | null; tanim_sayisi: number;
 }
 /** Veri Kaynakları (yalnız sunucu sürümü): bağlanılan kaynaktan sunucu veriyi kendiliğinden çeker. */
-export type VeriKaynagiHedefi = "excel" | "pdks" | "zirve" | "sgk_rapor";
+export type VeriKaynagiHedefi = "excel" | "pdks" | "zirve" | "sgk_rapor" | "belge";
 export type VeriKaynagiTuru = "KLASOR" | "EXCEL_DOSYA" | "HARICI_SQL" | "GOOGLE_SHEETS" | "REST_API" | "EPOSTA_IMAP" | "SYNOLOGY_DSM";
 /** Türüne göre bağlantı ayarı; alanları ve kuralları sunucuda (`kaynak/baglayici.ts` AYAR_SEMALARI). Parola burada DEĞİL, `gizli` alanındadır. */
 export type VeriKaynagiAyar = Record<string, string | number | boolean | string[] | null>;
@@ -1022,6 +1044,7 @@ export const KANALLAR: readonly Kanal[] = [
   "oneri:liste", "oneri:onayla", "oneri:reddet", "oneri:geriAl",
   "odeme:ay", "odeme:kalemSirasi", "odeme:birinciSabitle", "odeme:birinciAc", "odeme:eksiCoz", "odeme:eksiGeriAl",
   "isa:ozet", "isa:rapor", "isa:surecKaydet", "isa:surecSil", "isa:threadKaydet", "isa:threadSil", "isa:pipelineKaydet", "isa:pipelineSil", "isa:adimKaydet",
+  "belgeoku:liste", "belgeoku:yukle", "belgeoku:icerik", "belgeoku:sablonDene", "belgeoku:sablonlar", "belgeoku:sablonKaydet", "belgeoku:sablonSil", "belgeoku:sec", "belgeoku:denetle", "belgeoku:uygula", "belgeoku:yoksay", "belgeoku:yenidenAc", "belgeoku:dosya", "dosya:belgeSec",
   "vk:liste", "vk:kaydet", "vk:sil", "vk:durum", "vk:dosyaAl", "vk:veriAl", "vk:ayar", "vk:test", "vk:gozat", "vk:suruculer", "vk:yapi", "vk:cek", "vk:detay", "sgkrapor:liste", "sgkrapor:dosyalar", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
   "ucret:personel", "ucret:kararlar", "ucret:karar", "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl",
   "org:sema", "org:birimKaydet", "org:birimSil", "org:gorevKaydet", "org:gorevSil", "org:tanimListe", "org:tanimKaydet", "org:tanimDurum", "org:kontrol", "org:personelEsle", "org:sablon", "org:excelOnizle", "org:excelUygula", "isa:sablon", "isa:excelOnizle", "isa:excelUygula",
@@ -1073,6 +1096,7 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "odeme:kalemSirasi", "odeme:birinciSabitle", "odeme:birinciAc", "odeme:eksiCoz", "odeme:eksiGeriAl",
   "hukuk:arabuluculukKaydet",
   "icra:kesintiKaydet", "icra:kesintiSil", "icra:kapamaYukle", "icra:kapamaSil", "icra:gecmisExcelUygula",
+  "belgeoku:yukle", "belgeoku:sablonKaydet", "belgeoku:sablonSil", "belgeoku:sec", "belgeoku:uygula", "belgeoku:yoksay", "belgeoku:yenidenAc",
   "vk:kaydet", "vk:sil", "vk:durum", "vk:cek", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
   "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl",
   "org:birimKaydet", "org:birimSil", "org:gorevKaydet", "org:gorevSil", "org:tanimKaydet", "org:tanimDurum", "org:personelEsle",

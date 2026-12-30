@@ -19,7 +19,7 @@ Liste ve ayarları tek yerdedir: `packages/db/src/akis/katalog.ts`.
 | Tetikleyiciler | Belirli zaman, programdaki olay, yaklaşan tarih, elle ya da başka akıştan, bir akışın hatası |
 | Mantık | Koşul, çoklu dal, süz, birleştir, bekle, başka akışı çalıştır, hata ver ve dur |
 | Dönüştür | Alan hesapla (formül), grupla ve topla, sırala, ilk kayıtlar, tekrarları at, listeye çevir |
-| Veri getir | Personel, izin ve avans, puantaj ve mesai, bordro, hukuk, finans, SGK, taşeron, görevler, raporlar, Veri Modeli sorguları, veri kontrolü |
+| Veri getir | Personel, izin ve avans, puantaj ve mesai, bordro, hukuk, finans, SGK, gelen belgeler, taşeron, görevler, raporlar, Veri Modeli sorguları, veri kontrolü |
 | Yapay zekâ | Agenta yaptır, modele sor, sınıflandır |
 | İnsana sor | Onay iste, seçenekli soru |
 | Yap | Uyarı, görev, takvim, kanal iletisi, not, belge, e-posta, ödeme, izin, avans, bordro kalemi |

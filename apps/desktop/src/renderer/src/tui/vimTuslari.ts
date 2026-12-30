@@ -24,7 +24,7 @@ export const KISAYOL_GRUPLARI: readonly KisayolGrubu[] = [
   { baslik: "OFİS ARAÇLARI", kisayollar: [k("D", "dokuman"), k("B", "ofisTakvim"), k("L", "belgeStudyosu")] },
   { baslik: "AI", kisayollar: [k("1", "aiAgentlar"), k("2", "aiSkiller"), k("3", "aiAraclar"), k("Q", "otomasyon"), k("c", "aiModeller")] },
   { baslik: "RAPOR · BELGE", kisayollar: [k("r", "rapor"), k("d", "belge")] },
-  { baslik: "VERİ", kisayollar: [k("w", "veriKaynaklari"), k("X", "sgkRapor"), k("x", "iceaktar"), k("z", "aktarim"), k("Z", "karsilastirma"), k("q", "db")] },
+  { baslik: "VERİ", kisayollar: [k("w", "veriKaynaklari"), k("5", "belgeOkuyucu"), k("X", "sgkRapor"), k("x", "iceaktar"), k("z", "aktarim"), k("Z", "karsilastirma"), k("q", "db")] },
   { baslik: "YÖNETİM", kisayollar: [k(",", "ayarlar"), k("W", "parametreler"), k("U", "kullaniciYetki"), k("I", "disApi"), k("E", "yardim")] },
 ];
 

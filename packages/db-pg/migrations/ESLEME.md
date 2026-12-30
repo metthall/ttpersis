@@ -189,3 +189,6 @@ Yalnız PG. AI > Agentlar, Skill'ler, Araçlar: `ai_skill`, `ai_arac`, `ai_kapal
 
 ## 0081 ucret_karari
 Yalnız PG. Ücretlendirme > Zam ve sıkışma: `ucret_karari` (taslak, uygulandı, geri alındı) ve kişi bazında eski/yeni ücret (`ucret_karari_satiri`). Kullanan: `apps/server/src/rpc/ucret.ts`.
+
+## 0082 belge_okuyucu
+Yalnız PG. Belge Okuyucu: `belge_okuma_sablonu` (alan kuralları) ve `belge_gelen` (dosya içeriği ve okunan metin kişisel veri taşır; Database ekranının okuma rolüne kapalı, biten belgede 30 gün sonra silinir). `veri_kaynagi.hedef` denetimine `belge` eklenir. Kullanan: `apps/server/src/belge-oku/`, `apps/server/src/rpc/belge-oku.ts`.

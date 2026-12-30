@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import {
   AlarmClock, ArrowDownUp, Banknote, BellRing, BookText, Bot, Briefcase, Building2, CalendarClock, CalendarDays, CheckCheck, CircleHelp, ClipboardList, Clock3, Combine, FileText, Filter, Fingerprint, FunctionSquare, GitBranch, GitFork, HandCoins, Hourglass,
-  Landmark, List, ListChecks, ListEnd, Mail, MessageSquare, OctagonX, Play, Receipt, Scale, ShieldPlus, Sigma, Sparkles, Split, StickyNote, Table2, Tags, TriangleAlert, User, UserCheck, Users, Wallet, Workflow, Zap, type LucideIcon,
+  Landmark, List, ListChecks, ListEnd, Mail, MessageSquare, OctagonX, Play, Receipt, Scale, ShieldPlus, Sigma, Sparkles, Split, StickyNote, Table2, Tags, TriangleAlert, User, UserCheck, Users, Wallet, Workflow, Zap, type LucideIcon, ScanText,
 } from "lucide-react";
 import { dugumTanimi, gosterDeger, type Alan, type CalismaHali, type GorunenOge, type GrupKodu, type OneriDurumu } from "@bordro/db/akis";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +22,7 @@ export const GRUP_RENGI: Record<GrupKodu, { serit: string; simge: string; tutama
 const SIMGE: Record<string, LucideIcon> = {
   zaman: AlarmClock, olay: Zap, yaklasan: CalendarClock, elle: Play, hata: TriangleAlert, kosul: GitBranch, dal: Split, filtre: Filter, birlestir: Combine, bekle: Hourglass, altAkis: Workflow, dur: OctagonX,
   hesapla: FunctionSquare, ozetle: Sigma, sirala: ArrowDownUp, sinirla: ListEnd, tekille: ListChecks, liste: List, personeller: Users, personelKarti: User, belgeKontrol: FileText, izinler: CalendarDays, izinBakiyesi: CalendarDays, avanslar: HandCoins,
-  eksikGun: Fingerprint, mesailer: Clock3, normKadro: Building2, pdksDurumu: Fingerprint, ayOzeti: ClipboardList, bordrolar: Receipt, bordroOnerileri: Receipt, icraDosyalari: Scale, arabuluculuklar: Scale, odemeler: Banknote, sgkRaporlari: ShieldPlus,
+  eksikGun: Fingerprint, mesailer: Clock3, normKadro: Building2, pdksDurumu: Fingerprint, ayOzeti: ClipboardList, bordrolar: Receipt, bordroOnerileri: Receipt, icraDosyalari: Scale, arabuluculuklar: Scale, odemeler: Banknote, sgkRaporlari: ShieldPlus, belgeOku: ScanText,
   taseronDonem: Briefcase, gorevler: ListChecks, rapor: Table2, sorgu: Table2, veriKontrol: CheckCheck, onay: UserCheck, sor: CircleHelp, uyari: BellRing, gorev: ListChecks, takvim: CalendarDays, ileti: MessageSquare, not: StickyNote, belge: BookText,
   agent: Bot, modeleSor: Sparkles, siniflandir: Tags, eposta: Mail, odeme: Banknote, izinKaydi: CalendarDays, avansKaydi: HandCoins, bordroKalemi: Wallet, finans: Landmark,
 };
