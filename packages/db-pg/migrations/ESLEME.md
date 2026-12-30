@@ -195,3 +195,6 @@ Yalnız PG. AI > Bağlantılar: `baglanti` (Notion, Craft, Miro, Telegram, MCP, 
 
 ## 0083 vt_izleme
 Yalnız PG. Yönetim sayfası > Veritabanı: `vt_boyut` (günlük tablo boyutu), `vt_yavas_sorgu` (yavaş sorguların günlük toplamı, sabitleri silinmiş metin), `vt_denetim` (veri bütünlüğü sonuçları). Kullanan: `apps/server/src/vt-izleme.ts`, `rotalar/veritabani.ts`.
+
+## 0084 kademe_kariyer
+Yalnız PG. Ücretlendirme > Kademe ve bantlar: `ucret_kademesi`, `ucret_bandi` (yürürlük ve net/brüt başına alt, orta, üst), `gorev_kademesi`. Personel > Kariyer ve yedekleme: `performans_notu` (kişi ve yıl başına A-D), `kariyer_adimi`, `kritik_gorev`, `halef_adayi`. Kullanan: `apps/server/src/rpc/ucret-yapi.ts`, `kariyer.ts`. Kademe kodu büyük küçük harfe bakmadan tekildir. Göçten sonra Database ekranının rolü yeniden kurulmadıkça yeni tablolar orada görünmez.

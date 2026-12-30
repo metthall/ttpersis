@@ -56,6 +56,9 @@ describe("hazır roller (veritabanı gerekmez)", () => {
       expect(yazan, kod).toEqual([]);
     }
   });
+  it("performans notu ve yedekleme planı yalnız personeli yöneten hazır rollerde", () => {
+    for (const r of roller) for (const i of ["kariyer.oku", "kariyer.yaz"]) expect(r.izinler.includes(i), `${r.kod} ${i}`).toBe(["HAZIR_MUDUR", "HAZIR_BORDRO_GIRISI"].includes(r.kod));
+  });
   it("maaşlar gizli rolü ücret/IBAN/finans/bordro verisini taşıyan izinleri içermez", () => {
     const k = new Set(roller.find((r) => r.kod === "HAZIR_YALNIZ_GORUNTULE_GIZLI")!.izinler);
     for (const y of ["alan.ucret", "alan.iban", "alan.bes", "alan.icra", "bordro.oku", "finans.oku", "muhasebe.oku", "odeme.oku", "multinet.oku", "cikti.pusula", "cikti.banka"]) expect(k.has(y), y).toBe(false);

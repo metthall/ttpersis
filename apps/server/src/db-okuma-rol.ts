@@ -17,6 +17,7 @@ export const DB_DISLANAN: readonly string[] = [
   "baglanti", "baglanti_gunlugu", "baglanti_olayi",
   "ai_sohbet", "ai_mesaj", "ai_baglanti", "ai_agent", "ai_calisma", "ai_surum",
   "otomasyon_calismasi", "otomasyon_adimi",
+  "performans_notu", "halef_adayi",   // kariyer.oku izni ister, Database ekranı o izni aramaz
 ];
 const AD = /^[a-z_][a-z0-9_]{2,40}$/;
 const ident = (s: string): string => `"${s.replace(/"/g, '""')}"`;

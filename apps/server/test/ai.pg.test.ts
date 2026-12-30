@@ -149,6 +149,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     expect(karar.durum, JSON.stringify(karar.json)).toBe(200);
     const d = { yil: 2026, ay: 10 }, f = { firmaId: fX, ...d };
     const cagrilar: Array<[string, object]> = [
+      ["ucret_kademeleri", { tarih: "2027-01-01" }], ...["notlar", "basamaklar", "adaylar", "yedekleme", "ayrilma"].map((ne): [string, object] => ["kariyer", { ne, yil: 2026, sonAy: "2026-12", firmaId: fX }]),
       ["ucret_kararlari", {}], ["ucret_kararlari", { kararId: karar.json.sonuc.id }],
       ["puantaj_tablosu", f], ["puantaj_tablosu", { ...f, personelId: pX, gunler: true }], ["puantaj_tablosu", { firmaId: null, ...d, gun: 3 }],
       ["puantaj_sorunlari", { ne: "sorunluGunler", ...f }], ["puantaj_sorunlari", { ne: "izinOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "kadroOnerileri", firmaId: null }], ["puantaj_sorunlari", { ne: "aktarimlar", firmaId: fX }],

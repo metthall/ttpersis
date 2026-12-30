@@ -42,3 +42,6 @@ export function islemIzni(kod: string): boolean {
   const l = izinler();
   return !l || l.includes(kod);
 }
+
+/** Bütün firmaları etkileyen kayıtlar (kademe, bant, basamak) için: kullanıcı tüm firmalara yetkili mi? Asıl denetim sunucuda. */
+export const grupYetkisi = (): boolean => (window as unknown as { __tumFirmalar?: boolean }).__tumFirmalar !== false;

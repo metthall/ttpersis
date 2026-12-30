@@ -12,23 +12,26 @@ import { degisenler, zamHesapla, type UcretKarari, type UcretKararOzeti, type Uc
 import { hesapla, parametre } from "@bordro/motor";
 import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
-import { HttpHatasi, firmaErisimi, firmaSuzgeci, type Kimlik } from "../kimlik.js";
+import { HttpHatasi, firmaErisimi, firmaSuzgeci, izinVar, type Kimlik } from "../kimlik.js";
 import type { Ctx } from "../sunucu.js";
+import { bantSql, GOREV_ADI, GOREV_ANAHTARI, notSql } from "./gorev-anahtar.js";
 import { kayitGuncelleTx } from "./kayit.js";
 import { islemOncesiYedek } from "./oneri.js";
 
-const dogrula = <T>(s: z.ZodType<T>, v: unknown): T => {
+export const dogrula = <T>(s: z.ZodType<T>, v: unknown): T => {
   const r = s.safeParse(v);
   if (!r.success) throw new HttpHatasi(422, "gecersiz-girdi", `Geçersiz girdi: ${r.error.issues[0]?.path.join(".") || "?"} ${r.error.issues[0]?.message ?? ""}`.trim());
   return r.data;
 };
-const idT = z.number().int().positive();
-const kurusT = z.number().int().positive().max(1e11);
-const yururlukT = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])-01$/, "Yürürlük ayın 1'i olmalı");
+export const idT = z.number().int().positive();
+export const kurusT = z.number().int().positive().max(1e11);
+export const yururlukT = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])-01$/, "Yürürlük ayın 1'i olmalı");
+const oranT = z.string().regex(/^\d{1,3}(\.\d{1,2})?$/, "Oran 0 ile 999 arasında olmalı");
+const matrisSatiri = z.object({ ALT: oranT, ORTA: oranT, UST: oranT }).strict();
 const metinT = z.string().max(200).nullable();
 const girdiT: z.ZodType<ZamGirdisi> = z.object({
   ayar: z.object({
-    yururluk: yururlukT, oran: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/, "Oran 0 ile 999 arasında olmalı"),
+    yururluk: yururlukT, oran: oranT, matris: z.object({ A: matrisSatiri, B: matrisSatiri, C: matrisSatiri, D: matrisSatiri }).strict().nullish(),
     tabanNetKurus: kurusT, tabanBrutKurus: kurusT, tamTl: z.boolean(),
     sikismaYuzde: z.number().int().min(0).max(100), kidemAy: z.number().int().min(1).max(120), sikismaDuzelt: z.boolean(),
   }).strict().refine((a) => a.tabanNetKurus < a.tabanBrutKurus, "Net asgari ücret brütten küçük olmalı"),
@@ -36,18 +39,25 @@ const girdiT: z.ZodType<ZamGirdisi> = z.object({
   elle: z.record(z.string().regex(/^\d+$/), kurusT), haric: z.array(idT).max(20000),
 }).strict();
 
+/** Performans notu ayrı izne bağlıdır; izni olmayan nota göre zam hazırlayamaz (herkes sessizce tek oran alırdı). */
+const notGorur = (k: Kimlik): boolean => izinVar(k, "kariyer.oku");
+const bantJson = (t: string): string => `CASE WHEN ${t}.alt_kurus IS NOT NULL THEN json_build_object('altKurus', ${t}.alt_kurus, 'ortaKurus', ${t}.orta_kurus, 'ustKurus', ${t}.ust_kurus) END`;
 const SAYILAR = ["personelId", "kisiId", "firmaId", "ucretKurus"] as const;
-async function personelOku(q: Sorgulayici, k: Kimlik, yururluk: string, kararId: number | null): Promise<UcretKisi[]> {
+async function personelOku(q: Sorgulayici, k: Kimlik, yururluk: string, kararId: number | null, notOku = notGorur(k)): Promise<UcretKisi[]> {
   const r = await q.query<Record<string, unknown>>(
     `SELECT p.id AS "personelId", p.kisi_id AS "kisiId", p.firma_id AS "firmaId", f.kod AS "firmaKod", p.ad, p.soyad, p.sicil_no AS "sicilNo", s.ad AS "subeAd", l.ad AS "lokasyonAd",
-            p.departman, COALESCE(g.ad, p.gorev) AS gorev, p.grup, p.sozlesme_turu AS sozlesme, to_char(COALESCE(p.kidem_baslangic, p.ise_giris),'YYYY-MM-DD') AS "kidemBaslangic",
+            p.departman, ${GOREV_ADI} AS gorev, p.grup, p.sozlesme_turu AS sozlesme, to_char(COALESCE(p.kidem_baslangic, p.ise_giris),'YYYY-MM-DD') AS "kidemBaslangic",
             p.ucret_kurus AS "ucretKurus", p.ucret_tipi AS "ucretTipi", p.ucret_sekli AS "ucretSekli", p.tahakkuk_sekli AS "tahakkukSekli",
             (SELECT to_char(max(uk.yururluk),'YYYY-MM-DD') FROM ucret_karari_satiri us JOIN ucret_karari uk ON uk.id = us.karar_id
-              WHERE us.personel_id = p.id AND uk.durum = 'UYGULANDI' AND uk.yururluk > $1::date - interval '6 months' AND uk.id IS DISTINCT FROM $3::bigint) AS "sonKarar"
+              WHERE us.personel_id = p.id AND uk.durum = 'UYGULANDI' AND uk.yururluk > $1::date - interval '6 months' AND uk.id IS DISTINCT FROM $3::bigint) AS "sonKarar",
+            k.kod AS "kademeKod", n.harf, ${bantJson("bo")} AS "bantOnce", ${bantJson("by")} AS bant
        FROM personel p JOIN firma f ON f.id = p.firma_id JOIN sube s ON s.id = p.sube_id
        LEFT JOIN lokasyon l ON l.id = p.lokasyon_id LEFT JOIN org_gorev g ON g.id = p.org_gorev_id
+       LEFT JOIN gorev_kademesi gk ON gk.gorev_anahtar = ${GOREV_ANAHTARI} LEFT JOIN ucret_kademesi k ON k.id = gk.kademe_id
+       ${bantSql("bo", "gk.kademe_id", "$1::date - 1")} ${bantSql("by", "gk.kademe_id", "$1::date")}
+       ${notSql("n", "$4 AND x.yil = EXTRACT(YEAR FROM $1::date) - 1")}
       WHERE p.ise_giris <= $1::date AND (p.isten_cikis IS NULL OR p.isten_cikis >= $1::date) AND ($2::bigint[] IS NULL OR p.firma_id = ANY($2::bigint[]))
-      ORDER BY f.kod, p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`, [yururluk, firmaSuzgeci(k), kararId]);
+      ORDER BY f.kod, p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`, [yururluk, firmaSuzgeci(k), kararId, notOku]);
   return r.rows.map((x) => { for (const a of SAYILAR) if (x[a] != null) x[a] = Number(x[a]); return x as unknown as UcretKisi; });
 }
 
@@ -103,6 +113,21 @@ async function bordroKapisi(q: Istemci, kararId: number, yururluk: string, geriA
   if (eksik.length) throw new HttpHatasi(409, "onceki-ay-acik", `${ayAdi(oncekiYil, oncekiAy)} bordrosu henüz yapılmamış: ${eksik.slice(0, 5).join(", ")}. Önce o ayı hesaplayıp kilitleyin.`);
 }
 
+/** Nota göre hazırlanan taslak, sonradan değişen not ya da bantla farklı sonuç veriyorsa uygulanmaz. */
+async function notlarAyniMi(q: Istemci, k: Kimlik, karar: KararKaydi): Promise<void> {
+  const satirlar = zamHesapla(await personelOku(q, k, karar.yururluk, karar.id, true), karar.girdi).satirlar, simdi = new Map(satirlar.map((s) => [s.kisi.personelId, s.yeniKurus]));
+  // Kartı değişmiş ya da ayrılmış kişiyi kartlaraYaz kendi iletisiyle söyler.
+  const farkli = (await q.query<{ id: number; yeni: string; ad: string }>(
+    `SELECT u.personel_id AS id, u.yeni_kurus::text AS yeni, p.ad || ' ' || p.soyad AS ad FROM ucret_karari_satiri u JOIN personel p ON p.id = u.personel_id
+      WHERE u.karar_id = $1 AND p.ucret_kurus = u.eski_kurus AND p.ucret_sekli = u.ucret_sekli AND p.tahakkuk_sekli = u.tahakkuk_sekli ORDER BY 3`, [karar.id])).rows
+    .filter((s) => simdi.has(Number(s.id)) && simdi.get(Number(s.id)) !== Number(s.yeni)).map((s) => s.ad);
+  // Taslakta zam almayan (ör. D, %0) ama yeni notuyla alacak olanlar
+  const karardaki = (await q.query<{ p: number; f: number }>("SELECT personel_id AS p, firma_id AS f FROM ucret_karari_satiri WHERE karar_id = $1", [karar.id])).rows;
+  const kisiler = new Set(karardaki.map((x) => Number(x.p))), firmalar = new Set(karardaki.map((x) => Number(x.f)));
+  farkli.push(...satirlar.filter((s) => !s.haric && s.farkKurus !== 0 && s.kisi.harf && !kisiler.has(s.kisi.personelId) && firmalar.has(s.kisi.firmaId)).map((s) => `${s.kisi.ad} ${s.kisi.soyad}`));
+  if (farkli.length) throw new HttpHatasi(409, "hesap-degismis", `Taslaktan sonra performans notu, bant ya da kart değişmiş; ${farkli.length} kişinin zammı artık farklı: ${farkli.slice(0, 5).join(", ")}${farkli.length > 5 ? "…" : ""}. Taslağı açıp yeniden kaydedin.`);
+}
+
 /** Kararı kartlara yazar. `ileri`: eski → yeni; değilse geri alma. Kart karardan sonra değiştiyse hiçbir şey yazılmaz. */
 async function kartlaraYaz(c: Ctx, q: Istemci, karar: KararKaydi, ileri: boolean): Promise<number> {
   const k = c.kimlik!;
@@ -139,6 +164,8 @@ export const ucretKanallari = {
     const r = (await c.db.query<Record<string, unknown>>(`${OZET} WHERE k.id = $1 GROUP BY k.id HAVING $2::bigint[] IS NULL OR bool_and(s.firma_id = ANY($2::bigint[]))`, [id, firmaSuzgeci(c.kimlik!)])).rows[0];
     if (!r) throw new HttpHatasi(404, "bulunamadi", "Ücret kararı bulunamadı");
     const girdi = (await c.db.query<{ girdi: ZamGirdisi }>("SELECT girdi FROM ucret_karari WHERE id = $1", [id])).rows[0]!.girdi;
+    // Tablo ile eski/yeni ücretin yan yana gelmesi kişinin notunu ele verir.
+    if (girdi.ayar.matris && !notGorur(c.kimlik!)) throw new HttpHatasi(403, "izin-yok", "Bu karar performans notuna göre hazırlanmış; ayrıntısı için performans notlarını görme izni gerekir");
     const satirlar = (await c.db.query<Record<string, unknown>>(
       `SELECT u.personel_id AS "personelId", f.kod AS "firmaKod", p.ad, p.soyad, COALESCE(g.ad, p.gorev) AS gorev, u.ucret_sekli AS "ucretSekli", u.tahakkuk_sekli AS "tahakkukSekli",
               u.eski_kurus AS "eskiKurus", u.yeni_kurus AS "yeniKurus", u.uyarilar
@@ -154,6 +181,7 @@ export const ucretKanallari = {
     const eskiId = a[2] == null ? null : dogrula(idT, a[2]), surum = eskiId === null ? 0 : dogrula(idT, a[3]);
     const k = c.kimlik!;
     if (girdi.kapsam.firmaId !== null && !firmaErisimi(k, girdi.kapsam.firmaId)) throw new HttpHatasi(403, "firma-izni-yok", "Bu firmaya erişim izniniz yok");
+    if (girdi.ayar.matris && !notGorur(k)) throw new HttpHatasi(403, "izin-yok", "Nota göre zam için performans notlarını görme izni gerekir");
     return islem(c.db, async (q) => {
       if (eskiId !== null) {
         const e = await kararKilitle(q, k, eskiId);
@@ -172,7 +200,7 @@ export const ucretKanallari = {
          SELECT $1, x.p, x.f, x.us, x.ts, x.e, x.y, x.et, x.yt, ARRAY(SELECT jsonb_array_elements_text(x.u))
            FROM jsonb_to_recordset($2::jsonb) AS x(p bigint, f bigint, us text, ts text, e bigint, y bigint, et text, yt text, u jsonb)`,
         [id, JSON.stringify(satirlar.map((s) => ({ p: s.kisi.personelId, f: s.kisi.firmaId, us: s.kisi.ucretSekli, ts: s.kisi.tahakkukSekli, e: s.eskiKurus, y: s.yeniKurus, et: s.kisi.ucretTipi, yt: s.yeniTipi, u: s.uyarilar })))]);
-      await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "ucret_karari", kayitId: id, islem: eskiId === null ? "EKLE" : "GÜNCELLE", yeni: { ad, yururluk: girdi.ayar.yururluk, oran: girdi.ayar.oran, kisi: satirlar.length }, ip: c.ip });
+      await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "ucret_karari", kayitId: id, islem: eskiId === null ? "EKLE" : "GÜNCELLE", yeni: { ad, yururluk: girdi.ayar.yururluk, oran: girdi.ayar.oran, ...(girdi.ayar.matris ? { matris: girdi.ayar.matris } : {}), kisi: satirlar.length }, ip: c.ip });
       return { id, surum: Number(r.surum) };
     });
   },
@@ -196,6 +224,7 @@ export const ucretKanallari = {
       if (e.surum !== surum) throw new HttpHatasi(409, "surum-cakismasi", "Taslak başkası tarafından değiştirilmiş; yeniden açın", { guncelSurum: e.surum });
       const alti = (await q.query<{ ad: string }>("SELECT p.ad || ' ' || p.soyad AS ad FROM ucret_karari_satiri u JOIN personel p ON p.id = u.personel_id WHERE u.karar_id = $1 AND 'TABAN_ALTI' = ANY(u.uyarilar) ORDER BY 1", [id])).rows;
       if (alti.length) throw new HttpHatasi(422, "asgari-alti", `${alti.length} kişinin yeni ücreti asgari ücretin altında: ${alti.slice(0, 5).map((x) => x.ad).join(", ")}. Taslakta düzeltin ya da hariç tutun.`);
+      if (e.girdi.ayar.matris) await notlarAyniMi(q, k, e);
       await bordroKapisi(q, id, e.yururluk, false);
       return e;
     };

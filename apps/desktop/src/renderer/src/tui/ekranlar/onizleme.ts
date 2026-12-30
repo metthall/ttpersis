@@ -1,8 +1,9 @@
-/** Yan Haklar ve Ücretlendirme tasarım önizlemeleri: "Ücret kararları" dışında veritabanına bağlı değildir, örnek verileri klasik sayfalarla ortaktır. */
+/** Yan Haklar tasarım önizlemeleri veritabanına bağlı değildir, örnek verileri klasik sayfalarla ortaktır. Ücretlendirme gerçek veriye bağlıdır. */
 import * as V from "@/sayfalar/yanhaklar/ornekVeri";
 import type { RozetTon } from "@/sayfalar/yanhaklar/YanHaklarOrtak";
 import { sekme, type Baglam, type Cift, type Ekran, type Islem, type Kolon, type Renk, type Sekme } from "../tipler";
 import { islemIzni } from "@/lib/alan-izin";
+import { gecerliBant, type GorevSatiri, type UcretKademesi } from "@bordro/db/ucret-bant";
 import type { UcretKararDurumu, UcretKararOzeti } from "@bordro/db/ucret-zam";
 import { onayla, silIslemi } from "./ortak";
 
@@ -75,7 +76,11 @@ const kararlar = sekme<UcretKararOzeti>({
 });
 export const ucretlendirme: Ekran = { baslik: "Ücretlendirme", sekmeler: [
   kararlar,
-  tablo("Skala", V.SKALA.map((s) => ({ grup: s.grup, k1: s.k[0], k2: s.k[1], k3: s.k[2], k4: s.k[3] })), [["Grup", "grup"], ["Kademe 1", "k1", "kurus"], ["Kademe 2", "k2", "kurus"], ["Kademe 3", "k3", "kurus"], ["Kademe 4", "k4", "kurus"]], { ozet: [["Skala", "Örnek Firma A.Ş. 2026"]], islem: ["Yeni sürüm"] }),
-  tablo("Kişi ücret çizelgesi", V.CIZELGE, [["Başlangıç", "bas"], ["Bitiş", "bit"], ["Ücret", "ucret", "kurus"], ["Kaynak", "kaynak", "durum"]], { ozet: [["Personel", "Personel A"]] }),
-  tablo("Maliyet etkisi", V.MALIYET, [["Birim", "birim"], ["Kişi", "kisi", "sayi"], ["Aylık", "aylik", "kurus"], ["Yıllık", "yillik", "kurus"]]),
+  sekme<GorevSatiri & { kademe: UcretKademesi | null }>({
+    ad: "Görev ve kademe", anahtar: (r) => r.anahtar, bos: "Görev yok.",
+    kolonlar: [{ b: "Görev", d: (r) => r.ad, g: 44 }, { b: "Çalışan", d: (r) => r.kisi, t: "sayi" }, { b: "Kademe", d: (r) => (r.kademe ? `${r.kademe.kod} ${r.kademe.ad}` : "Bağlı değil"), g: 44, renk: (r) => (r.kademe ? undefined : "uyari") },
+      ...(["altKurus", "ortaKurus", "ustKurus"] as const).map((a, i): Kolon<GorevSatiri & { kademe: UcretKademesi | null }> => ({ b: `Net bant ${["alt", "orta", "üst"][i]}`, d: (r) => (r.kademe ? gecerliBant(r.kademe, "NET", new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }))?.[a] : undefined), t: "kurus" }))],
+    yukle: async () => { const y = await window.api["ucret:yapi"](); return { satirlar: y.gorevler.map((g) => ({ ...g, kademe: y.kademeler.find((k) => k.id === g.kademeId) ?? null })), uyarilar: ["Kademe ve bantlar klasik görünümde düzenlenir."] }; },
+    islemler: () => [],
+  }),
 ] };
