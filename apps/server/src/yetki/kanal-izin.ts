@@ -95,6 +95,7 @@ export const KANAL_IZIN: Record<string, KanalIzni> = {
   "sablon:alanlar": G("personel.oku"), "belge:alanlar": G("personel.oku"),
   "pdf:bilgi": G("personel.oku"), "pdf:birlestir": G("personel.oku"), "pdf:bol": G("personel.oku"),
   "belge:uret": G("personel.oku", "alan.tc", "alan.ucret", "alan.iban"),
+  "ozluk:takip": G("personel.oku"), "ozluk:zorunluKaydet": G("parametre.yaz"),
   "ozluk:liste": G("personel.oku"), "kisi:ozlukListe": G("personel.oku"), "ozluk:ekle": G("personel.yaz"), "kisi:ozlukEkle": G("personel.yaz"), "ozluk:guncelle": G("personel.yaz"), "ozluk:sil": G("personel.yaz"),
   "rapor:getir": G("rapor.oku", "bordro.oku", "alan.ucret"), "rapor:sablonlar": G("rapor.oku"), "rapor:excel": G("rapor.oku", "rapor.indir"), "rapor:pdf": G("rapor.oku", "rapor.indir"), "rapor:sablonKaydet": G("rapor.oku", "rapor.sablon"), "rapor:sablonSil": G("rapor.oku", "rapor.sablon"),
   "mesai:ay": G("mesai.oku", "puantaj.oku", "bordro.oku", "alan.ucret"), "mesai:donemler": G("mesai.oku"),

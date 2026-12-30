@@ -1,12 +1,12 @@
 /**
  * Belgeler (Faz 9): Word şablonundan belge üretme (personel seçimi, izin/avans kaydı, PDF, özlük dosyasına ekleme),
- * şablon yönetimi (genel / firmaya özel, Word'de aç, dosyayı değiştir, alan kontrolü) ve PDF araçları (birleştir, böl).
+ * eksik özlük evrakı takibi (tüm firmalar birleşik), şablon yönetimi (genel / firmaya özel, Word'de aç, dosyayı değiştir, alan kontrolü) ve PDF araçları (birleştir, böl).
  */
 import { FirmaBolumleri } from "@/components/FirmaBolumleri";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ColDef, GridApi } from "ag-grid-community";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Copy, FileCog, FileDown, FileInput, FilePlus2, FileText, Files, Plus, Scissors, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardList, Copy, FileCog, FileDown, FileInput, FilePlus2, FileText, Files, Plus, Scissors, Trash2, X } from "lucide-react";
 import { BELGE_TURLERI, type Avans, type Izin, type Personel, type SablonBilgisi } from "../../../shared/api";
 import { Onay } from "@/components/Onay";
 import { Secim } from "@/components/Secim";
@@ -23,11 +23,30 @@ import { SAYI_KOLONU } from "@/lib/grid";
 import { useCalisma } from "../calisma";
 import { useSaltOkunur } from "../uygulama";
 import { useVeriTazele } from "@/lib/tazele";
+import { OzlukTakip } from "./personel/OzlukTakip";
 
 const tarihTr = (t: string | null) => (t ? t.split("-").reverse().join(".") : "");
 
 export default function Belgeler() {
-  const { firma, git } = useCalisma();
+  const { firma } = useCalisma();
+  return (
+    <Tabs defaultValue="uret" className="flex h-full flex-col gap-3 p-6">
+      <TabsList>
+        <TabsTrigger value="uret"><FileText /> Belge üret</TabsTrigger>
+        <TabsTrigger value="takip"><ClipboardList /> Eksik evrak</TabsTrigger>
+        <TabsTrigger value="sablon"><FileCog /> Şablonlar</TabsTrigger>
+        <TabsTrigger value="pdf"><Files /> PDF araçları</TabsTrigger>
+      </TabsList>
+      <TabsContent value="uret" className="flex min-h-0 flex-col">{firma ? <UretSekmesi /> : <FirmaBolumleri Sayfa={UretSekmesi} />}</TabsContent>
+      <TabsContent value="takip" className="flex min-h-0 flex-col"><OzlukTakip /></TabsContent>
+      <TabsContent value="sablon" className="flex min-h-0 flex-col">{firma ? <SablonSekmesi /> : <FirmaBolumleri Sayfa={SablonSekmesi} />}</TabsContent>
+      <TabsContent value="pdf" className="min-h-0 overflow-y-auto"><PdfAraclari /></TabsContent>
+    </Tabs>
+  );
+}
+
+function useSablonlar() {
+  const { firma } = useCalisma();
   const saltOkunur = useSaltOkunur();
   const [sablonlar, setSablonlar] = useState<SablonBilgisi[]>([]);
   const yukle = useCallback(async () => {
@@ -37,23 +56,16 @@ export default function Belgeler() {
   useEffect(() => void yukle().catch((e) => toast.error(hataMesaji(e))), [yukle]);
   useVeriTazele(yukle);
 
-  if (!firma) return <FirmaBolumleri Sayfa={Belgeler} />;
-  return (
-    <Tabs defaultValue="uret" className="flex h-full flex-col gap-3 p-6">
-      <TabsList>
-        <TabsTrigger value="uret"><FileText /> Belge üret</TabsTrigger>
-        <TabsTrigger value="sablon"><FileCog /> Şablonlar</TabsTrigger>
-        <TabsTrigger value="pdf"><Files /> PDF araçları</TabsTrigger>
-      </TabsList>
-      <TabsContent value="uret" className="flex min-h-0 flex-col">
-        <BelgeUret firmaId={firma.id} sablonlar={sablonlar.filter((s) => s.aktif === 1)} saltOkunur={saltOkunur} />
-      </TabsContent>
-      <TabsContent value="sablon" className="flex min-h-0 flex-col">
-        <Sablonlar firmaId={firma.id} firmaKod={firma.kod} sablonlar={sablonlar} yukle={yukle} saltOkunur={saltOkunur} />
-      </TabsContent>
-      <TabsContent value="pdf" className="min-h-0 overflow-y-auto"><PdfAraclari /></TabsContent>
-    </Tabs>
-  );
+  return { firma: firma!, saltOkunur, sablonlar, yukle };
+}
+/** İkisi de firma seçiliyken (ya da firma bölümü içinde) çizilir */
+function UretSekmesi() {
+  const { firma, saltOkunur, sablonlar } = useSablonlar();
+  return <BelgeUret firmaId={firma.id} sablonlar={sablonlar.filter((s) => s.aktif === 1)} saltOkunur={saltOkunur} />;
+}
+function SablonSekmesi() {
+  const { firma, saltOkunur, sablonlar, yukle } = useSablonlar();
+  return <Sablonlar firmaId={firma.id} firmaKod={firma.kod} sablonlar={sablonlar} yukle={yukle} saltOkunur={saltOkunur} />;
 }
 
 /* ------------------------------------------------------------------ Belge üret */

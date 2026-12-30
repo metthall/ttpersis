@@ -665,6 +665,21 @@ export interface SablonBilgisi {
   guncelleme: string;
 }
 
+/** Özlük takibi: çalışan başına zorunlu türlerden hangilerinin belgesi var. */
+export interface OzlukTakipSatiri {
+  personelId: number;
+  sicil: string | null;
+  ad: string;
+  subeAd: string | null;
+  lokasyon: string | null;
+  gorev: string | null;
+  iseGiris: string;
+  /** Tür → belge sayısı (olmayan tür yazılmaz) */
+  turler: Record<string, number>;
+  eksik: string[];
+}
+export interface OzlukTakibi { zorunlu: string[]; satirlar: OzlukTakipSatiri[] }
+
 export interface OzlukBelgesi {
   id: number;
   kisi_id?: number | null;

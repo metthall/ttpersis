@@ -5,7 +5,7 @@
 import type { BordroGirdi, PrimParametre } from "@bordro/motor";
 import type { KayitliSorgu, KayitliSorguGirdi, ModelSonucu, ModelSorgusu, OlcuTanimi, OlcuTanimiGirdi, Pano, PanoGirdi } from "@bordro/db/veri-modeli";
 import type {
-  AktarimOnizleme, AktarimPersonel, GecisBilgisi, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, RaporSablonu, RaporTablosu, OzlukBelgesi, SablonBilgisi, CikisGirdi, MuhsgkVerisi, CikisHesabi, SemaBilgisi, SorguSonucu, YillikIzinDurumu, PersonelBaglami, AktarimSonucu, AktarimSube, BordroDonemi, BordroSatiri, PuantajGirdi, PuantajKaydi, PersonelBordroOzeti, AnaOzet, AnaOzetAyrinti, IceDenetim, IceSablon, IceSecim, IceSonuc, IceTur, MarkaAyari, PdksAktarim, PdksAlanEslesme, PdksBicim, PdksEslesme, PdksEslesmeyenLokasyon, PdksExcelDosyaOzeti, PdksGunGrubu, PdksKadroOnerisi, PdksKadroTasimaGirdi, PdksOkumaSecenegi, PdksOnizleme, PdksSablon, PdksSonuc, PuantajAyi, PuantajDuzeltme, PuantajKisiGun, MutabakatOzeti, NormKadroOzeti, KadroOneriKarari, PuantajIzinOnerisi, PuantajIzinSecimi, PuantajIzinSonucu,
+  AktarimOnizleme, AktarimPersonel, GecisBilgisi, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, RaporSablonu, RaporTablosu, OzlukBelgesi, OzlukTakibi, SablonBilgisi, CikisGirdi, MuhsgkVerisi, CikisHesabi, SemaBilgisi, SorguSonucu, YillikIzinDurumu, PersonelBaglami, AktarimSonucu, AktarimSube, BordroDonemi, BordroSatiri, PuantajGirdi, PuantajKaydi, PersonelBordroOzeti, AnaOzet, AnaOzetAyrinti, IceDenetim, IceSablon, IceSecim, IceSonuc, IceTur, MarkaAyari, PdksAktarim, PdksAlanEslesme, PdksBicim, PdksEslesme, PdksEslesmeyenLokasyon, PdksExcelDosyaOzeti, PdksGunGrubu, PdksKadroOnerisi, PdksKadroTasimaGirdi, PdksOkumaSecenegi, PdksOnizleme, PdksSablon, PdksSonuc, PuantajAyi, PuantajDuzeltme, PuantajKisiGun, MutabakatOzeti, NormKadroOzeti, KadroOneriKarari, PuantajIzinOnerisi, PuantajIzinSecimi, PuantajIzinSonucu,
   ZirveEslesme, ZirveExcelDosyaOzeti, ZirveOkumaSecenegi, ZirveSablon,
   TaseronDonemHesabi, TaseronFaturaDosyasi, TaseronFaturaGirdisi, TaseronFaturaSatiri, TaseronOzeti, TaseronParametreleri,
   TaseronPuantajOnizleme, TaseronSgkMutabakati, TaseronYerEslesmesi,
@@ -23,7 +23,7 @@ import type { YanHakAyi, YanHakExcelSonucu, YanHakExcelTuru, YanHakTablosu } fro
 import type { AkisCizimi, AkisDetayi, AkisGirdisi, AkisKarari, AkisOnerisi, AkisOzeti, AkisSecenekleri, Alan, CalismaDetayi, CalismaOzeti, DenemeSonucu, Deger, KararSonucu } from "@bordro/db/akis";
 import type { Avans, Izin, KayitTablolari, TabloAdi } from "./tablolar";
 
-export type { AnaOzet, AnaOzetAyrinti, AylikTrendSatiri, FirmaAyOzeti, SubeAyOzeti, AnaOzetHareket, AnaOzetIzinHareketi, IceTur, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, OzlukBelgesi, SablonBilgisi, RaporGrafik, RaporKolonu, RaporKpi, RaporSablonu, RaporTablosu, BordroDonemi, BordroSatiri, PersonelBordroOzeti, CikisGirdi, MuhsgkVerisi, CikisHesabi, DonemDurumu, PuantajGirdi, PuantajKaydi, SemaBilgisi, SemaNesnesi, SorguSonucu, MarkaAyari, ZirveEslesme, ZirveExcelDosyaOzeti, ZirveOkumaSecenegi, ZirveSablon } from "@bordro/db/tipler";
+export type { AnaOzet, AnaOzetAyrinti, AylikTrendSatiri, FirmaAyOzeti, SubeAyOzeti, AnaOzetHareket, AnaOzetIzinHareketi, IceTur, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, OzlukBelgesi, OzlukTakibi, OzlukTakipSatiri, SablonBilgisi, RaporGrafik, RaporKolonu, RaporKpi, RaporSablonu, RaporTablosu, BordroDonemi, BordroSatiri, PersonelBordroOzeti, CikisGirdi, MuhsgkVerisi, CikisHesabi, DonemDurumu, PuantajGirdi, PuantajKaydi, SemaBilgisi, SemaNesnesi, SorguSonucu, MarkaAyari, ZirveEslesme, ZirveExcelDosyaOzeti, ZirveOkumaSecenegi, ZirveSablon } from "@bordro/db/tipler";
 
 export type {
   ApiAnahtarGirdisi, ApiAnahtarSatiri, ApiGunlukSatiri, ApiGrubu, ApiOzeti, ApiYeniAnahtar, ModulOnerisiSatiri, OneriCakismasi, SatisDosyaOkuma, SatisDosyasi, SatisDosyaTuru, SatisGunUrunu, SatisUrunGrubu, SatisUrunOzeti, SatisKisiAyi, SatisKisisi, SatisMagazasi, SatisPerformansi, PrimAktarimSonucu, PrimAlanMuduru, PrimAyi, PrimBolgeMagazaOzeti, PrimDegisenHucre, PrimDestekMagaza, PrimGecmisAyi, PrimGirisOzeti, PrimKotaDenemesi, PrimListeTuru, PrimEslesmeyen, PrimGorevGirdisi, PrimHucreSonucu, PrimKisiMagazasi, PrimKisiSatiri, PrimMagazaGirdisi, PrimMagazaSatiri, PrimMudursuzMagaza, PrimOdemeDagitimGirdisi, PrimOdemeHedefi, PrimOdemeSatiri, PrimOnizleme, PrimOzelSatisSatiri, PrimParametreDonemi, PrimRotasyonUyarisi, PrimRotasyonYeri, PrimSayimHareketi,
@@ -607,6 +607,9 @@ export interface Api {
   "belge:uret": (istek: BelgeIstegi) => { klasor: string; dosyalar: string[]; hatalar: string[] } | null;
   "ozluk:liste": (personelId: number) => OzlukBelgesi[];
   /** Dosya(lar) seçtirip özlük dosyasına ekler; eklenen sayısı (iptal = 0). */
+  /** Çalışanların zorunlu özlük belgelerinden eksikleri */
+  "ozluk:takip": (firmaId: number) => OzlukTakibi;
+  "ozluk:zorunluKaydet": (turler: string[]) => void;
   "ozluk:ekle": (personelId: number, tur: string, tarih: string) => number;
   "ozluk:guncelle": (id: number, d: { ad?: string; tur?: string; tarih?: string; aciklama?: string | null }) => void;
   "ozluk:ac": (id: number) => void;
@@ -1037,7 +1040,7 @@ export const KANALLAR: readonly Kanal[] = [
   "cikis:getir", "cikis:onizle", "cikis:kaydet", "cikis:sil", "cikis:dokum", "beyanname:aphb", "beyanname:muhsgk", "beyanname:aphbXml", "beyanname:muhsgkXml", "beyanname:xmlToplu",
   "rapor:getir", "rapor:excel", "rapor:pdf", "terminal:pdf", "rapor:sablonlar", "rapor:sablonKaydet", "rapor:sablonSil",
   "sablon:liste", "sablon:ekle", "sablon:guncelle", "sablon:dosyaDegistir", "sablon:ac", "sablon:disaAktar", "sablon:sil", "sablon:alanlar",
-  "belge:alanlar", "belge:uret", "ozluk:liste", "ozluk:ekle", "ozluk:guncelle", "ozluk:ac", "ozluk:disaAktar", "ozluk:sil",
+  "belge:alanlar", "belge:uret", "ozluk:liste", "ozluk:takip", "ozluk:zorunluKaydet", "ozluk:ekle", "ozluk:guncelle", "ozluk:ac", "ozluk:disaAktar", "ozluk:sil",
   "pdf:sec", "pdf:birlestir", "pdf:bol",
   "ice:oku", "ice:denetle", "ice:uygula", "ice:sablonBos", "ice:kayitliListe", "ice:eslesmeler", "ice:eslesmeKaydet", "ice:eslesmeSil",
   "marka:getir", "marka:kaydet", "marka:logoSec", "marka:logoSil",
@@ -1091,7 +1094,7 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "zirve:puantajAktar", "personel:yenidenGiris",
   "kisi:kaydet", "kisi:sil", "kisi:ozlukEkle", "personel:iseGiris", "personel:nakil", "personel:gecmisEkle", "personel:gecmisSil",
   "uygulama:geriYukle", "cikis:kaydet", "cikis:sil",
-  "sablon:ekle", "sablon:guncelle", "sablon:dosyaDegistir", "sablon:sil", "belge:uret", "ozluk:ekle", "ozluk:guncelle", "ozluk:sil",
+  "sablon:ekle", "sablon:guncelle", "sablon:dosyaDegistir", "sablon:sil", "belge:uret", "ozluk:ekle", "ozluk:guncelle", "ozluk:sil", "ozluk:zorunluKaydet",
   "ice:uygula", "ice:eslesmeKaydet", "ice:eslesmeSil",
   "marka:kaydet", "marka:logoSec", "marka:logoSil",
   "pdks:uygula", "pdks:aktarimSil", "pdks:eslestir", "pdks:eslesmeKaydet", "pdks:eslesmeSil", "pdks:kadroTasi", "puantaj:normKadroAta", "puantaj:kadroKarar", "puantaj:izinKarar",

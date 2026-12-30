@@ -13,7 +13,8 @@ import log from "electron-log/main";
 import type { Api, BelgeIstegi, Kanal } from "../shared/api";
 import type { PythonIsci } from "./python";
 
-type BelgeKanali = Extract<Kanal, `sablon:${string}` | `belge:${string}` | `ozluk:${string}` | `kisi:ozluk${string}` | `pdf:${string}`>;
+// Özlük takibi yalnız sunucudadır (index.ts içinde sunucuyaOzgu)
+type BelgeKanali = Exclude<Extract<Kanal, `sablon:${string}` | `belge:${string}` | `ozluk:${string}` | `kisi:ozluk${string}` | `pdf:${string}`>, "ozluk:takip" | "ozluk:zorunluKaydet">;
 type Isleyiciler = {
   [K in BelgeKanali]: Api[K] extends (...a: infer A) => infer R ? (...a: A) => R | Promise<Awaited<R>> : never;
 };
