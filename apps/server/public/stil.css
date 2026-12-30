@@ -376,3 +376,17 @@ body:has(.kapi > form:not([hidden])) {
 .kapi-program { display: inline-block; padding: 6px 0; color: var(--soluk); font-size: 13px; text-underline-offset: 3px; }
 .kapi-program:hover { color: var(--yazi); }
 @media (max-width: 400px) { .kapi-simge { width: 52px; height: 52px; } .kapi h1 { font-size: 21px; } .kabin li, .kapi .kart { padding-left: 16px; padding-right: 16px; } }
+
+/* ==== Veritabanı bölümü ==== */
+.v-rozet { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #8a5c00; color: #fff; font-size: 12px; font-weight: 650; text-align: center; }
+.v-rozet[data-durum="kotu"] { background: #b3261e; }
+.v-alanlar { columns: 2; column-gap: 16px; margin-bottom: 16px; }
+.v-alanlar .kart { break-inside: avoid; margin: 0 0 16px; }
+.v-denetim { table-layout: fixed; }
+.v-denetim td:nth-child(2) { width: 32%; overflow-wrap: break-word; }
+.v-denetim td:last-child { text-align: right; width: 104px; }
+.v-tasma { overflow-x: auto; }
+.v-tasma td { white-space: nowrap; } .v-tasma td:has(.v-sorgu) { white-space: normal; min-width: 320px; }
+.v-sorgu { display: block; max-height: 4.5em; overflow-y: auto; font-size: 12px; overflow-wrap: anywhere; }
+.v-tasma button { margin: 0; padding: 4px 10px; font-size: 12.5px; }
+@media (max-width: 1080px) { .v-alanlar { columns: 1; } }

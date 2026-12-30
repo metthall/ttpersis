@@ -8,8 +8,7 @@ Depoda Claude Code'un denetim için kullandığı uzmanlar tanımlıdır (`.clau
 | Güvenlik ve KVKK | `guvenlik-kvkk-uzmani.md` | Kanal, uç, yetki, dosya, çıktı, günlük, dış bağlantı ya da yapay zekâ aracı değişince |
 | Arayüz | `arayuz-uzmani.md` | Ekran, tablo, form, pencere ya da menü görünür biçimde değişince |
 | Test | `test-uzmani.md` | Çalışan kod değişince, `main`'e girmeden önce |
-
-Veritabanı işleri (tablo, göç, indeks, ağır sorgu) için ayrı bir veritabanı yöneticisi ajanı kendi işinde hazırlanıyor (planlı; eklenince bu tabloya yazılır).
+| Veritabanı | `veritabani-yoneticisi.md` | Tablo, göç, indeks, ağır sorgu, yedek ya da yönetim sayfası > Veritabanı değişince; tasarımda da çağrılabilir |
 
 ## Kullanım kuralı
 1. **İş bitiminde, bir kez, yalnız ilgili olanlar.** Her denetim kullanım limitinden harcar. Yalnız belge değiştiyse hiçbiri çağrılmaz.
@@ -20,4 +19,4 @@ Veritabanı işleri (tablo, göç, indeks, ağır sorgu) için ayrı bir veritab
 6. Metin'e raporun tamamı değil, sonucu ve karar gereken noktalar yazılır.
 
 ## Yeni uzman eklemek
-`.claude/agents/<ad>.md`: üstte `name`, `description` (ne zaman kullanılır, ne zaman kullanılmaz), `tools` (gereken en az araç), `model: inherit`, `color`. Gövdede sırayla: rol, Önce oku, Neye bakarsın, Nasıl çalışırsın, Sınırlar, Rapor. Sınırlar ve Rapor bölümleri dört dosyada aynıdır; biri değişirse hepsi değişir.
+`.claude/agents/<ad>.md`: üstte `name`, `description` (ne zaman kullanılır, ne zaman kullanılmaz), `tools` (gereken en az araç), `model: inherit`, `color`. Gövdede sırayla: rol, Önce oku, Neye bakarsın, Nasıl çalışırsın, Sınırlar, Rapor. Sınırlar ve Rapor bölümleri denetçi dört dosyada aynıdır; biri değişirse hepsi değişir. `veritabani-yoneticisi` tasarım da önerdiği için aynı kuralları kendi sözleriyle yazar.

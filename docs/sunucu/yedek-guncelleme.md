@@ -16,7 +16,7 @@
 
 ## Geri yükleme
 - Menü madde 5. Önce **mevcut durum için güvenlik yedeği** alınır, sonra seçilen paket açılır. Veritabanları silinmeden önce onay istenir.
-- **Geri yükleme provası ayda bir** yapılır (geçici veritabanına; canlıya dokunmaz). Prova yapılmamış yedek güvenilir sayılmaz.
+- **Geri yükleme provası ayda bir** yapılır (geçici veritabanına; canlıya dokunmaz). Prova yapılmamış yedek güvenilir sayılmaz. Sonucu yedek klasöründeki `prova-durum.json` dosyasına yazılır; yönetim sayfası > Veritabanı buradan okur, 35 günü geçerse uyarır.
 
 ## Eve alma paketi
 Bazen evde çalışmak için gerçek veri eve götürülür. Dosyalar veritabanında olduğu sürece **DB + dosyalar tek pakettir.** Menü madde 6:

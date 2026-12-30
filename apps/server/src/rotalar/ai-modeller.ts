@@ -5,7 +5,8 @@
 import { claudeModelleri, openaiModelleri, SaglayiciHatasi, turCalistir } from "@bordro/ai";
 import { islem } from "@bordro/db-pg";
 import { z } from "zod";
-import { anahtariCoz, baglantilar, baglantiSaglayicisi, sahibiMi, TURLER, uyelikSahibi, type AiBaglanti } from "../ai/modeller.js";
+import { HAFIF_BAGLAM } from "../ai/hafif.js";
+import { anahtariCoz, baglantilar, baglantiSaglayicisi, hafifMi, sahibiMi, TURLER, uyelikSahibi, type AiBaglanti } from "../ai/modeller.js";
 import { denetimYaz } from "../denetim.js";
 import { jsonYanit, sayiParam } from "../http.js";
 import { alanSifrele } from "../kaynak/gizli.js";
@@ -96,10 +97,10 @@ async function dene(c: Ctx): Promise<void> {
     if (iptal.signal.aborted && !c.yanit.destroyed) throw new HttpHatasi(422, "ai-yavas", "Model dört dakikada yanıt vermedi. Bu bilgisayar için büyük olabilir.");
     throw e;
   } finally { clearTimeout(saat); }
-  const baglam = b.tur === "yerel" ? await ollamaBaglami(b.adres!, model) : null;
+  const baglam = b.tur === "yerel" ? await ollamaBaglami(b.adres!, model) : null, enAz = hafifMi(b) ? HAFIF_BAGLAM : EN_AZ_BAGLAM;
   const uyarilar = [
     ...(!cagrildi ? ["Model aracı çağırmadı. Programın verisini okuyamaz, asistan için uygun değil."] : !metin.includes("KARANFIL47") ? ["Model aracı çağırdı ama sonucu yanıtına yazmadı. Yanıtları güvenilir olmayabilir."] : []),
-    ...(baglam !== null && baglam < EN_AZ_BAGLAM ? [`Modelin okuma penceresi ${baglam.toLocaleString("tr-TR")}. Asistan için en az ${EN_AZ_BAGLAM.toLocaleString("tr-TR")} gerekir: modelin çalıştığı bilgisayarda OLLAMA_CONTEXT_LENGTH ayarını ${EN_AZ_BAGLAM} yapıp Ollama'yı yeniden başlatın.`] : []),
+    ...(baglam !== null && baglam < enAz ? [`Modelin okuma penceresi ${baglam.toLocaleString("tr-TR")}. Asistan için en az ${enAz.toLocaleString("tr-TR")} gerekir: modelin çalıştığı bilgisayarda OLLAMA_CONTEXT_LENGTH ayarını ${enAz} yapıp Ollama'yı yeniden başlatın.`] : []),
   ];
   jsonYanit(c.yanit, 200, { uygun: uyarilar.length === 0, uyarilar, sureMs: Date.now() - baslangic });
 }

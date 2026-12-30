@@ -18,7 +18,7 @@ import { driveDurumuOku, yedekDurumuOku } from "../yedek-zamanlayici.js";
 import { SURUM } from "./saglik.js";
 
 /** Menü 1 (Durum) ile aynı eşik. */
-const DISK_UYARI_MB = 20 * 1024;
+export const DISK_UYARI_MB = 20 * 1024;
 const SERTIFIKA_UYARI_GUN = 30;
 
 export const yolsuz = (m: unknown): string | null => (typeof m === "string" && m ? m.replace(/(?:[A-Za-z]:\\|\\\\)[^\r\n"]*/g, "…") : null);

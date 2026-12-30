@@ -11,6 +11,7 @@ import { z } from "zod";
 import { butunAraclar, hedefKumesi, kumeYap, type AracKumesi } from "../ai/arac-kumesi.js";
 import { istanbulGunu, type Gorsel } from "../ai/araclar.js";
 import { EN_COK_GORUNTU, GORUNTU_SINIRI, goruntuAl, goruntuBeklet, goruntuBirak, goruntuSuz } from "../ai/goruntu.js";
+import { HAFIF_ADIM, hafifGecmis, hafifKume, hafifSigar, hafifYonerge } from "../ai/hafif.js";
 import { agentBul, agentKullanir, agentlar, asistan, hedefSkilleri, skillHavuzu, type SkillKaydi } from "../ai/hedef.js";
 import { kisininModelleri } from "../ai/modeller.js";
 import { yonerge } from "../ai/yonerge.js";
@@ -69,13 +70,18 @@ const gorselBilgisi = (kume: AracKumesi, bloklar: readonly Blok[], hatali: Reado
 const goruntuler = (bloklar: readonly Blok[]): Blok[] => bloklar.filter((b) => b.type === "image");
 const gorunenMetin = (bloklar: readonly Blok[]): string => bloklar.filter((b) => b.type === "text").map((b) => String(b.text)).join("");
 
+function komutSkilli(metin: string, skiller: readonly SkillKaydi[]): SkillKaydi | undefined {
+  const komut = /^\/([a-z]+)(?=\s|$)/.exec(metin)?.[1];
+  return komut ? skiller.find((s) => s.komut === komut) : undefined;
+}
+
 async function iletiMetni(c: Ctx, g: z.infer<typeof istekSema>, metin: string, skiller: readonly SkillKaydi[]): Promise<Blok[]> {
   const k = c.kimlik!;
   if (g.firmaId) c.firmaKontrol(g.firmaId);
   const firma = g.firmaId ? (await c.db.query<{ kod: string; unvan: string }>("SELECT kod, unvan FROM firma WHERE id = $1", [g.firmaId])).rows[0] : null;
   const saat = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const baglam = { bugun: istanbulGunu(), saat, kullanici: k.adSoyad, acikEkran: g.sayfa ?? "bilinmiyor", secilenFirma: firma ? { firmaId: g.firmaId, kod: firma.kod, unvan: firma.unvan } : "Tüm firmalar", ...(g.ekran ? { ekran: ekranOzeti(g.ekran) } : {}) };
-  const komut = /^\/([a-z]+)(?=\s|$)/.exec(metin)?.[1], skill = komut ? skiller.find((s) => s.komut === komut) : undefined;
+  const skill = komutSkilli(metin, skiller);
   return [
     { type: "text", text: `<program>${metinSuz(JSON.stringify(baglam))}</program>` },
     ...(skill ? [{ type: "text", text: `<skill ad="${skill.ad}">\n${skill.metin}\n</skill>` }] : []),
@@ -99,8 +105,9 @@ async function sohbet(c: Ctx): Promise<void> {
   const hedef = agentId === null ? await asistan(c.db) : await agentBul(c.db, agentId, k.kullaniciId);
   if (!agentKullanir(k, hedef)) throw new HttpHatasi(403, "izin-yok", "Bu agent size açık değil");
   const skiller = hedefSkilleri(await skillHavuzu(c.db), hedef), is = hedef.asistan ? null : { agentId: hedef.id, agentAdi: hedef.ad, serbestlik: hedef.serbestlik, calismaId: null, isler: [] };
-  const kume = await hedefKumesi(c.db, hedef.araclar, skiller, is);
+  const tamKume = await hedefKumesi(c.db, hedef.araclar, skiller, is), hafif = secilen.hafif === true && !ajan;
   const metin = metinSuz(g.metin), bloklar = await iletiMetni(c, g, metin, skiller);
+  if (hafif) hafifSigar(metin);
 
   const id = eski ? eski.id
     : Number((await c.db.query<{ id: number }>("INSERT INTO ai_sohbet (kullanici_id, baslik, agent_id) VALUES ($1, $2, $3) RETURNING id", [k.kullaniciId, metin.replace(/\s+/g, " ").slice(0, 70), hedef.asistan ? null : hedef.id])).rows[0]!.id);
@@ -126,8 +133,11 @@ async function sohbet(c: Ctx): Promise<void> {
 
     c.yanit.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8" });
     yaz({ t: "sohbet", id });
+    const oncekiYazilar = async () => (await c.db.query<{ rol: Mesaj["role"]; metin: string }>("SELECT rol, metin FROM ai_mesaj WHERE sohbet_id = $1 AND id < $2 AND icerik IS NOT NULL AND metin IS NOT NULL ORDER BY id", [id, ilk])).rows;
+    const kume = hafif ? hafifKume(tamKume, metin, { sayfa: g.sayfa, agent: !hedef.asistan, yontem: komutSkilli(metin, skiller)?.metin, onceki: gecmis.flatMap((m) => m.content).filter((b) => b.type === "tool_use").slice(-2).map((b) => String(b.name)) }) : tamKume;
+    const yonergeEki = { ek: hedef.yonerge, ...(hedef.asistan ? {} : { is: { ad: hedef.ad, serbestlik: hedef.serbestlik, arkada: false } }) };
     const ortak = {
-      sistem: yonerge(skiller, { ek: hedef.yonerge, ...(hedef.asistan ? {} : { is: { ad: hedef.ad, serbestlik: hedef.serbestlik, arkada: false } }) }), sinyal: iptal.signal,
+      sistem: hafif ? hafifYonerge(yonergeEki) : yonerge(skiller, yonergeEki), sinyal: iptal.signal,
       metin: (p: string) => yaz({ t: "metin", p }),
       aracYurut: async (cagri: AracCagrisi) => {
         kullanilan.push(cagri.ad);
@@ -143,13 +153,13 @@ async function sohbet(c: Ctx): Promise<void> {
       for (const m of yeni) await ekle(m, m.role === "assistant" ? gorunenMetin(m.content) || null : null);
     };
     const uzunIs = async (a: Ajan) => {
-      const onceki = (await c.db.query<{ rol: Mesaj["role"]; metin: string }>("SELECT rol, metin FROM ai_mesaj WHERE sohbet_id = $1 AND id < $2 AND icerik IS NOT NULL AND metin IS NOT NULL ORDER BY id", [id, ilk])).rows;
+      const onceki = await oncekiYazilar();
       const s = await a.calistir({ ...ortak, araclar: kume.ajan, onceki, ileti: bloklar, oncekiGoruntuler: eskiGoruntuler.slice(-EN_COK_GORUNTU), altGorev: (ad) => yaz({ t: "altGorev", ad }) });
       await kaydet(s.mesajlar, s);
       return s;
     };
     const sonuc = ajan ? await uzunIs(ajan) : await turCalistir({
-      ...ortak, saglayici: secilen.hizli!(), araclar: kume.tanimlar, enCokAdim: hedef.enCokAdim, gecmis: [...gecmis, { role: "user", content: bloklar }], kaydet,
+      ...ortak, saglayici: secilen.hizli!(), araclar: kume.tanimlar, enCokAdim: hafif ? Math.min(hedef.enCokAdim, HAFIF_ADIM) : hedef.enCokAdim, gecmis: [...(hafif ? hafifGecmis(await oncekiYazilar()) : gecmis), { role: "user", content: bloklar }], kaydet,
       async dusunceAtildi() {
         const s = (await c.db.query<{ id: number; icerik: Blok[] }>("SELECT id, icerik FROM ai_mesaj WHERE sohbet_id = $1 AND rol = 'assistant' AND icerik IS NOT NULL", [id])).rows;
         for (const m of s) {
@@ -190,7 +200,7 @@ export const aiRotalari: Rota[] = [
   {
     yontem: "GET", desen: "/api/ai/durum", izin,
     async yurut(c) {
-      const l = (await kisininModelleri(c, c.kimlik!.kullaniciAdi)).map((m) => ({ id: m.id, ad: m.ad, servis: m.servis, ajan: m.ajan !== undefined, yalnizAjan: !m.hizli, uyelikle: m.uyelikle })), ilk = l[0], k = c.kimlik!;
+      const l = (await kisininModelleri(c, c.kimlik!.kullaniciAdi)).map((m) => ({ id: m.id, ad: m.ad, servis: m.servis, ajan: m.ajan !== undefined, yalnizAjan: !m.hizli, uyelikle: m.uyelikle, ...(m.hafif ? { hafif: true } : {}) })), ilk = l[0], k = c.kimlik!;
       const havuz = ilk ? await skillHavuzu(c.db) : [], komutlar = (h: Parameters<typeof hedefSkilleri>[1]) => hedefSkilleri(havuz, h).filter((s) => s.komut).map((s) => ({ komut: s.komut, baslik: s.baslik, aciklama: s.aciklama.split(/(?<=\.)\s/)[0] }));
       const hepsi = ilk ? await agentlar(c.db, k.kullaniciId) : [], asil = hepsi.find((a) => a.asistan);
       jsonYanit(c.yanit, 200, { hazir: ilk !== undefined, ajan: ilk?.ajan ?? false, yalnizAjan: ilk?.yalnizAjan ?? false, uyelikle: ilk?.uyelikle ?? false, model: ilk?.ad ?? null, modeller: l, komutlar: asil ? komutlar(asil) : [],
