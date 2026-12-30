@@ -12,6 +12,7 @@ import { HttpHatasi, firmaErisimi, izinVar, type Kimlik } from "../kimlik.js";
 import {
   belgeKodu, birimKodu, departmanKodu, gorevKodu, kisaltmaGecerli, kodTemizle, maddeKodu, metinNormal, revizyonEtiketi, sgkMeslekKoduGecerli,
 } from "./org-kod.js";
+import { gorevAdiTasi } from "./gorev-anahtar.js";
 import { gecmisYaz } from "./personel-gecmis.js";
 
 const dogrula = <T>(s: z.ZodType<T>, v: unknown): T => {
@@ -213,6 +214,8 @@ export const organizasyonKanallari = {
           `UPDATE org_gorev SET birim_id=$2, ad=$3, aktif=$4, gorev_ailesi=$5, seviye=$6, sgk_meslek_kodu=$7, sgk_yeterli=$8, sgk_notu=$9, bagli_gorev_id=$10, prim_rolu=$11 WHERE id=$1`,
           [id, yeni.birim_id, yeni.ad, yeni.aktif, yeni.gorev_ailesi, yeni.seviye, yeni.sgk_meslek_kodu, yeni.sgk_yeterli, yeni.sgk_notu, yeni.bagli_gorev_id, yeni.prim_rolu]);
         await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "org_gorev", kayitId: id, islem: "GÜNCELLE", eski, yeni, ip });
+        const tasinan = await gorevAdiTasi(q, String(eski.ad), ad, firmaId);
+        if (tasinan) await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "org_gorev", kayitId: id, islem: "GÜNCELLE", olay: "GOREV_BAGLARI_TASINDI", eski: { ad: eski.ad }, yeni: { ad, ...tasinan }, ip });
         return id;
       }
       const kod = gorevKodu(String(dept.kod), kisaltma);

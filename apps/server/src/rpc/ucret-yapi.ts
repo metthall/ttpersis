@@ -42,7 +42,7 @@ export const ucretYapiKanallari = {
     const g = dogrula(kademeT, a[0]), kullanici = c.kimlik!.kullaniciAdi, yeni = { kod: g.kod, ad: g.ad, sira: g.sira };
     return islem(c.db, async (q) => {
       const eski = g.id ? await kademeVar(q, g.id) : null;
-      if ((await q.query("SELECT 1 FROM ucret_kademesi WHERE kod = $1 AND id IS DISTINCT FROM $2::bigint", [g.kod, g.id ?? null])).rowCount) throw new HttpHatasi(409, "kod-var", `${g.kod} kodlu kademe zaten var`);
+      if ((await q.query("SELECT 1 FROM ucret_kademesi WHERE upper(btrim(kod)) = upper(btrim($1)) AND id IS DISTINCT FROM $2::bigint", [g.kod, g.id ?? null])).rowCount) throw new HttpHatasi(409, "kod-var", `${g.kod} kodlu kademe zaten var`);
       const id = Number((await q.query<{ id: number }>(g.id ? "UPDATE ucret_kademesi SET kod=$1, ad=$2, sira=$3 WHERE id=$4 RETURNING id" : "INSERT INTO ucret_kademesi (kod, ad, sira) VALUES ($1,$2,$3) RETURNING id", g.id ? [g.kod, g.ad, g.sira, g.id] : [g.kod, g.ad, g.sira])).rows[0]!.id);
       await denetimYaz(q, { kullanici, tablo: "ucret_kademesi", kayitId: id, islem: eski ? "GÜNCELLE" : "EKLE", ...(eski ? { eski } : {}), yeni, ip: c.ip });
       return { id };

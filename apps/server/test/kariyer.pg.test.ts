@@ -216,4 +216,43 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Kademe, performans, kariyer ve yed
     await hata(ikX, "kariyer:ayrilma", 403, "2026-10", fY);
     await hata(admin, "kariyer:ayrilma", 422, "2026-13");
   });
+
+  it("nakilden sonra not yeni karta da geçerlidir, kod büyük küçük harfe bakmadan tekildir", async () => {
+    const kisiId = (await sql("INSERT INTO kisi (tc_kimlik_no, ad, soyad) VALUES ('00000000000','Nakilli Z','Örnek') RETURNING id"))[0].id;
+    const kart = async (f: number, s: number, giris: string, cikis: string | null) => Number((await sql("INSERT INTO personel (firma_id, sube_id, ad, soyad, ise_giris, isten_cikis, cikis_nedeni, kidem_baslangic, ucret_kurus, gorev, kisi_id) VALUES ($1,$2,'Nakilli Z','Örnek',$3,$4,$5,'2020-01-05',4000000,'Satış Danışmanı',$6) RETURNING id", [f, s, giris, cikis, cikis && "16", kisiId]))[0].id);
+    const eski = await kart(fY, sY, "2020-01-05", "2026-11-30"), yeni = await kart(fX, sX, "2026-12-01", null);
+    await sql("INSERT INTO performans_notu (personel_id, yil, harf, not_aciklamasi, kaydeden) VALUES ($1,2026,'A','eski kart yazısı','test')", [eski]);
+    const not = async (kim: string) => (await tamam(kim, "kariyer:notlar", 2026)).find((x: any) => x.personelId === yeni);
+    const zam = async () => (await tamam(admin, "ucret:personel", "2027-01-01")).kisiler.find((x: any) => x.personelId === yeni);
+    expect(await not(admin)).toMatchObject({ harf: "A", aciklama: "eski kart yazısı" });
+    expect(await not(ikX)).toMatchObject({ harf: "A", aciklama: null });   // eski firmaya yetkisi yok: yazı gizli
+    expect((await zam()).harf).toBe("A");
+    expect((await hata(ikX, "kariyer:notKaydet", 409, 2026, [{ personelId: yeni, harf: null, aciklama: null }])).hata).toBe("not-eski-kartta");
+    await tamam(ikX, "kariyer:notKaydet", 2026, [{ personelId: yeni, harf: "C", aciklama: null }]);
+    expect((await zam()).harf).toBe("C");
+    await tamam(admin, "ucret:kademeKaydet", { kod: "zz1", ad: "Deneme", sira: 9 });
+    expect((await hata(admin, "ucret:kademeKaydet", 409, { kod: "ZZ1", ad: "Deneme 2", sira: 9 })).hata).toBe("kod-var");
+  });
+
+  it("organizasyonda görev adı değişince kademe, basamak ve kritik görev bağı taşınır", async () => {
+    const birimId = await tamam(admin, "org:birimKaydet", { firmaId: null, kisaltma: "DNM", ad: "Deneme" });
+    const gorev = (ad: string, kisaltma: string) => ({ birimId, ad, kisaltma });
+    const id = await tamam(admin, "org:gorevKaydet", gorev("Kasa Sorumlusu", "KS")), ikinci = await tamam(admin, "org:gorevKaydet", gorev("KASA  sorumlusu", "K2"));
+    await tamam(admin, "org:gorevKaydet", gorev("Kasa Şefi", "KF"));
+    const kademe = (await sql("SELECT id FROM ucret_kademesi ORDER BY id LIMIT 1"))[0].id;
+    await tamam(admin, "ucret:gorevKademe", "Kasa Sorumlusu", kademe);
+    await tamam(admin, "kariyer:adimKaydet", { kaynak: "Kasa Sorumlusu", hedef: "Kasa Şefi", minAy: 12, minHarf: null, sart: null });
+    await tamam(admin, "kariyer:kritikKaydet", { firmaId: fX, lokasyonId: null, gorev: "Kasa Sorumlusu", aciklama: null });
+    const durum = async () => ({
+      kademe: (await sql("SELECT gorev_anahtar a FROM gorev_kademesi WHERE gorev_anahtar LIKE 'KASA %' ORDER BY 1")).map((x: any) => x.a),
+      adim: (await sql("SELECT kaynak_anahtar a FROM kariyer_adimi WHERE hedef_anahtar = 'KASA ŞEFİ' ORDER BY 1")).map((x: any) => x.a),
+      kritik: (await sql("SELECT gorev_ad a FROM kritik_gorev")).map((x: any) => x.a) });
+    // Aynı adı başka görev de kullanıyor: eski bağ kalır, yeni ad da bağlanır
+    await tamam(admin, "org:gorevKaydet", gorev("Kasa Uzmanı", "KS"), id);
+    expect(await durum()).toEqual({ kademe: ["KASA SORUMLUSU", "KASA UZMANI"], adim: ["KASA SORUMLUSU", "KASA UZMANI"], kritik: ["Kasa Sorumlusu"] });
+    // Son kullanan da değişince eski ad boşta kalmaz
+    await tamam(admin, "org:gorevKaydet", gorev("Kasa Uzmanı", "K2"), ikinci);
+    expect(await durum()).toEqual({ kademe: ["KASA UZMANI"], adim: ["KASA UZMANI"], kritik: ["Kasa Uzmanı"] });
+    expect(Number((await sql("SELECT count(*) n FROM denetim_izi WHERE olay = 'GOREV_BAGLARI_TASINDI'"))[0].n)).toBe(2);
+  });
 });

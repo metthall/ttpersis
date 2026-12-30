@@ -14,7 +14,7 @@ import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi, firmaErisimi, firmaSuzgeci, izinVar, type Kimlik } from "../kimlik.js";
 import type { Ctx } from "../sunucu.js";
-import { bantSql, GOREV_ADI, GOREV_ANAHTARI } from "./gorev-anahtar.js";
+import { bantSql, GOREV_ADI, GOREV_ANAHTARI, notSql } from "./gorev-anahtar.js";
 import { kayitGuncelleTx } from "./kayit.js";
 import { islemOncesiYedek } from "./oneri.js";
 
@@ -55,7 +55,7 @@ async function personelOku(q: Sorgulayici, k: Kimlik, yururluk: string, kararId:
        LEFT JOIN lokasyon l ON l.id = p.lokasyon_id LEFT JOIN org_gorev g ON g.id = p.org_gorev_id
        LEFT JOIN gorev_kademesi gk ON gk.gorev_anahtar = ${GOREV_ANAHTARI} LEFT JOIN ucret_kademesi k ON k.id = gk.kademe_id
        ${bantSql("bo", "gk.kademe_id", "$1::date - 1")} ${bantSql("by", "gk.kademe_id", "$1::date")}
-       LEFT JOIN performans_notu n ON $4 AND n.personel_id = p.id AND n.yil = EXTRACT(YEAR FROM $1::date) - 1
+       ${notSql("n", "$4 AND x.yil = EXTRACT(YEAR FROM $1::date) - 1")}
       WHERE p.ise_giris <= $1::date AND (p.isten_cikis IS NULL OR p.isten_cikis >= $1::date) AND ($2::bigint[] IS NULL OR p.firma_id = ANY($2::bigint[]))
       ORDER BY f.kod, p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`, [yururluk, firmaSuzgeci(k), kararId, notOku]);
   return r.rows.map((x) => { for (const a of SAYILAR) if (x[a] != null) x[a] = Number(x[a]); return x as unknown as UcretKisi; });

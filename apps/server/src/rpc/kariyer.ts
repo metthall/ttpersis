@@ -11,7 +11,7 @@ import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
 import { firmaErisimi, firmaSuzgeci, HttpHatasi, izinVar } from "../kimlik.js";
 import type { Ctx } from "../sunucu.js";
-import { anahtarSql, bantSql, bugun, GOREV_ADI, GOREV_ANAHTARI, gorevBul, GOREVLER_SQL } from "./gorev-anahtar.js";
+import { anahtarSql, bantSql, bugun, GOREV_ADI, GOREV_ANAHTARI, gorevBul, GOREVLER_SQL, notSql } from "./gorev-anahtar.js";
 import { dogrula, idT } from "./ucret.js";
 import { grupYetkisi } from "./ucret-yapi.js";
 
@@ -27,7 +27,7 @@ const KISI_KAYNAK = "personel p JOIN firma f ON f.id = p.firma_id LEFT JOIN loka
 const CALISAN = "p.ise_giris <= $2::date AND (p.isten_cikis IS NULL OR p.isten_cikis >= $2::date) AND ($1::bigint[] IS NULL OR p.firma_id = ANY($1::bigint[]))";
 const SIRA = `f.kod, p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`;
 /** Son not; iki yıldan eski not sayılmaz. */
-const SON_NOT = "LEFT JOIN LATERAL (SELECT x.harf, x.yil FROM performans_notu x WHERE x.personel_id = p.id AND x.yil >= EXTRACT(YEAR FROM $2::date) - 2 ORDER BY x.yil DESC LIMIT 1) n ON TRUE";
+const SON_NOT = notSql("n", "x.yil >= EXTRACT(YEAR FROM $2::date) - 2");
 const ADIM = `a.id::int AS id, a.kaynak_anahtar AS "kaynakAnahtar", a.kaynak_ad AS "kaynakAd", a.hedef_anahtar AS "hedefAnahtar", a.hedef_ad AS "hedefAd", a.min_ay AS "minAy", a.min_harf AS "minHarf", a.sart`;
 
 async function kritikKilitle(q: Sorgulayici, c: Ctx, id: number) {
@@ -46,8 +46,8 @@ export const kariyerKanallari = {
     const yil = dogrula(yilT, a[0]), gun = bugun();
     // Geçmiş yıl: o yıl çalışmış ve hâlâ çalışan herkes; yıl içinde ayrılanlar listelenmez.
     return (await c.db.query<PerformansSatiri>(
-      `SELECT ${KISI}, n.harf, n.not_aciklamasi AS aciklama, o.harf AS "oncekiHarf" FROM ${KISI_KAYNAK}
-         LEFT JOIN performans_notu n ON n.personel_id = p.id AND n.yil = $3 LEFT JOIN performans_notu o ON o.personel_id = p.id AND o.yil = $3 - 1
+      `SELECT ${KISI}, n.harf, CASE WHEN $1::bigint[] IS NULL OR n.firma_id = ANY($1::bigint[]) THEN n.not_aciklamasi END AS aciklama, o.harf AS "oncekiHarf" FROM ${KISI_KAYNAK}
+         ${notSql("n", "x.yil = $3")} ${notSql("o", "x.yil = $3 - 1")}
         WHERE ${CALISAN} AND EXTRACT(YEAR FROM COALESCE(p.kidem_baslangic, p.ise_giris)) <= $3 ORDER BY ${SIRA}`, [firmaSuzgeci(c.kimlik!), gun, yil])).rows;
   },
 
@@ -57,12 +57,14 @@ export const kariyerKanallari = {
     if (new Set(notlar.map((n) => n.personelId)).size !== notlar.length) throw new HttpHatasi(422, "gecersiz-girdi", "Aynı kişi listede birden çok kez var");
     return islem(c.db, async (q) => {
       const eski = new Map((await q.query<{ id: number; firma_id: number; harf: string | null; aciklama: string | null }>(
-        "SELECT p.id, p.firma_id, n.harf, n.not_aciklamasi AS aciklama FROM personel p LEFT JOIN performans_notu n ON n.personel_id = p.id AND n.yil = $2 WHERE p.id = ANY($1::bigint[]) ORDER BY p.id FOR SHARE OF p", [notlar.map((n) => n.personelId), yil])).rows.map((r) => [Number(r.id), r]));
+        "SELECT p.id, p.firma_id, n.harf, n.not_aciklamasi AS aciklama FROM personel p LEFT JOIN performans_notu n ON n.personel_id = p.id AND n.yil = $2 WHERE p.id = ANY($1::bigint[]) ORDER BY p.id FOR NO KEY UPDATE OF p", [notlar.map((n) => n.personelId), yil])).rows.map((r) => [Number(r.id), r]));
       let degisen = 0;
       for (const n of notlar) {
         const e = eski.get(n.personelId);
         if (!e || !firmaErisimi(k, Number(e.firma_id))) throw new HttpHatasi(404, "bulunamadi", "Personel bulunamadı");
         const aciklama = n.harf ? n.aciklama : null;
+        if (!n.harf && !e.harf && (await q.query("SELECT 1 FROM performans_notu x JOIN personel xp ON xp.id = x.personel_id JOIN personel p ON p.kisi_id = xp.kisi_id AND p.id <> xp.id WHERE p.id = $1 AND x.yil = $2", [n.personelId, yil])).rowCount)
+          throw new HttpHatasi(409, "not-eski-kartta", "Bu not kişinin nakilden önceki kartından geliyor; silinemez, yeni bir harf yazılabilir");
         if (e.harf === n.harf && (e.aciklama ?? null) === aciklama) continue;
         if (n.harf) await q.query(`INSERT INTO performans_notu (personel_id, yil, harf, not_aciklamasi, kaydeden) VALUES ($1,$2,$3,$4,$5)
           ON CONFLICT (personel_id, yil) DO UPDATE SET harf=$3, not_aciklamasi=$4, kaydeden=$5, zaman=now()`, [n.personelId, yil, n.harf, aciklama, k.kullaniciAdi]);
@@ -211,7 +213,8 @@ export const kariyerKanallari = {
       count(*) FILTER (WHERE d.son BETWEEN ${bas} AND ${son} AND NOT d.nakil AND d.isveren)::int AS isveren, count(*) FILTER (WHERE d.son BETWEEN ${bas} AND ${son} AND NOT d.nakil AND NOT d.kendi AND NOT d.isveren)::int AS diger,
       count(*) FILTER (WHERE d.son BETWEEN ${bas} AND ${son} AND NOT d.nakil AND d.son - d.kidem < 90)::int AS ilk90, count(*) FILTER (WHERE d.son BETWEEN ${bas} AND ${son} AND NOT d.nakil AND d.son < d.kidem + interval '1 year')::int AS "ilkYil",
       count(*) FILTER (WHERE d.son BETWEEN ${bas} AND ${son} AND d.nakil)::int AS nakil`;
-    return (await c.db.query<AyrilmaSatiri>(
+    // Birkaç milisaniyelik hesap için sorguyu derlemek bir saniyeyi aşıyor.
+    return islem(c.db, async (q) => (await q.query("SET LOCAL jit = off"), await q.query<AyrilmaSatiri>(
       `WITH ham AS (
          SELECT p.id, p.kisi_id, p.firma_id, p.lokasyon_id, ${GOREV_ADI} AS gorev, ${GOREV_ANAHTARI} AS anahtar, p.ise_giris AS bas, LEAST(p.ise_giris, COALESCE(p.kidem_baslangic, p.ise_giris)) AS kidem, p.isten_cikis AS son, p.cikis_nedeni AS neden
            FROM personel p LEFT JOIN org_gorev g ON g.id = p.org_gorev_id WHERE $1::bigint[] IS NULL OR p.firma_id = ANY($1::bigint[])
@@ -234,6 +237,6 @@ export const kariyerKanallari = {
          UNION ALL
          SELECT 'AY', to_char(m.bas, 'YYYY-MM'), NULL, ${say("m.bas", "m.son")} FROM d CROSS JOIN aylar m GROUP BY m.bas
        ) t WHERE t.tur IN ('TOPLAM', 'AY') OR t.bas + t.son + t.ayrilan + t.nakil > 0 ORDER BY t.tur, CASE WHEN t.tur = 'AY' THEN t.ad END, t.ayrilan DESC, t.ad COLLATE "tr-TR-x-icu"`,
-      [firmaId !== null ? [firmaId] : firmaSuzgeci(k), sonAy, KENDI_ISTEGI, ISVEREN_FESHI, NAKIL_KODLARI, bugun()])).rows;
+      [firmaId !== null ? [firmaId] : firmaSuzgeci(k), sonAy, KENDI_ISTEGI, ISVEREN_FESHI, NAKIL_KODLARI, bugun()])).rows);
   },
 };
