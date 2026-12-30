@@ -210,3 +210,6 @@ Yalnız PG. `mesai_ozel_kural` (biçimi ÖZEL olan personelin çarpanı, üst s�
 
 ## 0088 belge_okuyucu
 Yalnız PG. Belge Okuyucu: `belge_okuma_sablonu` (alan kuralları) ve `belge_gelen` (dosya içeriği ve okunan metin kişisel veri taşır; Database ekranının okuma rolüne kapalı, biten belgede 30, onaylanmayanda 90 gün sonra silinir). `veri_kaynagi.hedef` denetimine `belge` eklenir. Kullanan: `apps/server/src/belge-oku/`, `apps/server/src/rpc/belge-oku.ts`.
+
+## 0089 cikis_bordroya_yaz
+SQLite v53 karşılığı. `cikis_kaydi.bordroya_yaz` BOOLEAN (varsayılan TRUE): FALSE ise ihbar ve kullanılmayan izin ücreti çıkış ayı bordrosuna eklenmez, yalnız hesap olarak saklanır.

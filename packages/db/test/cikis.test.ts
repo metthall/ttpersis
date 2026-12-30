@@ -71,6 +71,50 @@ describe("işten çıkış (Faz 7)", () => {
     expect(vt.tek<{ isten_cikis: string | null }>("SELECT isten_cikis FROM personel WHERE id = :id", { id })!.isten_cikis).toBeNull();
   });
 
+  it("bordroya yaz: seçilmezse tutar bordroya girmez; geri alınınca kayıtlı satırda kalan tutar silinir", () => {
+    const id = personel();
+    const satir = () => bordroGetir(vt, firma, 2026, 5).satirlar.find((x) => x.personelId === id)!;
+    const g = { cikisTarihi: "2026-05-10", cikisKodu: "04", giydirilmisBrutKurus: 6000000, izinGun: "5" };
+    const h = cikisKaydet(vt, id, { ...g, bordroyaYaz: false });
+    expect(h.ihbar!.brut).toBe("112000.00");
+    expect(h.uyarilar.join(" ")).toContain("bordroya yazılmıyor");
+    expect(satir().puantaj.odemeler).toEqual({});
+    // yazılır; satır başka bir düzeltmeyle kaydedilir (tutarlar satıra işlenir), sonra geri alınır
+    cikisKaydet(vt, id, { ...g, bordroyaYaz: true });
+    puantajKaydet(vt, firma, 2026, 5, [{ personelId: id, puantaj: { ...satir().puantaj, fm1Saat: "2" } }]);
+    expect(satir().puantaj.odemeler["İHBAR TAZMİNATI"]).toBe(11200000);
+    cikisSil(vt, id);
+    expect(satir().puantaj.odemeler).toEqual({});
+    expect(satir().puantaj.fm1Saat).toBe("2");
+  });
+
+  it("ihbar elle silinmişken: geri alma, bordroya yazmama ve ay değişikliği izin ücretini de kaldırır; elle yazılan farklı tutar kalır", () => {
+    const odemeler = (id: number, ay: number) => bordroGetir(vt, firma, 2026, ay).satirlar.find((x) => x.personelId === id)?.puantaj.odemeler ?? {};
+    const g = { cikisTarihi: "2026-05-10", cikisKodu: "04", giydirilmisBrutKurus: 6000000, izinGun: "5" };
+    const hazirla = (degis: Record<string, number>) => {
+      const id = personel({ ad: `Personel ${Math.random()}` });
+      cikisKaydet(vt, id, { ...g, bordroyaYaz: true });
+      const p = bordroGetir(vt, firma, 2026, 5).satirlar.find((x) => x.personelId === id)!.puantaj;
+      puantajKaydet(vt, firma, 2026, 5, [{ personelId: id, puantaj: { ...p, cikisElle: true, odemeler: { ...p.odemeler, ...degis } } }]);
+      return id;
+    };
+    const sil = { "İHBAR TAZMİNATI": 0 };
+    let id = hazirla(sil);
+    expect(odemeler(id, 5)).toEqual({ "YILLIK İZİN ÜCRETİ": 833333 });
+    cikisSil(vt, id);
+    expect(odemeler(id, 5)).toEqual({});
+    id = hazirla(sil);
+    cikisKaydet(vt, id, { ...g, bordroyaYaz: false });
+    expect(odemeler(id, 5)).toEqual({});
+    id = hazirla(sil);
+    cikisKaydet(vt, id, { ...g, cikisTarihi: "2026-06-10", bordroyaYaz: true });
+    expect(odemeler(id, 5)).toEqual({});
+    expect(odemeler(id, 6)["YILLIK İZİN ÜCRETİ"]).toBe(833333);
+    id = hazirla({ "İHBAR TAZMİNATI": 100 });
+    cikisSil(vt, id);
+    expect(odemeler(id, 5)).toEqual({ "İHBAR TAZMİNATI": 100 });
+  });
+
   it("kilitli ayda çıkış değiştirilemez; 1 yıldan kısa hizmette kıdem yok", () => {
     const id = personel({ ise_giris: "2026-01-01" });
     puantajKaydet(vt, firma, 2026, 1, [{ personelId: id, puantaj: puantaj() }]);

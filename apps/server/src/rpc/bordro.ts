@@ -218,7 +218,7 @@ const cikisGirdiSema = z.object({
   kidemHak: z.boolean().nullish(), ihbarHak: z.boolean().nullish(),
   ihbarGun: z.number().int().min(0).max(365).nullish(),
   izinGun: z.string().max(10).nullish(),
-  aciklama: z.string().max(500).nullish(),
+  aciklama: z.string().max(500).nullish(), bordroyaYaz: z.boolean().nullish(),
 }).strict();
 
 async function personelFirma(db: Havuz, pid: number): Promise<number> {

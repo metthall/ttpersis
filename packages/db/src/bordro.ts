@@ -138,12 +138,12 @@ export const satirAnahtari = (personelId: number, istihdamId: number | null | un
 /** Bir ayın satırları arasında "en son" olan önce: kartın/ayın son dönemi (NULL), sonra girişe göre. */
 const SON_SATIR_SIRASI = "(b.istihdam_id IS NULL) DESC, (SELECT g.ise_giris FROM istihdam_gecmisi g WHERE g.id = b.istihdam_id) DESC";
 /** Çıkış kaydından gelen ödemeler (cikis.ts ile aynı adlar). */
-const CIKIS_ODEMELERI = ["İHBAR TAZMİNATI", "YILLIK İZİN ÜCRETİ", "YILLIK İZİN ÜCRETİ (BRÜT)"];
+export const CIKIS_ODEMELERI = ["İHBAR TAZMİNATI", "YILLIK İZİN ÜCRETİ", "YILLIK İZİN ÜCRETİ (BRÜT)"];
 
 /** Personelin çıkışı bu aydaysa İHBAR TAZMİNATI ve kullanılmayan izin ücreti (kuruş). */
 function cikisOdemeleri(vt: Veritabani, personelId: number, yil: number, ay: number): Record<string, number> | null {
   const k = vt.tek<{ ihbar_kurus: number; izin_kurus: number; izin_tanimi: string | null }>(
-    "SELECT ihbar_kurus, izin_kurus, izin_tanimi FROM cikis_kaydi WHERE personel_id = :p AND substr(cikis_tarihi, 1, 7) = :d",
+    "SELECT ihbar_kurus, izin_kurus, izin_tanimi FROM cikis_kaydi WHERE personel_id = :p AND bordroya_yaz = 1 AND substr(cikis_tarihi, 1, 7) = :d",
     { p: personelId, d: `${yil}-${iki(ay)}` });
   if (!k) return null;
   const r: Record<string, number> = {};

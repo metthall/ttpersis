@@ -66,6 +66,11 @@ describe("bordro hücresinden puantaja yazma", () => {
     expect([o.odemeler["EK ÖDEME"], o.elleTekrar]).toEqual([150025, ["o:EK ÖDEME"]]);
     expect(elleMi(o, "o:EK ÖDEME", tekrarli)).toBe(true);
     expect(puantajYaz(o, "o:EK ÖDEME", "", tekrarli).elleTekrar).toEqual([]);
+    // çıkış ödemesi: boşaltmak da 0 yazmak da siler (otomatiğe dönmez)
+    for (const t of ["", "0"]) {
+      const c = puantajYaz({ ...p, odemeler: { "İHBAR TAZMİNATI": 100 } }, "o:İHBAR TAZMİNATI", t, tekrarli);
+      expect([c.cikisElle, c.odemeler["İHBAR TAZMİNATI"]]).toEqual([true, 0]);
+    }
     const k = puantajYaz(puantajYaz(p, "k:AVANS KESİNTİSİ", "500", tekrarli), "k:HACİZ KESİNTİSİ", "0", tekrarli);
     expect([k.avansElle, k.icraElle, k.besElle]).toEqual([true, true, undefined]);
   });

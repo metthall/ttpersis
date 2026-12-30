@@ -586,10 +586,10 @@ function tazminatlariTopla(
   // 2) Çıkış kayıtları (kıdem + ihbar)
   const cikislar = vt.tum<{
     id: number; firma_id: number; personel_id: number; cikis_tarihi: string; cikis_kodu: string;
-    kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; kisi_ad: string;
+    kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; bordroya_yaz: number; kisi_ad: string;
   }>(
     `SELECT c.id, p.firma_id, c.personel_id, c.cikis_tarihi, c.cikis_kodu,
-            c.kidem_brut_kurus, c.kidem_damga_kurus, c.ihbar_kurus,
+            c.kidem_brut_kurus, c.kidem_damga_kurus, c.ihbar_kurus, c.bordroya_yaz,
             p.ad || ' ' || p.soyad AS kisi_ad
      FROM cikis_kaydi c
      JOIN personel p ON p.id = c.personel_id
@@ -623,7 +623,8 @@ function tazminatlariTopla(
         toplamKurus: c.kidem_brut_kurus,
       });
     }
-    if (c.ihbar_kurus > 0) {
+    // Bordroya yazılması seçilmemiş ihbar yalnız hesaptır; gider sayılmaz
+    if (c.ihbar_kurus > 0 && c.bordroya_yaz === 1) {
       const bordroyaDahil = ihbarBordrodaSet.has(`${c.firma_id}:${dStr}:${c.personel_id}`);
       sonuc.push({
         kaynak: "CIKIS",

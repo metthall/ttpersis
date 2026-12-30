@@ -59,7 +59,7 @@ function cikisOdemeleriHesapla(satirlar: ReadonlyArray<{ personel_id: number; ih
 async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: number): Promise<Baglam> {
   const donem = `${yil}-${iki(ay)}`;
   const { bas, son } = ayAraligi(yil, ay);
-  const [odeme, kesinti, subeler, lokasyonlar, onceki, kisiler, izin, avans, icraSatirlari, icraKesilen, sgkSatirlari, cikisSatirlari, ciftFirma, firmaBes, firmaSigortali] = await Promise.all([
+  const [odeme, kesinti, subeler, lokasyonlar, onceki, kisiler, izin, avans, icraSatirlari, icraKesilen, sgkSatirlari, cikisSatirlari, cikisYazilmayan, ciftFirma, firmaBes, firmaSigortali] = await Promise.all([
     tanimlar<OdemeTanim>(q, "odeme_tanimi", firmaId, donem),
     tanimlar<KesintiTanim>(q, "kesinti_tanimi", firmaId, donem),
     q.query<{ id: number; kod: string; ad: string; isveren_istisna_orani: string }>("SELECT id, kod, ad, isveren_istisna_orani FROM sube WHERE firma_id = $1", [firmaId]),
@@ -96,7 +96,10 @@ async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: numbe
       [firmaId, yil * 12 + ay]),
     q.query<{ personel_id: number; ihbar_kurus: string; izin_kurus: string; izin_tanimi: string | null }>(
       `SELECT c.personel_id, c.ihbar_kurus::text, c.izin_kurus::text, c.izin_tanimi FROM cikis_kaydi c JOIN personel p ON p.id = c.personel_id
-        WHERE p.firma_id = $1 AND to_char(c.cikis_tarihi,'YYYY-MM') = $2`, [firmaId, donem]),
+        WHERE p.firma_id = $1 AND c.bordroya_yaz AND to_char(c.cikis_tarihi,'YYYY-MM') = $2`, [firmaId, donem]),
+    q.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM cikis_kaydi c JOIN personel p ON p.id = c.personel_id
+        WHERE p.firma_id = $1 AND NOT c.bordroya_yaz AND (c.ihbar_kurus > 0 OR c.izin_kurus > 0) AND to_char(c.cikis_tarihi,'YYYY-MM') = $2`, [firmaId, donem]),
     // Aynı kişinin başka bir firmadaki kartı bu ayda bu kartla tarih olarak çakışıyor (eski firmada çıkış girilmemiş olabilir)
     q.query<{ n: number }>(
       `SELECT count(DISTINCT p.kisi_id)::int AS n FROM personel p JOIN personel o ON o.kisi_id = p.kisi_id AND o.firma_id <> p.firma_id
@@ -154,6 +157,8 @@ async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: numbe
     firmaSigortaliSayisi,
     firmaBesAktif: firmaBesKapsamindaMi(firmaBesKapsam, firmaSigortaliSayisi),
   };
+  const yazilmayan = Number(cikisYazilmayan.rows[0]?.n ?? 0);
+  if (yazilmayan) b.uyarilar.add(`${yazilmayan} kişinin çıkış hesabındaki ihbar tazminatı ya da izin ücreti bordroya yazılmadı. Yazılacaksa Personel > İşten çıkış penceresinde seçip kaydedin.`);
   if (ciftKisi) b.uyarilar.add(`${ciftKisi} kişinin bu ayda başka bir firmada da tarih olarak çakışan kartı var (eski firmada çıkış tarihi girilmemiş olabilir). Veri kontrolü > "iki farklı firmada birden açık kart" ve Personel kartı > Sicil ve iş bölümünü kontrol edin.`);
   return b;
 }

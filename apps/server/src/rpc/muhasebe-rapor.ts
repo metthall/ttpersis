@@ -196,8 +196,8 @@ async function tazminatlariTopla(q: Sorgulayici, firmalar: FirmaRow[], yil: numb
     }
   }
 
-  const cikislar = (await q.query<{ id: number; firma_id: number; personel_id: number; donem: string; cikis_kodu: string; kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; kisi_ad: string }>(
-    `SELECT c.id, p.firma_id, c.personel_id, to_char(c.cikis_tarihi, 'YYYY-MM') AS donem, c.cikis_kodu, c.kidem_brut_kurus, c.kidem_damga_kurus, c.ihbar_kurus, p.ad || ' ' || p.soyad AS kisi_ad
+  const cikislar = (await q.query<{ id: number; firma_id: number; personel_id: number; donem: string; cikis_kodu: string; kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; bordroya_yaz: boolean; kisi_ad: string }>(
+    `SELECT c.id, p.firma_id, c.personel_id, to_char(c.cikis_tarihi, 'YYYY-MM') AS donem, c.cikis_kodu, c.kidem_brut_kurus, c.kidem_damga_kurus, c.ihbar_kurus, c.bordroya_yaz, p.ad || ' ' || p.soyad AS kisi_ad
        FROM cikis_kaydi c JOIN personel p ON p.id = c.personel_id
       WHERE p.firma_id = ANY($1::bigint[]) AND ${donemSql("c.cikis_tarihi")}`, [firmaIdler, donemDeger])).rows;
   for (const c of cikislar) {
@@ -212,7 +212,8 @@ async function tazminatlariTopla(q: Sorgulayici, firmalar: FirmaRow[], yil: numb
         neden: `İşten Çıkış (${c.cikis_kodu})`, tur: "KIDEM", bordroyaDahil: false, netKurus: Math.max(0, kidemBrut - kidemDamga), damgaKurus: kidemDamga, gvKurus: 0, toplamKurus: kidemBrut,
       });
     }
-    if (ihbar > 0) {
+    // Bordroya yazılması seçilmemiş ihbar yalnız hesaptır; gider sayılmaz
+    if (ihbar > 0 && c.bordroya_yaz) {
       sonuc.push({
         kaynak: "CIKIS", kaynakId: Number(c.id), yil: y, ay: m, donem: c.donem, firmaId, firmaKod: fKod, personelId, adSoyad: c.kisi_ad,
         neden: `İşten Çıkış (${c.cikis_kodu})`, tur: "IHBAR", bordroyaDahil: ihbarBordrodaSet.has(`${firmaId}:${c.donem}:${personelId}`),

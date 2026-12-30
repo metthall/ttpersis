@@ -2,11 +2,12 @@
  * İşten çıkış penceresi: SGK çıkış kodu, kıdem / ihbar / kullanılmayan izin ücreti önizlemesi, kaydet (personel kartına
  * çıkış tarihi ve nedeni de yazılır), geri al ve hesap dökümü PDF. Boş bırakılan alanlar otomatik doldurulur.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FileDown, Save, Undo2 } from "lucide-react";
 import { CIKIS_KODLARI } from "@bordro/db/tipler";
 import type { CikisGirdi, CikisHesabi, Personel } from "../../../../shared/api";
+import { Onay } from "@/components/Onay";
 import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,6 +27,9 @@ interface Form {
   ihbarGun: string;
   izinGun: string;
   aciklama: string;
+  bordroyaYaz: boolean;
+  /** Kullanıcı seçimi bu açılışta değiştirdi (değiştirmediyse kayıttaki seçim ve bordrodaki elle düzeltme korunur) */
+  yazSecildi: boolean;
 }
 
 const bugun = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
@@ -35,18 +39,24 @@ function girdiye(f: Form): CikisGirdi {
     cikisTarihi: f.cikisTarihi, cikisKodu: f.cikisKodu, kidemBaslangic: f.kidemBaslangic || null,
     giydirilmisBrutKurus: f.brut.trim() ? metindenKurus(f.brut) : null, kidemHak: f.kidemHak, ihbarHak: f.ihbarHak,
     ihbarGun: f.ihbarGun.trim() ? Number(f.ihbarGun) : null, izinGun: f.izinGun.trim() ? f.izinGun.replace(",", ".") : null,
-    aciklama: f.aciklama || null,
+    aciklama: f.aciklama || null, bordroyaYaz: f.bordroyaYaz,
   };
 }
 
-export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
+export function IstenCikis({ acik, kapat, personel: secili, saltOkunur, degisti }: {
   acik: boolean; kapat: () => void; personel: Personel | null; saltOkunur: boolean; degisti: () => void;
 }) {
+  // Kaydedince kişi "çalışanlar" listesinden düşer ve listede seçim başkasına geçer; pencere açıldığı kişide kalır
+  const acilan = useRef<Personel | null>(null);
+  if (!acik) acilan.current = null;
+  else acilan.current ??= secili;
+  const personel = acilan.current;
   const [form, setForm] = useState<Form | null>(null);
   const [hesap, setHesap] = useState<CikisHesabi | null>(null);
   const [kayitli, setKayitli] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
   const [mesgul, setMesgul] = useState(false);
+  const [onay, setOnay] = useState(false);
 
   useEffect(() => {
     if (!acik || !personel) return;
@@ -60,13 +70,16 @@ export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
           cikisTarihi: g.cikisTarihi, cikisKodu: g.cikisKodu, kidemBaslangic: g.kidemBaslangic ?? "",
           brut: kurustanMetin(g.giydirilmisBrutKurus), kidemHak: g.kidemHak, ihbarHak: g.ihbarHak,
           ihbarGun: g.ihbarGun == null ? "" : String(g.ihbarGun), izinGun: String(g.izinGun ?? "").replace(".", ","), aciklama: g.aciklama ?? "",
+          bordroyaYaz: g.bordroyaYaz ?? true, yazSecildi: false,
         });
         setHesap(h);
       } else {
+        // Kartta kod elle "4" gibi yazılmış olabilir
+        const kartKodu = personel.cikis_nedeni?.padStart(2, "0");
         setForm({
           cikisTarihi: personel.isten_cikis ?? bugun(),
-          cikisKodu: CIKIS_KODLARI.some((k) => k.kod === personel.cikis_nedeni) ? personel.cikis_nedeni! : "",
-          kidemBaslangic: "", brut: "", kidemHak: null, ihbarHak: null, ihbarGun: "", izinGun: "", aciklama: "",
+          cikisKodu: CIKIS_KODLARI.some((k) => k.kod === kartKodu) ? kartKodu! : "",
+          kidemBaslangic: "", brut: "", kidemHak: null, ihbarHak: null, ihbarGun: "", izinGun: "", aciklama: "", bordroyaYaz: false, yazSecildi: true,
         });
       }
     }).catch((e) => toast.error(hataMesaji(e)));
@@ -84,7 +97,13 @@ export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
         return;
       }
       window.api["cikis:onizle"](personel.id, girdi)
-        .then((h) => { setHesap((onceki) => ({ ...h, bordro: onceki?.bordro && kayitli ? onceki.bordro : h.bordro })); setHata(null); })
+        .then((h) => {
+          setHesap((onceki) => {
+            const bordro = kayitli && onceki?.bordro ? onceki.bordro : h.bordro;
+            return { ...h, bordro, toplamOdenecek: String(Number(h.kidem?.net ?? 0) + Number(bordro?.netOdenecek ?? 0)) };
+          });
+          setHata(null);
+        })
         .catch((e) => setHata(hataMesaji(e)));
     }, 250);
     return () => clearTimeout(z);
@@ -97,10 +116,11 @@ export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
   const kaydet = async () => {
     setMesgul(true);
     try {
-      const h = await window.api["cikis:kaydet"](personel.id, girdiye(form));
+      const h = await window.api["cikis:kaydet"](personel.id, { ...girdiye(form), bordroyaYaz: form.yazSecildi ? form.bordroyaYaz : null });
       setHesap(h);
       setKayitli(true);
-      toast.success("Çıkış kaydedildi; personel kartı ve çıkış ayı bordrosu güncellendi");
+      setForm((f) => f && { ...f, yazSecildi: false });
+      toast.success(form.bordroyaYaz ? "Çıkış kaydedildi; tutarlar çıkış ayı bordrosuna yazıldı" : "Çıkış kaydedildi; bordroya tazminat ya da izin ücreti yazılmadı");
       degisti();
     } catch (e) {
       toast.error(hataMesaji(e));
@@ -109,7 +129,7 @@ export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
     }
   };
   const geriAl = async () => {
-    if (!confirm("Çıkış kaydı silinsin ve personel kartındaki çıkış tarihi/nedeni temizlensin mi?")) return;
+    if (!confirm("Çıkış kaydı silinsin ve personel kartındaki çıkış tarihi/nedeni temizlensin mi? Bu kayıttan bordroya yazılan ihbar ve izin ücreti de kaldırılır (elle yazdığınız farklı tutar kalır).")) return;
     try {
       await window.api["cikis:sil"](personel.id);
       toast.success("Çıkış geri alındı");
@@ -154,8 +174,8 @@ export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
         <DialogHeader>
           <DialogTitle>İşten çıkış — {personel.ad} {personel.soyad}</DialogTitle>
           <DialogDescription>
-            İşe giriş {tarihGoster(personel.ise_giris)}. Boş alanlar otomatik doldurulur. Kaydedince kartta çıkış tarihi ve nedeni yazılır;
-            ihbar tazminatı ve kullanılmayan izin ücreti çıkış ayının bordrosuna eklenir. Kıdem tazminatı bordro dışıdır (yalnız damga).
+            İşe giriş {tarihGoster(personel.ise_giris)}. Boş alanlar otomatik doldurulur. Kaydedince kişi işten çıkar: kartta çıkış tarihi
+            ve nedeni yazılır. İhbar tazminatı ve izin ücreti bordroya yalnız aşağıda seçerseniz girer. Kıdem tazminatı bordro dışıdır (yalnız damga).
           </DialogDescription>
         </DialogHeader>
 
@@ -179,6 +199,7 @@ export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
         </div>
 
         {hata && <p className="text-sm text-destructive">{hata}</p>}
+        {!kayitli && <p className="text-sm font-medium text-amber-600">Bu bir önizlemedir; henüz hiçbir şey kaydedilmedi.</p>}
         {hesap && (
           <div className="grid grid-cols-2 gap-4 rounded-md border p-3 text-sm">
             <div className="space-y-1">
@@ -194,7 +215,7 @@ export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
               ) : <p className="text-muted-foreground">Yok</p>}
             </div>
             <div className="space-y-1">
-              <p className="font-medium">Çıkış ayı bordrosuna</p>
+              <p className="font-medium">İhbar tazminatı ve izin ücreti</p>
               {satir(`İhbar tazminatı (brüt${hesap.ihbar ? `, ${hesap.ihbar.gun} gün` : ""})`, hesap.ihbar ? tl(hesap.ihbar.brut) : "—")}
               {satir(`İzin ücreti (${hesap.izin ? `${hesap.izin.gun.replace(".", ",")} gün, ${hesap.izin.netMi ? "net" : "brüt"}` : "—"})`, hesap.izin ? tl(hesap.izin.tutar) : "—")}
               {hesap.bordro ? (
@@ -204,6 +225,15 @@ export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
                 </>
               ) : <p className="text-xs text-muted-foreground">Kaydedince çıkış ayı bordrosu ve toplam ödenecek hesaplanır.</p>}
             </div>
+            {(hesap.ihbar || hesap.izin) && (
+              <label className="col-span-2 flex items-start gap-2 border-t pt-3">
+                <Checkbox className="mt-0.5" checked={form.bordroyaYaz} disabled={saltOkunur} onCheckedChange={(c) => set({ bordroyaYaz: c === true, yazSecildi: true })} />
+                <span>
+                  Bu tutarları {form.cikisTarihi.slice(0, 7).split("-").reverse().join("/")} bordrosuna yaz
+                  <span className="block text-xs text-muted-foreground">Seçmezseniz çıkış yine kaydedilir ama bu tutarlar bordroya girmez. Seçerseniz bordroda elle değiştirilen ihbar ve izin tutarının yerine geçer.</span>
+                </span>
+              </label>
+            )}
             <p className="col-span-2 text-xs text-muted-foreground">Giydirilmiş brüt: {hesap.brutKaynagi}.</p>
             {hesap.uyarilar.map((u) => <p key={u} className="col-span-2 text-xs text-amber-600">{u}</p>)}
           </div>
@@ -212,8 +242,12 @@ export function IstenCikis({ acik, kapat, personel, saltOkunur, degisti }: {
         <DialogFooter className="gap-2">
           {kayitli && !saltOkunur && <Button type="button" variant="ghost" className="mr-auto text-destructive" onClick={() => void geriAl()}><Undo2 /> Çıkışı geri al</Button>}
           {kayitli && <Button type="button" variant="outline" onClick={() => void pdf()}><FileDown /> Hesap dökümü (PDF)</Button>}
-          {!saltOkunur && <Button type="button" disabled={mesgul || !form.cikisKodu || !!hata} onClick={() => void kaydet()}><Save /> Kaydet</Button>}
+          {!saltOkunur && <Button type="button" disabled={mesgul || !form.cikisKodu || !!hata} onClick={() => (kayitli && !form.yazSecildi ? void kaydet() : setOnay(true))}><Save /> {kayitli ? "Değişikliği kaydet" : "İşten çıkışı kaydet"}</Button>}
         </DialogFooter>
+        <Onay acik={onay} kapat={() => setOnay(false)} onayMetni={kayitli ? "Kaydet" : "İşten çıkar"} onayla={kaydet}
+          baslik={`${personel.ad} ${personel.soyad} ${kayitli ? "için çıkış kaydı değişsin mi?" : `${tarihGoster(form.cikisTarihi)} tarihinde işten çıkarılsın mı?`}`}
+          aciklama={!hesap?.ihbar && !hesap?.izin ? "Personel kartına çıkış tarihi ve nedeni yazılır."
+            : `Personel kartına çıkış tarihi ve nedeni yazılır. ${[hesap.ihbar && `İhbar tazminatı ${tl(hesap.ihbar.brut)} TL`, hesap.izin && `izin ücreti ${tl(hesap.izin.tutar)} TL`].filter(Boolean).join(" ve ")} bordroya ${form.bordroyaYaz ? "yazılacak" : "yazılmayacak"}.`} />
       </DialogContent>
     </Dialog>
   );

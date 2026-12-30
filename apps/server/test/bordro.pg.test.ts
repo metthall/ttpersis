@@ -803,6 +803,61 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Aylık Bordro — gerçek PostgreS
     } finally { vt.kapat(); rmSync(klasor, { recursive: true, force: true }); }
   });
 
+  it("işten çıkış: ihbar ve izin ücreti bordroya yalnız istenirse yazılır, silinen tutar geri gelmez, geri alma satırı temizler", async () => {
+    const fY = (await sql("INSERT INTO firma (kod, unvan) VALUES ('BXY','Örnek Firma Y A.Ş.') RETURNING id"))[0].id;
+    const sY = (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,'01','Merkez Y') RETURNING id", [fY]))[0].id;
+    const p = (await sql("INSERT INTO personel (firma_id, sube_id, ad, soyad, ise_giris, ucret_kurus) VALUES ($1,$2,'Personel A','Örnek','2022-05-01',4500000) RETURNING id", [fY, sY]))[0].id;
+    expect((await kilitAl(admin, fY, 2026, 3)).durum).toBe(200);
+    const satir = async () => (await rpc(admin, "bordro:getir", fY, 2026, 3)).json.sonuc.satirlar.find((x: any) => x.personelId === p);
+    const yaz = async (puantaj: Record<string, unknown>) => {
+      const r = await rpc(admin, "bordro:puantajKaydet", fY, 2026, 3, [{ personelId: p, surum: (await satir()).kayitSurum, puantaj }]);
+      expect(r.durum, JSON.stringify(r.json)).toBe(200);
+    };
+    const cikis = async (g: Record<string, unknown>) => {
+      const r = await rpc(admin, "cikis:kaydet", p, { cikisTarihi: "2026-03-20", cikisKodu: "04", izinGun: "5", ...g });
+      expect(r.durum, JSON.stringify(r.json)).toBe(200);
+      return r.json.sonuc;
+    };
+    // seçilmedi: hesap saklanır, bordro değişmez
+    const h = await cikis({ bordroyaYaz: false });
+    expect(Number(h.ihbar.brut)).toBeGreaterThan(0);
+    expect(h.girdi.bordroyaYaz).toBe(false);
+    expect((await satir()).puantaj.odemeler).toEqual({});
+    // seçildi: girer; başka bir düzeltmeyle satıra işlenir
+    await cikis({ bordroyaYaz: true });
+    let s = await satir();
+    expect(Object.keys(s.puantaj.odemeler).sort()).toEqual(["YILLIK İZİN ÜCRETİ", "İHBAR TAZMİNATI"].sort());
+    await yaz({ ...s.puantaj, fm1Saat: "2" });
+    // ihbar hücresi silinir: geri gelmez, izin ücreti durur
+    s = await satir();
+    await yaz({ ...s.puantaj, cikisElle: true, odemeler: { ...s.puantaj.odemeler, "İHBAR TAZMİNATI": 0 } });
+    expect(Object.keys((await satir()).puantaj.odemeler)).toEqual(["YILLIK İZİN ÜCRETİ"]);
+    // belirtilmeden yeniden kaydetmek elle değişikliği korur; açıkça istemek tutarı yeniden yazar
+    await cikis({});
+    expect((await satir()).puantaj.odemeler["İHBAR TAZMİNATI"]).toBeUndefined();
+    // seçim kaldırılınca elle silinmiş satırda kalan izin ücreti de gider; kayıttaki seçim belirtilmeden korunur
+    await cikis({ bordroyaYaz: false });
+    expect((await satir()).puantaj.odemeler).toEqual({});
+    expect((await cikis({})).girdi.bordroyaYaz).toBe(false);
+    expect((await rpc(admin, "bordro:getir", fY, 2026, 3)).json.sonuc.uyarilar.join(" ")).toContain("bordroya yazılmadı");
+    await cikis({ bordroyaYaz: true });
+    expect((await satir()).puantaj.odemeler["İHBAR TAZMİNATI"]).toBeGreaterThan(0);
+    // çıkış tarihi yalnız karttan silinemez
+    const surum = Number((await sql("SELECT surum FROM personel WHERE id = $1", [p]))[0].surum);
+    const kart = await rpc(admin, "kayit:guncelle", "personel", p, { surum, isten_cikis: null, cikis_nedeni: null });
+    expect(kart.json.hata, JSON.stringify(kart.json)).toBe("cikis-kaydi-var");
+    expect((await sql("SELECT isten_cikis FROM personel WHERE id=$1", [p]))[0].isten_cikis).not.toBeNull();
+    // ihbar elle silinmişken geri alma izin ücretini de kaldırır
+    s = await satir();
+    await yaz({ ...s.puantaj, cikisElle: true, odemeler: { ...s.puantaj.odemeler, "İHBAR TAZMİNATI": 0 } });
+    // geri alma: satıra işlenmiş tutarlar da gider, diğer düzeltme kalır
+    expect((await rpc(admin, "cikis:sil", p)).durum).toBe(200);
+    s = await satir();
+    expect(s.puantaj.odemeler).toEqual({});
+    expect(s.puantaj.fm1Saat).toBe("2");
+    expect((await sql("SELECT count(*)::int n FROM bordro_satiri WHERE personel_id = $1 AND (girdi->'puantaj'->'odemeler') ? 'İHBAR TAZMİNATI'", [p]))[0].n).toBe(0);
+  });
+
   it("EŞİTLİK — odeme:kalemSirasi (kişi-ay kalem 1./2. ödeme) ve odeme:eksiGeriAl: SQLite ile aynı; sabit/kilit/yetki reddi", async () => {
     const fH = (await sql("INSERT INTO firma (kod, unvan) VALUES ('BKS','Örnek Firma KS A.Ş.') RETURNING id"))[0].id;
     const sH = (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,'01','Merkez H') RETURNING id", [fH]))[0].id;

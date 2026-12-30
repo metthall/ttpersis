@@ -511,6 +511,11 @@ export interface CikisGirdi {
   /** Kullanılmayan yıllık izin günü (null: izin kayıtlarından kalan) */
   izinGun?: string | null;
   aciklama?: string | null;
+  /**
+   * İhbar ve izin ücreti çıkış ayı bordrosuna eklensin mi. Verilmezse kayıttaki seçim korunur (yeni kayıtta eklenir). Açıkça `true` verilirse o ayın bordrosunda
+   * elle değiştirilmiş ihbar/izin tutarının yerine geçer. `false`: tutarlar yalnız hesap olarak saklanır.
+   */
+  bordroyaYaz?: boolean | null;
 }
 
 /** Çıkış hesabı (önizleme veya kayıt). Tutarlar metin TL ("1234.56"). */

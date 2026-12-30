@@ -175,8 +175,8 @@ export function arabuluculukBordrodanOner(
 
   const cikis = vt.tek<{
     cikis_tarihi: string; kidem_brut_kurus: number; kidem_damga_kurus: number;
-    ihbar_kurus: number; ihbar_gun: number | null; izin_kurus: number; izin_gun: string;
-  }>("SELECT cikis_tarihi, kidem_brut_kurus, kidem_damga_kurus, ihbar_kurus, ihbar_gun, izin_kurus, izin_gun FROM cikis_kaydi WHERE personel_id = :p",
+    ihbar_kurus: number; ihbar_gun: number | null; izin_kurus: number; izin_gun: string; bordroya_yaz: number;
+  }>("SELECT cikis_tarihi, kidem_brut_kurus, kidem_damga_kurus, ihbar_kurus, ihbar_gun, izin_kurus, izin_gun, bordroya_yaz FROM cikis_kaydi WHERE personel_id = :p",
     { p: personelId });
 
   const hedefDonem = bordroDonemi?.trim() || cikis?.cikis_tarihi.slice(0, 7) || p.isten_cikis?.slice(0, 7) || null;
@@ -239,6 +239,11 @@ export function arabuluculukBordrodanOner(
         });
       }
       for (const k of ekHakedis) kalemler.push({ ...k, sira: sira++ });
+      if (cikis && cikis.bordroya_yaz === 0 && cikis.cikis_tarihi.slice(0, 7) === hedefDonem && (cikis.ihbar_kurus > 0 || cikis.izin_kurus > 0)) {
+        uyarilar.push("Çıkış hesabındaki ihbar ve izin ücreti bordroya yazılmamış; tutarlar çıkış kaydından eklendi.");
+        if (cikis.ihbar_kurus > 0) kalemler.push({ yon: "HAKEDİŞ", tur: "IHBAR", ad: "İhbar Tazminatı (brüt)", kaynak: "EK", tutarKurus: cikis.ihbar_kurus, aciklama: cikis.ihbar_gun ? `${cikis.ihbar_gun} gün` : null, sira: sira++ });
+        if (cikis.izin_kurus > 0) kalemler.push({ yon: "HAKEDİŞ", tur: "YILLIK_IZIN", ad: "Yıllık İzin Ücreti", kaynak: "EK", tutarKurus: cikis.izin_kurus, aciklama: `${cikis.izin_gun} gün`, sira: sira++ });
+      }
       let ks = 1;
       for (const k of kesintiler) kalemler.push({ ...k, sira: ks++ });
     } else {

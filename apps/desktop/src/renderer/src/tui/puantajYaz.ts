@@ -7,7 +7,7 @@ export const AVANS = "AVANS KESİNTİSİ", BES = "BES KESİNTİSİ";
 export const ICRA: ReadonlySet<string> = new Set(["HACİZ KESİNTİSİ", "NAFAKA KESİNTİSİ"]);
 const CIKIS: ReadonlySet<string> = new Set(["İHBAR TAZMİNATI", "YILLIK İZİN ÜCRETİ", "YILLIK İZİN ÜCRETİ (BRÜT)"]);
 
-/** `kolon`: gun, fm1, fm2, "o:ÖDEME" ya da "k:KESİNTİ". Boş metin elle girilen değeri kaldırır, otomatik değer geri gelir. */
+/** `kolon`: gun, fm1, fm2, "o:ÖDEME" ya da "k:KESİNTİ". Boş metin elle girilen değeri kaldırır, otomatik değer geri gelir; çıkış ödemelerinde (ihbar, izin ücreti) tutarı siler. */
 export function puantajYaz(p: PuantajGirdi, kolon: string, t: string, tekrarli: ReadonlySet<string>): PuantajGirdi {
   const y = structuredClone(p);
   if (kolon === "gun") {
@@ -25,7 +25,7 @@ export function puantajYaz(p: PuantajGirdi, kolon: string, t: string, tekrarli: 
   }
   const kurus = metindenKurus(t || "0");
   if (kolon.startsWith("o:")) {
-    if (CIKIS.has(ad)) y.cikisElle = t !== "";
+    if (CIKIS.has(ad)) y.cikisElle = true;
     y.odemeler = { ...y.odemeler, [ad]: kurus };
   } else {
     if (ad === AVANS) y.avansElle = t !== "";

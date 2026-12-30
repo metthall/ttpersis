@@ -201,3 +201,24 @@ export function aydakiDonemler<K extends IstihdamDonemiSaf, G extends IstihdamDo
   if (ortusur(kart)) l.push(kart);
   return l.sort((a, b) => a.ise_giris.localeCompare(b.ise_giris));
 }
+
+/** Çıkış kaydının bordroya verdiği tutarlar (kuruş). */
+export interface CikisTutarlari { ihbar_kurus: number; izin_kurus: number; izin_tanimi: string | null }
+const CIKIS_KALEMLERI: ReadonlySet<string> = new Set(["İHBAR TAZMİNATI", "YILLIK İZİN ÜCRETİ", "YILLIK İZİN ÜCRETİ (BRÜT)"]);
+
+/**
+ * Kayıtlı satırdan çıkış ödemelerini kaldırır (saf); değişecek bir şey yoksa null.
+ * Elle değiştirilmiş satırda (`cikisElle`): "HEPSİ" tümünü kaldırır; `kayit` verilirse yalnız o kayıttan geldiği belli olanları
+ * (tutarı aynı) kaldırır, elle yazılmış farklı tutar kalır; null ise satıra dokunulmaz.
+ */
+export function cikisOdemeleriniTemizle(p: PuantajGirdi, elle: "HEPSİ" | CikisTutarlari | null): PuantajGirdi | null {
+  if (p.cikisElle && elle === null) return null;
+  const kayittan = (ad: string, tutar: number): boolean => {
+    if (!p.cikisElle || elle === "HEPSİ" || elle === null) return true;
+    return tutar === (ad === "İHBAR TAZMİNATI" ? elle.ihbar_kurus : ad === elle.izin_tanimi ? elle.izin_kurus : -1);
+  };
+  const odemeler = Object.fromEntries(Object.entries(p.odemeler).filter(([ad, t]) => !(CIKIS_KALEMLERI.has(ad) && kayittan(ad, t))));
+  const cikisElle = Object.keys(odemeler).some((ad) => CIKIS_KALEMLERI.has(ad));
+  if (!!p.cikisElle === cikisElle && Object.keys(odemeler).length === Object.keys(p.odemeler).length) return null;
+  return { ...p, odemeler, cikisElle };
+}

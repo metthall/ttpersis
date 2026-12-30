@@ -66,8 +66,8 @@ function kesintiKalemTuru(ad: string): ArabuluculukKalemTuru {
 async function oner(db: Havuz | Istemci, firmaId: number, personelId: number, bordroDonemi?: string | null): Promise<ArabuluculukOneri> {
   const p = (await db.query<{ id: number; firma_id: number; isten_cikis: string | null }>("SELECT id, firma_id, isten_cikis FROM personel WHERE id = $1", [personelId])).rows[0];
   if (!p || Number(p.firma_id) !== firmaId) throw new HttpHatasi(404, "bulunamadi", "Personel bu firmada bulunamadı");
-  const cikisHam = (await db.query<{ cikis_tarihi: string; kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; ihbar_gun: number | null; izin_kurus: number; izin_gun: string }>(
-    "SELECT cikis_tarihi, kidem_brut_kurus, kidem_damga_kurus, ihbar_kurus, ihbar_gun, izin_kurus, izin_gun FROM cikis_kaydi WHERE personel_id = $1", [personelId])).rows[0];
+  const cikisHam = (await db.query<{ cikis_tarihi: string; kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; ihbar_gun: number | null; izin_kurus: number; izin_gun: string; bordroya_yaz: boolean }>(
+    "SELECT bordroya_yaz, cikis_tarihi, kidem_brut_kurus, kidem_damga_kurus, ihbar_kurus, ihbar_gun, izin_kurus, izin_gun FROM cikis_kaydi WHERE personel_id = $1", [personelId])).rows[0];
   const cikis = cikisHam ? sayilar(cikisHam, ["kidem_brut_kurus", "kidem_damga_kurus", "ihbar_kurus", "ihbar_gun", "izin_kurus"]) : undefined;
   const hedefDonem = bordroDonemi?.trim() || cikis?.cikis_tarihi.slice(0, 7) || p.isten_cikis?.slice(0, 7) || null;
   if (hedefDonem && !DONEM_DESENI.test(hedefDonem)) throw hata422("Bordro dönemi YYYY-AA biçiminde olmalı");
@@ -101,6 +101,11 @@ async function oner(db: Havuz | Istemci, firmaId: number, personelId: number, bo
       if (maasNet < 0) uyarilar.push("Kesintiler bordro kazancını aştığı için maaş kalemi 0 alındı");
       if (maasNet > 0) kalemler.push({ yon: "HAKEDİŞ", tur: "MAAS", ad: "Maaş", kaynak: "BORDRO", tutarKurus: maasNet, aciklama: primGunu < 30 ? `${primGunu} günlük maaş` : null, sira: sira++ });
       for (const k of ekHakedis) kalemler.push({ ...k, sira: sira++ });
+      if (cikis && !cikisHam!.bordroya_yaz && cikis.cikis_tarihi.slice(0, 7) === hedefDonem && (cikis.ihbar_kurus > 0 || cikis.izin_kurus > 0)) {
+        uyarilar.push("Çıkış hesabındaki ihbar ve izin ücreti bordroya yazılmamış; tutarlar çıkış kaydından eklendi.");
+        if (cikis.ihbar_kurus > 0) kalemler.push({ yon: "HAKEDİŞ", tur: "IHBAR", ad: "İhbar Tazminatı (brüt)", kaynak: "EK", tutarKurus: cikis.ihbar_kurus, aciklama: cikis.ihbar_gun ? `${cikis.ihbar_gun} gün` : null, sira: sira++ });
+        if (cikis.izin_kurus > 0) kalemler.push({ yon: "HAKEDİŞ", tur: "YILLIK_IZIN", ad: "Yıllık İzin Ücreti", kaynak: "EK", tutarKurus: cikis.izin_kurus, aciklama: `${cikis.izin_gun} gün`, sira: sira++ });
+      }
       let ks = 1;
       for (const k of kesintiler) kalemler.push({ ...k, sira: ks++ });
     } else {

@@ -31,12 +31,12 @@ export function cikisDokumuHtml(h: CikisHesabi, b: CikisBilgi, a: Antet): string
     ? bolum("İhbar tazminatı",
       satir("Giydirilmiş günlük brüt ücret", para(String(g.giydirilmisBrutKurus! / 100 / 30)))
       + satir("İhbar süresi", `${h.ihbar.gun} gün${h.ihbar.gun !== h.ihbar.yasalGun ? ` (yasal ${h.ihbar.yasalGun})` : ""}`)
-      + satir("Brüt ihbar tazminatı (çıkış ayı bordrosunda; GV ve damga orada)", para(h.ihbar.brut), "toplam"))
+      + satir(g.bordroyaYaz ? "Brüt ihbar tazminatı (çıkış ayı bordrosunda; GV ve damga orada)" : "Brüt ihbar tazminatı (bordroya yazılmadı)", para(h.ihbar.brut), "toplam"))
     : `<h2>İhbar tazminatı</h2><p class="kucuk">Çıkış nedenine göre hak yok.</p>`;
   const izin = h.izin
     ? bolum("Kullanılmayan yıllık izin ücreti",
       satir("Kullanılmayan izin", `${h.izin.gun.replace(".", ",")} gün`)
-      + satir(`${h.izin.netMi ? "Net" : "Brüt"} izin ücreti (aylık ücret / 30 × gün; çıkış ayı bordrosunda)`, para(h.izin.tutar), "toplam"))
+      + satir(`${h.izin.netMi ? "Net" : "Brüt"} izin ücreti (aylık ücret / 30 × gün; ${g.bordroyaYaz ? "çıkış ayı bordrosunda" : "bordroya yazılmadı"})`, para(h.izin.tutar), "toplam"))
     : "";
   const bordro = h.bordro
     ? bolum(`Çıkış ayı bordrosu (${h.bordro.donem}${h.bordro.durum === "TASLAK" ? ", taslak" : ""})`,
@@ -85,7 +85,7 @@ export function cikisDokumuHtml(h: CikisHesabi, b: CikisBilgi, a: Antet): string
   <div class="kutu"><span>Toplam ödenecek (net kıdem + bordro neti)</span><span>${para(h.toplamOdenecek)} TL</span></div>
   ${g.aciklama ? `<p class="kucuk">Açıklama: ${kacis(g.aciklama)}</p>` : ""}
   <p class="kucuk">Kıdem tazminatı gelir vergisinden istisnadır (GVK 25/7), SGK primine tabi değildir; yalnız damga vergisi kesilir.
-    İhbar tazminatı ve izin ücreti çıkış ayının bordrosunda gösterilir. Yukarıdaki tutarları eksiksiz aldım.</p>
+    ${g.bordroyaYaz || !(h.ihbar || h.izin) ? "İhbar tazminatı ve izin ücreti çıkış ayının bordrosunda gösterilir. Yukarıdaki tutarları eksiksiz aldım." : "İhbar tazminatı ve izin ücreti bordroya yazılmamıştır ve toplam ödenecek tutara dahil değildir. Bu döküm hesap bilgisidir, ödeme belgesi değildir."}</p>
   <div class="imza"><div>İşveren / yetkili<br>kaşe – imza</div><div>${kacis(`${b.personel.ad} ${b.personel.soyad}`)}<br>imza</div></div>
   </body></html>`;
 }

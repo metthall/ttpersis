@@ -41,7 +41,7 @@ Zirve Müşavir yalnız **hesap davranışı** için referanstır. Hesap dışı
 - **BES:** `floor(SGK matrahı × oran/100)` tam TL, oran ≥ %3; TUTAR modunda max(tutar, %3). Zorunlu: emekli değil ve 45 yaş altı.
 - **İcra/nafaka:** nafaka önce, haciz sıralı 1/4 tam TL, kalan borç girdiden.
 - **Prim günü:** tam ay 30; ay içi giriş/çıkışta fiilî gün; eksik gün varsa min(30, fiilî gün − eksik).
-- **İşten çıkış:** kıdem (tavan çıkış tarihinden, yalnız damga, bordro dışı), ihbar (14/28/42/56 gün; brüt/30 × gün; SGK'sız, GV+damga), kullanılmayan izin (aylık/30 × gün). Çıkış kodu varsayılanları ve Zirve karşılaştırması AÇIK.
+- **İşten çıkış:** kıdem (tavan çıkış tarihinden, yalnız damga, bordro dışı), ihbar (14/28/42/56 gün; brüt/30 × gün; SGK'sız, GV+damga), kullanılmayan izin (aylık/30 × gün). İhbar ve izin ücreti çıkış ayı bordrosuna yalnız çıkış kaydında "bordroya yaz" seçiliyse girer (`cikis_kaydi.bordroya_yaz`); seçili değilse yalnız hesap olarak saklanır. Bordrodaki hücreyi boşaltmak ya da 0 yazmak tutarı siler (`cikisElle`); çıkışı geri almak kayıttan gelen tutarları bordrodan kaldırır, elle yazılmış farklı tutar kalır. Bordroya yazılmayan ihbar maliyet raporunda gider sayılmaz; bordroda uyarı çıkar. Çıkış kodu varsayılanları ve Zirve karşılaştırması AÇIK.
 - **Yıllık izin:** Pazar ve bayram hariç, Cumartesi dahil (AÇIK); dini bayramlar yalnız 2025–2026 tanımlı.
 
 ## Doğrulama durumu (altın küme: Zirve 2026, 7.126 satır)

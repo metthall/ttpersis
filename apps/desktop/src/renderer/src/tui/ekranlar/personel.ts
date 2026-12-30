@@ -112,15 +112,15 @@ async function istenCikis(b: Baglam, p: Personel): Promise<boolean> {
   const d = await b.arac.form(`İşten çıkış: ${p.ad} ${p.soyad}`, [
     { ad: "tarih", etiket: "Çıkış tarihi", t: "tarih", zorunlu: true }, { ad: "kod", etiket: "SGK çıkış kodu", t: "secim", zorunlu: true, secenekler: CIKIS_KODLARI.map((k) => ({ deger: k.kod, etiket: `${k.kod} ${k.ad}` })) },
     { ad: "kidem", etiket: "Kıdem başlangıcı", t: "tarih", ipucu: "boş: işe giriş" }, { ad: "brut", etiket: "Giydirilmiş brüt", t: "kurus", ipucu: "boş: bordrodan" }, { ad: "kidemHak", etiket: "Kıdem hakkı", t: "secim", secenekler: hak }, { ad: "ihbarHak", etiket: "İhbar hakkı", t: "secim", secenekler: hak },
-    { ad: "ihbarGun", etiket: "İhbar günü", t: "sayi", ipucu: "boş: yasal süre" }, { ad: "izinGun", etiket: "Kullanılmayan izin", t: "sayi", ipucu: "boş: bakiyeden" }, { ad: "aciklama", etiket: "Açıklama" },
-  ], { tarih: g?.cikisTarihi ?? p.isten_cikis ?? b.bugun, kod: g?.cikisKodu ?? p.cikis_nedeni ?? "", kidem: g?.kidemBaslangic ?? "", brut: para(g?.giydirilmisBrutKurus), kidemHak: hakD(g?.kidemHak), ihbarHak: hakD(g?.ihbarHak), ihbarGun: metin(g?.ihbarGun), izinGun: metin(g?.izinGun), aciklama: g?.aciklama ?? "" },
+    { ad: "ihbarGun", etiket: "İhbar günü", t: "sayi", ipucu: "boş: yasal süre" }, { ad: "izinGun", etiket: "Kullanılmayan izin", t: "sayi", ipucu: "boş: bakiyeden" }, { ad: "yaz", etiket: "İhbar/izin bordroya", t: "secim", secenekler: [{ deger: "0", etiket: "yazılmasın" }, { deger: "1", etiket: "yazılsın" }] }, { ad: "aciklama", etiket: "Açıklama" },
+  ], { tarih: g?.cikisTarihi ?? p.isten_cikis ?? b.bugun, kod: g?.cikisKodu ?? p.cikis_nedeni?.padStart(2, "0") ?? "", kidem: g?.kidemBaslangic ?? "", brut: para(g?.giydirilmisBrutKurus), kidemHak: hakD(g?.kidemHak), ihbarHak: hakD(g?.ihbarHak), ihbarGun: metin(g?.ihbarGun), izinGun: metin(g?.izinGun), yaz: g?.bordroyaYaz ? "1" : "0", aciklama: g?.aciklama ?? "" },
   { aciklama: "Önce hesap gösterilir; onaylarsanız kaydedilir.", dugme: "Hesapla" });
   if (!d) return false;
   const hakC = (x: string | undefined) => (x === "" || x === undefined ? null : x === "1");
-  const girdi: CikisGirdi = { cikisTarihi: d.tarih!, cikisKodu: d.kod!, kidemBaslangic: bosNull(d.kidem), giydirilmisBrutKurus: kurusNull(d.brut), kidemHak: hakC(d.kidemHak), ihbarHak: hakC(d.ihbarHak), ihbarGun: sayiNull(d.ihbarGun), izinGun: bosNull(d.izinGun), aciklama: bosNull(d.aciklama) };
+  const girdi: CikisGirdi = { cikisTarihi: d.tarih!, cikisKodu: d.kod!, kidemBaslangic: bosNull(d.kidem), giydirilmisBrutKurus: kurusNull(d.brut), kidemHak: hakC(d.kidemHak), ihbarHak: hakC(d.ihbarHak), ihbarGun: sayiNull(d.ihbarGun), izinGun: bosNull(d.izinGun), aciklama: bosNull(d.aciklama), bordroyaYaz: d.yaz === "1" };
   const o = await api()["cikis:onizle"](p.id, girdi);
   await b.arac.bilgi("Çıkış hesabı (henüz kaydedilmedi)", cikisBolumleri(o));
-  return onayla(b, `${p.ad} ${p.soyad} için çıkış ${tarihGoster(girdi.cikisTarihi)} tarihiyle kaydedilsin mi?`, () => api()["cikis:kaydet"](p.id, girdi), "İşten çıkış kaydedildi.", { aciklama: `Toplam ödenecek ${tl(o.toplamOdenecek)} TL. Personel kartına çıkış tarihi ve nedeni yazılır.` });
+  return onayla(b, `${p.ad} ${p.soyad} için çıkış ${tarihGoster(girdi.cikisTarihi)} tarihiyle kaydedilsin mi?`, () => api()["cikis:kaydet"](p.id, { ...girdi, bordroyaYaz: g && g.bordroyaYaz === girdi.bordroyaYaz ? null : girdi.bordroyaYaz }), "İşten çıkış kaydedildi.", { aciklama: `Toplam ödenecek ${tl(o.toplamOdenecek)} TL. Personel kartına çıkış tarihi ve nedeni yazılır; ihbar ve izin ücreti bordroya ${girdi.bordroyaYaz ? "yazılır" : "yazılmaz"}.` });
 }
 
 const bordroGecmisi = (p: { id: number; ad: string; soyad: string }): Ekran => ({
@@ -163,7 +163,7 @@ export const personel: Ekran = {
         { ad: "İşten çıkış: kıdem, ihbar, izin", yazma: true, calis: () => istenCikis(b, r) },
         ...(r.isten_cikis ? [
           { ad: "Çıkış dökümü (PDF)", calis: () => dosya(b, () => api()["cikis:dokum"](r.id)) },
-          { ad: "İşten çıkışı geri al", yazma: true, calis: () => onayla(b, `${r.ad} ${r.soyad} için kayıtlı çıkış geri alınsın mı?`, () => api()["cikis:sil"](r.id), "Çıkış geri alındı.", { tehlike: true }) },
+          { ad: "İşten çıkışı geri al", yazma: true, calis: () => onayla(b, `${r.ad} ${r.soyad} için kayıtlı çıkış geri alınsın mı?`, () => api()["cikis:sil"](r.id), "Çıkış geri alındı.", { tehlike: true, aciklama: "Bu kayıttan bordroya yazılan ihbar ve izin ücreti de kaldırılır." }) },
           { ad: "Yeniden işe giriş", yazma: true, calis: () => formKaydet(b, "Yeniden işe giriş", [{ ad: "t", etiket: "Yeni giriş tarihi", t: "tarih", zorunlu: true }], { t: b.bugun }, (d) => api()["personel:yenidenGiris"](r.id, d.t!)) },
         ] : [{ ad: "Başka SGK işyerine nakil", yazma: true, calis: async () => {
           const [subeler, loks] = await tanimlar(r.firma_id);
