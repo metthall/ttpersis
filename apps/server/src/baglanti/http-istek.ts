@@ -1,4 +1,5 @@
 /** Genel HTTP servisi: istek yalnız bağlantının kök adresinin altına gider. */
+import { metinSuz } from "@bordro/ai";
 import { hata422, servisIstek, type Baglanti, type Sir } from "./depo.js";
 import { jsondanKayitlar, kisalt } from "./kayit.js";
 import { metinAl, type Cagri, type Islem } from "./tipler.js";
@@ -6,13 +7,17 @@ import { metinAl, type Cagri, type Islem } from "./tipler.js";
 export function adresDenetle(v: string): string {
   let u: URL; try { u = new URL(v.trim()); } catch { throw hata422("Adres https:// ile başlayan tam bir adres olmalı"); }
   if (!/^https?:$/.test(u.protocol) || u.username || u.password) throw hata422("Adres https:// ile başlamalı, içinde kullanıcı adı ya da parola olmamalı");
-  if (u.hostname === "169.254.169.254" || u.hostname.endsWith(".internal")) throw hata422("Bu adrese bağlanılmaz");
+  const h = u.hostname.replace(/\.$/, "");
+  if (/^169\.254\.|^\[(::ffff:a9fe:|fe[89ab])|\.internal$/i.test(h)) throw hata422("Bu adrese bağlanılmaz");
   return u.toString().replace(/\/$/, "");
 }
 export function altAdres(kok: string, yol: string): string {
   const k = new URL(kok), taban = k.pathname.replace(/\/$/, "");
   const u = new URL(`${k.origin}${taban}${yol && !/^[/?]/.test(yol) ? "/" : ""}${yol}`);
   if (u.origin !== k.origin || (u.pathname !== taban && !u.pathname.startsWith(`${taban}/`)) || /%2e%2e|%2f|%5c/i.test(u.pathname)) throw hata422("Adresin devamı bağlantının kök adresinin dışına çıkıyor");
+  // Kodlanmış yazımın içinde kalan TC ve IBAN'ı süzgeç göremez; çözülmüş hâline bakılır
+  let duz: string; try { duz = decodeURIComponent(`${u.pathname.slice(taban.length)}${u.search}`.replace(/\+/g, " ")); } catch { throw hata422("Adresin devamı anlaşılamadı"); }
+  if (metinSuz(duz) !== duz) throw hata422("Adresin içinde TC ya da IBAN var; dışarı gönderilmedi");
   if (!u.search && k.search) u.search = k.search;
   return u.toString();
 }

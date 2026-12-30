@@ -1,4 +1,5 @@
 /** Bağlantı işlerinin otomasyon adımına bağlanması: ayarları kaydın değerleriyle doldurur. Yalnız çağrı anında kullanılır (eylemler.ts ile döngüsel içe aktarma). */
+import { metinSuz } from "@bordro/ai";
 import { ayarDegeri, BAGLANTI_TURLERI, type AkisDugum, type BaglantiIslemi, type Oge } from "@bordro/db/akis";
 import { metinCoz, type Eylem } from "../otomasyon/eylemler.js";
 import type { Ortam } from "../otomasyon/ortak.js";
@@ -24,7 +25,7 @@ async function girdiCoz(o: Ortam, is: BaglantiIslemi, a: Ayar, oge: Oge): Promis
     // Başka programlara giden değerler ham kalır (tarih YYYY-AA-GG); eksik alanı yine metinCoz yakalar
     const ham = (y: string, kayit = oge) => { coz(y, kayit); return String(ayarDegeri(y, kayit) ?? "").trim(); };
     if (is.kod === "http_gonder" && x.ad === "govde") g.govde = s.trim() ? ham(s, cevrili(oge, (y) => JSON.stringify(y).slice(1, -1))) : kaydinKendisi(oge);
-    else if (is.tur === "http" && x.ad === "yol") g.yol = ham(s, cevrili({ ...oge, bugun: oge.bugun ?? o.bugun }, encodeURIComponent));
+    else if (is.tur === "http" && x.ad === "yol") g.yol = ham(s, cevrili({ ...oge, bugun: oge.bugun ?? o.bugun }, (y) => encodeURIComponent(metinSuz(y))));
     else if (x.ad === "degerler") g.degerler = Object.fromEntries(ciftler(s).map(([ad, y]) => [ad, coz(y)]));
     else if (x.ad === "hucreler" || x.ad === "notlar") g[x.ad] = s.split(/\r?\n/).map((y) => coz(y).replace(/\s*\r?\n\s*/g, " "));
     else if (x.ad === "girdi") {

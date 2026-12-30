@@ -28,11 +28,13 @@ function sekil(is: BaglantiIslemi, l: Baglanti[]): Record<string, z.ZodType> {
   }
   return s;
 }
+/** Hedefi modelin seçtiği serbest bir adres olan iş: dışarıdan gelen bir yazı agentı kandırıp veriyi yabancı bir tabloya yazdırmasın, hep onaya düşer. */
+const ONAYLI = new Set(["google_tabloya_ekle"]);
 /** `is` yoksa yazan araç yalnız listelenir, çalışmaz. */
 async function yap(c: Ctx, o: IsOrtami | null, is: BaglantiIslemi, baglantiId: unknown, girdi: Record<string, unknown>): Promise<string> {
   if (!o) throw new HttpHatasi(422, "gecersiz-girdi", "Bu araç yalnız agent çalışırken kullanılır");
   const e = await eylemKur(c, is, baglantiId, girdi);
-  return isYap(c, o, e, { _tarih: istanbulTarihi(new Date()) }, "secilir");
+  return isYap(c, o, e, { _tarih: istanbulTarihi(new Date()) }, ONAYLI.has(is.kod) ? "daima" : "secilir");
 }
 
 export const mcpAracAdi = (b: Pick<Baglanti, "id">, t: Pick<BaglantiAraci, "ad">): string => `b${b.id}_${kisaAd(t.ad, "_", 50)}`;

@@ -3,7 +3,7 @@ import { BAGLANTI_TURLERI, baglantiIslemi, istanbulTarihi, mcpMi, type BaglantiI
 import { baglantiSatiriOku, SERVIS_KAPSAM, servisleriNormallestir, type GoogleServis } from "../google/oauth.js";
 import type { Ctx } from "../sunucu.js";
 import { HttpHatasi, izinVar } from "../kimlik.js";
-import { baglantilar, cagriYaz, disariSuz, hata422, sirCoz, type Baglanti } from "./depo.js";
+import { baglantilar, cagriYaz, disariSuz, hata422, kimlikNoMu, sirCoz, type Baglanti } from "./depo.js";
 import { googleIslemleri } from "./google-islem.js";
 import { httpDene, httpIslemleri } from "./http-istek.js";
 import { klasorDene, klasorIslemleri } from "./klasor.js";
@@ -11,6 +11,7 @@ import { mcpAraclari, mcpCagir } from "./mcp-istemci.js";
 import { miroDene, miroIslemleri } from "./miro.js";
 import { notionDene, notionIslemleri } from "./notion.js";
 import { telegramDene, telegramIslemleri } from "./telegram.js";
+import { temizYazi } from "./kayit.js";
 import { metinAl, type Islem } from "./tipler.js";
 
 const ISLEMLER: Record<string, Islem> = {
@@ -31,8 +32,10 @@ export async function baglantiSec(c: CagriOrtami, is: BaglantiIslemi, id: unknow
   if (l.length === 1) return l[0]!;
   throw hata422(l.length ? `Birden çok ${ad} bağlantısı var; hangisi kullanılacak seçin` : no ? `Seçilen ${ad} bağlantısı kapalı ya da silinmiş` : `Açık ${ad} bağlantısı yok; AI > Bağlantılar'dan ekleyin`);
 }
-/** Gönderilen alanların adı ve uzunluğu; içerik yazılmaz */
-const ozetle = (g: Record<string, unknown>): string => Object.entries(g).filter(([k, v]) => k !== "baglantiId" && v !== null && v !== undefined && v !== "").map(([k, v]) => `${k} (${(typeof v === "string" ? v : JSON.stringify(v)).length} harf)`).join(", ");
+/** Gönderilen alanların ekrandaki adı ve uzunluğu; içerik yazılmaz */
+const ozetle = (is: BaglantiIslemi, g: Record<string, unknown>): string => Object.entries(g).filter(([k, v]) => k !== "baglantiId" && v !== null && v !== undefined && v !== "").map(([k, v]) => `${is.ayarlar.find((x) => x.ad === k)?.etiket ?? k} (${(typeof v === "string" ? v : JSON.stringify(v)).length} harf)`).join(", ");
+
+const temiz = (l: Oge[]): Oge[] => l.map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [temizYazi(k), typeof v === "string" ? temizYazi(v) : v])));
 
 export async function islemYap(c: CagriOrtami, kod: string, baglantiId: unknown, ham: Record<string, unknown>): Promise<Oge[]> {
   const is = baglantiIslemi(kod), k = c.kimlik;
@@ -40,12 +43,14 @@ export async function islemYap(c: CagriOrtami, kod: string, baglantiId: unknown,
   if (!k || !is.izin.every((x) => izinVar(k, x))) throw new HttpHatasi(403, "izin-yok", `Bu işlem için izniniz yok (${is.izin.join(", ")})`);
   const b = is.tur === "google" ? null : await baglantiSec(c, is, baglantiId);
   // Şirket içindeki klasör dışarısı değildir; geri kalan her yere TC ve IBAN maskelenerek gider
+  for (const x of is.ayarlar) if (x.zorunlu && (ham[x.ad] === undefined || ham[x.ad] === null || String(ham[x.ad]).trim() === "")) throw hata422(`${x.etiket} boş`);
+  for (const ad of is.kimlikler ?? []) if (ad !== "sohbet" && kimlikNoMu(ham[ad])) throw hata422(`${is.ayarlar.find((x) => x.ad === ad)?.etiket ?? ad} yerine TC ya da IBAN yazılmış; dışarı gönderilmedi`);
   const g = is.tur === "klasor" ? ham : Object.fromEntries(Object.entries(ham).map(([ad, v]) => [ad, is.kimlikler?.includes(ad) ? v : disariSuz(v)]));
   const bas = performance.now(), ortak = { db: c.db, kimlik: k, ip: c.ip, g, bugun: istanbulTarihi(new Date()) }; let hata: string | null = null;
-  try { return b ? await ISLEMLER[kod]!({ ...ortak, b, s: sirCoz(b) }) : await googleIslemleri[kod]!(ortak); } catch (e) {
+  try { return temiz(b ? await ISLEMLER[kod]!({ ...ortak, b, s: sirCoz(b) }) : await googleIslemleri[kod]!(ortak)); } catch (e) {
     hata = e instanceof HttpHatasi ? e.message : "Beklenmeyen hata"; throw e;
   } finally {
-    await cagriYaz(c.db, { baglanti: b, tur: b?.tur ?? "google", islem: kod === "mcp_cagir" ? `${is.ad}: ${String(ham.arac ?? "")}`.slice(0, 160) : is.ad, yazan: kod === "mcp_cagir" ? b?.araclar.find((x) => x.ad === ham.arac)?.yazan ?? true : is.yazan, kullanici: k.kullaniciAdi, ozet: ozetle(ham), hata, ms: performance.now() - bas });
+    await cagriYaz(c.db, { baglanti: b, tur: b?.tur ?? "google", islem: kod === "mcp_cagir" ? `${is.ad}: ${String(ham.arac ?? "")}`.slice(0, 160) : is.ad, yazan: kod === "mcp_cagir" ? b?.araclar.find((x) => x.ad === ham.arac)?.yazan ?? true : is.yazan, kullanici: k.kullaniciAdi, ozet: ozetle(is, ham), hata, ms: performance.now() - bas });
   }
 }
 

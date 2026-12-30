@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { hataMesaji } from "@/lib/bicim";
+import { islemIzni } from "@/lib/alan-izin";
 import { cn } from "@/lib/utils";
 import { useCalisma } from "../../calisma";
 import { useAiDurum } from "../ai/ai-durum";
@@ -121,8 +122,8 @@ export function AyarGirdisi({ x, tur, ayar: a, yaz, alanlar, secenekler: s, kapa
       case "metin": case "uzun":
         if (tur === "bordroKalemi" && x.ad === "kalem") return <Secim deger={metin || null} yerTutucu="Kalem seçin" aramali devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "")} secenekler={[...new Set([...(s?.kalemler ?? []), ...(metin ? [metin] : [])])]} />;
         return tur === "belgeKontrol" ? <Input value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value)} className="h-8 text-xs" /> : <MetinKutusu deger={metin} degisti={(y) => yaz(x.ad, y)} alanlar={alanlar} uzun={x.tip === "uzun"} kapali={kapali} />;
-      case "baglanti": { const l = (s?.baglantilar ?? []).filter((y) => (x.baglantiTuru === "mcp" ? mcpMi(y.tur) : y.tur === x.baglantiTuru)); return !l.length && !metin ? <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">Açık bağlantı yok. AI &gt; Bağlantılar'dan ekleyin.</p> : liste(l, x, l.length === 1 ? l[0]!.ad : "Seçilmedi"); }
-      case "baglantiAraci": { const l = (s?.baglantilar ?? []).filter((y) => (a.baglantiId ? y.id === Number(a.baglantiId) : mcpMi(y.tur))).flatMap((y) => y.araclar); return <Secim deger={metin || null} yerTutucu="Araç seçin" aramali devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "")} secenekler={secili(l.map((y) => ({ deger: y.ad, etiket: y.baslik })), metin)} />; }
+      case "baglanti": { const l = (s?.baglantilar ?? []).filter((y) => (x.baglantiTuru === "mcp" ? mcpMi(y.tur) : y.tur === x.baglantiTuru)); if (!islemIzni("baglanti.kullan")) return <p className="text-[11px] text-muted-foreground">Dış bağlantıları kullanma izniniz yok; yöneticinize başvurun.</p>; return !l.length && !metin ? <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">Açık bağlantı yok. AI &gt; Bağlantılar'dan ekleyin.</p> : <>{liste(l, x, l.length === 1 ? l[0]!.ad : "Seçilmedi")}{l.length > 1 && !metin && <p className="text-[11px] text-amber-800 dark:text-amber-300">Birden çok bağlantı var; seçilmezse adım hata verir.</p>}</>; }
+      case "baglantiAraci": { const b = (s?.baglantilar ?? []).filter((y) => (a.baglantiId ? y.id === Number(a.baglantiId) : mcpMi(y.tur))), l = b.length === 1 ? b[0]!.araclar : [], t = l.find((y) => y.ad === metin); return <><Secim deger={metin || null} yerTutucu={b.length > 1 ? "Önce bağlantıyı seçin" : "Araç seçin"} aramali devreDisi={kapali || b.length > 1} degisti={(y) => yaz(x.ad, y ?? "")} secenekler={secili(l.map((y) => ({ deger: y.ad, etiket: y.baslik })), metin)} />{t && <div className="space-y-0.5 text-[11px] text-muted-foreground">{t.aciklama && <p className="line-clamp-4">{t.aciklama}</p>}<p>{t.girdiler.length ? <>Girdileri: {t.girdiler.map((y) => `${y.ad}${y.zorunlu ? " (zorunlu)" : ""}`).join(", ")}</> : "Bu araç girdi istemez."}</p></div>}</>; }
       case "sohbet": { const l = (s?.baglantilar ?? []).filter((y) => y.tur === "telegram" && (!a.baglantiId || y.id === Number(a.baglantiId))).flatMap((y) => y.sohbetler); return <Secim deger={metin || null} bos="Kayıttaki sohbet ya da tek sohbet" devreDisi={kapali} degisti={(y) => yaz(x.ad, y ?? "")} secenekler={secili(l.map((y) => ({ deger: y.id, etiket: y.ad })), metin)} />; }
       case "sayi": return <Input type="number" value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value === "" ? "" : Number(e.target.value))} className="h-8 w-28 text-xs" />;
       case "saat": return <Input type="time" value={metin} disabled={kapali} onChange={(e) => yaz(x.ad, e.target.value)} className="h-8 w-28 text-xs" />;
@@ -152,13 +153,18 @@ export function AyarGirdisi({ x, tur, ayar: a, yaz, alanlar, secenekler: s, kapa
     }
 }
 
+const AN_ALANLARI = new Set([...(dugumTanimi("zaman")?.alanlar ?? []).map((x) => x.ad), "bugun", "donem"]);
+
 interface Props { dugum: AkisDugum; alanlar: Alan[]; secenekler: AkisSecenekleri | null; akisId: number | null; firmaId: number | null; kapali: boolean; ornek: Oge | null; guncelle: (f: (d: AkisDugumVerisi) => AkisDugumVerisi) => void }
 
 export function AyarPaneli({ dugum: n, alanlar, secenekler: s, akisId, firmaId, kapali, ornek, guncelle }: Props) {
-  const t = dugumTanimi(n.data.tur), a = n.data.ayar, [bakiyor, setBakiyor] = useState(false);
+  const t = dugumTanimi(n.data.tur), a = n.data.ayar, [bakiyor, setBakiyor] = useState(false), [ornekler, setOrnekler] = useState<Record<string, string>>({});
   if (!t) return <p className="text-xs text-rose-600">Bu adım tanınmıyor ({n.data.tur}). Silip yenisini ekleyin.</p>;
-  const yaz = (ad: string, v: unknown) => guncelle((d) => ({ ...d, ayar: { ...d.ayar, [ad]: v, ...((d.tur === "rapor" && ad === "rapor") || (d.tur === "sorgu" && ad === "sorguId") || (baglantiIslemi(d.tur)?.acik && ad !== "bulunanAlanlar" && ad !== "enCok") ? { bulunanAlanlar: undefined } : {}) } }));
-  const alanlariGetir = async () => { setBakiyor(true); try { const l = await window.api["otomasyon:alanBul"]({ tur: n.data.tur, ayar: a, firmaId }); yaz("bulunanAlanlar", l); toast.success(`${l.length} alan bulundu`); } catch (e) { toast.error(hataMesaji(e)); } finally { setBakiyor(false); } };
+  const yaz = (ad: string, v: unknown) => guncelle((d) => ({ ...d, ayar: { ...d.ayar, [ad]: v, ...((d.tur === "rapor" && ad === "rapor") || (d.tur === "sorgu" && ad === "sorguId") || (baglantiIslemi(d.tur)?.acik && ad !== "bulunanAlanlar" && ad !== "enCok" && !String(v ?? "").includes("{")) ? { bulunanAlanlar: undefined } : {}) } }));
+  // "{dosyaAdi}" gibi önceki adımdan gelen değerler okurken belli değildir; kullanıcı bir örnek yazar
+  const istenen = sutunlariBilinmez(n.data.tur) ? [...new Set(Object.entries(a).flatMap(([k, v]) => (typeof v === "string" && k !== "bulunanAlanlar" ? [...v.matchAll(/\{([\p{L}_][\p{L}\d_]*)(?::TL)?\}/gu)].map((m) => m[1]!) : [])))].filter((x) => !AN_ALANLARI.has(x)) : [];
+  const ornekDeger = (x: string) => ornekler[x] ?? (ornek?.[x] === null || ornek?.[x] === undefined ? "" : String(ornek[x]));
+  const alanlariGetir = async () => { setBakiyor(true); try { const l = await window.api["otomasyon:alanBul"]({ tur: n.data.tur, ayar: a, firmaId, ornek: Object.fromEntries(istenen.map((x) => [x, ornekDeger(x)])) }); yaz("bulunanAlanlar", l); toast.success(`${l.length} alan bulundu`); } catch (e) { toast.error(hataMesaji(e)); } finally { setBakiyor(false); } };
   const h: HataAyari = { deneme: 0, bekleDk: 5, sonra: "dur", ...n.data.hata }, hataYaz = (p: Partial<HataAyari>) => guncelle((d) => ({ ...d, hata: { ...h, ...p } }));
   const bulunan = Array.isArray(a.bulunanAlanlar) ? a.bulunanAlanlar as Alan[] : null;
   return (
@@ -170,7 +176,8 @@ export function AyarPaneli({ dugum: n, alanlar, secenekler: s, akisId, firmaId, 
       {sutunlariBilinmez(n.data.tur) && (
         <div className="space-y-1 rounded-md border p-2 text-[11px]">
           <p className="text-muted-foreground">{bulunan ? `${bulunan.length} alan: ${bulunan.slice(0, 6).map((y) => y.etiket).join(", ")}${bulunan.length > 6 ? "…" : ""}` : "Sütunların sonraki adımlarda seçilebilmesi için bir kez okuyun."}</p>
-          {!kapali && <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" disabled={bakiyor} onClick={() => void alanlariGetir()}>{bakiyor ? <Loader2 className="animate-spin" /> : <RefreshCw />} Alanları getir</Button>}
+          {!kapali && istenen.map((x) => <label key={x} className="block space-y-0.5"><span>Okurken kullanılacak örnek: {alanlar.find((y) => y.ad === x)?.etiket ?? x}</span><Input value={ornekDeger(x)} onChange={(e) => setOrnekler((l) => ({ ...l, [x]: e.target.value }))} className="h-7 text-xs" /></label>)}
+          {!kapali && <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" disabled={bakiyor || istenen.some((x) => !ornekDeger(x).trim())} onClick={() => void alanlariGetir()}>{bakiyor ? <Loader2 className="animate-spin" /> : <RefreshCw />} Alanları getir</Button>}
         </div>
       )}
       {t.onay === "daima" && <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">Bu adım her zaman onay ister. Onaylayan kişinin yetkisiyle yapılır.</p>}

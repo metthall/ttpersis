@@ -236,7 +236,11 @@ export class OtomasyonMotoru {
         this.#suren.add(Number(r.id));
         await this.#yurut(r).catch(async (e) => {
           this.#log("hata", "otomasyon çalışması hatası", { calismaId: Number(r.id), hata: (e as Error).message });
-          await this.#bitir(r, r.durum_verisi, "HATA", hataMetni(e), null).catch(() => {});
+          await this.#bitir(r, r.durum_verisi, "HATA", hataMetni(e), null).catch(async (x) => {
+            // Verisi yazılamayan çalışma ÇALIŞIYOR'da kalıp sürekli yeniden başlamasın
+            this.#log("hata", "otomasyon çalışması kapatılamadı", { calismaId: Number(r.id), hata: (x as Error).message });
+            await this.#db.query("UPDATE otomasyon_calismasi SET durum = 'HATA', hata = 'Çalışmanın verisi kaydedilemedi', bitis = now(), uyanma = NULL WHERE id = $1 AND durum = 'ÇALIŞIYOR'", [r.id]).catch(() => {});
+          });
         });
         this.#durdurulan.delete(Number(r.id));
         this.#suren.delete(Number(r.id));

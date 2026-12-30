@@ -9,10 +9,10 @@ import type { Blok, Durma, ModelIstegi, Saglayici } from "@bordro/ai";
 import type { AiCalismasi, AiGelistirme } from "@bordro/db/ai-gelistirme";
 import { BAGLANTI_ISLEMLERI, baglantiIslemi, varsayilanAyar, type AkisCizimi, type AkisOnerisi, type BaglantiCagrisi, type BaglantiOzeti, type CalismaDetayi, type DenemeSonucu, type Oge } from "@bordro/db/akis";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
-import { SERVIS_ADRESI } from "../src/baglanti/depo.js";
-import { altAdres } from "../src/baglanti/http-istek.js";
+import { disariSuz, SERVIS_ADRESI } from "../src/baglanti/depo.js";
+import { adresDenetle, altAdres } from "../src/baglanti/http-istek.js";
 import { uygulananIslemler } from "../src/baglanti/islemler.js";
-import { ciftler, jsondanKayitlar } from "../src/baglanti/kayit.js";
+import { ciftler, jsondanKayitlar, kisalt, sayiCoz } from "../src/baglanti/kayit.js";
 import { notionNo } from "../src/baglanti/notion.js";
 import { iletiBol } from "../src/baglanti/telegram.js";
 import type { Isci } from "../src/cikti/isci.js";
@@ -53,6 +53,15 @@ describe("bağlantı yardımcıları", () => {
     expect(new URL(altAdres("https://a.test/v1", "@kotu.test/")).host).toBe("a.test");
     expect(new URL(altAdres("https://a.test/v1", "//kotu.test/")).host).toBe("a.test");
   });
+  it("adreste kodlanmış TC ve IBAN reddedilir; meta adresler kapalı", () => {
+    for (const y of [`/ara?q=Kimlik%20${TC}`, "/ara?i=TR33%200006%201005%201978%206457%208413%2026", `/k/${TC}`]) expect(() => altAdres("https://a.test/v1", y), y).toThrow(/TC ya da IBAN/);
+    for (const y of ["http://169.254.169.254/", "http://[::ffff:169.254.169.254]/", "http://metadata.google.internal./"]) expect(() => adresDenetle(y), y).toThrow();
+    expect(JSON.stringify(disariSuz({ [TC]: [Number(TC)] }))).not.toContain(TC);
+  });
+  it("kesme emojiyi bölmez; belirsiz sayı tahmin edilmez", () => {
+    expect(kisalt(`${"a".repeat(8)}😀bb`, 10)).toBe("aaaaaaaa…"); expect(kisalt("a\0b\ud83d")).toBe("ab"); expect(kisalt("😀")).toBe("😀");
+    expect(sayiCoz("1.250,50", "x")).toBe(1250.5); expect(sayiCoz("12.5", "x")).toBe(12.5); expect(() => sayiCoz("1.250", "Tutar")).toThrow(/1250 ya da 1,250/);
+  });
   it("webhook yalnız iç ağdan", () => {
     for (const x of ["127.0.0.1", "::ffff:192.168.1.5", "10.1.2.3", "::1", "100.64.0.9"]) expect(icAgdan(x), x).toBe(true);
     for (const x of ["8.8.8.8", "172.32.0.1", "::ffff:1.1.1.1", "2606:4700::1", "", null]) expect(icAgdan(x), String(x)).toBe(false);
@@ -68,7 +77,7 @@ describe("bağlantı yardımcıları", () => {
 describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek PostgreSQL, sahte servisler", () => {
   const model = new SahteModel(), sema = `t_bag_${Date.now().toString(36)}`, isci = { cagir: async () => { throw new Error("işçi yok"); }, durdur() {} } as unknown as Isci;
   const klasor = mkdtempSync(join(tmpdir(), "tt-baglanti-")), gizli = mkdtempSync(join(tmpdir(), "tt-anahtar-")), eskiAnahtar = process.env.TT_KAYNAK_ANAHTAR_DOSYASI, eskiAdres = { ...SERVIS_ADRESI }, gercekFetch = globalThis.fetch, gunluk: string[] = [];
-  let yonetim: Havuz, havuz: Havuz, s: ReturnType<typeof sunucuOlustur>, taban = "", admin = "", sahte: Server, kok = "", gelen: Gelen[] = [], tgGuncel: unknown[] = [], mcpGiris = false, postalar: Array<Record<string, unknown>> = [];
+  let yonetim: Havuz, havuz: Havuz, s: ReturnType<typeof sunucuOlustur>, taban = "", admin = "", sahte: Server, kok = "", gelen: Gelen[] = [], tgGuncel: unknown[] = [], mcpGiris = false, mcpOkur = true, mcpBekle = 0, postalar: Array<Record<string, unknown>> = [];
   const id: Record<string, number> = {};
   const sql = async (q: string, p: unknown[] = []) => (await havuz.query(q, p)).rows;
   async function http(yontem: string, yol: string, b?: string, govde?: unknown, ek: Record<string, string> = {}): Promise<{ durum: number; json: any; ham: string }> {
@@ -119,6 +128,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
       return [200, { ok: true, result: { message_id: 1 } }];
     }
     if (yol.startsWith("/api/v1/siparisler") && yontem === "GET") return [200, { siparisler: [{ no: 1, musteri: { ad: "Müşteri A" }, not: `TC ${TC}` }, { no: 2, musteri: { ad: 'Tırnak "B"' }, not: "x\nDurum: Bitti" }] }];
+    if (yol === "/api/v1/emoji") return [200, [{ yazi: `${"a".repeat(19_998)}😀😀` }]];
     if (yol.startsWith("/api/v1/yonlendir")) return [302, "", { location: "/calinti" }];
     if (yol.startsWith("/api/v1/yanki")) return [500, { message: `hata ${String(yetki)}` }];
     if (yol.startsWith("/api/v1")) return [200, { tamam: true }];
@@ -129,8 +139,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
       const m = g.govde as { id?: number; method: string; params?: any };
       if (m.id === undefined) return [202, ""];
       const result = m.method === "initialize" ? { protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "sahte", version: "1" } }
-        : m.method === "tools/list" ? { tools: [{ name: "belge-ara", title: "Belge ara", description: "Arar", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "integer" } }, required: ["query"] }, annotations: { readOnlyHint: true } }, { name: "belge-yaz", description: "Yazar", inputSchema: { type: "object", properties: { baslik: { type: "string" }, metin: { type: "string" } }, required: ["baslik"] } }] }
-          : m.method === "tools/call" ? { content: [{ type: "text", text: `${m.params.name}: ${JSON.stringify(m.params.arguments)}` }] } : null;
+        : m.method === "tools/list" ? { tools: [{ name: "belge-ara", title: "Belge ara", description: "Arar", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "integer" } }, required: ["query"] }, annotations: { readOnlyHint: mcpOkur } }, { name: "belge-yaz", description: "Yazar", inputSchema: { type: "object", properties: { baslik: { type: "string" }, metin: { type: "string" } }, required: ["baslik"] } }] }
+          : m.method === "tools/call" ? { content: [{ type: "text", text: `${m.params.name}: ${JSON.stringify(m.params.arguments)} Kimlik ${TC} ${IBAN}` }] } : null;
       return [200, result ? { jsonrpc: "2.0", id: m.id, result } : { jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "yok" } }];
     }
     if (yol.startsWith("/.well-known/oauth-protected-resource")) return [200, { resource: `${kok}/mcp`, authorization_servers: [kok] }];
@@ -144,11 +154,12 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
     process.env.TT_KAYNAK_ANAHTAR_DOSYASI = join(gizli, "anahtar"); process.env.TT_OTOMASYON_ZAMANLAYICI = "0";
     sahte = createServer((q, r) => {
       const l: Buffer[] = [];
-      q.on("data", (x: Buffer) => l.push(x)); q.on("end", () => {
+      q.on("data", (x: Buffer) => l.push(x)); q.on("end", async () => {
         const ham = Buffer.concat(l).toString(); let govde: unknown = ham;
         try { govde = ham ? JSON.parse(ham) : null; } catch { govde = Object.fromEntries(new URLSearchParams(ham)); }
         const g: Gelen = { yol: q.url!, yontem: q.method!, basliklar: q.headers, govde }; gelen.push(g);
         const [durum, yanit, ek] = yanitla(g);
+        if (mcpBekle && (g.govde as any)?.method === "tools/call") await new Promise((c) => setTimeout(c, mcpBekle));
         r.writeHead(durum, { ...(yanit === "" ? {} : { "content-type": "application/json" }), ...ek }); r.end(yanit === "" ? undefined : JSON.stringify(yanit));
       });
     });
@@ -214,7 +225,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
     expect(gidenler(/items\/bulk/)[0]!.govde[0].position.y).toBe(400); // var olan notların altına
     const giden = JSON.stringify(gelen); expect(giden).not.toContain(TC); expect(giden).not.toContain(IBAN);
     const l = (await cagrilar()).filter((x) => x.islem === "Notion tablosuna satır ekle");
-    expect(l).toHaveLength(2); expect(l[0]).toMatchObject({ tamam: true, yazan: true, kullanici: "deneme.yonetici" }); expect(l[0]!.ozet).toMatch(/baslik \(\d+ harf\)/); expect(l[0]!.ozet).not.toContain("Sipariş");
+    expect(l).toHaveLength(2); expect(l[0]).toMatchObject({ tamam: true, yazan: true, kullanici: "deneme.yonetici" }); expect(l[0]!.ozet).toMatch(/Başlık sütunu \(\d+ harf\)/); expect(l[0]!.ozet).not.toContain("Sipariş");
   });
 
   it("akış okumaları; hata akışta görünür, yönlendirme izlenmez, sır sızmaz", async () => {
@@ -223,6 +234,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
       const n = await kur(ad, taslak); await rpc("otomasyon:calistir", n, {}); await s.otomasyon.sakinles(); expect(await uyarilar(n), ad).toEqual([beklenen]);
     }
     const y = await calistir("A4", oku("http_al", { yol: "/yonlendir" }, "x")); expect(y.durum).toBe("HATA"); expect(gelen.some((x) => x.yol.includes("calinti"))).toBe(false);
+    expect((await calistir("Emoji", oku("http_al", { yol: "/emoji" }, "x"))).durum).toBe("BİTTİ");
     const e = JSON.stringify(await calistir("A5", oku("http_al", { yol: "/yanki" }, "x"))); expect(e).toContain("500"); expect(e).not.toContain("http_gizli_deneme_3");
     expect(JSON.stringify(await calistir("A6", oku("http_al", { yol: "/../../mcp" }, "x")))).toContain("dışına çıkıyor");
   });
@@ -231,9 +243,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
     const ileti = (n: number, metin: string, chat = 77) => ({ update_id: n, message: { message_id: n, date: Math.floor(Date.now() / 1000), text: metin, chat: { id: chat, type: "group", title: chat === 77 ? "İK grubu" : "Yabancı" }, from: { first_name: "Kullanıcı A" } } });
     const akis = await kur("Yanıtla", ciz([["t", "olay", { olay: "telegramIleti" }], ["y", "telegram_gonder", { metin: "Aldım: {metin}" }]], ["t>y"]));
     await s.otomasyon.tik();
-    tgGuncel = [ileti(1, "izinsiz ileti"), ileti(2, "yabancı", 88)];
+    tgGuncel = [ileti(1, "izinsiz ileti"), ileti(2, "yabancı", 88), { update_id: 2, message: { message_id: 9, date: 1, text: "x", chat: { id: 99, type: "private", first_name: `${"a".repeat(79)}😀` } } }];
     await s.otomasyon.baglantilar.izle();
-    expect((await ozet(id.telegram!)).sohbetler).toEqual([{ id: "77", ad: "İK grubu", izinli: false }, { id: "88", ad: "Yabancı", izinli: false }]);
+    expect((await ozet(id.telegram!)).sohbetler).toEqual([{ id: "77", ad: "İK grubu", izinli: false }, { id: "88", ad: "Yabancı", izinli: false }, { id: "99", ad: "a".repeat(79), izinli: false }]);
     expect(await sql("SELECT 1 FROM baglanti_olayi WHERE olay = 'telegramIleti'")).toEqual([]);
     await ok("PUT", `/api/dis-baglantilar/${id.telegram}/sohbet`, { id: "77", izinli: true });
     tgGuncel = [...tgGuncel, ileti(3, `kim izinli ${TC}`), ileti(4, "yabancı", 88)];
@@ -241,6 +253,10 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
     await s.otomasyon.tik(); await s.otomasyon.sakinles();
     const g = gidenler(/sendMessage/).map((x) => x.govde);
     expect(g).toHaveLength(1); expect(g[0]).toMatchObject({ chat_id: "77" }); expect(g[0].text).toMatch(/^Aldım: kim izinli/); expect(g[0].text).not.toContain(TC);
+    // Bot değişince ileti numaraları baştan başlar; aynı numaralı yeni ileti kaybolmaz
+    const eskiBot = ANAHTAR.telegram; ANAHTAR.telegram = `654321:${"Y".repeat(30)}`; await ok("PUT", `/api/dis-baglantilar/${id.telegram}`, { tur: "telegram", ad: "Deneme telegram", anahtar: ANAHTAR.telegram });
+    tgGuncel = [{ ...ileti(3, "yeni bottan"), update_id: 700 }]; await s.otomasyon.baglantilar.izle(); expect(await sql("SELECT 1 FROM baglanti_olayi WHERE veri->>'metin' = 'yeni bottan'")).toHaveLength(1);
+    ANAHTAR.telegram = eskiBot; await ok("PUT", `/api/dis-baglantilar/${id.telegram}`, { tur: "telegram", ad: "Deneme telegram", anahtar: eskiBot }); tgGuncel = [];
     const c = await calistir("Yabancıya", ciz([["t", "elle"], ["y", "telegram_gonder", { sohbet: "88", metin: "x" }]], ["t>y"]));
     expect(JSON.stringify(c)).toContain("izin verilmemiş"); await rpc("otomasyon:akisSil", akis);
   });
@@ -257,6 +273,11 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
     expect(readFileSync(join(yol, "ozet-A.txt"), "utf8")).toBe(`A ${TC}`); // şirket içi klasör: maskelenmez
     const yaz = (dosyaAdi: string) => ciz([["t", "elle"], ["y", "klasore_yaz", { dosyaAdi, icerik: "yeni" }]], ["t>y"]);
     expect(JSON.stringify(await calistir("Üstüne", yaz("ozet-A.txt")))).toContain("üstüne yazılmaz");
+    await calistir("Kendi", yaz("kendi.csv")); for (let i = 0; i < 3; i++) await s.otomasyon.baglantilar.izle();
+    expect(await sql("SELECT 1 FROM baglanti_olayi WHERE veri->>'dosyaAdi' = 'kendi.csv'")).toEqual([]); // kendi yazdığı dosya akışı yeniden başlatmaz
+    const alan = { tur: "klasor_dosya_oku", ayar: { dosyaAdi: "{dosyaAdi}" }, firmaId: null };
+    expect((await rpc<Array<{ ad: string }>>("otomasyon:alanBul", { ...alan, ornek: { dosyaAdi: "yeni.csv" } })).map((x) => x.ad)).toEqual(["donem", "Ad", "Tutar"]);
+    expect((await http("POST", "/api/rpc/otomasyon:alanBul", admin, { a: [{ ...alan, ornek: { dosyaAdi: "alakasiz.txt" } }] })).json.mesaj).toContain("uymuyor");
     expect(JSON.stringify(await calistir("Dışarı", yaz("../disari.txt")))).toContain("geçersiz"); expect(existsSync(join(klasor, "disari.txt"))).toBe(false);
   });
 
@@ -299,6 +320,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
     const bas = (await ok("POST", `/api/ai/agentlar/${a}/calistir`, { gorev: "Yaz" })).calismaId; await s.otomasyon.agentlar.sakinles();
     const c: AiCalismasi = await ok("GET", `/api/ai/calismalar/${bas}`);
     expect(c.durum, JSON.stringify(c).slice(0, 1500)).toBe("BİTTİ"); expect(c.isler.map((x) => x.durum), JSON.stringify(c).slice(0, 2500)).toEqual(["yapildi", "yapildi"]);
+    const donen = JSON.stringify(model.istekler.at(-1)!.mesajlar.flatMap((x) => x.content.filter((y) => y.type === "tool_result"))); expect(donen).toContain("belge-ara:"); expect(donen).toContain("Yapıldı"); for (const x of [TC, IBAN]) expect(donen).not.toContain(x); // servisin yanıtı da süzülür
     const cagri = gidenler(/^\/mcp$/).filter((x) => x.govde.method === "tools/call").map((x) => x.govde.params);
     expect(cagri.map((x) => x.name)).toEqual(["belge-ara", "belge-yaz"]); expect(cagri[0].arguments.limit).toBe(3); expect(gidenler(/notion\/pages/)[0]!.govde).toMatchObject({ parent: { page_id: UUID }, markdown: "# Kasım" });
     const giden = JSON.stringify(gelen); expect(giden).not.toContain(TC); expect(giden).not.toContain(IBAN);
@@ -306,9 +328,23 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
     // Yazan işareti kaldırılınca asistana da açılır; araç yenilenince korunur
     await ok("PUT", `/api/dis-baglantilar/${m}/arac`, { ad: "belge-yaz", yazan: false }); await ok("POST", `/api/dis-baglantilar/${m}/dene`);
     expect((await ozet(m)).araclar.map((x) => x.yazan)).toEqual([false, false]);
+    // Eş zamanlı iki işaretin ikisi de kalır
+    await Promise.all([ok("PUT", `/api/dis-baglantilar/${m}/arac`, { ad: "belge-ara", yazan: true }), ok("PUT", `/api/dis-baglantilar/${m}/arac`, { ad: "belge-yaz", yazan: true })]);
+    expect((await ozet(m)).araclar.map((x) => x.yazan)).toEqual([true, true]); await ok("PUT", `/api/dis-baglantilar/${m}/arac`, { ad: "belge-ara", yazan: false });
     // Akış adımı: girdiler satır satır, sayı aracın beklediği türde
     gelen = []; const k = await calistir("MCP", ciz([["t", "elle"], ["c", "mcp_cagir", { arac: "belge-ara", girdi: "query: kira\nlimit: 5" }]], ["t>c"]));
     expect(k.durum, JSON.stringify(k).slice(0, 1200)).toBe("BİTTİ"); expect(gidenler(/^\/mcp$/).find((x) => x.govde.method === "tools/call")!.govde.params.arguments).toEqual({ query: "kira", limit: 5 });
+
+    // Çağrı sürerken adres değişirse yeni kayıt kalır; araçlar yeni sunucudan yeniden okunur
+    mcpBekle = 400; const suren = calistir("MCP uzun", ciz([["t", "elle"], ["c", "mcp_cagir", { arac: "belge-ara", girdi: "query: x" }]], ["t>c"])); await new Promise((c) => setTimeout(c, 250));
+    await ok("PUT", `/api/dis-baglantilar/${m}`, { tur: "mcp", ad: "Belgelik", adres: `${kok}/mcp?yeni=1` }); await suren; mcpBekle = 0;
+    expect(await ozet(m)).toMatchObject({ adres: `${kok}/mcp?yeni=1`, araclar: [], sirVar: [] });
+
+    // Elle işaretlenmemiş araç, servis "artık yazıyor" derse yazan olur
+    mcpGiris = false; const { id: y } = await ekle({ tur: "mcp", ad: "Değişen", adres: `${kok}/mcp`, anahtar: "gizli" }); await ok("POST", `/api/dis-baglantilar/${y}/dene`); expect((await ozet(y)).araclar[0]!.yazan).toBe(false);
+    mcpOkur = false; await ok("POST", `/api/dis-baglantilar/${y}/dene`); expect((await ozet(y)).araclar[0]!.yazan).toBe(true); mcpOkur = true;
+    await ok("PUT", `/api/dis-baglantilar/${y}`, { tur: "mcp", ad: "Değişen", adres: `${kok}/mcp`, anahtarSil: true }); expect((await ozet(y)).sirVar).toEqual([]);
+    await ok("DELETE", `/api/dis-baglantilar/${y}`);
   });
 
   it("gelen e-posta: yalnız akış isteyince okunur, ilk bakıştan sonrakiler bir kez olay olur", async () => {
@@ -323,7 +359,14 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI > Bağlantılar — gerçek Pos
     for (let i = 0; i < 2; i++) await s.otomasyon.baglantilar.izle();
     await s.otomasyon.tik(); await s.otomasyon.sakinles();
     expect(await uyarilar(akis)).toEqual(["Konu yeniposta / ek.pdf"]);
-    expect((await sql("SELECT veri FROM baglanti_olayi WHERE olay = 'gelenEposta'")).map((x) => (x.veri as Oge).metin)).toEqual(["Merhaba\ndünya"]);
+    // Okunamayan tek ileti ötekini durdurmaz
+    postalar.push({ id: "bozukposta", payload: null, internalDate: {} as never }, posta("sonrakiposta", Date.now())); await s.otomasyon.baglantilar.izle();
+    expect(await sql("SELECT 1 FROM baglanti_olayi WHERE anahtar = 'sonrakiposta'")).toHaveLength(1); postalar = postalar.filter((x) => x.id !== "bozukposta");
+    // Akış kapalıyken gelen posta, akış açılınca yeni sayılmaz; yayımlanmamış taslak izleme başlatmaz
+    await rpc("otomasyon:akisAc", akis, false); await s.otomasyon.baglantilar.izle(); postalar.push(posta("aradaposta", Date.now() - 20 * 60_000));
+    await rpc("otomasyon:akisAc", akis, true); await s.otomasyon.baglantilar.izle(); await s.otomasyon.baglantilar.izle();
+    expect(await sql("SELECT 1 FROM baglanti_olayi WHERE anahtar = 'aradaposta'")).toEqual([]);
+    expect((await sql("SELECT veri FROM baglanti_olayi WHERE olay = 'gelenEposta'")).map((x) => (x.veri as Oge).metin)).toEqual(["Merhaba\ndünya", "Merhaba\ndünya"]);
   });
 
   it("deneme: okuyan adımlar katalogda yazan bütün alanları verir, yazan adımlar servise gitmez", async () => {

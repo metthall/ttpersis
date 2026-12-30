@@ -12,9 +12,9 @@ import { adresDenetle } from "../baglanti/http-istek.js";
 import { dene } from "../baglanti/islemler.js";
 import { olayEkle } from "../baglanti/izleyici.js";
 import { duzKayit, kisalt } from "../baglanti/kayit.js";
-import { GIRIS_GEREKLI, girisBaslat, girisBitir, mcpAraclari } from "../baglanti/mcp-istemci.js";
+import { GIRIS_GEREKLI, girisBaslat, girisBitir, mcpAraclari, sirayla } from "../baglanti/mcp-istemci.js";
 import { denetimYaz } from "../denetim.js";
-import { baglantiSatiriOku, servisleriNormallestir, sha256Hex } from "../google/oauth.js";
+import { baglantiSatiriOku, SERVIS_KAPSAM, servisleriNormallestir, sha256Hex, TUM_SERVISLER } from "../google/oauth.js";
 import { jsonYanit, sayiParam } from "../http.js";
 import { klasorCoz } from "../kaynak/klasor.js";
 import { HttpHatasi } from "../kimlik.js";
@@ -25,7 +25,7 @@ const metin = (n: number) => z.string().trim().max(n).nullish().transform((s) =>
 const kayitSema = z.object({
   tur: z.enum(Object.keys(BAGLANTI_TURLERI) as [BaglantiTuru, ...BaglantiTuru[]]), ad: z.string().trim().min(1, "Ad yazın").max(60), acik: z.boolean().default(true),
   adres: metin(500), desen: metin(200), baslik: metin(60).refine((s) => !s || /^[\w-]+$/.test(s), "Anahtar başlığı harf, rakam ve tireden oluşur"),
-  anahtar: metin(4000).refine((s) => !s || /^[\x20-\x7e]*$/.test(s), "Anahtarda Türkçe harf olamaz"), gizliAdres: metin(1000),
+  anahtar: metin(4000).refine((s) => !s || /^[\x20-\x7e]*$/.test(s), "Anahtarda Türkçe harf olamaz"), gizliAdres: metin(1000), anahtarSil: z.boolean().optional(),
 });
 async function oku<T>(c: Ctx, sema: z.ZodType<T>): Promise<T> {
   const r = sema.safeParse(await c.govde());
@@ -48,7 +48,9 @@ function sunucuAdresi(c: Ctx): string {
   return `${c.https ? "https" : "http"}://${h}`;
 }
 
-async function kaydet(c: Ctx, id: number | null): Promise<void> {
+/** Var olan kayıt, süren MCP çağrısının arkasına girer: çağrının yenilediği belirteç ile yeni yazılan anahtar birbirini ezmesin. */
+const kaydet = (c: Ctx, id: number | null): Promise<void> => (id === null ? kaydetSirada(c, null) : sirayla(id, () => kaydetSirada(c, id)));
+async function kaydetSirada(c: Ctx, id: number | null): Promise<void> {
   const g = await oku(c, kayitSema), eski = id === null ? null : await baglantiBul(c.db, id);
   if (eski && eski.tur !== g.tur) throw hata422("Bağlantının türü değişmez; yenisini ekleyin");
   const alanlar = new Set(BAGLANTI_TURLERI[g.tur].alanlar.map((x) => x.ad));
@@ -58,6 +60,7 @@ async function kaydet(c: Ctx, id: number | null): Promise<void> {
   const s: Sir = eski ? sirDene(eski) : {}, tasindi = eski !== null && eski.adres !== adres;
   if (alanlar.has("gizliAdres") && g.gizliAdres) { s.gizliAdres = adresDenetle(g.gizliAdres); delete s.oauth; }
   if (alanlar.has("anahtar") && g.anahtar) { s.anahtar = g.anahtar; delete s.oauth; }
+  else if (g.anahtarSil && BAGLANTI_TURLERI[g.tur].alanlar.some((x) => x.ad === "anahtar" && !x.zorunlu)) { delete s.anahtar; if (tasindi) delete s.oauth; }
   // Kayıtlı anahtar yalnız girildiği adrese gider
   else if (tasindi && mcpVeyaHttp(g.tur)) { if (s.anahtar) throw hata422("Adres değişti; anahtarı yeniden yazın"); delete s.oauth; }
   for (const x of BAGLANTI_TURLERI[g.tur].alanlar) if (x.gizli && x.zorunlu && !s[x.ad as "anahtar" | "gizliAdres"]) throw hata422(`${x.etiket} yazın`);
@@ -65,10 +68,12 @@ async function kaydet(c: Ctx, id: number | null): Promise<void> {
   if ((await c.db.query("SELECT 1 FROM baglanti WHERE ad = $1 AND id <> $2", [g.ad, id ?? 0])).rowCount) throw hata422(`“${g.ad}” adında bir bağlantı zaten var`);
   const yeniId = await islem(c.db, async (q) => {
     const no = id ?? Number((await q.query<{ id: string }>("INSERT INTO baglanti (tur, ad, anahtar_ozeti) VALUES ($1,$2,$3) RETURNING id", [g.tur, g.ad, kanca && sha256Hex(kanca)])).rows[0]!.id);
-    const degisti = tasindi || Boolean(g.anahtar || g.gizliAdres) || (eski?.ayar.desen ?? null) !== (alanlar.has("desen") ? g.desen : null);
-    await q.query(`UPDATE baglanti SET ad = $2, adres = $3, sir = $4, acik = $5, ayar = ayar || $6::jsonb, son_hata = CASE WHEN $7 THEN NULL ELSE son_hata END, imlec = CASE WHEN $7 THEN '{}'::jsonb ELSE imlec END, guncelleme = now() WHERE id = $1`,
-      [no, g.ad, adres, Object.keys(s).length ? sirSifrele(no, s) : null, g.acik, JSON.stringify({ desen: alanlar.has("desen") ? g.desen : null, baslik: alanlar.has("baslik") ? g.baslik : null }), degisti]);
-    await iz(c, q, no, id === null ? "EKLE" : "GÜNCELLE", eski ? kisa(eski) : undefined, { tur: g.tur, ad: g.ad, adres, acik: g.acik, desen: g.desen, baslik: g.baslik, anahtarDegisti: Boolean(g.anahtar || g.gizliAdres) });
+    const yeniSunucu = tasindi || Boolean(g.gizliAdres);
+    // Kapalıyken klasöre konan dosyalar açılınca olay olmaz; izleme o andan başlar
+    const degisti = (g.tur === "klasor" && g.acik && eski?.acik === false) || tasindi || Boolean(g.anahtar || g.gizliAdres) || (eski?.ayar.desen ?? null) !== (alanlar.has("desen") ? g.desen : null);
+    await q.query(`UPDATE baglanti SET ad = $2, adres = $3, sir = $4, acik = $5, ayar = ayar || $6::jsonb, son_hata = CASE WHEN $7 THEN NULL ELSE son_hata END, imlec = CASE WHEN $7 THEN '{}'::jsonb ELSE imlec END, araclar = CASE WHEN $8 THEN '[]'::jsonb ELSE araclar END, guncelleme = now() WHERE id = $1`,
+      [no, g.ad, adres, Object.keys(s).length ? sirSifrele(no, s) : null, g.acik, JSON.stringify({ desen: alanlar.has("desen") ? g.desen : null, baslik: alanlar.has("baslik") ? g.baslik : null }), degisti, yeniSunucu]);
+    await iz(c, q, no, id === null ? "EKLE" : "GÜNCELLE", eski ? kisa(eski) : undefined, { tur: g.tur, ad: g.ad, adres, acik: g.acik, desen: g.desen, baslik: g.baslik, anahtarDegisti: Boolean(g.anahtar || g.gizliAdres || g.anahtarSil) });
     return no;
   });
   jsonYanit(c.yanit, id === null ? 201 : 200, { id: yeniId, ...(kanca ? { adres: `${sunucuAdresi(c)}/api/kanca/${kanca}` } : {}) });
@@ -100,7 +105,7 @@ export const disBaglantiRotalari: Rota[] = [
     yontem: "GET", desen: KOK, izin,
     async yurut(c) {
       const g = await baglantiSatiriOku(c.db);
-      jsonYanit(c.yanit, 200, { liste: (await baglantilar(c.db)).map(ozet), google: { durum: g?.durum ?? "BAGLI_DEGIL", hesap: g?.hesap_eposta ?? null, servisler: servisleriNormallestir(g?.etkin_servisler) } });
+      jsonYanit(c.yanit, 200, { liste: (await baglantilar(c.db)).map(ozet), google: { durum: g?.durum ?? "BAGLI_DEGIL", hesap: g?.hesap_eposta ?? null, servisler: servisleriNormallestir(g?.etkin_servisler), izinEksik: g?.durum === "BAGLI" && g.kapsamlar.length ? TUM_SERVISLER.filter((x) => servisleriNormallestir(g.etkin_servisler)[x] && !g.kapsamlar.includes(SERVIS_KAPSAM[x])) : [] } });
     },
   },
   { yontem: "POST", desen: KOK, izin, yurut: (c) => kaydet(c, null) },
@@ -129,11 +134,12 @@ export const disBaglantiRotalari: Rota[] = [
     // Aracın "veri değiştirir" işareti: sunucu bildirmediyse yazan sayılır, yönetici düzeltebilir
     yontem: "PUT", desen: `${KOK}/:id/arac`, izin,
     async yurut(c) {
-      const b = await baglantiBul(c.db, sayiParam(c.params.id)), g = await oku(c, z.object({ ad: z.string().min(1).max(200), yazan: z.boolean() })), t = b.araclar.find((x) => x.ad === g.ad);
-      if (!t) throw hata422("Araç bulunamadı; araçları yenileyin");
+      const id = sayiParam(c.params.id), g = await oku(c, z.object({ ad: z.string().min(1).max(200), yazan: z.boolean() }));
       await islem(c.db, async (q) => {
-        await q.query("UPDATE baglanti SET araclar = $2 WHERE id = $1", [b.id, JSON.stringify(b.araclar.map((x) => (x.ad === g.ad ? { ...x, yazan: g.yazan } : x)))]);
-        await iz(c, q, b.id, "GÜNCELLE", { arac: g.ad, yazan: t.yazan }, g);
+        const l = (await q.query<{ araclar: Baglanti["araclar"] }>("SELECT araclar FROM baglanti WHERE id = $1 FOR UPDATE", [id])).rows[0]?.araclar ?? [], t = l.find((x) => x.ad === g.ad);
+        if (!t) throw hata422("Araç bulunamadı; araçları yenileyin");
+        await q.query("UPDATE baglanti SET araclar = $2 WHERE id = $1", [id, JSON.stringify(l.map((x) => (x.ad === g.ad ? { ...x, yazan: g.yazan, elle: true } : x)))]);
+        await iz(c, q, id, "GÜNCELLE", { arac: g.ad, yazan: t.yazan }, g);
       });
       jsonYanit(c.yanit, 200, { tamam: true });
     },

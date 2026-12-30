@@ -2,12 +2,14 @@
  * Dış bağlantıların kayıtları ve ortak HTTP çağrısı. Anahtarlar şifreli durur (kaynak/gizli.ts), hiçbir yanıtta ve günlükte dönmez.
  * Kurallar: docs/sunucu/baglantilar.md (TC ve IBAN gitmez, her çağrı kayda geçer, bordroya yazılmaz).
  */
-import { metinSuz, tcMi } from "@bordro/ai";
+import { IBAN_MASKE, metinSuz, tcMi } from "@bordro/ai";
 import type { BaglantiAraci, BaglantiTuru, TelegramSohbeti } from "@bordro/db/akis";
 import type { Havuz } from "@bordro/db-pg";
 import { sirTemizle } from "../google/oauth.js";
 import { alanCoz, alanSifrele } from "../kaynak/gizli.js";
 import { HttpHatasi } from "../kimlik.js";
+
+import { temizYazi } from "./kayit.js";
 
 type Db = Pick<Havuz, "query">;
 export interface OAuthSirri { istemci?: unknown; belirtec?: unknown; dogrulayici?: string; kesif?: unknown; durum?: string; durumBitis?: number; donus?: string }
@@ -74,14 +76,16 @@ export function disariSuz<T>(v: T): T {
   if (typeof v === "string") return metinSuz(v) as T;
   if (typeof v === "number") return (Number.isInteger(v) && tcMi(String(v)) ? null : v) as T;
   if (Array.isArray(v)) return v.map(disariSuz) as T;
-  return v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, disariSuz(x)])) as T : v;
+  return v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [metinSuz(k), disariSuz(x)])) as T : v;
 }
+/** Servisin kayıt numarası beklenen yere TC ya da IBAN yazılmış mı? (Numaralar maskelenmez, istek reddedilir.) */
+export const kimlikNoMu = (v: unknown): boolean => { const s = String(v ?? "").trim(); return tcMi(s) || metinSuz(s) === IBAN_MASKE; };
 
 export interface CagriKaydi { baglanti: Pick<Baglanti, "id" | "ad" | "tur"> | null; tur: string; islem: string; yazan: boolean; kullanici: string; ozet: string; hata: string | null; ms: number }
 /** Çağrıyı kayda geçirir; bağlantının son durumunu günceller. */
 export async function cagriYaz(db: Db, k: CagriKaydi): Promise<void> {
   await db.query("INSERT INTO baglanti_gunlugu (baglanti_id, baglanti, tur, islem, yazan, kullanici, ozet, tamam, hata, ms) VALUES ((SELECT id FROM baglanti WHERE id = $1),$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-    [k.baglanti?.id ?? null, k.baglanti?.ad ?? "Google Workspace", k.tur, k.islem, k.yazan, k.kullanici, k.ozet.slice(0, 300), k.hata === null, k.hata?.slice(0, 400) ?? null, Math.round(k.ms)]);
+    [k.baglanti?.id ?? null, k.baglanti?.ad ?? "Google Workspace", k.tur, k.islem, k.yazan, k.kullanici, temizYazi(k.ozet).slice(0, 300), k.hata === null, k.hata === null ? null : temizYazi(k.hata).slice(0, 400), Math.round(k.ms)]);
   if (k.baglanti) await durumYaz(db, k.baglanti.id, k.hata);
 }
-export const durumYaz = async (db: Db, id: number, hata: string | null): Promise<void> => { await db.query(hata === null ? "UPDATE baglanti SET son_basari = now(), son_hata = NULL WHERE id = $1" : "UPDATE baglanti SET son_hata = $2 WHERE id = $1", hata === null ? [id] : [id, hata.slice(0, 400)]); };
+export const durumYaz = async (db: Db, id: number, hata: string | null): Promise<void> => { await db.query(hata === null ? "UPDATE baglanti SET son_basari = now(), son_hata = NULL WHERE id = $1" : "UPDATE baglanti SET son_hata = $2 WHERE id = $1", hata === null ? [id] : [id, temizYazi(hata).slice(0, 400)]); };

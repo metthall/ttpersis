@@ -1,11 +1,23 @@
 /** Dış servisten gelen JSON'u otomasyonun düz kayıtlarına çevirir. */
 import type { Deger, Oge } from "@bordro/db/akis";
+import { sayiOku } from "@bordro/db/akis";
 import { HttpHatasi } from "../kimlik.js";
 
 /** "Toplam Net (TL)" → "Toplam_Net_TL": formül ve metinde kullanılabilen alan adı */
 export const alanAdi = (s: string): string => { const x = s.trim().replace(/[^\p{L}\d]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 40); return /^\d/.test(x) || !x ? `a_${x}` : x; };
 const EN_UZUN = 20_000;
-export const kisalt = (s: string, n = EN_UZUN): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+/** Yarım kalmış emoji ve NUL karakteri JSONB'ye yazılamaz; dışarıdan gelen her metin buradan geçer. */
+export const temizYazi = (s: string): string => s.replace(/\0/g, "").replace(/[\uD800-\uDFFF]/gu, "");
+export const kisalt = (s: string, n = EN_UZUN): string => temizYazi(s.length > n ? `${s.slice(0, n - 1)}…`.replace(/[\uD800-\uDBFF]…$/, "…") : s);
+/** Dışarıdan gelen veriyi JSONB sütununa yazılacak metne çevirir. */
+export const temizJson = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (typeof x === "string" ? temizYazi(x) : x));
+/** "1.250,50" → 1250.5. "1.250" hem bin iki yüz elli hem bir çeyrek olabilir: tahmin edilmez, hata verilir. */
+export function sayiCoz(v: string, ad: string): number {
+  if (/^-?\d{1,3}\.\d{3}$/.test(v.trim())) throw new HttpHatasi(422, "gecersiz-girdi", `“${ad}” için ${v} belirsiz; ${v.replace(".", "")} ya da ${v.replace(".", ",")} yazın`);
+  const n = sayiOku(v, true);
+  if (!n) throw new HttpHatasi(422, "gecersiz-girdi", `“${ad}” sayı ister: ${v}`);
+  return n.toNumber();
+}
 
 export function duzKayit(v: unknown, on = "", derinlik = 0): Oge {
   if (v === null || typeof v !== "object") return { [on || "deger"]: duzDeger(v) };

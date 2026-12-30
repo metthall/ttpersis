@@ -1,7 +1,7 @@
 /** Notion (API 2026-12-01): arama, sayfa okuma/yazma, tablo okuma/satır ekleme. */
 import type { Deger, Oge } from "@bordro/db/akis";
 import { hata422, servisHatasi, servisIstek, SERVIS_ADRESI, type Sir } from "./depo.js";
-import { alanAdi, isoTarih, kisalt } from "./kayit.js";
+import { alanAdi, isoTarih, kisalt, sayiCoz } from "./kayit.js";
 import { ciftAl, metinAl, sayiAl, type Islem } from "./tipler.js";
 
 type J = Record<string, unknown>;
@@ -44,7 +44,7 @@ const zengin = (s: string): J[] => { const l: J[] = []; for (let i = 0; i < s.le
 export function ozellikYaz(ad: string, tur: string, v: string): J {
   switch (tur) {
     case "title": case "rich_text": return { [tur]: zengin(v) };
-    case "number": { const n = Number(/,\d+$/.test(v) ? v.replace(/\./g, "").replace(",", ".") : v); if (!v || !Number.isFinite(n)) throw hata422(`“${ad}” sütunu sayı ister: ${v}`); return { number: n }; }
+    case "number": return { number: sayiCoz(v, ad) };
     case "select": case "status": return { [tur]: { name: v } };
     case "multi_select": return { multi_select: v.split(",").map((x) => x.trim()).filter(Boolean).map((name) => ({ name })) };
     case "date": return { date: { start: isoTarih(v) } };

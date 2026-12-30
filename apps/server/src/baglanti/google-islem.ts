@@ -80,7 +80,7 @@ export const googleIslemleri: Record<string, GoogleIslem> = {
       sayfa = (l.find((x) => String(x.properties?.sheetId) === gid) ?? l[0])?.properties?.title ?? "";
     }
     // RAW: "=" ile başlayan değer formül olarak çalışmasın
-    await googleIstek(db, "sheets", `${kok}/values/${encodeURIComponent(`'${sayfa.replace(/'/g, "''")}'!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: "POST", headers: JSON_BASLIK, body: JSON.stringify({ values: [satirAl(g, "hucreler").map((x) => (/^-?\d{1,15}(\.\d+)?$/.test(x) && !/^0\d/.test(x) ? Number(x) : x))] }) });
+    await googleIstek(db, "sheets", `${kok}/values/${encodeURIComponent(`'${sayfa.replace(/'/g, "''")}'!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: "POST", headers: JSON_BASLIK, body: JSON.stringify({ values: [satirAl(g, "hucreler").map((x) => (/^-?\d{1,15}(\.\d+)?$/.test(x) && !/^-?(0\d|\d{1,3}\.\d{3}$)/.test(x) ? Number(x) : x))] }) });
     return [{ sayfaAdi: sayfa }];
   },
   async gmail_ara({ db, g }) {

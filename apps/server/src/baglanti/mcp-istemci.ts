@@ -5,18 +5,18 @@
 import { randomBytes } from "node:crypto";
 import { Client, StreamableHTTPClientTransport, UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/client";
 import type { BaglantiAraci } from "@bordro/db/akis";
-import type { Havuz } from "@bordro/db-pg";
+import { islem, type Havuz } from "@bordro/db-pg";
 import { sirTemizle } from "../google/oauth.js";
 import { HttpHatasi } from "../kimlik.js";
 import { baglantiBul, servisHatasi, sirCoz, sirYaz, type Baglanti, type Sir } from "./depo.js";
-import { kisalt } from "./kayit.js";
+import { kisalt, sayiCoz, temizJson } from "./kayit.js";
 
 const SURE = 60_000, EN_COK_ARAC = 200;
 export const GIRIS_GEREKLI = "giris-gerekli";
 const girisHatasi = (b: Baglanti) => new HttpHatasi(422, GIRIS_GEREKLI, `${b.ad} giriş istiyor; AI > Bağlantılar'da “Giriş yap”a basın`);
 
 const SIRA = new Map<number, Promise<unknown>>();
-function sirayla<T>(id: number, is: () => Promise<T>): Promise<T> {
+export function sirayla<T>(id: number, is: () => Promise<T>): Promise<T> {
   const p = (SIRA.get(id) ?? Promise.resolve()).then(is, is), bitti = p.catch(() => undefined);
   SIRA.set(id, bitti); void bitti.then(() => { if (SIRA.get(id) === bitti) SIRA.delete(id); });
   return p;
@@ -68,18 +68,21 @@ async function oturum<T>(db: Havuz, id: number, is: (c: Client) => Promise<T>): 
 
 /** Sunucunun araçları; okuma olduğunu söylemeyen araç yazan sayılır. Kullanıcının elle değiştirdiği “yazan” işareti korunur. */
 export async function mcpAraclari(db: Havuz, id: number): Promise<BaglantiAraci[]> {
-  const eski = new Map((await baglantiBul(db, id)).araclar.map((x) => [x.ad, x.yazan]));
   const araclar = await oturum(db, id, async (c) => {
     const l: BaglantiAraci[] = []; let cursor: string | undefined;
     do {
       const r = await c.listTools(cursor ? { cursor } : undefined, { timeout: SURE });
-      l.push(...r.tools.map((t) => ({ ad: t.name, baslik: (t.title ?? t.annotations?.title ?? t.name).slice(0, 120), aciklama: (t.description ?? "").slice(0, 2000), yazan: eski.get(t.name) ?? t.annotations?.readOnlyHint !== true, sema: t.inputSchema as Record<string, unknown> })));
+      l.push(...r.tools.map((t) => ({ ad: t.name, baslik: (t.title ?? t.annotations?.title ?? t.name).slice(0, 120), aciklama: (t.description ?? "").slice(0, 2000), yazan: t.annotations?.readOnlyHint !== true, sema: t.inputSchema as Record<string, unknown> })));
       cursor = r.nextCursor;
     } while (cursor && l.length < EN_COK_ARAC);
     return l.slice(0, EN_COK_ARAC);
   });
-  await db.query("UPDATE baglanti SET araclar = $2 WHERE id = $1", [id, JSON.stringify(araclar)]);
-  return araclar;
+  return islem(db, async (q) => {
+    const eski = new Map(((await q.query<{ araclar: BaglantiAraci[] }>("SELECT araclar FROM baglanti WHERE id = $1 FOR UPDATE", [id])).rows[0]?.araclar ?? []).filter((x) => x.elle).map((x) => [x.ad, x.yazan]));
+    const yeni = araclar.map((x) => (eski.has(x.ad) ? { ...x, yazan: eski.get(x.ad)!, elle: true } : x));
+    await q.query("UPDATE baglanti SET araclar = $2 WHERE id = $1", [id, temizJson(yeni)]);
+    return yeni;
+  });
 }
 /** Metin girdilerini aracın beklediği türe çevirir ("5" → 5, "true" → true, "[…]" → liste). */
 export function girdiCevir(sema: Record<string, unknown> | undefined, g: Record<string, unknown>): Record<string, unknown> {
@@ -87,7 +90,7 @@ export function girdiCevir(sema: Record<string, unknown> | undefined, g: Record<
   return Object.fromEntries(Object.entries(g).filter(([, v]) => v !== "" && v !== null && v !== undefined).map(([k, v]) => {
     const t = [oz[k]?.type ?? []].flat();
     if (typeof v !== "string" || t.includes("string")) return [k, v];
-    if ((t.includes("number") || t.includes("integer")) && Number.isFinite(Number(v))) return [k, Number(v)];
+    if ((t.includes("number") || t.includes("integer")) && v.trim()) return [k, sayiCoz(v, k)];
     if (t.includes("boolean")) return [k, /^(true|evet|1)$/i.test(v)];
     if (t.includes("array") || t.includes("object")) { try { return [k, JSON.parse(v)]; } catch { return [k, t.includes("array") ? v.split(",").map((x) => x.trim()) : v]; } }
     return [k, v];

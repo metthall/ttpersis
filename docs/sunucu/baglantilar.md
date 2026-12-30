@@ -28,9 +28,13 @@ Açılan bağlantı üç yerde kendiliğinden görünür: otomasyonda adım ve t
 - **Miro:** pano ara, oku, aç; yapışkan not ve kart ekle. Yeni öğeler var olanların altına konur.
 - **Telegram:** yalnız izin verilen sohbete yazar, yalnız oradan gelen ileti saklanır ve akış başlatır. Yeni sohbet bir dakika içinde ekranda izinsiz olarak görünür.
 - **HTTP servisi:** istek yalnız kök adresin altına gider, yönlendirme izlenmez.
-- **Klasör:** izler, Excel/CSV/metin okur, yeni dosya yazar; var olan dosyayı değiştirmez ve silmez. Klasör şirket içinde sayılır, TC ve IBAN maskelenmez.
-- **Webhook:** adres bir kez gösterilir, veritabanında yalnız özeti durur. Yalnız şirket ağından, dakikada en çok 120 çağrı. `Idempotency-Key` başlığı aynı çağrının iki kez işlenmesini önler. Cihaz onayı açıksa çağıran bilgisayar da onaylı olmalıdır.
-- **Gelen e-posta:** Ayarlar > Google Workspace'te “Gelen e-postaları okuma” açılıp hesap yeniden bağlanır (`gmail.readonly`). Kutu yalnız bir akış bu olayı kullanıyorsa izlenir.
+- **Klasör:** izler, Excel/CSV/metin okur, yeni dosya yazar; var olan dosyayı değiştirmez ve silmez. Klasör şirket içinde sayılır, TC ve IBAN maskelenmez; bu yüzden OneDrive ya da Drive ile eşitlenen klasör seçilmemelidir. Programın kendi yazdığı dosya olay sayılmaz. Bağlantı kapalıyken konan dosyalar, açılınca olay olmaz.
+- **Webhook:** adres bir kez gösterilir, veritabanında yalnız özeti durur. Yalnız şirket ağından, dakikada en çok 120 çağrı. `Idempotency-Key` başlığı aynı çağrının iki kez işlenmesini önler. Cihaz onayı açıksa çağıran bilgisayar da onaylı olmalıdır. Sunucunun önüne aynı makinede vekil ya da tünel konursa bütün istekler içeriden gelmiş görünür ve ağ denetimi işlemez; böyle bir kurulumda webhook açılmamalıdır.
+- **Gelen e-posta:** Ayarlar > Google Workspace'te “Gelen e-postaları okuma” açılıp hesap yeniden bağlanır (`gmail.readonly`). Kutu yalnız, sahibinin izni olan açık bir akış bu olayı kullanıyorsa izlenir; akış kapalıyken gelen postalar sonradan işlenmez. Bir turda en çok 1000 posta alınır, fazlasının eskileri atlanır.
+
+Agentın bağlantılara yazması agentın serbestlik ayarına bağlıdır. İstisna: Google Tablo'ya yazma her zaman Onay kutusu'na düşer, çünkü hedef tablonun adresi serbesttir ve dışarıdan gelen kandırıcı bir yazı veriyi yabancı tabloya yönlendirebilir. Servisten dönen yazı da modele gitmeden TC ve IBAN'dan arındırılır.
+
+AÇIK: gelen e-posta metninin 30 gün saklanması ve ad ile ücretin yurt dışındaki servislere gitmesi için KVKK aydınlatma ve aktarım dayanağı hukukçuya sorulmalı.
 
 Gelen olaylar 30 gün (`baglanti_olayi`), çağrı kaydı 90 gün (`baglanti_gunlugu`) saklanır. Çağrı kaydı kimin, ne zaman, hangi alanları gönderdiğini yazar; içeriği yazmaz.
 

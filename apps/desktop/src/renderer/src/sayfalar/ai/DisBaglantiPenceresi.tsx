@@ -14,12 +14,12 @@ const TURLER = (Object.keys(BAGLANTI_TURLERI) as BaglantiTuru[]).map((t) => ({ d
 
 export function DisBaglantiPenceresi({ satir, kapat, bitti }: { satir: BaglantiOzeti | null; kapat: () => void; bitti: (id: number, tur: BaglantiTuru, adres?: string) => void }) {
   const [tur, setTur] = useState<BaglantiTuru>(satir?.tur ?? "notion"), [ad, setAd] = useState(satir?.ad ?? BAGLANTI_TURLERI.notion.ad), [acik, setAcik] = useState(satir?.acik ?? true);
-  const [v, setV] = useState<Record<string, string>>({ adres: satir?.adres ?? "", desen: satir?.desen ?? "", baslik: satir?.baslik ?? "" }), [hata, setHata] = useState(""), [giden, setGiden] = useState(false);
+  const [v, setV] = useState<Record<string, string>>({ adres: satir?.adres ?? "", desen: satir?.desen ?? "", baslik: satir?.baslik ?? "" }), [silinecek, setSilinecek] = useState(false), [hata, setHata] = useState(""), [giden, setGiden] = useState(false);
   const t = BAGLANTI_TURLERI[tur], kayitli = (x: string) => satir?.sirVar.includes(x) === true, eksik = !ad.trim() || t.alanlar.some((x) => x.zorunlu && !v[x.ad]?.trim() && !kayitli(x.ad));
   const turSec = (x: BaglantiTuru) => { if (ad === t.ad || !ad.trim()) setAd(BAGLANTI_TURLERI[x].ad); setTur(x); setV({}); setHata(""); };
   const kaydet = async () => {
     setGiden(true); setHata("");
-    try { const r = await istek<{ id: number; adres?: string }>(satir ? "PUT" : "POST", `/api/dis-baglantilar${satir ? `/${satir.id}` : ""}`, { tur, ad, acik, ...Object.fromEntries(t.alanlar.map((x) => [x.ad, v[x.ad] || null])) }); bitti(r.id, tur, r.adres); }
+    try { const r = await istek<{ id: number; adres?: string }>(satir ? "PUT" : "POST", `/api/dis-baglantilar${satir ? `/${satir.id}` : ""}`, { tur, ad, acik, ...(silinecek ? { anahtarSil: true } : {}), ...Object.fromEntries(t.alanlar.map((x) => [x.ad, v[x.ad] || null])) }); bitti(r.id, tur, r.adres); }
     catch (e) { setHata(hataMesaji(e)); setGiden(false); }
   };
   return (
@@ -38,7 +38,8 @@ export function DisBaglantiPenceresi({ satir, kapat, bitti }: { satir: BaglantiO
           {t.alanlar.map((x) => (
             <label key={x.ad} className="block space-y-1"><span className="font-medium">{x.etiket}</span>
               <Input {...(x.gizli ? { type: "password", autoComplete: "new-password" } : {})} value={v[x.ad] ?? ""} placeholder={kayitli(x.ad) ? "Kayıtlı. Değiştirmek için yenisini yazın" : x.ornek} onChange={(e) => setV((l) => ({ ...l, [x.ad]: e.target.value }))} />
-              {(x.gizli || x.ipucu) && <small className="block text-muted-foreground">{x.gizli ? "Şifrelenerek saklanır ve bir daha gösterilmez." : `${x.ipucu}.`}</small>}</label>
+              {(x.gizli || x.ipucu) && <small className="block text-muted-foreground">{x.gizli ? "Şifrelenerek saklanır ve bir daha gösterilmez." : `${x.ipucu}.`}</small>}
+              {x.gizli && !x.zorunlu && kayitli(x.ad) && <span className="flex items-center gap-2 pt-1"><Checkbox aria-label="Kayıtlı anahtarı kaldır" checked={silinecek} onCheckedChange={(y) => setSilinecek(y === true)} /> Kayıtlı anahtarı kaldır</span>}</label>
           ))}
           <label className="flex items-center gap-2"><Checkbox checked={acik} onCheckedChange={(x) => setAcik(x === true)} /> Açık (akışlarda, asistanda ve agentlarda kullanılsın)</label>
           {hata && <p role="alert" className="text-destructive">{hata}</p>}

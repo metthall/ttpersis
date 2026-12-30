@@ -575,7 +575,7 @@ export interface Api {
   "otomasyon:akisSil": (id: number) => void;
   "otomasyon:calistir": (id: number, girdiler?: Record<string, Deger>) => number | null;
   "otomasyon:dene": (g: { cizim: AkisCizimi; firmaId: number | null; girdiler?: Record<string, Deger>; sonra?: string }) => DenemeSonucu;
-  "otomasyon:alanBul": (g: { tur: string; ayar: Record<string, unknown>; firmaId: number | null }) => Alan[];
+  "otomasyon:alanBul": (g: { tur: string; ayar: Record<string, unknown>; firmaId: number | null; ornek?: Record<string, string> }) => Alan[];
   "otomasyon:calismalar": (g?: { akisId?: number | null; durum?: string | null; once?: number | null }) => CalismaOzeti[];
   "otomasyon:calisma": (id: number) => CalismaDetayi;
   "otomasyon:surdur": (id: number) => void;

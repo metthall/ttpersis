@@ -104,7 +104,7 @@ export const BAGLANTI_OLAYLARI: Array<{ kod: string; ad: string; aciklama: strin
 ];
 
 // ---------- Ekran ve uçların tipleri ----------
-export interface BaglantiAraci { ad: string; baslik: string; aciklama: string; yazan: boolean; sema?: Record<string, unknown> }
+export interface BaglantiAraci { ad: string; baslik: string; aciklama: string; yazan: boolean; /** `yazan` işaretini yönetici elle verdi; yenilemede korunur */ elle?: boolean; sema?: Record<string, unknown> }
 export interface TelegramSohbeti { id: string; ad: string; izinli: boolean }
 export interface BaglantiOzeti {
   id: number; tur: BaglantiTuru; ad: string; adres: string | null; desen: string | null; baslik: string | null; acik: boolean; /** Kayıtlı gizli alanlar */ sirVar: string[];

@@ -119,7 +119,7 @@ export const IZLEMELER: Record<string, (db: Db, sonra: Date, sahip: Kimlik) => P
   },
   // Dışarıdan gelenler; tabloyu baglanti/izleyici.ts ve webhook kapısı doldurur
   ...Object.fromEntries(BAGLANTI_OLAYLARI.map(({ kod }) => [kod, async (db: Db, sonra: Date): Promise<Oge[]> =>
-    (await db.query<{ anahtar: string; veri: Oge }>("SELECT anahtar, veri FROM baglanti_olayi WHERE olay = $1 AND zaman > $2 ORDER BY id LIMIT 5000", [kod, sonra])).rows
+    (await db.query<{ anahtar: string; veri: Oge }>("SELECT anahtar, veri FROM baglanti_olayi WHERE olay = $1 AND zaman > $2 ORDER BY id LIMIT 50000", [kod, sonra])).rows
       .map(({ anahtar, veri: { gelisTarihi, ...x } }) => ({ ...x, ...imza(`${kod}:${anahtar}`, gelisTarihi ? String(gelisTarihi) : null) }))])),
   gorevBitti: async (db, sonra, k) => (await gorevler(db, k, "g.durum = 'BITTI' AND g.guncelleme > $2", [sonra])).map((x): Oge => ({ ...x, ...imza(`gorevBitti:${x.gorevNo}`, null) })),
 };

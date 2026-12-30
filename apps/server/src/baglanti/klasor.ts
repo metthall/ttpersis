@@ -12,12 +12,17 @@ import { metinAl, sayiAl, type Islem } from "./tipler.js";
 const EN_BUYUK = 20 * 1024 * 1024;
 const cevir = (b: Baglanti, e: unknown): HttpHatasi => (e instanceof HttpHatasi ? e : servisHatasi(klasorHatasi(e, b.adres)));
 const kok = async (b: Baglanti): Promise<string> => { try { return await gercekKlasor(b.adres ?? ""); } catch (e) { throw cevir(b, e); } };
+const desenler = (b: Baglanti): string[] => (b.ayar.desen ?? "").split(/[;,]/).map((x) => x.trim()).filter(Boolean);
+const uyar = (b: Baglanti, ad: string): boolean => { const l = desenler(b); return !l.length || l.some((x) => desenUyar(x, ad)); };
+/** Programın kendi yazdığı dosyalar olay sayılmaz: "dosya gelince özet yaz" akışı kendini yeniden başlatmasın. */
+export const KENDI_YAZDIGI = new Set<string>();
+export const dosyaIzi = (b: Pick<Baglanti, "id">, d: { ad: string; ms: number; boyut: number }): string => `${b.id}:${d.ad}:${d.ms}:${d.boyut}`;
 export interface Dosya { ad: string; boyut: number; ms: number }
 export async function dosyalar(b: Baglanti): Promise<Dosya[]> {
-  const k = await kok(b), desenler = (b.ayar.desen ?? "").split(/[;,]/).map((x) => x.trim()).filter(Boolean), l: Dosya[] = [];
+  const k = await kok(b), l: Dosya[] = [];
   try {
     for (const d of await readdir(k, { withFileTypes: true })) {
-      if (!d.isFile() || /^(\.|~\$)/.test(d.name) || (desenler.length && !desenler.some((x) => desenUyar(x, d.name)))) continue;
+      if (!d.isFile() || /^(\.|~\$)/.test(d.name) || !uyar(b, d.name)) continue;
       const s = await stat(join(k, d.name)).catch(() => null);
       if (s) l.push({ ad: d.name, boyut: s.size, ms: Math.trunc(s.mtimeMs) });
     }
@@ -52,6 +57,7 @@ export const klasorIslemleri: Record<string, Islem> = {
   klasor_listele: async ({ b, g }) => (await dosyalar(b)).slice(0, sayiAl(g, "enCok", 500, 5000)).map((d): Oge => ({ dosyaAdi: d.ad, boyutKb: Math.ceil(d.boyut / 1024), degisme: new Date(d.ms).toLocaleDateString("sv", { timeZone: "Europe/Istanbul" }) })),
   async klasor_dosya_oku({ b, g }) {
     const ad = dosyaAdi(metinAl(g, "dosyaAdi", true)), k = await kok(b);
+    if (!uyar(b, ad)) throw hata422(`${ad}, bağlantının “Hangi dosyalar” ayarına uymuyor`);
     try {
       const yol = await realpath(join(k, ad));
       if (yol !== join(k, ad)) throw hata422("Dosya klasörün dışını gösteriyor");
@@ -67,8 +73,10 @@ export const klasorIslemleri: Record<string, Islem> = {
     const ad = dosyaAdi(metinAl(g, "dosyaAdi", true)), k = await kok(b);
     if (!/\.(txt|csv|tsv|md|json)$/i.test(ad)) throw hata422("Klasöre .txt, .csv, .md ya da .json dosyası yazılabilir");
     // Excel, CSV'yi Türkçe karakterlerle açabilsin diye BOM
-    try { await writeFile(join(k, ad), `${/\.(csv|tsv)$/i.test(ad) ? "\uFEFF" : ""}${metinAl(g, "icerik", true)}`, { flag: "wx" }); }
-    catch (e) { throw (e as NodeJS.ErrnoException).code === "EEXIST" ? hata422(`Klasörde ${ad} zaten var; üstüne yazılmaz`) : cevir(b, e); }
+    try {
+      await writeFile(join(k, ad), `${/\.(csv|tsv)$/i.test(ad) ? "\uFEFF" : ""}${metinAl(g, "icerik", true)}`, { flag: "wx" });
+      const s = await stat(join(k, ad)); KENDI_YAZDIGI.add(dosyaIzi(b, { ad, ms: Math.trunc(s.mtimeMs), boyut: s.size }));
+    } catch (e) { throw (e as NodeJS.ErrnoException).code === "EEXIST" ? hata422(`Klasörde ${ad} zaten var; üstüne yazılmaz`) : cevir(b, e); }
     return [{ dosyaAdi: ad }];
   },
 };

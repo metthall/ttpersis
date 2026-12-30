@@ -7,7 +7,7 @@ import { Onay } from "@/components/Onay";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { hataMesaji } from "@/lib/bicim";
 import { kullaniciIzinleri } from "../../moduller";
 import { istek } from "../../web/api-istemci";
@@ -16,7 +16,7 @@ import { zamanYaz } from "../otomasyon/ortak";
 import { Bos, Kart, Tablo, tdS, thS } from "../prim/ortak";
 import { DisBaglantiPenceresi } from "./DisBaglantiPenceresi";
 
-interface Google { durum: string; hesap: string | null; servisler: Record<string, boolean> }
+interface Google { durum: string; hesap: string | null; servisler: Record<string, boolean>; /** Açık ama hesap yeniden bağlanana dek çalışmaz */ izinEksik: string[] }
 interface Ozet { liste: BaglantiOzeti[]; google: Google }
 interface Deneme { tamam: boolean; mesaj: string; girisGerekli: boolean }
 const KOK = "/api/dis-baglantilar";
@@ -28,7 +28,7 @@ export default function Baglantilar() {
 
 function Icerik() {
   const [o, setO] = useState<Ozet | null>(null), [cagrilar, setCagrilar] = useState<BaglantiCagrisi[]>([]), [hata, setHata] = useState(""), [acik, setAcik] = useState<BaglantiOzeti | "yeni" | null>(null);
-  const [silinen, setSilinen] = useState<BaglantiOzeti | null>(null), [adres, setAdres] = useState(""), [denenen, setDenenen] = useState<Record<number, Deneme | "suruyor">>({});
+  const [silinen, setSilinen] = useState<BaglantiOzeti | null>(null), [adres, setAdres] = useState(""), [denenen, setDenenen] = useState<Record<number, string | "suruyor">>({}), [yenilenen, setYenilenen] = useState<BaglantiOzeti | null>(null);
   const yenile = useCallback(async () => {
     try { const [x, y] = await Promise.all([istek<Ozet>("GET", KOK), istek<{ liste: BaglantiCagrisi[] }>("GET", `${KOK}/cagrilar`)]); setO(x); setCagrilar(y.liste); setHata(""); } catch (e) { setHata(hataMesaji(e)); }
   }, []);
@@ -37,8 +37,9 @@ function Icerik() {
   useEffect(() => { const f = () => { if (document.visibilityState === "visible") void yenile(); }, s = setInterval(f, 30_000); window.addEventListener("focus", f); return () => { clearInterval(s); window.removeEventListener("focus", f); }; }, [yenile]);
   const dene = async (id: number) => {
     setDenenen((l) => ({ ...l, [id]: "suruyor" }));
-    let r: Deneme; try { r = await istek<Deneme>("POST", `${KOK}/${id}/dene`); } catch (e) { r = { tamam: false, mesaj: hataMesaji(e), girisGerekli: false }; }
-    setDenenen((l) => ({ ...l, [id]: r })); await yenile();
+    // Hata ve giriş gereği sunucuda yazılıdır, listeyle gelir; burada yalnız başarı iletisi tutulur
+    let mesaj = ""; try { const r = await istek<Deneme>("POST", `${KOK}/${id}/dene`); if (r.tamam) mesaj = r.mesaj; } catch (e) { toast.error(hataMesaji(e)); }
+    await yenile(); setDenenen((l) => ({ ...l, [id]: mesaj }));
   };
   const islem = async (f: () => Promise<unknown>, m?: string) => { try { await f(); if (m) toast.success(m); } catch (e) { toast.error(hataMesaji(e)); } await yenile(); };
   return (
@@ -51,7 +52,7 @@ function Icerik() {
       {hata && <Kart><Bos>{hata}</Bos></Kart>}
       {!o ? !hata && <Kart><Bos>Yükleniyor…</Bos></Kart> : (
         <>
-          {o.liste.map((b) => <BaglantiKarti key={b.id} b={b} deneme={denenen[b.id]} dene={() => void dene(b.id)} duzenle={() => setAcik(b)} sil={() => setSilinen(b)} islem={islem} adresGoster={setAdres} />)}
+          {o.liste.map((b) => <BaglantiKarti key={b.id} b={b} deneme={denenen[b.id]} dene={() => void dene(b.id)} duzenle={() => setAcik(b)} sil={() => setSilinen(b)} islem={islem} adresYenile={() => setYenilenen(b)} />)}
           {!o.liste.length && <Kart><Bos>Henüz bağlantı yok. Notion, Craft, Miro, Telegram ve ötekileri “Bağlantı ekle” ile tanımlayın.</Bos></Kart>}
           <GoogleKarti g={o.google} />
           <Cagrilar l={cagrilar} />
@@ -60,8 +61,10 @@ function Icerik() {
       {acik && <DisBaglantiPenceresi satir={acik === "yeni" ? null : acik} kapat={() => setAcik(null)} bitti={(id, tur, yeni) => { setAcik(null); toast.success("Bağlantı kaydedildi"); if (yeni) setAdres(yeni); if (tur === "webhook") void yenile(); else void dene(id); }} />}
       <Onay acik={!!silinen} kapat={() => setSilinen(null)} baslik={`"${silinen?.ad ?? ""}" silinsin mi?`} onayMetni="Sil" aciklama="Kayıtlı anahtar silinir. Bu bağlantıyı kullanan akışlar o adımda hata verir, asistan ve agentlar araçlarını kaybeder. Karşı servisteki veriler durur."
         onayla={() => silinen && islem(() => istek("DELETE", `${KOK}/${silinen.id}`), "Bağlantı silindi")} />
-      <Dialog open={adres !== ""} onOpenChange={(a) => !a && setAdres("")}><DialogContent className="sm:max-w-xl"><DialogHeader><DialogTitle>Webhook adresi</DialogTitle><DialogDescription>Adres bir daha gösterilmez; şimdi kopyalayıp öteki programa yapıştırın.</DialogDescription></DialogHeader>
-        <Kopyala metin={adres} etiket="Adresi" /><p className="text-xs text-muted-foreground">Program bu adrese POST ile JSON gönderir. Yalnız şirket ağından çalışır. Kaybederseniz “Yeni adres” ile değiştirebilirsiniz.</p></DialogContent></Dialog>
+      <Onay acik={!!yenilenen} kapat={() => setYenilenen(null)} baslik="Yeni adres üretilsin mi?" onayMetni="Yeni adres üret" aciklama="Eski adres hemen çalışmaz olur ve geri getirilemez. Bu adresi kullanan programa yeni adresi yazmanız gerekir."
+        onayla={() => yenilenen && islem(async () => setAdres((await istek<{ adres: string }>("POST", `${KOK}/${yenilenen.id}/yeni-adres`)).adres))} />
+      <Dialog open={adres !== ""} onOpenChange={(a) => !a && setAdres("")}><DialogContent className="sm:max-w-xl" onInteractOutside={(e) => e.preventDefault()}><DialogHeader><DialogTitle>Webhook adresi</DialogTitle><DialogDescription>Adres bir daha gösterilmez; şimdi kopyalayıp öteki programa yapıştırın.</DialogDescription></DialogHeader>
+        <Kopyala metin={adres} etiket="Adresi" /><p className="text-xs text-muted-foreground">Program bu adrese POST ile JSON gönderir. Yalnız şirket ağından çalışır. Kaybederseniz “Yeni adres” ile değiştirebilirsiniz.</p><DialogFooter><Button onClick={() => setAdres("")}>Kopyaladım, kapat</Button></DialogFooter></DialogContent></Dialog>
     </div>
   );
 }
@@ -70,27 +73,28 @@ const Satir = ({ iyi, children }: { iyi?: boolean; children: ReactNode }) => (iy
   ? <p className="flex items-start gap-1.5 text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /> {children}</p>
   : <p className="flex items-start gap-1.5 text-amber-800 dark:text-amber-300"><TriangleAlert className="mt-0.5 size-4 shrink-0" /> {children}</p>);
 
-function BaglantiKarti({ b, deneme, dene, duzenle, sil, islem, adresGoster }: { b: BaglantiOzeti; deneme: Deneme | "suruyor" | undefined; dene: () => void; duzenle: () => void; sil: () => void; islem: (f: () => Promise<unknown>, m?: string) => Promise<void>; adresGoster: (a: string) => void }) {
-  const [girisAdresi, setGirisAdresi] = useState(""), yol = `${KOK}/${b.id}`, suruyor = deneme === "suruyor", s = suruyor ? undefined : deneme, giris = mcpMi(b.tur) && (b.girisGerekli || s?.girisGerekli === true);
+function BaglantiKarti({ b, deneme, dene, duzenle, sil, islem, adresYenile }: { b: BaglantiOzeti; deneme: string | undefined; dene: () => void; duzenle: () => void; sil: () => void; islem: (f: () => Promise<unknown>, m?: string) => Promise<void>; adresYenile: () => void }) {
+  const [girisAdresi, setGirisAdresi] = useState(""), yol = `${KOK}/${b.id}`, suruyor = deneme === "suruyor", giris = mcpMi(b.tur) && b.girisGerekli, [mesgul, setMesgul] = useState(false);
+  const kaydet = async (yer: string, g: object) => { setMesgul(true); await islem(() => istek("PUT", `${yol}/${yer}`, g)); setMesgul(false); };
   useEffect(() => { if (!giris) setGirisAdresi(""); }, [giris]);
   return (
     <Kart baslik={<span className="flex items-center gap-2">{b.ad}{b.ad !== BAGLANTI_TURLERI[b.tur].ad && <Badge variant="outline">{BAGLANTI_TURLERI[b.tur].ad}</Badge>}{!b.acik && <Badge variant="secondary">Kapalı</Badge>}</span>}
       sag={<div className="flex flex-wrap gap-1">
-        {b.tur === "webhook" ? <Button size="sm" variant="outline" onClick={() => void islem(async () => adresGoster((await istek<{ adres: string }>("POST", `${yol}/yeni-adres`)).adres))}><RefreshCw /> Yeni adres</Button>
+        {b.tur === "webhook" ? <Button size="sm" variant="outline" onClick={adresYenile}><RefreshCw /> Yeni adres</Button>
           : <Button size="sm" variant="outline" disabled={suruyor} onClick={dene}>{suruyor ? <Loader2 className="animate-spin" /> : <FlaskConical />} {suruyor ? "Deneniyor" : mcpMi(b.tur) ? "Dene ve araçları yenile" : "Dene"}</Button>}
         <Button size="sm" variant="ghost" onClick={duzenle}><Pencil /> Düzenle</Button><Button size="sm" variant="ghost" aria-label={`Sil: ${b.ad}`} onClick={sil}><Trash2 /> Sil</Button></div>}>
       <div className="space-y-2 px-4 py-3 text-sm">
         <p className="text-muted-foreground">{b.adres ? <span className="break-all">{b.adres}{b.desen ? ` (${b.desen})` : ""}.</span> : `${BAGLANTI_TURLERI[b.tur].aciklama}.`}{b.sonBasari && ` Son başarılı çağrı ${zamanYaz(b.sonBasari)}.`}</p>
-        <div role="status">{s ? <Satir iyi={s.tamam}>{s.mesaj}</Satir> : b.sonHata && <Satir>{b.sonHata}</Satir>}</div>
+        <div role="status">{b.sonHata ? <Satir>{b.sonHata}</Satir> : deneme && !suruyor && <Satir iyi>{deneme}</Satir>}</div>
         {giris && (girisAdresi ? <div className="flex flex-wrap items-center gap-3"><Button asChild size="sm"><a href={girisAdresi} target="_blank" rel="noreferrer"><ExternalLink /> Giriş sayfasını aç</a></Button><span className="text-xs text-muted-foreground">İzin verdikten sonra bu sayfaya dönün; araçlar kendiliğinden gelir.</span></div>
           : <Button size="sm" onClick={() => void islem(async () => { const r = await istek<{ adres: string | null }>("POST", `${yol}/giris`); if (r.adres) setGirisAdresi(r.adres); })}><LogIn /> Giriş yap</Button>)}
       </div>
       {b.tur === "telegram" && <div className="border-t px-4 py-3 text-sm"><p className="mb-2 font-medium">İzin verilen sohbetler</p>
-        {b.sohbetler.length ? <ul className="space-y-1.5">{b.sohbetler.map((x) => <li key={x.id}><label className="flex items-center gap-2"><Checkbox checked={x.izinli} onCheckedChange={(y) => void islem(() => istek("PUT", `${yol}/sohbet`, { id: x.id, izinli: y === true }))} /> {x.ad} <span className="text-xs text-muted-foreground">{x.id}</span></label></li>)}</ul>
+        {b.sohbetler.length ? <ul className="space-y-1.5">{b.sohbetler.map((x) => <li key={x.id}><label className="flex items-center gap-2"><Checkbox checked={x.izinli} disabled={mesgul} onCheckedChange={(y) => void kaydet("sohbet", { id: x.id, izinli: y === true })} /> {x.ad} <span className="text-xs text-muted-foreground">{x.id}</span></label></li>)}</ul>
           : <p className="text-muted-foreground">Botunuza Telegram'dan bir ileti yazın; sohbet bir dakika içinde burada görünür.</p>}</div>}
       {b.araclar.length > 0 && <details className="border-t px-4 py-3 text-sm"><summary className="cursor-pointer font-medium select-none">{b.araclar.length} araç</summary>
         <p className="mt-2 text-xs text-muted-foreground">Veri değiştiren araçlar yalnız agentlara ve akışlara açılır; asistan yalnız okuyanları kullanır. Servis bildirmediyse araç “değiştirir” sayılır, yanlışsa düzeltin.</p>
-        <ul className="mt-2 divide-y">{b.araclar.map((x) => <li key={x.ad} className="flex items-start gap-3 py-2"><div className="mr-auto min-w-0"><div>{x.baslik}</div><p className="line-clamp-2 text-xs text-muted-foreground">{x.aciklama}</p></div><label className="flex shrink-0 items-center gap-2 text-xs"><Checkbox checked={x.yazan} onCheckedChange={(y) => void islem(() => istek("PUT", `${yol}/arac`, { ad: x.ad, yazan: y === true }))} /> Değiştirir</label></li>)}</ul></details>}
+        <ul className="mt-2 divide-y">{b.araclar.map((x) => <li key={x.ad} className="flex items-start gap-3 py-2"><div className="mr-auto min-w-0"><div>{x.baslik}</div><p className="line-clamp-2 text-xs text-muted-foreground">{x.aciklama}</p></div><label className="flex shrink-0 items-center gap-2 text-xs"><Checkbox checked={x.yazan} disabled={mesgul} onCheckedChange={(y) => void kaydet("arac", { ad: x.ad, yazan: y === true })} /> Değiştirir</label></li>)}</ul></details>}
     </Kart>
   );
 }
@@ -101,8 +105,8 @@ function GoogleKarti({ g }: { g: Google }) {
   return (
     <Kart baslik={<span className="flex items-center gap-2">Google Workspace<Badge variant="outline">{bagli ? "Bağlı" : g.durum === "BAGLI_DEGIL" ? "Bağlı değil" : "Yeniden bağlanmalı"}</Badge></span>}>
       <div className="space-y-2 px-4 py-3 text-sm">
-        {bagli && <div className="flex flex-wrap gap-1.5">{GOOGLE.map(([k, ad]) => <Badge key={k} variant={g.servisler[k] ? "outline" : "secondary"}>{ad}{g.servisler[k] ? "" : ": kapalı"}</Badge>)}</div>}
-        <p className="text-muted-foreground">{bagli && g.hesap ? `${g.hesap}. ` : ""}Google hesabı Ayarlar &gt; Google Workspace'ten bağlanır; açık servisleri akışlarda, asistanda ve agentlarda da çalışır.{bagli && !g.servisler.gmailOku && " Gelen e-postayla akış başlatmak için orada “Gelen e-postaları okuma”yı açıp hesabı yeniden bağlayın."}</p>
+        {bagli && <div className="flex flex-wrap gap-1.5">{GOOGLE.map(([k, ad]) => <Badge key={k} variant={g.servisler[k] && !g.izinEksik.includes(k) ? "outline" : "secondary"}>{ad}{!g.servisler[k] ? ": kapalı" : g.izinEksik.includes(k) ? ": yeniden bağlayın" : ""}</Badge>)}</div>}
+        <p className="text-muted-foreground">{bagli && g.hesap ? `${g.hesap}. ` : ""}Google hesabı Ayarlar &gt; Google Workspace'ten bağlanır; açık servisleri akışlarda, asistanda ve agentlarda da çalışır.{bagli && g.izinEksik.length > 0 && " “Yeniden bağlayın” yazan servisler için hesabı orada yeniden bağlayın."}{bagli && !g.servisler.gmailOku && " Gelen e-postayla akış başlatmak için orada “Gelen e-postaları okuma”yı açıp hesabı yeniden bağlayın."}</p>
       </div>
     </Kart>
   );
