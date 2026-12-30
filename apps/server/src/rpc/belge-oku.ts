@@ -4,11 +4,12 @@
  * DIS hedefler denetlenmiş Excel olarak modülün kendi önizleme ekranına verilir; OZLUK dosyayı kişinin özlük belgelerine ekler.
  * İçerik TC ve ücret taşıyabilir: içerik gösteren her kanal `alan.tc` ve `alan.ucret` ister (yetki/kanal-izin.ts).
  */
+import { createHash } from "node:crypto";
 import { extname } from "node:path";
 import { readFile } from "node:fs/promises";
 import ExcelJS from "exceljs";
 import { z } from "zod";
-import type { Sorgulayici } from "@bordro/db-pg";
+import { islem, type Sorgulayici } from "@bordro/db-pg";
 import { OZLUK_TURLERI } from "@bordro/db/belge-saf";
 import {
   AD_ALANI, BELGE_HEDEFLERI, belgeSatirlari, hedefTanimi, hucreMetni, sablonEksikleri, sablonUygula, SICIL_ALANI,
@@ -16,7 +17,7 @@ import {
 } from "@bordro/db/belge-okuyucu";
 import { bosMu, hucreCoz, sade, tcKontrol, type AlanTanimi } from "@bordro/db/ice-alanlar";
 import type { IceHucre, IceKaynak, IceSecim, IceTur } from "@bordro/db/tipler";
-import { bekleyenleriDene, belgeTemizle, gelenEkle, yerlestir } from "../belge-oku/gelen.js";
+import { adiGizle, bekleyenleriDene, belgeTemizle, gelenEkle, yerlestir } from "../belge-oku/gelen.js";
 import { denetimYaz } from "../denetim.js";
 import { firmaErisimi, firmaSuzgeci, HttpHatasi, izinVar, type Kimlik } from "../kimlik.js";
 import { geciciDosya } from "../rotalar/yukleme.js";
@@ -51,10 +52,20 @@ interface Kayit { id: number; dosya_adi: string; durum: string; firma_id: number
 const gorur = (k: Kimlik, b: { firma_id: number | null; yukleyen_id: number | null }): boolean =>
   k.tumFirmalar || Number(b.yukleyen_id) === k.kullaniciId || (b.firma_id !== null && firmaErisimi(k, Number(b.firma_id)));
 
-async function getir(q: Sorgulayici, k: Kimlik, id: number): Promise<Kayit> {
+/** Belgedeki alanların kendi ekranlarında istediği izinler (yetki/katalog.ts "Hassas alanlar"). Şablonu olmayan belgede ne olduğu bilinmez: AÇIK, docs/belge-okuyucu.md. */
+const ALAN_IZNI: Array<[RegExp, string]> = [[/^(iban|banka_adi)$/, "alan.iban"], [/^(kan_grubu|engelli_derece)$/, "alan.saglik"], [/^(telefon|eposta|adres)$/, "alan.iletisim"], [/^(notlar|kara_liste_nedeni)$/, "alan.notlar"],
+  [/^(dogum_tarihi|dogum_yeri|ana_adi|baba_adi)$/, "alan.dogum"], [/^(evli|cocuk_sayisi|cocuk_0_6_sayisi)$/, "alan.aile"]];
+const HEDEF_IZNI: Partial<Record<BelgeHedef, string>> = { icra: "alan.icra", ozluk: "personel.oku", izin: "izin.oku", kisi: "kisi.oku", personel: "personel.oku" };
+function icerikIzni(k: Kimlik, t: BelgeSablonTanimi): void {
+  const gerek = [HEDEF_IZNI[t.hedef], ...(hedefTanimi(t.hedef).kisi || t.hedef === "kisi" || t.hedef === "personel" ? Object.keys(t.alanlar).map((a) => ALAN_IZNI.find(([x]) => x.test(a))?.[1]) : [])];
+  const eksik = gerek.find((x) => x !== undefined && !izinVar(k, x));
+  if (eksik) throw new HttpHatasi(403, "izin-yok", `Bu belgenin içini görmek için izniniz yok (${eksik})`, { izin: eksik });
+}
+async function getir(q: Sorgulayici, k: Kimlik, id: number, icerik = false): Promise<Kayit> {
   const b = (await q.query<Kayit>(`SELECT g.id, g.dosya_adi, g.durum, g.firma_id, g.yukleyen_id, g.sablon_id, g.okuma, g.sha256, s.tanim
     FROM belge_gelen g LEFT JOIN belge_okuma_sablonu s ON s.id = g.sablon_id WHERE g.id = $1`, [id])).rows[0];
   if (!b || !gorur(k, b)) throw new HttpHatasi(404, "bulunamadi", "Belge bulunamadı");
+  if (icerik && b.tanim) icerikIzni(k, b.tanim);
   return b;
 }
 const okumaGerek = (b: Kayit): BelgeIcerigi => { if (!b.okuma) throw new HttpHatasi(409, "icerik-yok", "Belgenin içeriği okunamadı ya da saklama süresi doldu; dosyayı yeniden yükleyin"); return b.okuma; };
@@ -77,19 +88,22 @@ const satir = (r: Record<string, unknown>): GelenBelge => ({
 const birBelge = async (c: Ctx, id: number): Promise<GelenBelge> => satir((await c.db.query(`${LISTE} AND g.id = $3`, [firmaSuzgeci(c.kimlik!), c.kimlik!.kullaniciId, id])).rows[0]!);
 const iz = (c: Ctx, tablo: string, kayitId: number, olay: string, yeni: unknown, islem: "EKLE" | "GÜNCELLE" | "SİL" = "GÜNCELLE") =>
   denetimYaz(c.db, { kullanici: c.kimlik!.kullaniciAdi, tablo, kayitId, islem, olay, yeni, ip: c.ip });
-const bitti = (c: Ctx, id: number, durum: "TAMAM" | "YOKSAYILDI", sonuc: string | null) =>
-  c.db.query("UPDATE belge_gelen SET durum = $2, sonuc = $3, islem_kullanici = $4, islem_zaman = now() WHERE id = $1", [id, durum, sonuc, c.kimlik!.kullaniciAdi]);
+/** Belgeyi kapatır; durum ve denetim izi birlikte yazılır. */
+const bitti = (c: Ctx, id: number, durum: "TAMAM" | "YOKSAYILDI", sonuc: string | null, olay: string, yeni: unknown) => islem(c.db, async (q) => {
+  await q.query("UPDATE belge_gelen SET durum = $2, sonuc = $3, islem_kullanici = $4, islem_zaman = now() WHERE id = $1", [id, durum, sonuc, c.kimlik!.kullaniciAdi]);
+  await denetimYaz(q, { kullanici: c.kimlik!.kullaniciAdi, tablo: "belge_gelen", kayitId: id, islem: "GÜNCELLE", olay, yeni, ip: c.ip });
+});
 
 /* ---------------- Kişi bulma ---------------- */
-interface Kart { id: number; firmaId: number; tc: string | null; sicil: string | null; ad: string; aktif: boolean }
+interface Kart { id: number; kisiId: number | null; firmaId: number; firma: string; tc: string | null; sicil: string | null; ad: string; aktif: boolean }
 interface Kisi { tc: string | null; kart: Kart | null; hata: string | null; uyari: string | null }
 const sifirsiz = (s: string) => s.replace(/^0+(?=\d)/, "");
 const adParcalari = (s: string) => sade(s).split(" ").filter(Boolean).sort().join(" ");
 
 async function kisiBulucu(q: Sorgulayici, k: Kimlik, firmaId: number | null): Promise<(tc: IceHucre, sicil: IceHucre, ad: IceHucre) => Kisi> {
   const kartlar = (await q.query(
-    "SELECT id, firma_id, tc_kimlik_no, sicil_no, ad || ' ' || soyad AS ad, isten_cikis IS NULL AS aktif FROM personel WHERE ($1::bigint[] IS NULL OR firma_id = ANY($1)) AND ($2::bigint IS NULL OR firma_id = $2) ORDER BY isten_cikis IS NULL DESC, ise_giris DESC, id",
-    [firmaSuzgeci(k), firmaId])).rows.map((r): Kart => ({ id: Number(r.id), firmaId: Number(r.firma_id), tc: r.tc_kimlik_no, sicil: r.sicil_no, ad: r.ad, aktif: r.aktif }));
+    "SELECT p.id, p.kisi_id, p.firma_id, f.kod AS firma, p.tc_kimlik_no, p.sicil_no, p.ad || ' ' || p.soyad AS ad, p.isten_cikis IS NULL AS aktif FROM personel p JOIN firma f ON f.id = p.firma_id WHERE ($1::bigint[] IS NULL OR p.firma_id = ANY($1)) AND ($2::bigint IS NULL OR p.firma_id = $2) ORDER BY p.isten_cikis IS NULL DESC, p.ise_giris DESC, p.id",
+    [firmaSuzgeci(k), firmaId])).rows.map((r): Kart => ({ id: Number(r.id), kisiId: r.kisi_id === null ? null : Number(r.kisi_id), firmaId: Number(r.firma_id), firma: r.firma, tc: r.tc_kimlik_no, sicil: r.sicil_no, ad: r.ad, aktif: r.aktif }));
   const grupla = (anahtar: (x: Kart) => string | null) => { const m = new Map<string, Kart[]>(); for (const x of kartlar) { const a = anahtar(x); if (a) m.set(a, [...(m.get(a) ?? []), x]); } return m; };
   const tcyle = grupla((x) => x.tc), sicille = grupla((x) => x.sicil?.trim() || null), sifirsizla = grupla((x) => (x.sicil?.trim() ? sifirsiz(x.sicil.trim()) : null));
   /** Aynı sicil birden çok kişide olabilir: önce çalışanlar arasında, sonra hepsinde tek kişi aranır. */
@@ -128,12 +142,13 @@ async function satirlariCoz(c: Ctx, h: HedefTanimi, s: BelgeSonucu, firmaId: num
   const bul = h.kisi ? await kisiBulucu(c.db, c.kimlik!, firmaId) : null, al = (x: BelgeSonucu["satirlar"][number], alan: string): IceHucre => x.h[s.alanlar.indexOf(alan)] ?? null;
   return s.satirlar.map((x) => {
     const r: Cozulen = { id: x.no, yer: x.yer, durum: "YENİ", tc: "", kisi: "", ozet: "", degerler: {}, hatalar: [], uyarilar: [], kontrol: x.supheli.length > 0, v: {}, kart: null };
-    if (x.supheli.length) r.uyarilar.push(`Yazısı net okunamadı, gözle kontrol edin: ${x.supheli.map((a) => h.alanlar.find((y) => y.alan === a)?.ad ?? a).join(", ")}`);
+    if (x.supheli.length) r.uyarilar.push(`Emin olunamadı, belgenin aslıyla karşılaştırın: ${x.supheli.map((a) => h.alanlar.find((y) => y.alan === a)?.ad ?? a).join(", ")}`);
     const k = bul?.(al(x, "tc"), al(x, SICIL_ALANI), al(x, AD_ALANI));
     if (k) {
       if (k.hata) r.hatalar.push(k.hata); else if (!k.kart) r.hatalar.push("Bu TC ile personel bulunamadı");
       if (k.uyari) { r.uyarilar.push(k.uyari); r.kontrol = true; }
       r.kart = k.kart; r.tc = k.tc ?? ""; r.kisi = k.kart?.ad ?? "";
+      if (k.kart) { r.firma = k.kart.firma; if (k.kart.kisiId) r.kisiId = k.kart.kisiId; }
     }
     for (const a of h.alanlar) {
       const deger = al(x, a.alan);
@@ -170,6 +185,10 @@ async function iceHazirla(c: Ctx, id: number, dosya: string, h: HedefTanimi, s: 
 }
 
 async function denetle(c: Ctx, b: Kayit, firmaId: number | null, o: Secenek): Promise<BelgeDenetimi> {
+  const d = await denetimSatirlari(c, b, firmaId, o);
+  return { ...d, iz: createHash("sha256").update(JSON.stringify([b.tanim, firmaId, d.satirlar])).digest("hex").slice(0, 32) };
+}
+async function denetimSatirlari(c: Ctx, b: Kayit, firmaId: number | null, o: Secenek): Promise<Omit<BelgeDenetimi, "iz">> {
   const { h, s } = sonucGerek(b), alanlar = h.alanlar.filter((a) => s.alanlar.includes(a.alan)).map((a) => ({ alan: a.alan, ad: a.ad })), ortak = { alanlar, atlanan: s.atlanan, ocr: s.ocr, yol: h.yol };
   if (h.yol !== "ICE") return { ...ortak, genelHatalar: [], satirlar: (await satirlariCoz(c, h, s, firmaId)).map(({ v: _v, kart: _k, ...x }) => x) };
   const { anahtar, secim, kisiler } = await iceHazirla(c, Number(b.id), b.dosya_adi, h, s, firmaId, o);
@@ -183,7 +202,7 @@ async function denetle(c: Ctx, b: Kayit, firmaId: number | null, o: Secenek): Pr
       id: x.id, yer: l.map((y) => y.yer).join(", "), durum: x.durum, tc: x.tc, kisi: x.kisi || (k[0]?.kart?.ad ?? ""), ...(x.firma ? { firma: x.firma } : {}), ...(x.firmaAdaylari ? { firmaAdaylari: x.firmaAdaylari } : {}), ozet: x.ozet, degerler,
       // Kişi bulunamadıysa TC boş gider; asıl neden onun yerine gösterilir
       hatalar: kisiHatasi.length ? [...kisiHatasi, ...x.hatalar.filter((y) => !/^TC kimlik no boş|^Firma belirsiz/.test(y))] : x.hatalar,
-      uyarilar: [...kisiUyarisi, ...(supheli.length ? [`Yazısı net okunamadı, gözle kontrol edin: ${supheli.map((a) => h.alanlar.find((y) => y.alan === a)?.ad ?? a).join(", ")}`] : []), ...x.uyarilar],
+      uyarilar: [...kisiUyarisi, ...(supheli.length ? [`Emin olunamadı, belgenin aslıyla karşılaştırın: ${supheli.map((a) => h.alanlar.find((y) => y.alan === a)?.ad ?? a).join(", ")}`] : []), ...x.uyarilar],
       kontrol: supheli.length > 0 || kisiUyarisi.length > 0,
     };
   }) };
@@ -214,7 +233,7 @@ export const belgeOkuKanallari = {
   async liste(c: Ctx, a: unknown[]): Promise<GelenBelge[]> {
     const [biten] = dogrula(z.tuple([z.boolean()]), a), k = c.kimlik!;
     await belgeTemizle(c.db);
-    return (await c.db.query(`${LISTE} AND (g.durum IN ('TAMAM','YOKSAYILDI')) = $3 ORDER BY g.id DESC LIMIT 500`, [firmaSuzgeci(k), k.kullaniciId, biten])).rows.map(satir);
+    return (await c.db.query(`${LISTE} AND (g.durum IN ('TAMAM','YOKSAYILDI')) = $3 ORDER BY g.id DESC LIMIT 500`, [firmaSuzgeci(k), k.kullaniciId, biten])).rows.map(satir).map((b) => (izinVar(k, "alan.tc") ? b : { ...b, dosyaAdi: adiGizle(b.dosyaAdi) }));
   },
 
   /** Elle yüklenen dosya; `hedef` verilirse ("Dosyadan al" düğmesi) yalnız o hedefin şablonları denenir. */
@@ -229,7 +248,7 @@ export const belgeOkuKanallari = {
   },
 
   async icerik(c: Ctx, a: unknown[]): Promise<BelgeDetayi> {
-    const [id] = dogrula(z.tuple([idT]), a), b = await getir(c.db, c.kimlik!, id), o = okumaGerek(b), satirlar = belgeSatirlari(o);
+    const [id] = dogrula(z.tuple([idT]), a), b = await getir(c.db, c.kimlik!, id, true), o = okumaGerek(b), satirlar = belgeSatirlari(o);
     const once = (await c.db.query("SELECT max(islem_zaman) AS z FROM belge_gelen WHERE sha256 = $1 AND id <> $2 AND durum = 'TAMAM'", [b.sha256, id])).rows[0]?.z;
     return {
       ...await birBelge(c, id), oncekiAktarim: once ? iso(once) : null,
@@ -289,23 +308,22 @@ export const belgeOkuKanallari = {
   },
 
   async denetle(c: Ctx, a: unknown[]): Promise<BelgeDenetimi> {
-    const [id, firmaId, o] = dogrula(z.tuple([idT, idT.nullable(), secenekT]), a), b = await getir(c.db, c.kimlik!, id);
+    const [id, firmaId, o] = dogrula(z.tuple([idT, idT.nullable(), secenekT]), a), b = await getir(c.db, c.kimlik!, id, true);
     return denetle(c, b, firmaGerek(c.kimlik!, b, firmaId), o);
   },
 
   /** Onay: yalnız seçilen satırlar alınır. */
   async uygula(c: Ctx, a: unknown[]): Promise<BelgeOnaySonucu> {
-    const [no] = a;
-    if (onaylanan.has(no)) throw new HttpHatasi(409, "belge-kapali", "Bu belge şu anda onaylanıyor; listeyi yenileyin");
-    onaylanan.add(no);
-    try { return await belgeUygula(c, a); } finally { onaylanan.delete(no); }
+    const { sha256 } = await getir(c.db, c.kimlik!, dogrula(idT, a[0]));
+    if (onaylanan.has(sha256)) throw new HttpHatasi(409, "belge-kapali", "Bu belge ya da aynı içerikli başka bir belge şu anda onaylanıyor; listeyi yenileyin");
+    onaylanan.add(sha256);
+    try { return await belgeUygula(c, a); } finally { onaylanan.delete(sha256); }
   },
 
   async yoksay(c: Ctx, a: unknown[]): Promise<null> {
     const [id] = dogrula(z.tuple([idT]), a), b = await getir(c.db, c.kimlik!, id);
     if (b.durum === "TAMAM") throw new HttpHatasi(409, "belge-kapali", "Bu belge zaten aktarıldı");
-    await bitti(c, id, "YOKSAYILDI", null);
-    await iz(c, "belge_gelen", id, "BELGE_YOKSAYILDI", { oncekiDurum: b.durum });
+    await bitti(c, id, "YOKSAYILDI", null, "BELGE_YOKSAYILDI", { oncekiDurum: b.durum });
     return null;
   },
   /** Kapanmış belgeyi yeniden açar ya da bekleyen belgede şablonları yeniden dener. */
@@ -321,7 +339,7 @@ export const belgeOkuKanallari = {
 
   /** Belgenin aslı. */
   async dosya(c: Ctx, a: unknown[]): Promise<{ dosyaAdi: string; mime: string; veri: string }> {
-    const [id] = dogrula(z.tuple([idT]), a), b = await getir(c.db, c.kimlik!, id);
+    const [id] = dogrula(z.tuple([idT]), a), b = await getir(c.db, c.kimlik!, id, true);
     const icerik = (await c.db.query<{ icerik: Buffer | null }>("SELECT icerik FROM belge_gelen WHERE id = $1", [id])).rows[0]?.icerik;
     if (!icerik) throw new HttpHatasi(409, "icerik-yok", "Belgenin saklama süresi doldu");
     await iz(c, "belge_gelen", id, "BELGE_GORULDU", {});
@@ -347,12 +365,14 @@ async function yenidenYerlestir(c: Ctx, sablonId: number): Promise<void> {
   }
 }
 
-/** Aynı belgeyi iki kişi aynı anda onaylayamaz. */
+/** Onaylanmakta olan içerikler (sha256): aynı belge ya da aynı dosyanın ikinci yüklemesi aynı anda onaylanamaz. */
 const onaylanan = new Set<unknown>();
 async function belgeUygula(c: Ctx, a: unknown[]): Promise<BelgeOnaySonucu> {
-  const [id, istenen, o, idler] = dogrula(z.tuple([idT, idT.nullable(), secenekT, z.array(idT).min(1).max(20_000)]), a), k = c.kimlik!, b = await getir(c.db, k, id);
+  const [id, istenen, o, idler, gorulen] = dogrula(z.tuple([idT, idT.nullable(), secenekT, z.array(idT).min(1).max(20_000), z.string().length(32)]), a), k = c.kimlik!, b = await getir(c.db, k, id, true);
   if (b.durum !== "HAZIR") throw new HttpHatasi(409, "belge-kapali", "Bu belge onaya açık değil; listeyi yenileyin");
   const { h, s } = sonucGerek(b), firmaId = firmaGerek(k, b, istenen);
+  // Ekranda görülen ile yazılan aynı olmalı: arada şablon, personel ya da kayıtlar değiştiyse yeniden bakılır
+  if ((await denetle(c, b, firmaId, o)).iz !== gorulen) throw new HttpHatasi(409, "belge-degisti", "Siz bakarken belgenin sonucu değişti (şablon ya da kayıtlar güncellendi). Satırlar yenilendi; yeniden bakıp onaylayın");
   let r: BelgeOnaySonucu;
   if (h.yol === "ICE") {
     const { anahtar, secim } = await iceHazirla(c, id, b.dosya_adi, h, s, firmaId, o), x = await iceKanallari.uygula(c, [firmaId, anahtar, secim, idler]);
@@ -367,11 +387,12 @@ async function belgeUygula(c: Ctx, a: unknown[]): Promise<BelgeOnaySonucu> {
       await belgeKanallari.ozlukYaz(c, x.kart!.id, { ad: b.dosya_adi.replace(/\.[A-Za-z0-9]{1,5}$/, ""), tur: dogrula(z.enum(OZLUK_TURLERI), x.v.tur), tarih: String(x.v.tarih), dosyaAdi: b.dosya_adi, icerik });
       r = { mesaj: "Belge kişinin özlüğüne eklendi" };
     } else {
+      const firmalar = h.kod === "multinet" ? [...new Set(uygun.map((x) => x.kart!.firmaId))] : [];
+      if (firmalar.length > 1) throw hata422("Seçili satırlar birden çok firmanın kişilerine ait. Multinet kartları firma firma alınır: Firma sütununu süzüp bir firmanın satırlarını seçin, sonra belgeyi Biten sekmesinden yeniden açıp öbür firmayı alın");
       const ad = `${b.dosya_adi.replace(/\.[A-Za-z0-9]{1,5}$/, "")} (okunan).xlsx`;
-      r = { mesaj: `${uygun.length} satır ilgili ekrana verildi`, dosya: { modul: h.modul!, dosyaAdi: ad, veri: (await excelYaz(h, uygun)).toString("base64") } };
+      r = { mesaj: `${uygun.length} satır ilgili ekrana verildi`, dosya: { modul: h.modul!, dosyaAdi: ad, veri: (await excelYaz(h, uygun)).toString("base64"), ...(firmalar[0] ? { firmaId: firmalar[0] } : {}) } };
     }
   }
-  await bitti(c, id, "TAMAM", r.mesaj);
-  await iz(c, "belge_gelen", id, "BELGE_ONAYLANDI", { hedef: h.kod, secilen: idler.length, sonuc: r.mesaj });
+  await bitti(c, id, "TAMAM", r.mesaj, "BELGE_ONAYLANDI", { hedef: h.kod, secilen: idler.length, sonuc: r.mesaj });
   return r;
 }

@@ -73,3 +73,29 @@ def test_okunamayan_dosyalar_acik_hata_verir(tmp_path):
     (tmp_path / "a.docx").write_bytes(b"x")
     with pytest.raises(ValueError, match="okunmaz"):
         oku(str(tmp_path / "a.docx"), str(tmp_path))
+
+
+def test_gizli_sayfa_ve_cok_uzak_hucre(tmp_path):
+    wb = Workbook()
+    wb.active.append(["Sicil", "Tutar"])
+    g = wb.create_sheet("Gizli")
+    g.append(["Sicil", "Tutar"])
+    g.sheet_state = "hidden"
+    wb.save(tmp_path / "a.xlsx")
+    assert len(oku(str(tmp_path / "a.xlsx"), str(tmp_path))["sayfalar"]) == 1
+    wb.active.cell(1048576, 90).value = "x"
+    wb.save(tmp_path / "b.xlsx")
+    with pytest.raises(ValueError, match="çok uzakta dolu hücre"):
+        oku(str(tmp_path / "b.xlsx"), str(tmp_path))
+
+
+@pytest.mark.parametrize("satir,neden", [("0012,1,500", "başlıktan çok sütun"), ('0012,"açık' + "\n0013,5" * 30, "tırnak")])
+def test_csv_sutunu_kayan_dosya_okunmaz(tmp_path, satir, neden):
+    (tmp_path / "a.csv").write_text("Sicil,Tutar\n0011,5\n" + satir + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=neden):
+        oku(str(tmp_path / "a.csv"), str(tmp_path))
+
+
+def test_pdf_sayfa_disindaki_yazi_alinmaz(tmp_path):
+    _pdf(tmp_path / "a.pdf", [(800, [(60, "Görünen yazı burada duruyor"), (90000, "gizli")])])
+    assert "gizli" not in [k["m"] for k in oku(str(tmp_path / "a.pdf"), str(tmp_path))["sayfalar"][0]["kelimeler"]]

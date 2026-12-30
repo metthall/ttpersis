@@ -1,6 +1,6 @@
 /** Belge Okuyucu çekirdeği: UYDURMA belgelerle şablon tanıma, tablo ve form okuma, "tahmin etmez" kuralı. */
 import { describe, expect, it } from "vitest";
-import { BELGE_HEDEFLERI, adUyar, belgeSatirlari, sablonEksikleri, sablonSec, sablonUygula, type BelgeIcerigi, type BelgeKelime, type BelgeSablonTanimi } from "../src/belge-okuyucu.js";
+import { BELGE_HEDEFLERI, DIGER_SAYFA, adUyar, belgeSatirlari, sablonEksikleri, sablonSec, sablonUygula, type BelgeIcerigi, type BelgeKelime, type BelgeSablonTanimi } from "../src/belge-okuyucu.js";
 
 const TC1 = "10000000146", TC2 = "20000000046";
 const excel = (...satirlar: Array<Array<string | number | null>>): BelgeIcerigi => ({ sayfalar: [{ ad: "Sayfa1", tur: "TABLO", satirlar: satirlar.map((h, i) => ({ no: i + 1, h })) }] });
@@ -50,6 +50,32 @@ describe("tablo", () => {
   });
 });
 
+describe("yanlış sütuna kayma", () => {
+  const S = (baslik: string) => ({ yer: "sutun" as const, baslik, sutun: 0 });
+  const t = T({ hedef: "avans", alanlar: { _sicil: S("Sicil"), tarih: S("Tarih"), tutar: S("Tutar") } });
+  // Başlıklar sola, rakamlar sağa yaslı: hiçbir rakam kendi başlığının altına düşmez
+  const bas: Array<[number, string]> = [[40, "Sicil"], [100, "Tarih"], [190, "Borç"], [300, "Tutar"], [410, "Not"]];
+  it("rakam kendi başlığının altına düşmüyorsa sütunlar sayılarak eşlenir", () => {
+    const r = sablonUygula({ sayfalar: [sayfa([bas, [[40, "0012"], [100, "01.12.2026"], [250, "9.000,00"], [370, "500,00"], [410, "elden"]], [[40, "0034"], [100, "01.12.2026"], [250, "7.000,00"], [370, "750,00"], [410, "elden"]]])] }, t, "a.pdf");
+    expect(r.satirlar.map((s) => [s.h[2], s.supheli])).toEqual([["500,00", []], ["750,00", []]]);
+  });
+  it("arada boş sütun varsa değer kesin sayılmaz, satır gözle kontrole kalır", () => {
+    const r = sablonUygula({ sayfalar: [sayfa([bas, [[40, "0012"], [100, "01.12.2026"], [250, "9.000,00"], [370, "500,00"]]])] }, t, "a.pdf");
+    expect(r.satirlar[0]!.supheli).toContain("tutar"); expect(r.satirlar[0]!.h[2]).toBe("500,00");
+    expect(sablonUygula({ sayfalar: [sayfa([bas, [[40, "0012"], [100, "01.12.2026"], [250, "9.000,00"], [410, "x"]]])] }, t, "a.pdf").satirlar[0]!.supheli).toContain("tutar");
+  });
+  it("başka başlığın parçası başlık sayılmaz; ikinci tablo kendi sütun sırasıyla okunur", () => {
+    expect(sablonUygula({ sayfalar: [sayfa([[[40, "Sicil"], [100, "Tarih"], [190, "Kalan Tutar"]], [[40, "0012"], [100, "01.12.2026"], [190, "900,00"]]])] }, t, "a.pdf").neden).toContain("bulunamadı");
+    const r = sablonUygula({ sayfalar: [sayfa([[[40, "Sicil"], [100, "Tarih"], [190, "Tutar"]], [[40, "0012"], [100, "01.12.2026"], [190, "900,00"]], [[40, "Sicil"], [100, "Tutar"], [190, "Tarih"]], [[40, "0034"], [100, "800,00"], [190, "02.12.2026"]]])] }, t, "a.pdf");
+    expect(r.satirlar.map((s) => s.h)).toEqual([["0012", "01.12.2026", "900,00"], ["0034", "02.12.2026", "800,00"]]);
+  });
+  it("aynı başlıklı ikinci Excel sayfası sessizce atlanmaz", () => {
+    const s = (ad: string, sicil: string) => ({ ...excel(["Sicil", "Tarih", "Tutar"], [sicil, "2026-12-01", 5]).sayfalar[0]!, ad });
+    const r = sablonUygula({ sayfalar: [s("Aralık", "1"), s("Ocak", "2")] }, t, "a.xlsx");
+    expect(r.satirlar).toHaveLength(1); expect(r.atlanan).toEqual([{ yer: "Ocak", metin: "1 satır", neden: DIGER_SAYFA }]);
+  });
+});
+
 describe("form", () => {
   const form = (ek: Array<Array<[number, string, number?]>> = [], ocr = false) => sayfa([[[200, "İŞ GÖREMEZLİK RAPORU"]], [[40, "TC Kimlik No:"], [200, "100 000 001 46"]], [[40, "Ad Soyad: Personel A Rapor No: 5"]], [[40, "Rapor Başlangıcı"], [200, ": 01.12.2026"], [320, "Rapor Bitişi: 03. 12. 2026"]], ...ek], ocr);
   it("etiketin yanındaki değer: ayrı sütunda, aynı öbekte ve arkasında başka etiket varken", () => {
@@ -66,6 +92,20 @@ describe("form", () => {
   it("biçimi tutmayan değer atılmaz, denetimde görünsün diye olduğu gibi döner", () => {
     const b = { sayfalar: [sayfa([[[40, "İş Göremezlik Raporu"]], [[40, "TC Kimlik No: 1000000O146"]], [[40, "Rapor Başlangıcı: okunmuyor"]]])] };
     expect(sablonUygula(b, raporFormu, "r.pdf").satirlar[0]!.h).toEqual(["1000000O146", "RAPOR", null, "okunmuyor", null]);
+  });
+  it("tutar kırpılmaz: boşluklu binlik okunur, artık rakam ya da eksi kalıyorsa olduğu gibi döner", () => {
+    const t = T({ hedef: "avans", bicim: "FORM", tanima: ["Avans Formu"], alanlar: { _sicil: { yer: "yan", etiket: "Sicil" }, tutar: { yer: "yan", etiket: "Tutar" } } });
+    const oku = (m: string) => sablonUygula({ sayfalar: [sayfa([[[40, "Avans Formu"]], [[40, "Sicil: 0012"]], [[40, "Tutar:"], [200, m]]])] }, t, "a.pdf").satirlar[0]!.h[1];
+    expect(["5 000,00", "12 500", "5.000,00 TL", "1 250 000,50 TL", "500,00"].map(oku)).toEqual(["5000,00", "12500", "5.000,00", "1250000,50", "500,00"]);
+    for (const m of ["5000,00-", "- 500,00", "1. 500,00", "4 saat 30 dk", "(500,00)", "500,00 TL -"]) expect(oku(m), m).toBe(m);
+  });
+  it("iki kişinin belgesi tek kişiye yazılmaz; ikinci kayıt gözle kontrole bırakır", () => {
+    const iki = { sayfalar: [form(), sayfa([[[40, "TC Kimlik No:"], [200, TC2]]], false, "Sayfa 2")] };
+    expect(sablonUygula(iki, raporFormu, "r.pdf").neden).toContain("Birden çok kişi");
+    const oz = T({ hedef: "ozluk", bicim: "FORM", tanima: ["İş Göremezlik Raporu"], alanlar: { tc: { yer: "yan", etiket: "TC Kimlik No" }, tur: { yer: "sabit", deger: "DİĞER" }, tarih: { yer: "yan", etiket: "Rapor Başlangıcı" } } });
+    expect(sablonUygula({ sayfalar: [form([[[40, `Diğer kişi ${TC2}`]]])] }, oz, "r.pdf").neden).toContain("Birden çok kişi");
+    expect(sablonUygula({ sayfalar: [form([[[40, "TC Kimlik No:"], [200, TC1]]])] }, oz, "r.pdf").neden).toBeNull();      // aynı kişi her sayfada yazabilir
+    expect(sablonUygula({ sayfalar: [form([[[40, "Rapor Başlangıcı:"], [200, "15.12.2026"]]])] }, raporFormu, "r.pdf").satirlar[0]!.supheli).toEqual(["baslangic"]);
   });
   it("her sayfa ayrı kayıt; uymayan sayfa bildirilir. Zayıf okunan alan işaretlenir", () => {
     const ikinci = sayfa([[[40, "İş Göremezlik Raporu"]], [[40, "TC Kimlik No:"], [200, TC2, 40]], [[40, "Rapor Başlangıcı: 05.12.2026"]]], true, "Sayfa 2");

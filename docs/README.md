@@ -13,6 +13,7 @@ Bu dizin **güncel** belgeleri içerir. Geçmiş, faz notları ve eski kararlar 
 | `otomasyon.md` | Otomasyon akışları: adımlar, onay ve yetki kuralları, çalışma düzeni |
 | `belge-okuyucu.md` | Excel, CSV, PDF ve taranmış belgeyi şablonla okuma: akış, hedefler, yetki, sınırlar |
 | `yetki-modeli.md` | Rol, izin grubu, çözüm kuralı |
+| `uzman-ajanlar.md` | Geliştirmede kullanılan denetçi alt ajanlar ve ne zaman çağrıldıkları |
 | `sunucu/mimari.md` | Sunucu katmanları, üç ortam, hizmetler, `/admin` ve monitoring |
 | `sunucu/config.md` | `TT_` ayar anahtarları, `server.env`, secrets, öncelik sırası |
 | `sunucu/yedek-guncelleme.md` | Yedek, geri yükleme, güncelleme, eve alma |

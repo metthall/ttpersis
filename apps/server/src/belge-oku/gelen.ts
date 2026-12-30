@@ -87,6 +87,9 @@ export async function bekleyenleriDene(db: Havuz): Promise<number> {
   return n;
 }
 
+/** Dosya adına yazılmış TC, IBAN ya da kart numarası; TC göremeyen kullanıcıya ve akış kayıtlarına verilmez. */
+export const adiGizle = (ad: string): string => ad.replace(/\d(?:[ ._-]?\d){8,}/g, "…");
+/** Günde bir de motor çağırır: ekran açılmasa da süresi dolan içerik silinir. AÇIK: hiç bitirilmeyen belgenin süresi (docs/belge-okuyucu.md). */
 export async function belgeTemizle(db: Havuz): Promise<void> {
   await db.query("UPDATE belge_gelen SET icerik = NULL, okuma = NULL WHERE durum IN ('TAMAM','YOKSAYILDI') AND islem_zaman < now() - $1 * interval '1 day' AND (icerik IS NOT NULL OR okuma IS NOT NULL)", [SAKLAMA_GUN]);
 }

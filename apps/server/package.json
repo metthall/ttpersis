@@ -26,6 +26,7 @@
     "@bordro/db": "^0.1.0",
     "@bordro/db-pg": "^0.1.0",
     "@bordro/motor": "^0.1.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/tur": "^1.0.0",

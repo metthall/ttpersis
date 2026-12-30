@@ -5,11 +5,12 @@
 import { useState, type ComponentType } from "react";
 import { Building2, ChevronDown, ChevronRight } from "lucide-react";
 import { FirmaKapsami, useCalisma } from "@/calisma";
+import { bekleyenFirma } from "@/lib/bekleyen-dosya";
 import { cn } from "@/lib/utils";
 
 export function FirmaBolumleri({ Sayfa, className }: { Sayfa: ComponentType; className?: string }) {
   const { firmalar, git } = useCalisma();
-  const [acik, setAcik] = useState<Set<number>>(() => new Set(firmalar.slice(0, 1).map((f) => f.id)));
+  const [acik, setAcik] = useState<Set<number>>(() => new Set([bekleyenFirma() ?? firmalar[0]?.id ?? 0]));
   if (!firmalar.length) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-sm text-muted-foreground">

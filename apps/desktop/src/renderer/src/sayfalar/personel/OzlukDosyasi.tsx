@@ -19,9 +19,9 @@ const boyut = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).
 const bugun = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
 
 export function OzlukDosyasi({
-  kisiId, personelId, saltOkunur, acik,
+  kisiId, kisiAdi, personelId, saltOkunur, acik,
 }: {
-  kisiId?: number; personelId?: number; saltOkunur: boolean; acik: boolean;
+  kisiId?: number; kisiAdi?: string; personelId?: number; saltOkunur: boolean; acik: boolean;
 }) {
   const [liste, setListe] = useState<OzlukBelgesi[]>([]);
   const [tur, setTur] = useState<string>("SÖZLEŞME");
@@ -59,7 +59,7 @@ export function OzlukDosyasi({
               : window.api["ozluk:ekle"](personelId!, tur, tarih || bugun())),
             (n) => (Number(n) ? `${n} belge eklendi` : null),
           )}><Plus /> Dosya ekle</Button>
-          <DosyadanAl hedefler={["ozluk"]} />
+          <DosyadanAl hedefler={["ozluk"]} kisi={kisiId && kisiAdi ? { id: kisiId, ad: kisiAdi } : undefined} />
           <span className="text-xs text-muted-foreground">PDF, resim veya Word; dosya başına en çok 25 MB.</span>
         </div>
       )}

@@ -1,6 +1,6 @@
 /** Otomasyon motoru, kanalları ve onay kutusu — gerçek PostgreSQL, uydurma deneme verisi. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AKIS_SABLONLARI, DUGUMLER, OLAYLAR, TARIH_KONULARI, varsayilanAyar, type AkisCizimi, type AkisOnerisi, type AkisOzeti, type CalismaDetayi, type DenemeSonucu, type HataAyari } from "@bordro/db/akis";
+import { AKIS_SABLONLARI, baglantiIslemi, DUGUMLER, OLAYLAR, TARIH_KONULARI, varsayilanAyar, type AkisCizimi, type AkisOnerisi, type AkisOzeti, type CalismaDetayi, type DenemeSonucu, type HataAyari } from "@bordro/db/akis";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
 import { PythonIsci } from "../src/cikti/isci.js";
 import { DENEME_PAROLASI, denemeVerisiYukle } from "../src/deneme-veri.js";
@@ -311,7 +311,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Otomasyon — gerçek PostgreSQL",
       expect(r.adimlar.length, t.kod).toBeGreaterThan(1);
     }
     const satirli = new Set<string>();
-    for (const d of DUGUMLER.filter((x) => x.grup === "veri" && x.kod !== "sorgu")) {
+    // Dış bağlantı okuyan adımlar sahte servislerle baglanti.pg.test.ts'te denenir
+    for (const d of DUGUMLER.filter((x) => x.grup === "veri" && x.kod !== "sorgu" && !baglantiIslemi(x.kod))) {
       const ayar: Record<string, unknown> = { firma: "tumu", kimin: "hepsi", donem: "2026-12", belge: "rapor", gun: d.kod === "sgkRaporlari" ? 3650 : 400, yalnizFark: false, hangi: "bekleyen" };
       const r = await dene(ciz([["t", "zaman"], ["p", "personeller", { firma: "tumu" }], ["i", "sinirla", { adet: 1 }], ["v", d.kod, ayar], ["u", "uyari", { metin: "x" }]], ["t>p", "p>i", "i>v", "v>u"])), x = r.adimlar.find((y) => y.dugum === "v")!;
       expect(x.durum, `${d.kod}: ${x.mesaj}`).toBe("TAMAM");

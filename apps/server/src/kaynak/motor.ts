@@ -3,6 +3,7 @@
  * son veri `veri_kaynagi_veri`ye yazılır. İş tablolarına (personel, puantaj, bordro) YAZMAZ. TT_KAYNAK_ZAMANLAYICI=0 ile kapatılır.
  */
 import type { Havuz } from "@bordro/db-pg";
+import { belgeTemizle } from "../belge-oku/gelen.js";
 import { PythonIsci, type Isci } from "../cikti/isci.js";
 import type { Log } from "../log.js";
 import type { Zamanlayici } from "../yedek-zamanlayici.js";
@@ -89,10 +90,11 @@ export async function bekleyenleriCek(db: Havuz): Promise<number> {
 
 export function kaynakZamanlayiciBaslat(db: Havuz, log: Log, env: NodeJS.ProcessEnv = process.env): Zamanlayici | null {
   if (env.TT_KAYNAK_ZAMANLAYICI === "0") { log("bilgi", "veri kaynağı zamanlayıcısı kapalı"); return null; }
-  let calisiyor = false, durdu = false;
+  let calisiyor = false, durdu = false, temizlik = 0;
   const kontrol = (): void => {
     if (calisiyor || durdu) return;
     calisiyor = true;
+    if (Date.now() - temizlik > 86_400_000) { temizlik = Date.now(); void belgeTemizle(db).catch(() => { temizlik = 0; }); }
     void bekleyenleriCek(db).catch((e) => { if (!durdu) log("hata", "veri kaynakları okunamadı", { hata: (e as Error).message }); }).finally(() => { calisiyor = false; });
   };
   const t = setInterval(kontrol, 20_000); t.unref();

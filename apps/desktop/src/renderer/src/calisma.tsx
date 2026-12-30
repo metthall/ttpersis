@@ -11,7 +11,7 @@ import { useVeriTazele } from "@/lib/tazele";
 /** Asistanın hazırladığı Veri Modeli ekranı. firmaId null: Tüm firmalar. */
 export interface HazirSorgu { baslik: string; firmaId: number | null; sorgu: ModelSorgusu; gorunum: SorguGorunumu }
 
-export interface AcilacakBelge { hedefler: readonly BelgeHedef[]; yollar: string[] }
+export interface AcilacakBelge { hedefler: readonly BelgeHedef[]; yollar: string[]; /** Özlük kartından gelindiyse o kişi */ kisi?: { id: number; ad: string } }
 
 interface Calisma {
   firmalar: Firma[];

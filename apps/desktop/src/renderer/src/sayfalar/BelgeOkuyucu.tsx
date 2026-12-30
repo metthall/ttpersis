@@ -19,13 +19,16 @@ import { zaman } from "./veri-kaynaklari/ortak";
 import { Onizleme } from "./belge-oku/Onizleme";
 import { SablonTanimla } from "./belge-oku/SablonTanimla";
 
-const DURUM: Record<BelgeDurumu, { ad: string; sinif: string }> = {
+const DURUM: Record<BelgeDurumu | "VERILDI", { ad: string; sinif: string }> = {
   HAZIR: { ad: "Onay bekliyor", sinif: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300" },
   ELLE_BAK: { ad: "Elle bak", sinif: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
   OKUNAMADI: { ad: "Okunamadı", sinif: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300" },
   TAMAM: { ad: "Alındı", sinif: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
+  VERILDI: { ad: "Ekrana verildi", sinif: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300" },
   YOKSAYILDI: { ad: "Yok sayıldı", sinif: "bg-muted text-muted-foreground" },
 };
+/** Başka ekrana verilen belge "alındı" sayılmaz: kayıt orada onaylanınca yapılır. */
+const durumu = (b: GelenBelge) => DURUM[b.durum === "TAMAM" && b.hedef && hedefTanimi(b.hedef).yol === "DIS" ? "VERILDI" : b.durum];
 type Sekme = "hazir" | "elle" | "biten" | "sablon";
 const hedefAdi = (h: BelgeHedef | null) => (h ? hedefTanimi(h).ad : "");
 
@@ -35,7 +38,7 @@ export default function BelgeOkuyucu() {
   const yazar = !saltOkunur && icerik && islemIzni("belgeoku.yaz"), sablonYazar = icerik && islemIzni("belgeoku.sablon");
   const [bekleyen, setBekleyen] = useState<GelenBelge[] | null>(null), [biten, setBiten] = useState<GelenBelge[]>([]), [sablonlar, setSablonlar] = useState<BelgeSablonu[]>([]);
   const [sekme, setSekme] = useState<Sekme>("hazir"), [acik, setAcik] = useState<{ belge: GelenBelge; kip: "onizle" | "sablon"; sablon?: BelgeSablonu } | null>(null);
-  const [okunan, setOkunan] = useState(""), [oneri, setOneri] = useState<BelgeHedef | null>(null), [silinecek, setSilinecek] = useState<BelgeSablonu | null>(null);
+  const [okunan, setOkunan] = useState(""), [oneri, setOneri] = useState<BelgeHedef | null>(null), [beklenen, setBeklenen] = useState<{ belge: number; id: number; ad: string } | null>(null), [silinecek, setSilinecek] = useState<BelgeSablonu | null>(null);
 
   const yukle = useCallback(async () => {
     const [a, b, s] = await Promise.all([window.api["belgeoku:liste"](false), window.api["belgeoku:liste"](true), window.api["belgeoku:sablonlar"]()]);
@@ -45,7 +48,7 @@ export default function BelgeOkuyucu() {
   useVeriTazele(yukle);
 
   const ac = (b: GelenBelge) => { if (icerik && b.durum !== "OKUNAMADI") setAcik({ belge: b, kip: b.durum === "ELLE_BAK" ? "sablon" : "onizle" }); };
-  const al = async (yollar: readonly string[], hedefler: readonly BelgeHedef[] = []) => {
+  const al = async (yollar: readonly string[], hedefler: readonly BelgeHedef[] = [], kisi?: { id: number; ad: string }) => {
     const l: GelenBelge[] = [];
     for (const [i, yol] of yollar.entries()) {
       setOkunan(yollar.length > 1 ? `${i + 1}/${yollar.length} okunuyor…` : "Belge okunuyor…");
@@ -53,6 +56,7 @@ export default function BelgeOkuyucu() {
     }
     setOkunan("");
     if (!l.length) return;
+    setBeklenen(kisi && l.length === 1 ? { ...kisi, belge: l[0]!.id } : null);
     setSekme(l.some((x) => x.durum === "HAZIR") ? "hazir" : "elle");
     if (l.length === 1) { if (l[0]!.durum === "OKUNAMADI") toast.error(l[0]!.neden ?? "Belge okunamadı", { duration: 10_000 }); else ac(l[0]!); }
     else toast.success(`${l.length} belge okundu: ${l.filter((x) => x.durum === "HAZIR").length} onaya hazır, ${l.filter((x) => x.durum !== "HAZIR").length} elle bakılacak`);
@@ -63,7 +67,7 @@ export default function BelgeOkuyucu() {
     if (!acilacakBelge || islenen.current === acilacakBelge) return;
     islenen.current = acilacakBelge; belgeOkuyucuAc(null);
     setOneri(acilacakBelge.hedefler[0] ?? null);
-    void al(acilacakBelge.yollar, acilacakBelge.hedefler);
+    void al(acilacakBelge.yollar, acilacakBelge.hedefler, acilacakBelge.kisi);
   }, [acilacakBelge]); // eslint-disable-line react-hooks/exhaustive-deps -- yalnız yeni istek gelince
 
   const calistir = async (is: () => Promise<unknown>, mesaj?: string) => { try { await is(); if (mesaj) toast.success(mesaj); } catch (e) { toast.error(hataMesaji(e)); } };
@@ -71,7 +75,7 @@ export default function BelgeOkuyucu() {
   const kapat = () => { setAcik(null); void yukle().catch(() => undefined); };
 
   if (acik?.kip === "sablon") return <SablonTanimla key={`s${acik.belge.id}`} belge={acik.belge} sablon={acik.sablon ?? null} sablonlar={sablonlar} oneri={oneri} yazar={sablonYazar} secebilir={yazar} kapat={kapat} hazir={(b) => { setAcik({ belge: b, kip: "onizle" }); void yukle().catch(() => undefined); }} />;
-  if (acik) return <Onizleme key={`o${acik.belge.id}`} belge={acik.belge} yazar={yazar} kapat={kapat} sablonDegistir={sablonYazar || yazar ? () => setAcik({ belge: acik.belge, kip: "sablon", sablon: sablonlar.find((s) => s.id === acik.belge.sablonId) }) : null} />;
+  if (acik) return <Onizleme key={`o${acik.belge.id}`} belge={acik.belge} yazar={yazar} beklenen={beklenen?.belge === acik.belge.id ? beklenen : null} kapat={kapat} sablonDegistir={sablonYazar || yazar ? () => setAcik({ belge: acik.belge, kip: "sablon", sablon: sablonlar.find((s) => s.id === acik.belge.sablonId) }) : null} />;
 
   const liste = sekme === "hazir" ? hazir : sekme === "elle" ? elle : biten;
   return (
@@ -116,7 +120,7 @@ export default function BelgeOkuyucu() {
               {liste.map((b) => (
                 <tr key={b.id} className={cn("border-t align-top", icerik && b.durum !== "OKUNAMADI" && "cursor-pointer hover:bg-muted/40")} onClick={() => ac(b)}>
                   <td className="px-4 py-2"><button type="button" className="text-left font-medium" disabled={!icerik || b.durum === "OKUNAMADI"}>{b.dosyaAdi}</button><span className="block text-xs text-muted-foreground">{b.kaynak ? `${b.kaynak} klasöründen` : "Elle yüklendi"}{b.ocr ? " · taranmış belge" : ""}</span></td>
-                  <td className="px-3 py-2"><span className={cn("rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap", DURUM[b.durum].sinif)}>{DURUM[b.durum].ad}</span>{(b.neden || b.sonuc) && <span className="mt-1 block max-w-md text-xs text-muted-foreground">{b.neden ?? b.sonuc}</span>}</td>
+                  <td className="px-3 py-2"><span className={cn("rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap", durumu(b).sinif)}>{durumu(b).ad}</span>{(b.neden || b.sonuc) && <span className="mt-1 block max-w-md text-xs text-muted-foreground">{b.neden ?? b.sonuc}</span>}</td>
                   <td className="px-3 py-2">{hedefAdi(b.hedef)}{b.sablon && <span className="block text-xs text-muted-foreground">{b.sablon}</span>}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{b.satirSayisi || ""}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{zaman(b.islemZaman ?? b.olusturma)}{b.islemKullanici && <span className="block text-xs">{b.islemKullanici}</span>}</td>

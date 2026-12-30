@@ -7,6 +7,7 @@ import { ArrowLeft, Check, CheckCircle2, FileScan, Loader2, Save, X } from "luci
 import { toast } from "sonner";
 import { BELGE_HEDEFLERI, hedefTanimi, hucreMetni, type AlanKurali, type BelgeDetayi, type BelgeHedef, type BelgeSablonTanimi, type BelgeSablonu, type BelgeSonucu, type GelenBelge } from "@bordro/db/belge-okuyucu";
 import { sade, TIP_ADI, type AlanTanimi } from "@bordro/db/ice-alanlar";
+import { Onay } from "@/components/Onay";
 import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,10 @@ export function SablonTanimla({ belge, sablon, sablonlar, oneri, yazar, secebili
   const [t, setT] = useState<BelgeSablonTanimi>(sablon?.tanim ?? { hedef: oneri ?? "izin", bicim: "TABLO", dosyaDeseni: null, sayfa: null, tanima: [], kayit: "DOSYA", alanlar: {} });
   const [sonuc, setSonuc] = useState<(BelgeSonucu & { eksikler: string[]; toplam: number }) | null>(null), [mesgul, setMesgul] = useState(false), sira = useRef(0);
   const hedef = hedefTanimi(t.hedef), tablo = t.bicim === "TABLO";
+  // İlk hâl belge açılınca gelen öneridir; ondan sonraki değişiklik kaydedilmeden çıkılırsa sorulur
+  const [ilk, setIlk] = useState<string | null>(null), [cikis, setCikis] = useState(false), simdi = JSON.stringify([t, ad.trim()]);
+  useEffect(() => { if (d && ilk === null) setIlk(simdi); }, [d, ilk, simdi]);
+  const cik = () => { if (yazar && ilk !== null && ilk !== simdi) setCikis(true); else kapat(); };
   const deg = (p: Partial<BelgeSablonTanimi>) => setT((x) => ({ ...x, ...p }));
 
   useEffect(() => {
@@ -97,7 +102,7 @@ export function SablonTanimla({ belge, sablon, sablonlar, oneri, yazar, secebili
     <div className="flex h-full flex-col gap-3 overflow-auto p-6 lg:overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2">
-          <Button size="icon" variant="ghost" className="size-8" title="Belge listesine dön" aria-label="Belge listesine dön" onClick={kapat}><ArrowLeft /></Button>
+          <Button size="icon" variant="ghost" className="size-8" title="Belge listesine dön" aria-label="Belge listesine dön" onClick={cik}><ArrowLeft /></Button>
           <div className="min-w-0"><h1 className="truncate text-lg font-semibold">{sablon ? "Şablonu düzenle" : "Bu belge nasıl okunsun?"}</h1><p className="truncate text-sm text-muted-foreground">{belge.dosyaAdi}{belge.neden && !sablon ? ` · ${belge.neden}` : ""}</p></div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -107,6 +112,7 @@ export function SablonTanimla({ belge, sablon, sablonlar, oneri, yazar, secebili
             <Button size="sm" disabled={mesgul || ad.trim().length < 2 || !sonuc || sorunlar.length > 0} onClick={() => void kaydet()}>{mesgul ? <Loader2 className="animate-spin" /> : <Save />} Kaydet ve oku</Button></>}
         </div>
       </div>
+      <Onay acik={cikis} kapat={() => setCikis(false)} baslik="Şablon kaydedilmeden çıkılsın mı?" aciklama="Yaptığınız eşleştirme silinir. Belge listede kalır." onayMetni="Kaydetmeden çık" onayla={kapat} />
       {hata && <p role="alert" className="rounded border border-destructive/40 px-3 py-2 text-sm text-destructive">{hata}</p>}
       {!yazar && <Uyari>Yeni şablon tanımlama izniniz yok. Kayıtlı bir şablon seçebilir ya da yöneticinizden şablon isteyebilirsiniz.</Uyari>}
 

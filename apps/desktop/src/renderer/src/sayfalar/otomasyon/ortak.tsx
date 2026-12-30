@@ -1,7 +1,7 @@
 /** Otomasyon ekranlarının ortak parçaları: grup renkleri, simgeler, durum etiketleri, kayıt tablosu. */
 import type { ReactNode } from "react";
 import {
-  AlarmClock, ArrowDownUp, Banknote, BellRing, BookText, Bot, Briefcase, Building2, CalendarClock, CalendarDays, CheckCheck, CircleHelp, ClipboardList, Clock3, Combine, FileText, Filter, Fingerprint, FunctionSquare, GitBranch, GitFork, HandCoins, Hourglass,
+  AlarmClock, ArrowDownUp, Banknote, BellRing, BookText, Bot, Briefcase, Building2, CalendarClock, CalendarDays, CheckCheck, CircleHelp, ClipboardList, Clock3, Combine, FilePlus2, FileText, Filter, FolderOpen, Globe, Plug2, Search, Send, Shapes, Fingerprint, FunctionSquare, GitBranch, GitFork, HandCoins, Hourglass,
   Landmark, List, ListChecks, ListEnd, Mail, MessageSquare, OctagonX, Play, Receipt, Scale, ShieldPlus, Sigma, Sparkles, Split, StickyNote, Table2, Tags, TriangleAlert, User, UserCheck, Users, Wallet, Workflow, Zap, type LucideIcon, ScanText,
 } from "lucide-react";
 import { dugumTanimi, gosterDeger, type Alan, type CalismaHali, type GorunenOge, type GrupKodu, type OneriDurumu } from "@bordro/db/akis";
@@ -25,6 +25,8 @@ const SIMGE: Record<string, LucideIcon> = {
   eksikGun: Fingerprint, mesailer: Clock3, normKadro: Building2, pdksDurumu: Fingerprint, ayOzeti: ClipboardList, bordrolar: Receipt, bordroOnerileri: Receipt, icraDosyalari: Scale, arabuluculuklar: Scale, odemeler: Banknote, sgkRaporlari: ShieldPlus, belgeOku: ScanText,
   taseronDonem: Briefcase, gorevler: ListChecks, rapor: Table2, sorgu: Table2, veriKontrol: CheckCheck, onay: UserCheck, sor: CircleHelp, uyari: BellRing, gorev: ListChecks, takvim: CalendarDays, ileti: MessageSquare, not: StickyNote, belge: BookText,
   agent: Bot, modeleSor: Sparkles, siniflandir: Tags, eposta: Mail, odeme: Banknote, izinKaydi: CalendarDays, avansKaydi: HandCoins, bordroKalemi: Wallet, finans: Landmark,
+  notion_ara: Search, notion_sayfa_oku: FileText, notion_tablo_oku: Table2, notion_sayfa_ac: FilePlus2, notion_sayfaya_ekle: FilePlus2, notion_tabloya_ekle: Table2, miro_pano_ara: Search, miro_pano_oku: Shapes, miro_pano_ac: Shapes, miro_not_ekle: StickyNote, miro_kart_ekle: StickyNote,
+  telegram_gonder: Send, http_al: Globe, http_gonder: Globe, mcp_cagir: Plug2, klasor_listele: FolderOpen, klasor_dosya_oku: FolderOpen, klasore_yaz: FolderOpen, drive_ara: Search, drive_dosya_yaz: FilePlus2, google_takvim_oku: CalendarDays, google_takvime_ekle: CalendarDays, google_tablo_oku: Table2, google_tabloya_ekle: Table2, gmail_ara: Search, gmail_oku: Mail,
 };
 export function Simge({ tur, className }: { tur: string; className?: string }) { const I = SIMGE[tur] ?? GitFork; return <I className={className} />; }
 export function SimgeKutusu({ tur, buyuk }: { tur: string; buyuk?: boolean }) {

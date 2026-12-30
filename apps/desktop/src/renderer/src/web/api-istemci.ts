@@ -244,8 +244,10 @@ function okunanDosya(s: BelgeOnaySonucu): BelgeOnaySonucu {
 async function argumanDosyalari(kanal: string, a: unknown[], baglam?: OkumaBaglami): Promise<unknown[]> {
   if (!a.some((x) => typeof x === "string" && seciliDosyalar.has(x))) return a;
   const amac = yuklemeAmaci(kanal);
+  // Firma bölümünden gelen çağrı kendi firmasını taşır; üst çubuk "Tüm firmalar"da olabilir
+  const firma = amac.startsWith("multinet") && typeof a[0] === "number" ? a[0] : undefined;
   const sonuc: unknown[] = [];
-  for (const x of a) sonuc.push(typeof x === "string" && seciliDosyalar.has(x) ? await dosyaYukle(x, amac, undefined, baglam) : x);
+  for (const x of a) sonuc.push(typeof x === "string" && seciliDosyalar.has(x) ? await dosyaYukle(x, amac, firma, baglam) : x);
   return sonuc;
 }
 

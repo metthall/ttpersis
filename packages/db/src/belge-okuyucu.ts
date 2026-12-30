@@ -4,7 +4,7 @@
  * DB'ye dokunmaz; değer ve kişi denetimi sunucudadır (apps/server/src/rpc/belge-oku.ts), tip çözümü `hucreCoz`dadır.
  */
 import { OZLUK_TURLERI } from "./belge-saf.js";
-import { ICE_TURLERI, sade, turTanimi, type AlanTanimi, type AlanTipi } from "./ice-alanlar.js";
+import { ICE_TURLERI, sade, tcKontrol, turTanimi, type AlanTanimi, type AlanTipi } from "./ice-alanlar.js";
 import type { IceHucre, IceTur } from "./tipler.js";
 
 /* ---------------- Okunmuş belge ---------------- */
@@ -126,6 +126,7 @@ const birlestir = (l: BelgeKelime[]): Parca => {
   const g = l.map((k) => k.g).filter((x): x is number => x !== undefined);
   return { m: l.map((k) => k.m).join(" "), x0: l[0]!.x0, x1: Math.max(...l.map((k) => k.x1)), ...(g.length ? { g: Math.min(...g) } : {}) };
 };
+const bitisik = (a: BelgeKelime, b: BelgeKelime): boolean => b.x0 - a.x1 <= Math.min(a.y1 - a.y0, b.y1 - b.y0) * 0.9;
 /** Sözcükleri satırlara toplar; aynı satırda harf boyuna yakın boşluk yeni öbek başlatır. */
 export function satirlaraBol(kelimeler: readonly BelgeKelime[], sayfa = 0): BelgeSatiri[] {
   const gruplar: Array<{ y0: number; y1: number; l: BelgeKelime[] }> = [];
@@ -140,7 +141,7 @@ export function satirlaraBol(kelimeler: readonly BelgeKelime[], sayfa = 0): Belg
     let bir: BelgeKelime[] = [];
     for (const k of l) {
       const son = bir.at(-1);
-      if (son && k.x0 - son.x1 > Math.min(son.y1 - son.y0, k.y1 - k.y0) * 0.9) { parcalar.push(birlestir(bir)); bir = []; }
+      if (son && !bitisik(son, k)) { parcalar.push(birlestir(bir)); bir = []; }
       bir.push(k);
     }
     if (bir.length) parcalar.push(birlestir(bir));
@@ -156,7 +157,7 @@ export function belgeSatirlari(b: BelgeIcerigi): BelgeSatiri[] {
 export const hucreMetni = (h: IceHucre): string => (h === null ? "" : typeof h === "boolean" ? (h ? "Evet" : "Hayır") : String(h));
 
 /* ---------------- Sonuç ---------------- */
-export interface BelgeSatirSonucu { no: number; /** "Sayfa 2, satır 14" */ yer: string; h: IceHucre[]; /** OCR'ın emin olmadığı alanlar */ supheli: string[] }
+export interface BelgeSatirSonucu { no: number; /** "Sayfa 2, satır 14" */ yer: string; h: IceHucre[]; /** Emin olunamayan alanlar: yazısı net değil, sütunu kesin değil ya da belgede başka değeri de var */ supheli: string[] }
 export interface BelgeSonucu {
   /** Şablondaki alanlar; satırların sütun sırası */
   alanlar: string[];
@@ -202,20 +203,28 @@ const TOPLAM = /^(genel |ara |alt )?toplam(i|lar|lari)?( |$)/;
 const kisalt = (s: string) => (s.length > 80 ? `${s.slice(0, 79)}…` : s);
 type SutunKurali = [string, Extract<AlanKurali, { yer: "sutun" }>];
 const BASLIK_ARA = 200;
+/** Atlanan sayfanın nedeni; ekran bunu ayrıca uyarı olarak gösterir. */
+export const DIGER_SAYFA = "Aynı başlıklı başka sayfa; alınmadı";
 
 function tabloUygula(b: BelgeIcerigi, t: BelgeSablonTanimi, alanlar: string[]): Uygulama | string {
   const kurallar = Object.entries(t.alanlar).filter((x): x is SutunKurali => x[1].yer === "sutun");
   const basliklar = [...new Set(kurallar.map(([, k]) => k.baslik).filter((x) => sade(x)))];
-  let eksik = basliklar;
+  let eksik = basliklar, bulunan: Uygulama | null = null;
   for (const s of b.sayfalar) {
     if (s.tur !== "TABLO" || (t.sayfa && sade(s.ad) !== sade(t.sayfa))) continue;
     if (!basliklar.length) return excelTablosu(s, 0, new Map(kurallar.map(([a, k]) => [a, k.sutun])), t, alanlar);
     for (let i = 0; i < Math.min(BASLIK_ARA, s.satirlar.length); i++) {
       const y = excelBasligi(s.satirlar[i]!.h, kurallar);
-      if (y instanceof Map) return excelTablosu(s, i + 1, y, t, alanlar);
+      if (y instanceof Map) {
+        const x = excelTablosu(s, i + 1, y, t, alanlar);
+        // İlk sayfa alınır; aynı başlıklı öbür sayfalar sessizce atlanmaz
+        if (!bulunan) bulunan = x; else if (x.satirlar.length) bulunan.atlanan.unshift({ yer: s.ad, metin: `${x.satirlar.length} satır`, neden: DIGER_SAYFA });
+        break;
+      }
       if (y.length < eksik.length) eksik = y;
     }
   }
+  if (bulunan) return bulunan;
   if (b.sayfalar.some((s) => s.tur === "METIN")) {
     if (!basliklar.length || basliklar.length < kurallar.length) return "Bu şablonda başlıksız sütun var; PDF ve resimde sütun başlığı gerekli";
     return metinTablosu(b, kurallar, t, alanlar);
@@ -261,7 +270,12 @@ function metinBasligi(s: BelgeSatiri, basliklar: string[]): MetinSutunu[] | null
       let m = "";
       for (let j = i; j < k.length && !kullanilan.has(j); j++) {
         m = sade(`${m} ${k[j]!.m}`);
-        if (m === aranan) { bulundu++; if (bulundu === 1) { l.push({ baslik: b, x0: k[i]!.x0, x1: k[j]!.x1 }); for (let n = i; n <= j; n++) kullanilan.add(n); } break; }
+        if (m === aranan) {
+          // "Tutar" başlığı "Kalan Tutar" sütununa oturmasın: aynı öbekte başka sözcük varsa başlık bu değildir
+          if ((i > 0 && bitisik(k[i - 1]!, k[i]!)) || (k[j + 1] && bitisik(k[j]!, k[j + 1]!))) break;
+          bulundu++; if (bulundu === 1) { l.push({ baslik: b, x0: k[i]!.x0, x1: k[j]!.x1 }); for (let n = i; n <= j; n++) kullanilan.add(n); }
+          break;
+        }
         if (m.length >= aranan.length) break;
       }
     }
@@ -274,43 +288,68 @@ function metinBasligi(s: BelgeSatiri, basliklar: string[]): MetinSutunu[] | null
   }
   return l.sort((a, z) => a.x0 - z.x0);
 }
-/** Sütun sınırları: iki başlığın ortaları arasında, en az sözcüğün üstünden geçen ve boşluğu en geniş yer. */
-function sinirlar(sutunlar: MetinSutunu[], govde: BelgeSatiri[]): number[] {
-  const kel = govde.flatMap((s) => s.kelimeler);
-  return sutunlar.slice(1).map((sag, i) => {
-    const sol = sutunlar[i]!, a = (sol.x0 + sol.x1) / 2, z = (sag.x0 + sag.x1) / 2, n = Math.max(2, Math.ceil(z - a));
-    const yuk = Array.from({ length: n + 1 }, (_, j) => { const x = a + ((z - a) * j) / n; return kel.reduce((t, k) => t + (k.x0 < x && k.x1 > x ? 1 : 0), 0) + ((sol.x0 < x && sol.x1 > x) || (sag.x0 < x && sag.x1 > x) ? 0.5 : 0); });
-    const az = Math.min(...yuk);
-    let en = 0, orta = (sol.x1 + sag.x0) / 2;
-    for (let j = 0; j <= n; j++) {
-      if (yuk[j] !== az) continue;
-      let son = j; while (son < n && yuk[son + 1] === az) son++;
-      if (son - j + 1 > en) { en = son - j + 1; orta = a + ((z - a) * (j + son)) / 2 / n; }
-      j = son;
-    }
-    return orta;
-  });
+interface Serit { x0: number; x1: number; rakam: boolean; sutun: number; /** Başka hangi sütunlar olabilir (boş = kesin) */ belirsiz: number[] }
+/**
+ * Gövdedeki yazıların dikey şeritlerini başlıklara dağıtır. Başlığın altına düşen şerit o sütundur. Düşmeyen (sola yaslı başlık, sağa yaslı rakam)
+ * yalnız aradaki boş başlık sayısı şerit sayısına eşitse sırayla verilir; değilse sütun `belirsiz`dir ve satır gözle kontrole kalır.
+ * Belirsiz rakam şeridi, solundaki en yakın başlığa gösterilir (sola yaslı başlık altında sağa yaslı rakam); yazı, en yakın başlığa.
+ */
+function seritler(sutunlar: MetinSutunu[], govde: BelgeSatiri[]): Serit[] {
+  const degen = (p: { x0: number; x1: number }) => sutunlar.flatMap((h, i) => (p.x0 < h.x1 - 1 && p.x1 > h.x0 + 1 ? [i] : []));
+  const l: Array<{ x0: number; x1: number; rakam: boolean }> = [];
+  // İki başlığı aşan öbek yapışmış iki hücredir: sözcük sözcük bakılır
+  for (const p of govde.flatMap((s) => (s.parcalar.length < 2 || toplamMi(s) ? [] : s.parcalar.flatMap((x): Array<{ m: string; x0: number; x1: number }> => (degen(x).length > 1 ? s.kelimeler.filter((k) => k.x0 >= x.x0 && k.x1 <= x.x1) : [x])))).sort((a, b) => a.x0 - b.x0)) {
+    const son = l.at(-1);
+    const rakam = /^[\d.,:%₺\s-]+(tl)?$/i.test(p.m);
+    if (son && p.x0 < son.x1) { son.x1 = Math.max(son.x1, p.x1); son.rakam &&= rakam; } else l.push({ x0: p.x0, x1: p.x1, rakam });
+  }
+  const yakin = (p: { x0: number; x1: number; rakam: boolean }, adaylar: number[]) => {
+    const sol = p.rakam ? adaylar.filter((i) => sutunlar[i]!.x0 <= p.x0).at(-1) : undefined;
+    if (sol !== undefined) return sol;
+    const uzak = (i: number) => Math.max(sutunlar[i]!.x0 - p.x1, p.x0 - sutunlar[i]!.x1); return adaylar.reduce((a, b) => (uzak(b) < uzak(a) ? b : a));
+  };
+  const r = l.map((p): Serit => { const d = degen(p); return { ...p, sutun: d.length === 1 ? d[0]! : -1, belirsiz: d.length > 1 ? d : [] }; });
+  for (let i = 0; i < r.length; i++) {
+    if (r[i]!.sutun >= 0) continue;
+    let son = i; while (son + 1 < r.length && r[son + 1]!.sutun < 0) son++;
+    const once = i ? r[i - 1]!.sutun : -1, sonra = son + 1 < r.length ? r[son + 1]!.sutun : sutunlar.length;
+    const bos = sutunlar.map((_, x) => x).filter((x) => x > once && x < sonra), grup = r.slice(i, son + 1), kesin = grup.length === bos.length && !grup.some((x) => x.belirsiz.length);
+    const komsu = [once, sonra].filter((x) => x >= 0 && x < sutunlar.length), aday = bos.length ? bos : komsu.length ? komsu : [0];
+    grup.forEach((x, n) => { if (kesin) x.sutun = bos[n]!; else { x.belirsiz = [...new Set([...x.belirsiz, ...aday])]; x.sutun = yakin(x, x.belirsiz); } });
+    i = son;
+  }
+  return r;
 }
+const toplamMi = (s: BelgeSatiri): boolean => s.parcalar.some((p) => TOPLAM.test(sade(p.m)));
 function metinTablosu(b: BelgeIcerigi, kurallar: SutunKurali[], t: BelgeSablonTanimi, alanlar: string[]): Uygulama | string {
   const basliklar = [...new Set(kurallar.map(([, k]) => k.baslik))], r: Uygulama = { satirlar: [], atlanan: [] }, doldur = sabitler(t, alanlar);
   let sutunlar: MetinSutunu[] | null = null, sira = 0;
+  const bolumOku = (ad: string, kendi: MetinSutunu[], govde: BelgeSatiri[]) => {
+    const serit = seritler(kendi, govde), sutunu = (alan: string) => { const kr = t.alanlar[alan]!; return kr.yer === "sutun" ? kendi.findIndex((y) => y.baslik === kr.baslik) : -1; };
+    for (const x of govde) {
+      const hucre: BelgeKelime[][] = kendi.map(() => []), belirsiz = new Set<number>();
+      for (const k of x.kelimeler) {
+        const o = (k.x0 + k.x1) / 2, y = serit.find((v) => o >= v.x0 && o <= v.x1);
+        if (y) { hucre[y.sutun]!.push(k); y.belirsiz.forEach((n) => belirsiz.add(n)); }
+      }
+      const parca = (alan: string): Parca | null => { const l = hucre[sutunu(alan)]; return l?.length ? birlestir(l) : null; };
+      const yer = `${ad}, satır ${x.no}`, metin = kisalt(x.parcalar.map((p) => p.m).join(" · ")), dolu = kurallar.filter(([a]) => parca(a));
+      if (toplamMi(x)) r.atlanan.push({ yer, metin, neden: "Toplam satırı" });
+      else if (dolu.length < Math.min(2, kurallar.length)) r.atlanan.push({ yer, metin, neden: "Tablo satırı değil" });
+      else r.satirlar.push({ no: ++sira, yer, h: doldur((a) => parca(a)?.m ?? null), supheli: kurallar.filter(([a]) => belirsiz.has(sutunu(a)) || (parca(a)?.g ?? 100) < OCR_GUVEN).map(([a]) => a) });
+    }
+  };
   for (const [i, s] of b.sayfalar.entries()) {
     if (s.tur !== "METIN") continue;
-    const satirlar = satirlaraBol(s.kelimeler, i);
-    let bas = 0;
-    for (const [j, x] of satirlar.entries()) { const y = metinBasligi(x, basliklar); if (y) { sutunlar = y; bas = j + 1; break; } }
-    if (!sutunlar) continue;                                          // tablo sonraki sayfada başlayabilir
-    const kendi = sutunlar, govde = satirlar.slice(bas), sinir = sinirlar(kendi, govde);
-    for (const x of govde) {
-      if (metinBasligi(x, basliklar)) continue;                       // yinelenen başlık
-      const hucre: BelgeKelime[][] = kendi.map(() => []);
-      for (const k of x.kelimeler) { const o = (k.x0 + k.x1) / 2, n = sinir.findIndex((v) => o < v); hucre[n < 0 ? kendi.length - 1 : n]!.push(k); }
-      const parca = (alan: string): Parca | null => { const kr = t.alanlar[alan]!; if (kr.yer !== "sutun") return null; const l = hucre[kendi.findIndex((y) => y.baslik === kr.baslik)]!; return l.length ? birlestir(l) : null; };
-      const yer = `${s.ad}, satır ${x.no}`, metin = kisalt(x.parcalar.map((p) => p.m).join(" · ")), dolu = kurallar.filter(([a]) => parca(a));
-      if (x.parcalar.some((p) => TOPLAM.test(sade(p.m)))) r.atlanan.push({ yer, metin, neden: "Toplam satırı" });
-      else if (dolu.length < Math.min(2, kurallar.length)) r.atlanan.push({ yer, metin, neden: "Tablo satırı değil" });
-      else r.satirlar.push({ no: ++sira, yer, h: doldur((a) => parca(a)?.m ?? null), supheli: dolu.filter(([a]) => (parca(a)!.g ?? 100) < OCR_GUVEN).map(([a]) => a) });
+    // Her başlık satırı yeni bölüm açar: aynı sayfadaki ikinci tablonun sütun sırası farklı olabilir
+    let govde: BelgeSatiri[] = [];
+    for (const x of satirlaraBol(s.kelimeler, i)) {
+      const y = metinBasligi(x, basliklar);
+      if (!y) { if (sutunlar) govde.push(x); continue; }
+      if (sutunlar && govde.length) bolumOku(s.ad, sutunlar, govde);
+      sutunlar = y; govde = [];
     }
+    if (sutunlar && govde.length) bolumOku(s.ad, sutunlar, govde);
   }
   return sutunlar ? r : `Sütun başlıkları tek satırda bulunamadı: ${basliklar.join(", ")}`;
 }
@@ -321,12 +360,17 @@ const KATLA: Record<string, string> = { ı: "i", İ: "i", ş: "s", Ş: "s", ğ: 
 const katla = (s: string): string => [...s].map((c) => { const x = KATLA[c] ?? c.toLowerCase(); return x.length === c.length ? x : c; }).join("");
 const etiketKalibi = (etiket: string): RegExp => new RegExp(`(?<![a-z0-9])${sade(etiket).split(" ").join("[^a-z0-9]+")}(?![a-z0-9])`, "g");
 const AY = "ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik";
+/** Binlik ayracı nokta ya da boşluk olabilir: "12.500,00", "12 500,00" */
+const RAKAM = /-?(?:\d{1,3}(?:\s\d{3})+(?!\d)(?:,\d+)?|\d[\d.,]*)/;
 /** Etiketin yanındaki yazıda aranan biçim (katlanmış metinde); bulunursa boşlukları temizlenir. */
 const BICIM: Partial<Record<AlanTipi, RegExp>> = {
   tc: /(?<!\d)\d(?: ?\d){10}(?!\d)/, tarih: /(?<!\d)(?:\d{1,2} ?[./-] ?\d{1,2} ?[./-] ?\d{4}|\d{4}-\d{2}-\d{2})(?!\d)/,
   donem: new RegExp(`(?<!\\d)(?:\\d{1,2} ?[./-] ?\\d{4}|\\d{4}-\\d{2}|(?:${AY}) \\d{4})(?!\\d)`),
-  tutar: /-?\d[\d.,]*/, sayi: /-?\d[\d.,]*/, tamsayi: /-?\d[\d.,]*/, oran: /%? ?\d[\d.,]*(?: ?\/ ?\d+)?/, saat: /\d{1,3}:\d{2}|\d[\d.,]*/, iban: /tr(?: ?\d){24}(?!\d)/,
+  tutar: RAKAM, sayi: RAKAM, tamsayi: RAKAM, oran: /%? ?\d[\d.,]*(?: ?\/ ?\d+)?/, saat: /\d{1,3}:\d{2}|\d[\d.,]*/, iban: /tr(?: ?\d){24}(?!\d)/,
 };
+const SAYISAL = new Set<AlanTipi>(["tutar", "sayi", "tamsayi", "oran", "saat"]);
+/** Sayının dışında başka rakam ya da eksi işareti kalıyorsa değer tek başına okunmuş sayılmaz ("5000,00-", "4 saat 30 dk"). */
+const artikVar = (once: string, sonra: string): boolean => /\d/.test(once + sonra) || /[-–−(]\s*$/.test(once) || /^\s*(?:tl|₺)?\s*[-–−]\s*(?:tl|₺)?\s*$/.test(sonra);
 
 interface Etiket { satir: number; parca: number; bas: number; son: number }
 function etiketBul(satirlar: BelgeSatiri[], etiket: string): Etiket[] {
@@ -352,21 +396,30 @@ function formUygula(b: BelgeIcerigi, t: BelgeSablonTanimi, alanlar: string[]): U
   const tumEtiketler = Object.values(t.alanlar).flatMap((k) => (k.yer === "yan" || k.yer === "alt" ? [k.etiket] : []));
   let ilkEksik: string | null = null, sira = 0;
   for (const g of gruplar) {
-    const deger = new Map<string, Parca | null>();
-    let eksik: string | null = null;
+    const deger = new Map<string, Parca | null>(), baska = new Set<string>();
+    let eksik: string | null = null, cok: string | null = null;
     for (const a of alanlar) {
       const k = t.alanlar[a]!;
       if (k.yer !== "yan" && k.yer !== "alt") continue;
-      const e = etiketBul(g.satirlar, k.etiket)[(k.sira ?? 1) - 1];
+      const yerler = etiketBul(g.satirlar, k.etiket), e = yerler[(k.sira ?? 1) - 1], tip = hedef.alanlar.find((x) => x.alan === a)?.tip ?? "metin";
       if (!e) { if (sart.includes(a)) eksik ??= k.etiket; deger.set(a, null); continue; }
-      deger.set(a, degerAl(g.satirlar, e, k.yer, hedef.alanlar.find((x) => x.alan === a)?.tip ?? "metin", tumEtiketler));
+      deger.set(a, degerAl(g.satirlar, e, k.yer, tip, tumEtiketler));
+      // Aynı etiket başka yerde başka değer taşıyorsa belgede ikinci bir kişi ya da kayıt vardır
+      if (k.sira === undefined && yerler.length > 1 && (tip !== "metin" || sart.includes(a))) {
+        const ilk = sade(deger.get(a)?.m ?? "");
+        if (yerler.slice(1).some((y) => { const d = sade(degerAl(g.satirlar, y, k.yer, tip, tumEtiketler)?.m ?? ""); return /\d/.test(d) && d !== ilk; })) { if (a === "tc" || a === SICIL_ALANI) cok = k.etiket; else baska.add(a); }
+      }
     }
+    if (hedef.kisi && gecenTcler(g.satirlar).size > 1) { if (hedef.yol === "OZLUK") cok ??= "TC kimlik no"; else for (const a of ["tc", SICIL_ALANI]) if (alanlar.includes(a)) baska.add(a); }
+    if (cok) { const neden = `Birden çok kişi var («${cok}» farklı değerlerle geçiyor)`; if (gruplar.length === 1) return neden; r.atlanan.push({ yer: g.ad, metin: "", neden }); continue; }
     if (eksik) { ilkEksik ??= eksik; if (gruplar.length > 1) r.atlanan.push({ yer: g.ad, metin: "", neden: `«${eksik}» yazısı yok` }); continue; }
     r.satirlar.push({ no: ++sira, yer: g.ad, h: sabitler(t, alanlar)((a) => { const p = deger.get(a); return p ? p.ham ?? p.m : null; }),
-      supheli: alanlar.filter((a) => (deger.get(a)?.g ?? 100) < OCR_GUVEN) });
+      supheli: alanlar.filter((a) => baska.has(a) || (deger.get(a)?.g ?? 100) < OCR_GUVEN) });
   }
-  return r.satirlar.length ? r : `Belgede «${ilkEksik}» yazısı yok`;
+  return r.satirlar.length ? r : ilkEksik ? `Belgede «${ilkEksik}» yazısı yok` : (r.atlanan[0]?.neden ?? "Kayıt bulunamadı");
 }
+/** Belgede geçen, kontrol hanesi tutan TC kimlik numaraları. */
+const gecenTcler = (satirlar: BelgeSatiri[]): Set<string> => new Set(satirlar.flatMap((s) => s.parcalar.flatMap((p) => (p.m.match(/(?<!\d)\d(?: ?\d){10}(?!\d)/g) ?? []).map((x) => x.replace(/ /g, "")).filter(tcKontrol))));
 /** Etiketin yanındaki ya da altındaki değer; başka bir etiketin başladığı yerde biter. */
 function degerAl(satirlar: BelgeSatiri[], e: Etiket, yer: "yan" | "alt", tip: AlanTipi, etiketler: string[]): Parca | null {
   const s = satirlar[e.satir]!, kesik = (p: Parca, m: string): Parca => ({ ...p, m, ham: undefined });
@@ -384,12 +437,13 @@ function degerAl(satirlar: BelgeSatiri[], e: Etiket, yer: "yan" | "alt", tip: Al
   for (const a of adaylar) {
     let m = a.m, bitti = false;
     for (const x of etiketler) { const i = katla(m).search(etiketKalibi(x)); if (i >= 0) { m = m.slice(0, i); bitti = true; } }
-    const temiz = m.replace(/^[\s:;=_]+/, "").replace(/^[.–-]+\s*(?!\d)/, "").replace(/[\s:;_]+$/, "");
+    const temiz = m.replace(/^[\s:;=_]+/, "").replace(/^[.–-]+\s*(?!\s*\d)/, "").replace(/[\s:;_]+$/, "");
     if (temiz) {
       const p: Parca = temiz === a.m ? a : kesik(a, temiz);
       if (!kalip || (p.ham !== undefined && typeof p.ham !== "string")) return p;
       const u = kalip.exec(katla(temiz));
-      if (u) return kesik(p, tip === "donem" && /[a-z]/.test(u[0]) ? temiz.slice(u.index, u.index + u[0].length) : temiz.slice(u.index, u.index + u[0].length).replace(/ /g, "").replace(/[.,]+$/, ""));
+      if (u && SAYISAL.has(tip) && artikVar(katla(temiz).slice(0, u.index), katla(temiz).slice(u.index + u[0].length))) return p;   // kırpılmadan gider, denetimde hata olarak görünür
+      if (u) return kesik(p, tip === "donem" && /[a-z]/.test(u[0]) ? temiz.slice(u.index, u.index + u[0].length) : temiz.slice(u.index, u.index + u[0].length).replace(/\s/g, "").replace(/[.,]+$/, ""));
       ilk ??= p;                                                       // biçimi tutmayan yazı denetimde hata olarak görünsün
     }
     if (bitti) break;
@@ -422,15 +476,15 @@ export interface BelgeDetayi extends GelenBelge {
 }
 export interface BelgeSablonu { id: number; ad: string; tanim: BelgeSablonTanimi; aktif: boolean; olusturan: string; guncelleme: string }
 export interface BelgeDenetimSatiri {
-  id: number; yer: string; durum: "YENİ" | "YENİDEN İŞE GİRİŞ" | "GÜNCELLE" | "AYNI" | "HATA"; tc: string; kisi: string; firma?: string; firmaAdaylari?: Array<{ id: number; kod: string }>;
+  id: number; yer: string; durum: "YENİ" | "YENİDEN İŞE GİRİŞ" | "GÜNCELLE" | "AYNI" | "HATA"; tc: string; kisi: string; /** DIS ve OZLUK: bulunan kişinin kişi kartı */ kisiId?: number; firma?: string; firmaAdaylari?: Array<{ id: number; kod: string }>;
   ozet: string; degerler: Record<string, string>; hatalar: string[]; uyarilar: string[];
   /** Varsayılan olarak işaretlenmez: yazısı net okunamadı ya da ad tutmuyor */
   kontrol: boolean;
 }
-export interface BelgeDenetimi { satirlar: BelgeDenetimSatiri[]; alanlar: Array<{ alan: string; ad: string }>; genelHatalar: string[]; atlanan: BelgeSonucu["atlanan"]; ocr: boolean; yol: HedefTanimi["yol"] }
+export interface BelgeDenetimi { satirlar: BelgeDenetimSatiri[]; alanlar: Array<{ alan: string; ad: string }>; genelHatalar: string[]; atlanan: BelgeSonucu["atlanan"]; ocr: boolean; yol: HedefTanimi["yol"]; /** Gösterilen sonucun parmak izi: onayda geri verilir, belge ya da şablon arada değiştiyse onay reddedilir */ iz: string }
 export interface BelgeOnaySecenegi { guncelle?: boolean; adlaEslestir?: boolean; satirFirma?: Record<number, number> }
 export interface BelgeOnaySonucu {
   mesaj: string;
   /** Yalnız DIS hedefte: modülün ekranına verilecek dosya */
-  dosya?: { modul: string; dosyaAdi: string; veri: string };
+  dosya?: { modul: string; dosyaAdi: string; veri: string; /** Yalnız bu firmanın kişileri (firma bölümlü ekranlar için) */ firmaId?: number };
 }

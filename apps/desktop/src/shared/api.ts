@@ -578,7 +578,7 @@ export interface Api {
   "otomasyon:akisSil": (id: number) => void;
   "otomasyon:calistir": (id: number, girdiler?: Record<string, Deger>) => number | null;
   "otomasyon:dene": (g: { cizim: AkisCizimi; firmaId: number | null; girdiler?: Record<string, Deger>; sonra?: string }) => DenemeSonucu;
-  "otomasyon:alanBul": (g: { tur: "rapor" | "sorgu"; ayar: Record<string, unknown>; firmaId: number | null }) => Alan[];
+  "otomasyon:alanBul": (g: { tur: string; ayar: Record<string, unknown>; firmaId: number | null; ornek?: Record<string, string> }) => Alan[];
   "otomasyon:calismalar": (g?: { akisId?: number | null; durum?: string | null; once?: number | null }) => CalismaOzeti[];
   "otomasyon:calisma": (id: number) => CalismaDetayi;
   "otomasyon:surdur": (id: number) => void;
@@ -642,7 +642,7 @@ export interface Api {
   "belgeoku:sec": (id: number, sablonId: number) => GelenBelge;
   "belgeoku:denetle": (id: number, firmaId: number | null, secenek: BelgeOnaySecenegi) => BelgeDenetimi;
   /** `dosya.veri` ekrana `dosya:excelSec` sonucu gibi bir belirteç olarak gelir. */
-  "belgeoku:uygula": (id: number, firmaId: number | null, secenek: BelgeOnaySecenegi, idler: number[]) => BelgeOnaySonucu;
+  "belgeoku:uygula": (id: number, firmaId: number | null, secenek: BelgeOnaySecenegi, idler: number[], /** Denetimin `iz`i: görülen ile yazılan aynı olsun */ iz: string) => BelgeOnaySonucu;
   "belgeoku:yoksay": (id: number) => void;
   "belgeoku:yenidenAc": (id: number) => GelenBelge;
   /** Belgenin aslını açar ya da indirir. */
@@ -755,7 +755,7 @@ export interface Api {
   "google:sheetsOku": (girdi: { url: string; sayfaAdi?: string | null }) => { sutunlar: string[]; satirlar: unknown[][]; toplam: number; bilgi: string | null } | null;
 }
 
-export type GoogleServis = "gmail" | "drive" | "takvim" | "sheets";
+export type GoogleServis = "gmail" | "drive" | "takvim" | "sheets" | "gmailOku";
 export type GoogleBaglantiDurumu = "BAGLI_DEGIL" | "BAGLI" | "SURESI_DOLDU" | "HATA";
 export type GoogleEtkinServisler = Record<GoogleServis, boolean>;
 export interface GoogleDurum { durum: GoogleBaglantiDurumu; hesapEposta: string | null; etkinServisler: GoogleEtkinServisler }

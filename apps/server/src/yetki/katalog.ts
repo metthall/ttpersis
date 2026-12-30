@@ -155,6 +155,7 @@ ekran("Ofis Araçları", "Google Workspace servisleri", [
   ["google.drive", "Kurumsal Google Drive kullanma", "Drive klasör/dosyalarını listeler ve dokümanları Drive'a yükler."],
   ["google.takvim", "Kurumsal Google Takvim kullanma", "Ofis takvimini Google Takvim ile eşitler ve etkinlikleri görür."],
   ["google.sheets", "Kurumsal Google Sheets kullanma", "Raporları Google Sheets'e aktarır ve özel Google Sheets tablolarını okur."],
+  ["google.gmailOku", "Kurumsal Gmail kutusunu okuma", "Otomasyon, asistan ve agentlar bu izinle kurumsal kutuya gelen e-postaları arar ve okur. Ayrıca Ayarlar > Google Workspace'te bu servis açılmalıdır."],
 ]);
 ekran("Çalışma alanları", "Kişisel ve ekip alanları", [
   ["calisma.oku", "Çalışma alanlarını kullanma", "Kendi kişisel alanını açar; üyesi olduğu ekip alanlarında görev, not ve dosyayı üyelik yetkisi kadar kullanır. Bordro verisi görmek anlamına gelmez.", "firma.oku"],
@@ -201,7 +202,8 @@ ekran("Yapay zekâ", "Asistan", [
   ["ai.kullan", "Asistanı kullanma", "Program içinde soru sorar. Asistan ve herkese açık agentlar kullanıcının kendi yetkisiyle çalışır; asistan yalnız okur, agentın yapacağı işler AI > Agentlar ekranındaki ayara göre onaya düşer. ad ve ücret yapay zekâ servisine gider, TC ve IBAN gitmez."],
 ]);
 ekran("Yapay zekâ", "Modeller", [
-  ["ai.yonet", "Agent, skill, araç ve modelleri yönetme", "Skill, araç ve agent yazar; asistanın ve agentların neyi kullanacağını seçer. Model servislerini, anahtarları ve yerel modelleri ekler, değiştirir, kaldırır. Kayıtlı anahtar görünmez. Varsayılan yalnız Yönetici."],
+  ["baglanti.kullan", "Dış bağlantıları kullanma", "Notion, Craft, Miro, Telegram, HTTP, klasör ve MCP bağlantılarını akışlarda, asistanda ve agentlarda kullanır. TC ve IBAN bu servislere gitmez; her çağrı kayda geçer."],
+  ["ai.yonet", "Agent, skill, araç ve modelleri yönetme", "Skill, araç ve agent yazar; asistanın ve agentların neyi kullanacağını seçer. Model servislerini, anahtarları, yerel modelleri ve dış bağlantıları (Notion, Craft, Miro, Telegram ve diğerleri) ekler, değiştirir, kaldırır. Kayıtlı anahtar görünmez. Varsayılan yalnız Yönetici."],
 ]);
 // ── Yönetim ───────────────────────────────────────────────────────────────
 ekran("Yönetim", "Kullanıcı ve yetki", [

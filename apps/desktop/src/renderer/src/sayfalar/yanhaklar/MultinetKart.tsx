@@ -118,7 +118,7 @@ export function KartNumaralari({ firmaId, saltOkunur }: { firmaId: number; saltO
     try { setExcel(await window.api["yemek:kartExcelOnizle"](firmaId, yol)); } catch (e) { toast.error(`Excel okunamadı: ${hataMesaji(e)}`); }
   };
   // Belge Okuyucu'dan gelen dosya
-  useBekleyenDosya("yhMultinet", onizle);
+  useBekleyenDosya("yhMultinet", onizle, firmaId);
   const excelUygula = async () => {
     if (!excel) return;
     try {

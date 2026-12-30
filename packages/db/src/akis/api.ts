@@ -48,6 +48,8 @@ export interface AkisSecenekleri {
   /** onaylar: onay kutusunda karar verebilir */
   kullanicilar: Array<{ id: number; ad: string; onaylar: boolean }>;
   sorgular: Array<{ id: number; ad: string }>;
+  /** Açık dış bağlantılar (yetkisi olmayana boş gelir) */
+  baglantilar: Array<{ id: number; ad: string; tur: string; araclar: Array<{ ad: string; baslik: string; aciklama: string; girdiler: Array<{ ad: string; zorunlu: boolean }> }>; sohbetler: Array<{ id: string; ad: string }> }>;
   /** Bordrodaki net ödeme kalemleri */
   kalemler: string[];
 }

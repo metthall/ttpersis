@@ -263,7 +263,7 @@ export function KisiKartiDialog({ acik, kapat, kisi, baslangicSekme = "kimlik", 
 
             {kisi && (
               <TabsContent value="ozluk" className="pt-3">
-                <OzlukDosyasi kisiId={kisi.id} saltOkunur={saltOkunur} acik={sekme === "ozluk"} />
+                <OzlukDosyasi kisiId={kisi.id} kisiAdi={`${kisi.ad} ${kisi.soyad}`} saltOkunur={saltOkunur} acik={sekme === "ozluk"} />
               </TabsContent>
             )}
 

@@ -1,8 +1,11 @@
 /** "Veri getir" adımları: her gelen kayıt için modülün kayıtlarını okur. Hepsi akışın kimliğinin yetkisi ve firmalarıyla sınırlıdır; hiçbiri yazmaz. */
-import { ayEkle, donemEkle, gunEkle, type Alan, PERSONEL_ALANLARI, type AlanTipi, type Oge } from "@bordro/db/akis";
+import { ayEkle, BAGLANTI_ISLEMLERI, baglantiIslemi, donemEkle, gunEkle, PERSONEL_ALANLARI, type Alan, type AlanTipi, type Oge } from "@bordro/db/akis";
 import { hedefTanimi, type BelgeDenetimi, type BelgeHedef, type GelenBelge } from "@bordro/db/belge-okuyucu";
 import type { FirmaAyOzeti, MesaiAyi, MutabakatOzeti, NormKadroOzeti, RaporTablosu, TaseronOzeti } from "@bordro/db/tipler";
 import type { KayitliSorgu, ModelSonucu } from "@bordro/db/veri-modeli";
+import { alanAdi } from "../baglanti/kayit.js";
+import { baglantidanOku } from "../baglanti/otomasyon.js";
+import { adiGizle } from "../belge-oku/gelen.js";
 import { HttpHatasi } from "../kimlik.js";
 import type { KontrolSonucu } from "../rpc/sistem.js";
 import { bordroSatirlari, gorevler, kisiler, sgkRaporlari } from "./olaylar.js";
@@ -35,8 +38,8 @@ async function kisiyle<S extends { personel_id: string | number }>(o: Ortam, sat
   return satirlar.flatMap((s, i) => { const p = m.get(Number(s.personel_id)); return p ? [{ ...p, ...ek(s, i) }] : []; });
 }
 
-/** Akış kaydına yazılmayan belge alanları */
-const GIZLI_BELGE_ALANI = /^(tc|iban|kart|kart_id|telefon|eposta|adres|sgk_sicil_no)$/;
+/** Akış kaydına yazılabilen belge alanları; listede olmayan (sağlık, aile, iletişim, banka, serbest yazı) hiç verilmez. */
+const ACIK_BELGE_ALANI = /^(_sicil|_adSoyad|sicil|sicil_no|ad|soyad|firma|sube|lokasyon|lokasyonAdi|magaza|departman|gorev|tarih|baslangic|bitis|isbasi|donem|odeme_donemi|kesinti_donemi|ise_giris|isten_cikis|giris|cikis|izinTuru|izinTipi|tur|kullanim|kalem|tutar|toplam_borc|aylik_tutar|fm_tutar|ucret|kota|oran|gun|sayi|miktar|fm1_saat|fm2_saat|prim_gunu|m2|norm_kadro|kod|tip|grup|belgeNo|saticiKodu|satici)$/;
 
 async function belgeSatirlari(o: Ortam, id: number): Promise<Oge[]> {
   const d = await kanal<BelgeDenetimi>(o.c, "belgeoku:denetle", id, o.akisFirma, {}), k = o.c.kimlik!;
@@ -49,10 +52,10 @@ async function belgeSatirlari(o: Ortam, id: number): Promise<Oge[]> {
   const tutar = (x?: string) => { const t = (x ?? "").replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, ""); return t && Number.isFinite(Number(t)) ? Number(t).toFixed(2) : null; };
   const bos = Object.fromEntries(PERSONEL_ALANLARI.map((x) => [x.ad, null]));
   return d.satirlar.map((x, i): Oge => ({
-    ...bos, ...(m.get(no[i]!) ?? {}), belgeNo: id, dosya: b.dosya_adi, hedef: b.hedef ? hedefTanimi(b.hedef).ad : null, satirYeri: x.yer, satirDurumu: x.durum,
+    ...bos, ...(m.get(no[i]!) ?? {}), belgeNo: id, dosya: adiGizle(b.dosya_adi), hedef: b.hedef ? hedefTanimi(b.hedef).ad : null, satirYeri: x.yer, satirDurumu: x.durum,
     // Hata metninde okunan değer geçebilir: uzun rakam dizileri (TC, IBAN, kart) yazılmaz
     sorun: [...x.hatalar, ...x.uyarilar].join(" · ").replace(/\d[\d ]{7,}\d/g, "…"),
-    okunan: Object.entries(x.degerler).filter(([a, v]) => v && !GIZLI_BELGE_ALANI.test(a)).map(([a, v]) => `${alanAdlari.get(a) ?? a}: ${v}`).join(", "),
+    okunan: Object.entries(x.degerler).filter(([a, v]) => v && ACIK_BELGE_ALANI.test(a)).map(([a, v]) => `${alanAdlari.get(a) ?? a}: ${/^\d{2}\.\d{2}\.\d{4}$|,\d{2}$/.test(v) ? v : adiGizle(v)}`).join(", "),
     okunanBaslangic: tarih(x.degerler.baslangic), okunanBitis: tarih(x.degerler.bitis), okunanTarih: tarih(x.degerler.tarih), okunanTutar: tutar(x.degerler.tutar),
   }));
 }
@@ -161,7 +164,7 @@ const KAYNAKLAR: Record<string, Kaynak> = {
       return l;
     }
     const id = Number(oge.belgeNo);
-    if (!Number.isSafeInteger(id) || id <= 0) throw hata422("Kayıtta belge yok. Bu adımı \"Klasöre dosya geldi\" tetikleyicisinden sonra kullanın ya da \"Onay bekleyen bütün belgeler\"i seçin");
+    if (!Number.isSafeInteger(id) || id <= 0) throw hata422("Kayıtta belge yok. Bu adımı \"Belge okundu\" tetikleyicisinden sonra kullanın ya da \"Onay bekleyen bütün belgeler\"i seçin");
     return belgeSatirlari(o, id);
   },
   async taseronDonem(o, a, oge) {
@@ -196,8 +199,6 @@ const KAYNAKLAR: Record<string, Kaynak> = {
   veriKontrol: async (o) => (await kanal<KontrolSonucu[]>(o.c, "uygulama:veriKontrol")).filter((x) => x.adet > 0).map((x) => ({ kural: x.baslik, seviye: x.seviye, adet: x.adet })),
 };
 
-/** "Toplam Net (TL)" → "Toplam_Net_TL": formül ve metinde kullanılabilen alan adı */
-const alanAdi = (s: string) => { const x = s.trim().replace(/[^\p{L}\d]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 40); return /^\d/.test(x) || !x ? `a_${x}` : x; };
 function tekilAdlar(l: string[]): string[] { const g = new Map<string, number>(); return l.map((x) => { const a = alanAdi(x), n = (g.get(a) ?? 0) + 1; g.set(a, n); return n > 1 ? `${a}_${n}` : a; }); }
 
 /** Raporun ya da sorgunun sütunları, dönen kayıtlardan: ayar panelinde "Alanları getir". */
@@ -211,12 +212,13 @@ export function alanlariBul(ogeler: Oge[]): Alan[] {
   return [...m.values()];
 }
 
-export const kaynakMi = (tur: string): boolean => Object.hasOwn(KAYNAKLAR, tur);
-export const KAYNAK_KODLARI = Object.keys(KAYNAKLAR);
+const disKaynak = (tur: string) => { const x = baglantiIslemi(tur); return x && !x.yazan ? x : undefined; };
+export const kaynakMi = (tur: string): boolean => Object.hasOwn(KAYNAKLAR, tur) || disKaynak(tur) !== undefined;
+export const KAYNAK_KODLARI = [...Object.keys(KAYNAKLAR), ...BAGLANTI_ISLEMLERI.filter((x) => !x.yazan).map((x) => x.kod)];
 /** Gelen kaydın alanları korunur; aynı adlı alan okunan değerle yenilenir. */
 export async function kaynakCalistir(o: Ortam, tur: string, izinler: readonly string[], ayar: Ayar, oge: Oge): Promise<Oge[]> {
   gerek(o.c.kimlik!, ...izinler);
-  const l = await KAYNAKLAR[tur]!(o, ayar, oge);
+  const dis = disKaynak(tur), l = dis ? await baglantidanOku(o, dis, ayar, oge) : await KAYNAKLAR[tur]!(o, ayar, oge);
   if (tur === "personelKarti") return l.map((x) => ({ ...oge, ...x }));
   return l.map((x, i) => ({ ...oge, ...x, _id: `${oge._id ?? ""}/${i}` }));
 }

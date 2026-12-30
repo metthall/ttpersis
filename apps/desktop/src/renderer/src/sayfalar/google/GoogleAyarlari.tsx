@@ -35,6 +35,7 @@ const SERVIS_ETIKET: Array<{ kod: keyof GoogleEtkinServisler; ad: string; acikla
   { kod: "drive", ad: "Google Drive", aciklama: "Klasör/dosya listeleme ve Dokümanlar'dan aktarma" },
   { kod: "takvim", ad: "Google Takvim", aciklama: "Ofis takvimini kurumsal takvimle idempotent eşitleme" },
   { kod: "sheets", ad: "Google Sheets", aciklama: "Raporları aktarma ve özel kurumsal tabloları okuma" },
+  { kod: "gmailOku", ad: "Gelen e-postaları okuma", aciklama: "Gelen kutusunu akışlara, asistana ve agentlara açar. Açtıktan sonra hesabı yeniden bağlayın" },
 ];
 
 export default function GoogleAyarlari() {
@@ -47,7 +48,7 @@ export default function GoogleAyarlari() {
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [izinliAlanAdi, setIzinliAlanAdi] = useState("");
-  const [servisler, setServisler] = useState<GoogleEtkinServisler>({ gmail: true, drive: true, takvim: true, sheets: true });
+  const [servisler, setServisler] = useState<GoogleEtkinServisler>({ gmail: true, drive: true, takvim: true, sheets: true, gmailOku: false });
   const [driveKlasorId, setDriveKlasorId] = useState<string>("");
   const [driveKlasorAd, setDriveKlasorAd] = useState<string>("");
   const [takvimId, setTakvimId] = useState<string>("primary");

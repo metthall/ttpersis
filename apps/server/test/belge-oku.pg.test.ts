@@ -1,5 +1,5 @@
 /**
- * Belge Okuyucu (göç 0082): klasörden ve elle gelen belge, şablon seçimi, "elle bak", kişi eşleşmesi, onay, izinler. Veriler UYDURMADIR.
+ * Belge Okuyucu (göç 0085): klasörden ve elle gelen belge, şablon seçimi, "elle bak", kişi eşleşmesi, onay, izinler. Veriler UYDURMADIR.
  * Python işçisi (calamine, pypdfium2, reportlab) gerekir.
  */
 import { execFileSync } from "node:child_process";
@@ -51,6 +51,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Belge Okuyucu", () => {
     await http("POST", "/api/ben/parola", g.json.belirtec, { eski: o.json.geciciParola, yeni: PAROLA });
     return (await http("POST", "/api/oturum", undefined, { kullaniciAdi: ad, parola: PAROLA })).json.belirtec;
   }
+  /** Ekranın yaptığı gibi: önce denetim, sonra gördüğü sonucun iziyle onay */
+  const onayla = async (b: string, id: number, idler: number[], iz?: string) => rpc(b, "uygula", id, null, {}, idler, iz ?? (await tamam<BelgeDenetimi>(b, "denetle", id, null, {})).iz);
+  const onayTamam = async (b: string, id: number, idler: number[]): Promise<any> => { const r = await onayla(b, id, idler); expect(r.durum, JSON.stringify(r.json)).toBe(200); return r.json.sonuc; };
   const csv = (...satirlar: string[]) => Buffer.from(["Sicil;Personel;Çıkış;Dönüş", ...satirlar].join("\r\n"), "utf8");
   const klasoreYaz = (ad: string, veri: Buffer) => { const y = join(kok, "Gelen", ad); writeFileSync(y, veri); const t = new Date(Date.now() - 60_000); utimesSync(y, t, t); };
   const kilitAl = (yil: number, ay: number, firmaId: number) => http("POST", "/api/kilit", admin, { firmaId, yil, ay });
@@ -109,13 +112,13 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Belge Okuyucu", () => {
     expect(d.satirlar[2]!.hatalar[0]).toMatch(/Sicil no «99» ile personel bulunamadı/);
     expect(d.atlanan.map((x) => x.neden)).toEqual(["Toplam satırı"]);
     expect((await havuz.query("SELECT count(*)::int AS n FROM personel_izni")).rows[0].n).toBe(0);       // önizleme yazmaz
-    const kilitsiz = await rpc(admin, "uygula", b.id, null, {}, [d.satirlar[0]!.id]);
+    const kilitsiz = await onayla(admin, b.id, [d.satirlar[0]!.id], d.iz);
     expect(kilitsiz.durum).toBe(423);
     expect((await kilitAl(2026, 12, fA)).durum).toBe(200);
-    expect((await tamam<any>(admin, "uygula", b.id, null, {}, [d.satirlar[0]!.id])).mesaj).toBe("1 kayıt eklendi");
+    expect((await onayTamam(admin, b.id, [d.satirlar[0]!.id])).mesaj).toBe("1 kayıt eklendi");
     const izin = (await havuz.query("SELECT p.tc_kimlik_no AS tc, i.tur, to_char(i.baslangic,'YYYY-MM-DD') AS bas, to_char(i.bitis,'YYYY-MM-DD') AS bit FROM personel_izni i JOIN personel p ON p.id = i.personel_id")).rows;
     expect(izin).toEqual([{ tc: AYSE, tur: "YILLIK", bas: "2026-12-07", bit: "2026-12-09" }]);
-    expect((await rpc(admin, "uygula", b.id, null, {}, [d.satirlar[0]!.id])).durum).toBe(409);
+    expect((await onayla(admin, b.id, [d.satirlar[0]!.id], d.iz)).durum).toBe(409);
     expect((await tamam<GelenBelge[]>(admin, "liste", true))[0]).toMatchObject({ id: b.id, durum: "TAMAM", sonuc: "1 kayıt eklendi", islemKullanici: "admin" });
     const iz = (await havuz.query("SELECT olay, yeni::text AS y FROM denetim_izi WHERE tablo = 'belge_gelen' ORDER BY id")).rows;
     expect(iz.map((x) => x.olay)).toEqual(["BELGE_YUKLENDI", "BELGE_ONAYLANDI"]);
@@ -170,6 +173,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Belge Okuyucu", () => {
     expect((await rpc(dar, "sablonSil", 1)).durum).toBe(403);
     // Kısıtlı kullanıcının yüklediği belgede başka firmanın personeli bulunmaz
     await rolIzinleri(havuz, "BELGEDAR", ["belgeoku.oku", "belgeoku.yaz", "alan.tc", "alan.ucret", "bordro.yaz", "izin.ekle"]);
+    expect((await rpc(dar, "icerik", id)).json?.mesaj ?? "").toMatch(/izin\.oku/);                          // içerik, hedefin görme iznini de ister
+    await rolIzinleri(havuz, "BELGEDAR", ["belgeoku.oku", "belgeoku.yaz", "alan.tc", "alan.ucret", "bordro.yaz", "izin.ekle", "izin.oku"]);
     const b = await yukle(dar, "kendi.csv", csv("0034;Bora Örnek;14.12.2026;15.12.2026"));
     expect((await tamam<BelgeDenetimi>(dar, "denetle", b.id, null, {})).satirlar[0]!.hatalar[0]).toMatch(/Sicil no «0034» ile personel bulunamadı/);
   }, 60_000);
@@ -187,7 +192,7 @@ i.save(sys.argv[1])`, yol);
     expect(b).toMatchObject({ durum: "HAZIR", ocr: true, hedef: "ozluk", satirSayisi: 1 });
     const d = await tamam<BelgeDenetimi>(admin, "denetle", b.id, null, {});
     expect(d).toMatchObject({ ocr: true, yol: "OZLUK" }); expect(d.satirlar[0]).toMatchObject({ durum: "YENİ", tc: AYSE, kisi: "Ayşe Örnek", hatalar: [] });
-    await tamam(admin, "uygula", b.id, null, {}, [1]);
+    await onayTamam(admin, b.id, [1]);
     const o = (await havuz.query("SELECT p.tc_kimlik_no AS tc, b.tur, to_char(b.tarih,'YYYY-MM-DD') AS tarih, b.icerik FROM personel_belgesi b JOIN personel p ON p.id = b.personel_id")).rows;
     expect(o).toHaveLength(1); expect(o[0]).toMatchObject({ tc: AYSE, tur: "SAĞLIK RAPORU", tarih: "2026-12-03" }); expect(Buffer.compare(o[0].icerik, icerik)).toBe(0);
   }, 90_000);
@@ -198,9 +203,46 @@ i.save(sys.argv[1])`, yol);
     await tamam(admin, "sablonKaydet", { id: null, ad: "Kota listesi", tanim: { hedef: "primKota", bicim: "TABLO", dosyaDeseni: null, sayfa: null, tanima: [], kayit: "DOSYA", alanlar: { sicil: s("Kod", 0), ad: s("İsim", 1), magaza: s("Şube", 2), kota: s("Hedef Tutar", 3), donem: s("Ay", 4) } }, aktif: true });
     const b = await yukle(admin, "kota.csv", kota, "primKota"), d = await tamam<BelgeDenetimi>(admin, "denetle", b.id, null, {});
     expect(d.satirlar.map((x) => x.durum)).toEqual(["YENİ", "HATA"]);
-    const r = await tamam<any>(admin, "uygula", b.id, null, {}, [2, 3]);
+    const r = await onayTamam(admin, b.id, [2, 3]);
     expect(r).toMatchObject({ mesaj: "1 satır ilgili ekrana verildi", dosya: { modul: "prim", dosyaAdi: "kota (okunan).xlsx" } });
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(Buffer.from(r.dosya.veri, "base64") as never);
     expect((wb.worksheets[0]!.getRow(2).values as unknown[]).slice(1)).toEqual(["0012", "Ayşe Örnek", "MERKEZ", 150000.5, "12.2026"]);
+  }, 60_000);
+
+  it("bakarken şablon değişirse onay reddedilir; aynı dosyanın iki yüklemesi aynı anda onaylanınca kayıt bir kez yazılır", async () => {
+    const S = (baslik: string, sutun: number) => ({ yer: "sutun", baslik, sutun });
+    const tanim = { hedef: "avans", bicim: "TABLO", dosyaDeseni: null, sayfa: null, tanima: [], kayit: "DOSYA", alanlar: { _sicil: S("Sicili", 0), tarih: S("Gün", 1), tutar: S("Net", 2) } };
+    const s = await tamam<{ id: number }>(admin, "sablonKaydet", { id: null, ad: "Avans listesi", tanim, aktif: true });
+    const veri = Buffer.from("Sicili;Gün;Net;Brüt\r\n0012;10.12.2026;500,00;900,00\r\n"), b = await yukle(admin, "avans1.csv", veri), b2 = await yukle(admin, "avans2.csv", veri);
+    const d = await tamam<BelgeDenetimi>(admin, "denetle", b.id, null, {}), idler = d.satirlar.map((x) => x.id);
+    expect(d.satirlar[0]).toMatchObject({ durum: "YENİ", degerler: { tutar: "500,00" } });
+    await tamam(admin, "sablonKaydet", { id: s.id, ad: "Avans listesi", tanim: { ...tanim, alanlar: { ...tanim.alanlar, tutar: S("Brüt", 3) } }, aktif: true });
+    expect((await onayla(admin, b.id, idler, d.iz)).json).toMatchObject({ hata: "belge-degisti" });
+    await tamam(admin, "sablonKaydet", { id: s.id, ad: "Avans listesi", tanim, aktif: true });
+    const iz2 = (await tamam<BelgeDenetimi>(admin, "denetle", b2.id, null, {})).iz;
+    const r = await Promise.all([onayla(admin, b.id, idler, d.iz), onayla(admin, b2.id, idler, iz2)]);
+    expect(r.map((x) => x.durum).sort()).toEqual([200, 409]);
+    expect((await havuz.query("SELECT tutar_kurus::int AS t FROM avans")).rows).toEqual([{ t: 50000 }]);
+  }, 60_000);
+
+  it("özlük: iki kişinin yazdığı PDF hazır olmaz. Multinet: iki firmanın kişileri tek seferde ekrana verilmez", async () => {
+    const yol = join(dis, "iki.pdf");
+    python(`
+import sys
+from reportlab.pdfgen import canvas
+c=canvas.Canvas(sys.argv[1])
+for tc in ("${AYSE}","${BORA}"):
+    for y,m in ((800,"SAGLIK RAPORU"),(780,"TC Kimlik No: "+tc),(760,"Rapor Tarihi: 03.12.2026")): c.drawString(60,y,m)
+    c.showPage()
+c.save()`, yol);
+    expect(await yukle(admin, "iki.pdf", readFileSync(yol))).toMatchObject({ durum: "ELLE_BAK" });
+    await havuz.query("INSERT INTO personel (firma_id, sube_id, ad, soyad, tc_kimlik_no, sicil_no, ise_giris) SELECT firma_id, id, 'Cem', 'Örnek', '30000000056', '0077', '2025-01-01' FROM sube WHERE firma_id = $1 LIMIT 1", [fB]);
+    const S = (baslik: string, sutun: number) => ({ yer: "sutun", baslik, sutun });
+    await tamam(admin, "sablonKaydet", { id: null, ad: "Kartlar", tanim: { hedef: "multinet", bicim: "TABLO", dosyaDeseni: null, sayfa: null, tanima: [], kayit: "DOSYA", alanlar: { _sicil: S("Sicil", 0), kart: S("Kart No", 1) } }, aktif: true });
+    const b = await yukle(admin, "kartlar.csv", Buffer.from("Sicil;Kart No\r\n0012;6360000000000012\r\n0077;6360000000000077\r\n")), d = await tamam<BelgeDenetimi>(admin, "denetle", b.id, null, {});
+    expect(d.satirlar.map((x) => [x.firma, x.hatalar])).toEqual([["BA", []], ["BB", []]]);
+    expect((await onayla(admin, b.id, d.satirlar.map((x) => x.id), d.iz)).json.mesaj).toMatch(/birden çok firma/);
+    expect((await tamam<GelenBelge>(admin, "icerik", b.id)).durum).toBe("HAZIR");
+    expect((await onayTamam(admin, b.id, [d.satirlar[1]!.id])).dosya.firmaId).toBe(fB);
   }, 60_000);
 });

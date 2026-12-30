@@ -14,6 +14,7 @@ export const DB_DISLANAN: readonly string[] = [
   "kullanici_grup", "kullanici_firma", "yukleme", "cikti_isi", "belge_sablonu", "personel_belgesi", "dokuman_surum", "firma_marka", "maas_calisma", "api_anahtar", "api_gunluk",
   "veri_kaynagi_baglanti", "veri_kaynagi_veri", "belge_gelen",
   "google_baglanti", "google_oauth_durum", "google_takvim_eslesme", "google_islem_gunlugu",
+  "baglanti", "baglanti_gunlugu", "baglanti_olayi",
   "ai_sohbet", "ai_mesaj", "ai_baglanti", "ai_agent", "ai_calisma", "ai_surum",
   "otomasyon_calismasi", "otomasyon_adimi",
 ];

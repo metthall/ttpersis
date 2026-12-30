@@ -221,7 +221,7 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
           <PanelDugmesi panel={panel} /></div>} />
       {belgeKota && yaz && <div role="status" className="flex flex-wrap items-center gap-2 rounded border border-primary/40 bg-primary/5 px-3 py-2 text-sm" data-belge-kota>
         <span className="flex-1">Belge Okuyucu'dan kişisel kota dosyası geldi. Ay farklıysa önce yukarıdan değiştirin.</span>
-        <Button size="sm" variant="ghost" onClick={() => setBelgeKota(null)}>Vazgeç</Button>
+        <Button size="sm" variant="ghost" onClick={() => { setBelgeKota(null); toast.info("Kota alınmadı. Belge Okuyucu'nun Biten sekmesinden belgeyi yeniden açabilirsiniz"); }}>Vazgeç</Button>
         <Button size="sm" disabled={!!mesgul} onClick={() => void calistir("Dosya okunuyor…", async () => { await aktar(belgeKota, "kisisel"); setBelgeKota(null); })}>{ad} ayına al</Button>
       </div>}
       {hata ? <Kart><Bos>{hata}</Bos></Kart> : !veri || !p ? <Kart><Bos>Hesaplanıyor…</Bos></Kart>

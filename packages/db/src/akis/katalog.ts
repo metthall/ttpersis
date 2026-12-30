@@ -2,11 +2,12 @@
  * Otomasyon kataloğu: tetikleyiciler, modül olayları ve bütün adım türleri. Paleti, ayar panelini, alan önerilerini ve yayımlama denetimini
  * bu liste besler; sunucudaki karşılıkları apps/server/src/otomasyon/ (kaynaklar.ts, eylemler.ts, olaylar.ts). Yeni adım: buraya tanım, oraya uygulama.
  */
+import { BAGLANTI_ISLEMLERI, BAGLANTI_OLAYLARI } from "./baglanti.js";
 import type { Alan, AlanTipi } from "./tipler.js";
 
 export const MODULLER = {
   personel: "Personel", izin: "İzin & Avans", puantaj: "Puantaj", bordro: "Bordro", hukuk: "Hukuk İşleri", finans: "Finans", sgk: "SGK",
-  taseron: "Taşeron", takvim: "Takvim", calisma: "Çalışma alanları", belge: "Belgeler", rapor: "Raporlar ve Veri Modeli", sistem: "Sistem",
+  taseron: "Taşeron", takvim: "Takvim", calisma: "Çalışma alanları", belge: "Belgeler", rapor: "Raporlar ve Veri Modeli", baglanti: "Bağlantılar", sistem: "Sistem",
 } as const;
 export type ModulKodu = keyof typeof MODULLER;
 
@@ -60,12 +61,13 @@ export const OLAYLAR: OlayTanimi[] = [
     a("odemeBasligi", "Ödeme", "metin", "SGK primi"), a("odemeTuru", "Tür", "metin", "SGK"), a("alici", "Alıcı", "metin", "SGK"), a("tutar", "Tutar (TL)", "para", "250000.00"), a("vade", "Vade", "tarih", "2026-12-31"), a("odemeTarihi", "Ödeme tarihi", "tarih", "2026-12-30")] },
   kisi("sgkRapor", "SGK iş göremezlik raporu geldi", "sgk", "Rapor klasöründen yeni rapor okununca (personelle eşleşen)", ["sgkrapor.oku", "alan.tc"], [
     a("raporBaslangic", "Rapor başlangıcı", "tarih", "2026-12-10"), a("raporBitis", "Rapor bitişi", "tarih", "2026-12-12"), a("vaka", "Vaka", "metin", "Hastalık"), a("raporDurumu", "Rapor durumu", "metin", "Çalışabilir"), a("izneAktarildi", "İzne aktarıldı", "evet", "HAYIR")], true),
-  { kod: "belgeGeldi", ad: "Klasöre dosya geldi", modul: "belge", aciklama: "Belge Okuyucu'ya bağlı klasörde yeni dosya okununca", izin: ["belgeoku.oku"], izlenir: true, alanlar: [...FIRMA, ...BELGE,
+  { kod: "belgeGeldi", ad: "Belge okundu", modul: "belge", aciklama: "Belge Okuyucu izlenen klasöre gelen belgeyi okuyunca (onaya hazır ya da elle bakılacak)", izin: ["belgeoku.oku"], izlenir: true, alanlar: [...FIRMA, ...BELGE,
     a("sablon", "Okuyan şablon", "metin", "SGK raporu"), a("belgeDurumu", "Durum (HAZIR/ELLE_BAK/OKUNAMADI)", "metin", "HAZIR"), a("satirSayisi", "Okunan kayıt", "sayi", "12"), a("neden", "Okunamadıysa nedeni", "metin", "")] },
   { kod: "taseronFatura", ad: "Taşeron faturası girildi", modul: "taseron", aciklama: "Taşeron ekranına fatura kaydedilince", izin: ["taseron.oku"], izlenir: true, alanlar: [...FIRMA,
     a("taseron", "Taşeron", "metin", "Örnek Güvenlik"), a("faturaNo", "Fatura no", "metin", "A-15"), a("faturaTarihi", "Fatura tarihi", "tarih", "2026-12-16"), a("matrah", "Matrah (TL)", "para", "150000.00"), a("odenecek", "Ödenecek (TL)", "para", "165000.00")] },
   { kod: "gorevBitti", ad: "Görev tamamlandı", modul: "calisma", aciklama: "Görebildiğiniz çalışma alanlarında bir görev bitince", izin: ["calisma.oku"], izlenir: true, alanlar: [
     a("gorevNo", "Görev no", "sayi", "8"), a("gorevBasligi", "Görev", "metin", "BES girişini yap"), a("alan", "Çalışma alanı", "metin", "İK ekibi"), a("atanan", "Atanan", "metin", "Kullanıcı A"), a("sonTarih", "Son tarih", "tarih", "2026-12-20")] },
+  ...BAGLANTI_OLAYLARI.map((x): OlayTanimi => ({ ...x, modul: "baglanti", izlenir: true })),
 ];
 export const olayBul = (kod: unknown): OlayTanimi | undefined => OLAYLAR.find((o) => o.kod === kod);
 
@@ -86,10 +88,13 @@ export const TARIH_KONULARI: TarihKonusu[] = [
 
 export type AyarTipi =
   | "metin" | "uzun" | "sayi" | "saat" | "evet" | "secim" | "firma" | "donem" | "kosullar" | "dallar" | "alan" | "alanListe" | "formuller" | "toplamlar" | "girdiler"
-  | "secenekler" | "gunler" | "akis" | "sablon" | "calismaAlani" | "kanal" | "kullanici" | "sorgu" | "olay" | "konu" | "agent" | "model";
+  | "secenekler" | "gunler" | "akis" | "sablon" | "calismaAlani" | "kanal" | "kullanici" | "sorgu" | "olay" | "konu" | "agent" | "model"
+  | "baglanti" | "baglantiAraci" | "sohbet";
 export interface AyarAlani {
   ad: string; etiket: string; tip: AyarTipi; zorunlu?: boolean; varsayilan?: unknown; ipucu?: string;
   secenekler?: Array<{ kod: string; ad: string }>;
+  /** `baglanti` tipinde: yalnız bu türün bağlantıları */
+  baglantiTuru?: string;
   /** Alan seçicide yalnız bu tipler */
   alanTipi?: AlanTipi[];
   /** Başka bir ayarın değerine göre görünür */
@@ -216,6 +221,8 @@ export const DUGUMLER: DugumTanimi[] = [
   { ...veri("rapor", "Rapor", "rapor", "Raporlar ekranındaki bir raporun satırları", ["rapor.oku", "bordro.oku", "alan.ucret"], [FIRMA_AYARI, { ad: "rapor", etiket: "Rapor", tip: "secim", varsayilan: "personel", secenekler: [s("personel", "Personel listesi"), s("maliyet", "Personel maliyeti"), s("izin", "İzin"), s("avans", "Avans"), s("turnover", "Giriş çıkış oranı"), s("karsilik", "Kıdem ve izin karşılığı"), s("demografi", "Demografi")] }, DONEM_AYARI], []) },
   { ...veri("sorgu", "Veri Modeli sorgusu", "rapor", "Veri Modeli'nde kaydedilmiş bir sorgunun satırları", ["model.oku"], [{ ad: "sorguId", etiket: "Sorgu", tip: "sorgu", zorunlu: true }, FIRMA_AYARI], []) },
   veri("veriKontrol", "Veri kontrolü", "sistem", "Tutarlılık denetiminde sorun bulunan kurallar", ["sistem.kontrol"], [], [a("kural", "Kural", "metin", "Kilitli ayda hiç bordro satırı yok"), a("seviye", "Seviye (HATA/UYARI)", "metin", "UYARI"), a("adet", "Adet", "sayi", "2")]),
+  // ---- Bağlantılar (sunucudaki karşılığı apps/server/src/baglanti/) ----
+  ...BAGLANTI_ISLEMLERI.map((x) => (x.yazan ? eylem(x.kod, x.ad, "baglanti", x.aciklama, "secilir", x.izin, x.ayarlar) : veri(x.kod, x.ad, "baglanti", x.aciklama, x.izin, x.ayarlar, x.alanlar))),
   // ---- Yapay zekâ (sunucudaki karşılığı otomasyon/yapay-zeka.ts) ----
   { kod: "agent", ad: "Agenta yaptır", grup: "ai", aciklama: "AI > Agentlar'daki bir agent görevi kendi araçlarıyla yapar", izin: ["ai.kullan"], cikislar: [CIKIS], ayarlar: [
     { ad: "agentId", etiket: "Agent", tip: "agent", zorunlu: true }, { ad: "metin", etiket: "Görev", tip: "uzun", zorunlu: true, ipucu: "Gelen kayıtlar agenta ayrıca verilir" }, AI_BICIM, AI_CIKANLAR], alanlar: [AI_YANITI] },

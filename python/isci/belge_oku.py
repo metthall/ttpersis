@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import csv
 import io
+import re
+import zipfile
 from pathlib import Path
 
 from .excel import SATIR_SINIRI, hucre
@@ -25,20 +27,57 @@ EN_COK_SUTUN = 300
 OCR_NOKTA = 300             # nokta/inç
 EN_COK_PIKSEL = 60_000_000  # küçük dosyada devasa resim (sıkıştırma bombası) açılmasın
 UZUN_KENAR = 3600
+EN_COK_HUCRE_SATIRI = 20     # CSV hücresindeki satır sonu
+EN_COK_HUCRE = 20_000_000     # tek dolu hücresi çok uzakta olan sayfa milyarlarca boş hücre açmasın
+EN_COK_ACIK = 400 * 1024 * 1024  # xlsx/ods sıkıştırılmış dosyadır: açılmış boyutu
+
+
+_HUCRE = re.compile(rb'<c r="([A-Z]{1,3})(\d{1,7})"[^>]*[^/]>')
+GENIS_ALAN = "Sayfada çok uzakta dolu hücre var; boş satır ve sütunları silip dosyayı yeniden kaydedin"
+
+
+def _alan_denetle(z: zipfile.ZipFile, ad: str) -> None:
+    """Okuyucu sayfayı açarken en uzak dolu hücreye kadar yer ayırır; alan önceden ölçülür."""
+    satir, sutun, artik = 0, b"", b""
+    with z.open(ad) as f:
+        while parca := f.read(4 << 20):
+            for m in _HUCRE.finditer(artik + parca):
+                satir = max(satir, int(m[2]))
+                sutun = max(sutun, m[1], key=lambda h: (len(h), h))
+            artik = parca[-200:]
+    n = 0
+    for h in sutun:
+        n = n * 26 + h - 64
+    if satir * n > EN_COK_HUCRE:
+        raise ValueError(GENIS_ALAN)
 
 
 def _tablo(p: Path) -> list[dict]:
-    from python_calamine import CalamineError, CalamineWorkbook
+    from python_calamine import CalamineError, CalamineWorkbook, SheetVisibleEnum
 
+    if zipfile.is_zipfile(p):
+        with zipfile.ZipFile(p) as z:
+            if sum(i.file_size for i in z.infolist()) > EN_COK_ACIK:
+                raise ValueError("Dosya açılınca çok büyük; gereksiz sayfaları silip yeniden kaydedin")
+            for i in z.infolist():
+                if i.filename.startswith("xl/worksheets/") and i.filename.endswith(".xml"):
+                    _alan_denetle(z, i.filename)
     try:
         k = CalamineWorkbook.from_path(str(p))
     except CalamineError as e:
         raise ValueError("Dosya açılamadı; bozuk ya da parolalı olabilir") from e
     try:
         sayfalar, toplam = [], 0
-        for ad in k.sheet_names[:EN_COK_CALISMA_SAYFASI]:
+        gorunen = [s.name for s in k.sheets_metadata if s.visible == SheetVisibleEnum.Visible]   # gizli sayfa okunmaz: kullanıcı onu görmez
+        for ad in gorunen[:EN_COK_CALISMA_SAYFASI]:
             satirlar = []
-            for no, r in enumerate(k.get_sheet_by_name(ad).to_python(skip_empty_area=False), start=1):
+            try:
+                sayfa = k.get_sheet_by_name(ad)
+            except CalamineError as e:
+                raise ValueError(f"«{ad}» sayfası okunamadı; bozuk ya da çok geniş bir alana yayılmış olabilir") from e
+            if sayfa.total_height * sayfa.total_width > EN_COK_HUCRE:
+                raise ValueError(GENIS_ALAN)
+            for no, r in enumerate(sayfa.to_python(skip_empty_area=False), start=1):
                 h = [hucre(None if v == "" else v) for v in r[:EN_COK_SUTUN]]
                 while h and h[-1] is None:
                     h.pop()
@@ -71,8 +110,19 @@ def _metin_dosyasi(p: Path) -> list[dict]:
         ortak = max(set(n), key=n.count) if n else 0
         return (n.count(ortak) if ortak else 0, ortak)
     ayrac = max((";", "\t", ",", "|"), key=puan)
-    satirlar = []
-    for no, r in enumerate(csv.reader(io.StringIO(m, newline=""), delimiter=ayrac), start=1):
+    satirlar, okuyucu, onceki = [], csv.reader(io.StringIO(m, newline=""), delimiter=ayrac), 0
+    genis = 0
+    for no, r in enumerate(okuyucu, start=1):
+        if okuyucu.line_num - onceki > EN_COK_HUCRE_SATIRI:        # kapanmamış tırnak sonraki satırları yutar
+            raise ValueError(f"{onceki + 1}. satırdaki tırnak işareti kapanmamış; dosyayı düzeltip yeniden yükleyin")
+        onceki = okuyucu.line_num
+        while r and not r[-1].strip():
+            r.pop()
+        # Başlıktan geniş satırda ayraç değerin içinde geçmiştir ("1,500" gibi): sütunlar kayar
+        if genis and len(r) > genis and len([v for v in r if v.strip()]) > 1:
+            raise ValueError(f"{no}. satırda başlıktan çok sütun var; bir değerin içinde ayraç ({ayrac if ayrac != chr(9) else 'sekme'}) geçiyor olabilir")
+        if not genis and len([v for v in r if v.strip()]) >= 2:
+            genis = len(r)
         h = [(v.strip() or None) for v in r[:EN_COK_SUTUN]]
         while h and h[-1] is None:
             h.pop()
@@ -107,6 +157,8 @@ def _sozcukler(sayfa) -> list[dict]:
                 l.append(s)
             s["m"] += c
             s["x1"], s["y0"], s["y1"] = max(s["x1"], x1), min(s["y0"], ust), max(s["y1"], alt)
+        en = sayfa.get_width()
+        l = [w for w in l if w["x1"] > 0 and w["x0"] < en and w["y1"] > 0 and w["y0"] < yuk]     # sayfa dışındaki görünmez yazı
         return [{k: (v if k == "m" else round(v, 1)) for k, v in w.items()} for w in l]
     finally:
         tp.close()

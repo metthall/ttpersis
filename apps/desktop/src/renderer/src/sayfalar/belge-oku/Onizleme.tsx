@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColDef, GridApi } from "ag-grid-community";
 import { AlertTriangle, ArrowLeft, Check, FileScan, Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { hedefTanimi, type BelgeDenetimi, type BelgeDenetimSatiri, type GelenBelge } from "@bordro/db/belge-okuyucu";
+import { DIGER_SAYFA, hedefTanimi, type BelgeDenetimi, type BelgeDenetimSatiri, type GelenBelge } from "@bordro/db/belge-okuyucu";
 import { Onay } from "@/components/Onay";
 import { VeriTablosu } from "@/components/VeriTablosu";
 import { Button } from "@/components/ui/button";
@@ -22,23 +22,24 @@ const RENK: Record<Satir["durum"], string> = {
 const alinabilir = (s: Satir | undefined) => !!s && s.durum !== "HATA" && s.durum !== "AYNI";
 const GUNCELLENEN = new Set(["sube", "lokasyon", "kisi", "personel"]);
 
-export function Onizleme({ belge, yazar, kapat, sablonDegistir }: { belge: GelenBelge; yazar: boolean; kapat: () => void; sablonDegistir: (() => void) | null }) {
+export function Onizleme({ belge, yazar, beklenen, kapat, sablonDegistir }: { belge: GelenBelge; yazar: boolean; /** Özlük kartından gelindiyse o kişi */ beklenen: { id: number; ad: string } | null; kapat: () => void; sablonDegistir: (() => void) | null }) {
   const { firma, firmalar, git } = useCalisma();
   const [d, setD] = useState<BelgeDenetimi | null>(null), [hata, setHata] = useState(""), [once, setOnce] = useState<string | null>(null);
   const [secilen, setSecilen] = useState<number[]>([]), [suzgec, setSuzgec] = useState<Satir["durum"] | "kontrol" | null>(null), [satirFirma, setSatirFirma] = useState<Record<number, number>>({}), [guncelle, setGuncelle] = useState(true);
   const [onay, setOnay] = useState(false), [yaziliyor, setYaziliyor] = useState(false), [grid, setGrid] = useState<GridApi<Satir> | null>(null);
+  const [bekliyor, setBekliyor] = useState(true), [tur, setTur] = useState(0), elle = useRef(new Map<number, boolean>());
   const hedef = belge.hedef ? hedefTanimi(belge.hedef) : null, sira = useRef(0), acikBelge = belge.durum === "HAZIR";
   const firmaId = belge.firmaId ?? firma?.id ?? null, firmaAdi = firmalar.find((f) => f.id === firmaId)?.unvan;
   const secenek = useMemo(() => ({ guncelle, ...(Object.keys(satirFirma).length ? { satirFirma } : {}) }), [guncelle, satirFirma]);
 
   useEffect(() => {
-    const no = ++sira.current; setHata("");
+    const no = ++sira.current; setHata(""); setBekliyor(true);
     window.api["belgeoku:denetle"](belge.id, firmaId, secenek).then((r) => {
       if (no !== sira.current) return;
-      // Gözle bakılması gereken satırlar kendiliğinden seçilmez
-      setD(r); setSecilen(r.satirlar.filter((s) => alinabilir(s) && !s.kontrol).map((s) => s.id));
-    }).catch((e) => { if (no === sira.current) { setD(null); setHata(hataMesaji(e)); } });
-  }, [belge.id, firmaId, secenek]);
+      // Gözle bakılması gereken satırlar kendiliğinden seçilmez; kullanıcının elle değiştirdiği seçim yeniden denetimde korunur
+      setD(r); setBekliyor(false); setSecilen(r.satirlar.filter((s) => alinabilir(s) && (elle.current.get(s.id) ?? !s.kontrol)).map((s) => s.id));
+    }).catch((e) => { if (no === sira.current) { setD(null); setBekliyor(false); setHata(hataMesaji(e)); } });
+  }, [belge.id, firmaId, secenek, tur]);
   useEffect(() => { void window.api["belgeoku:icerik"](belge.id).then((i) => setOnce(i.oncekiAktarim)).catch(() => undefined); }, [belge.id]);
 
   const sayac = useMemo(() => { const m = new Map<string, number>(); for (const s of d?.satirlar ?? []) { m.set(s.durum, (m.get(s.durum) ?? 0) + 1); if (s.kontrol && alinabilir(s)) m.set("kontrol", (m.get("kontrol") ?? 0) + 1); } return m; }, [d]);
@@ -59,18 +60,32 @@ export function Onizleme({ belge, yazar, kapat, sablonDegistir }: { belge: Gelen
     ...(d?.alanlar ?? []).filter((a) => !(hedef?.kisi && a.alan === "tc")).map((a): ColDef<Satir> => ({ colId: a.alan, headerName: a.ad, width: 140, valueGetter: (p) => p.data?.degerler[a.alan] ?? "" })),
   ], [d, hedef, firmaSorulan, satirFirma]);
 
+  const secimDegisti = (yeni: number[], hepsi: boolean) => {
+    const g = new Set(gorunen.map((r) => r.id)), once = new Set(secilen); let sec = yeni;
+    if (hepsi && suzgec !== "kontrol") {
+      // "Tümünü seç" gözle bakılacak satırları almaz; geri kalanların hepsi zaten seçiliyse seçimi kaldırır
+      const bak = new Set(gorunen.filter((r) => r.kontrol).map((r) => r.id)), eklenen = yeni.filter((id) => !once.has(id));
+      sec = eklenen.length && eklenen.every((id) => bak.has(id)) ? yeni.filter((id) => bak.has(id) && once.has(id)) : yeni.filter((id) => !bak.has(id) || once.has(id));
+    }
+    const s = new Set(sec);
+    for (const id of g) if (s.has(id) !== once.has(id)) elle.current.set(id, s.has(id));
+    setSecilen([...secilen.filter((id) => !g.has(id)), ...sec]);
+  };
+
   const uygula = async () => {
+    if (!d || bekliyor) return;
     setYaziliyor(true);
     try {
-      const r = await window.api["belgeoku:uygula"](belge.id, firmaId, secenek, secilen);
+      const r = await window.api["belgeoku:uygula"](belge.id, firmaId, secenek, secilen, d.iz);
       if (r.dosya) {
-        dosyaBeklet(r.dosya.modul, r.dosya.veri);
+        dosyaBeklet(r.dosya.modul, r.dosya.veri, r.dosya.firmaId);
         toast.success(`${r.mesaj}; orada kontrol edip onaylayın`);
         git(r.dosya.modul);
       } else toast.success(r.mesaj);
       kapat();
-    } catch (e) { toast.error(hataMesaji(e), { duration: 10_000 }); } finally { setYaziliyor(false); }
+    } catch (e) { toast.error(hataMesaji(e), { duration: 10_000 }); setTur((x) => x + 1); } finally { setYaziliyor(false); }
   };
+  const baskaKisi = beklenen && hedef?.yol === "OZLUK" ? d?.satirlar.find((s) => s.kisiId !== undefined && s.kisiId !== beklenen.id) : undefined;
   const disAdi = hedef?.modul ? modulBilgisi(hedef.modul).baslik : "";
   return (
     <div className="flex h-full flex-col gap-3 p-6">
@@ -83,26 +98,28 @@ export function Onizleme({ belge, yazar, kapat, sablonDegistir }: { belge: Gelen
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="ghost" onClick={() => void window.api["belgeoku:dosya"](belge.id).catch((e) => toast.error(hataMesaji(e)))}><FileScan /> Aslını aç</Button>
           {sablonDegistir && acikBelge && <Button size="sm" variant="outline" onClick={sablonDegistir}><Pencil /> Şablon</Button>}
-          {yazar && acikBelge && <Button size="sm" disabled={!secilen.length || yaziliyor || !!d?.genelHatalar.length} onClick={() => setOnay(true)}>{yaziliyor ? <Loader2 className="animate-spin" /> : <Check />} {hedef?.yol === "DIS" ? `${disAdi} ekranına ver` : "Onayla ve al"} ({secilen.length})</Button>}
+          {yazar && acikBelge && <Button size="sm" disabled={!d || bekliyor || !secilen.length || yaziliyor || !!d?.genelHatalar.length} onClick={() => setOnay(true)}>{yaziliyor ? <Loader2 className="animate-spin" /> : <Check />} {hedef?.yol === "DIS" ? `${disAdi} ekranına ver` : "Onayla ve al"} ({secilen.length})</Button>}
         </div>
       </div>
 
       {once && <Uyari>Aynı dosya {new Date(once).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })} tarihinde zaten alınmış. İkinci kez almadan önce satırların durumuna bakın.</Uyari>}
       {d?.ocr && <Uyari>Bu belge taranmış; yazılar resimden okundu. Rakamları ve tarihleri belgenin aslıyla karşılaştırın. Net okunamayan satırlar seçilmeden gelir.</Uyari>}
+      {d?.atlanan.filter((x) => x.neden === DIGER_SAYFA).map((x) => <Uyari key={x.yer}>«{x.yer}» sayfasında da aynı başlıklarla {x.metin} var; bu sayfa alınmaz. Gerekliyse o sayfayı ayrı dosya olarak yükleyin.</Uyari>)}
+      {baskaKisi && <Uyari>{beklenen!.ad} kartından geldiniz, ama belge {baskaKisi.kisi} kişisine ait görünüyor. Onaylarsanız belge {baskaKisi.kisi} özlüğüne eklenir.</Uyari>}
       {!!d?.genelHatalar.length && <Uyari>{d.genelHatalar.join(" · ")}</Uyari>}
       {hata && <p role="alert" className="rounded border border-destructive/40 px-3 py-2 text-sm text-destructive">{hata}</p>}
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        {!d && !hata && <span className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Denetleniyor…</span>}
+        {bekliyor && <span className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Denetleniyor…</span>}
         {(["YENİ", "YENİDEN İŞE GİRİŞ", "GÜNCELLE", "AYNI", "HATA"] as const).filter((x) => sayac.get(x)).map((x) => <button key={x} type="button" aria-pressed={suzgec === x} onClick={() => setSuzgec(suzgec === x ? null : x)} className={cn("rounded-full border px-2.5 py-0.5 font-medium", RENK[x], suzgec === x && "ring-2 ring-ring")}>{sayac.get(x)} {x.toLocaleLowerCase("tr-TR")}</button>)}
         {!!sayac.get("kontrol") && <button type="button" aria-pressed={suzgec === "kontrol"} onClick={() => setSuzgec(suzgec === "kontrol" ? null : "kontrol")} className={cn("rounded-full border border-amber-400 px-2.5 py-0.5 font-medium text-amber-800 dark:text-amber-300", suzgec === "kontrol" && "ring-2 ring-ring")}>{sayac.get("kontrol")} satıra gözle bakın</button>}
         {!!belge.hedef && GUNCELLENEN.has(belge.hedef) && <label className="flex items-center gap-2 text-sm"><Checkbox checked={guncelle} onCheckedChange={(c) => setGuncelle(c === true)} /> Var olan kayıtları güncelle</label>}
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
         <VeriTablosu<Satir> baslik="Belgeden okunan satırlar" rowData={gorunen} columnDefs={kolonlar} defaultColDef={{ sortable: true, filter: true, resizable: true }} getRowId={(p) => String(p.data.id)}
-          rowSelection={{ mode: "multiRow", checkboxes: true, headerCheckbox: true, enableClickSelection: false, isRowSelectable: (n) => acikBelge && alinabilir(n.data) }} selectionColumnDef={{ pinned: "left", width: 40 }}
+          rowSelection={{ mode: "multiRow", checkboxes: true, headerCheckbox: true, selectAll: "filtered", enableClickSelection: false, isRowSelectable: (n) => acikBelge && alinabilir(n.data) }} selectionColumnDef={{ pinned: "left", width: 40 }}
           onGridReady={(e) => setGrid(e.api)} onGridPreDestroyed={() => setGrid(null)} onFirstDataRendered={(e) => yansit(e.api)} onRowDataUpdated={(e) => yansit(e.api)}
-          onSelectionChanged={(e) => { if (e.source.startsWith("api") || e.source === "rowDataChanged") return; const g = new Set(gorunen.map((r) => r.id)); setSecilen((s) => [...s.filter((id) => !g.has(id)), ...e.api.getSelectedRows().map((r) => r.id)]); }}
+          onSelectionChanged={(e) => { if (e.source.startsWith("api") || e.source === "rowDataChanged") return; secimDegisti(e.api.getSelectedRows().map((r) => r.id), e.source.startsWith("uiSelectAll")); }}
           tooltipShowDelay={300} overlayNoRowsTemplate={d ? "Satır yok" : "Bekleyin…"} />
       </div>
       {!!d?.atlanan.length && <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Alınmayan {d.atlanan.length} satır (toplam, dipnot)</summary><ul className="mt-1 max-h-32 space-y-0.5 overflow-auto">{d.atlanan.map((x, i) => <li key={i}><b className="font-medium">{x.yer}</b>: {x.neden}{x.metin ? ` (${x.metin})` : ""}</li>)}</ul></details>}
