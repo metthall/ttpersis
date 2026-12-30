@@ -1,18 +1,18 @@
-// Evde çalışma kopyasını başlatır: programı YALNIZ adı "_ev" ile biten veritabanıyla (varsayılan hrstudio_ev) açar.
+// Evde çalışma kopyasını başlatır: programı YALNIZ ev veritabanıyla ("ttpersishdb" ya da adı "_ev" ile biten) açar.
 // Ayar dosyası DEĞİŞTİRİLMEZ: veritabanı/TLS/sunucu ayarları yalnız bu sürecin ortam değişkenleriyle verilir (ortam, dosyadan üstündür).
 // Sunucu yalnız bu bilgisayardan (127.0.0.1) erişilir; HTTPS (evde üretilen yerel sertifika) kullanılır. Tarayıcı ilk açılışta sertifika uyarısı gösterir.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { KOK, Hata, adGecerli, aracSurumu, girdiKapat, ortamAl, sonHata, sorgu, uygulamaCfg, yaz } from "./eve-ortak.mjs";
+import { KOK, Hata, adGecerli, aracSurumu, evDbAdi, evDbMi, girdiKapat, ortamAl, sonHata, sorgu, uygulamaCfg, yaz } from "./eve-ortak.mjs";
 import { opensslBul } from "./openssl-bul.mjs";
 
 const env = ortamAl();
-const db = (env.TT_EV_DB || "hrstudio_ev").trim();
+const db = evDbAdi(env);
 const port = env.TT_EV_PORT || "8443";
 
 async function calistir() {
-  if (!adGecerli(db) || !/_ev$/.test(db)) throw new Hata(`Güvenlik: ev veritabanının adı "_ev" ile bitmeli (şu an: ${db}).`, 2);
+  if (!adGecerli(db) || !evDbMi(db)) throw new Hata(`Güvenlik: ev veritabanının adı "ttpersishdb" olmalı ya da "_ev" ile bitmeli (şu an: ${db}).`, 2);
   yaz("EV KOPYASI başlatılıyor");
   yaz(`  Veritabanı: ${db}   (şirket ve geliştirme veritabanlarına dokunulmaz, ayar dosyası değişmez)`);
   try { yaz(`  Bu bilgisayardaki PostgreSQL araçları: ${aracSurumu(env, "psql")} sürümü`); } catch { /* bilgi amaçlı */ }
@@ -23,7 +23,7 @@ async function calistir() {
   } catch (e) {
     if (e instanceof Hata) throw e;
     if (e.code === "3D000" || e.code === "42P01") {
-      throw new Hata(`Evde kullanılacak veritabanı (${db}) henüz hazır değil.\n  Önce eve-al.cmd'yi çalıştırıp [2] "Evde: hazırlanmış paketi aç" seçeneğiyle şirketten getirdiğiniz paketi açın.`, 2);
+      throw new Hata(`Evde kullanılacak veritabanı (${db}) henüz hazır değil.\n  Önce ttpersis menüsü 6 > 2 (Paketi aç) ile şirketten getirdiğiniz paketi açın.`, 2);
     }
     throw new Hata(`PostgreSQL'e bağlanılamadı (${e.code || e.message}). PostgreSQL hizmetinin çalıştığından ve ayar dosyasındaki (config/server.env) TT_DB_USER / TT_DB_PASSWORD bilgilerinin doğru olduğundan emin olun.`, 2);
   }

@@ -52,3 +52,5 @@ backups/
 logs/
 runtime/
 tmp/
+# Eve alma paketleri (şifreli gerçek veri)
+eve-paketleri/

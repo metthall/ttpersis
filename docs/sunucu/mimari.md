@@ -67,6 +67,7 @@ Menü: `ttpersis.cmd` → 9) Kurulum → 7) denetim, 8) kur, 9) kaldır. Server 
 - `config\server.env` yoksa örnekten oluşturulur (`TT_PORT=8444`); varsa yalnız veritabanı satırları ve `TT_PG_BIN` değişir, eski hali `server.env.onceki` olarak kalır.
 - Kurulum hata verirse kendi oluşturduğu kayıt ve yarım veriyi geri alır. Yarıda kesilirse aynı madde yeniden çalıştırılınca baştan yapar.
 - Kaldırma yalnız hizmet kaydını siler; veri kalır ve yeniden kurulumda aynı veriyle açılır.
+- **Ev bilgisayarı** (Metin, 30 Aralık 2026): `ttpersis.cmd ev-kur` aynı kurulumu `ttpersis_home` hizmeti ve `ttpersishdb` veritabanıyla yapar (`-SadeceKontrol` yalnız denetler). `TTPersis` ya da `TTPersisDb` hizmeti olan bilgisayarda çalışmaz.
 
 ### `TTPersis` kurulumu
 Menü: `ttpersis.cmd` → 9) Kurulum → 1) denetim, 2) kur / onar, 6) kaldır. Şirketteki geliştirme bilgisayarında geçici adla (`TTPersisDeneme`) kurulup denendi ve silindi (29 Aralık 2026); server makinede kuruldu ve çalışıyor (29 Aralık 2026); bilgisayar yeniden başlatılarak henüz denenmedi.

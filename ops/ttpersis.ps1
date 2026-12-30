@@ -85,7 +85,7 @@ function Goster-Durum {
   if ($d) { Write-Host "  Ayar dosyası: $d" } else { Uyari "Ayar dosyası bulunamadı (config\server.env ya da .env.local)." }
 
   Baslik "Hizmetler"
-  foreach ($ad in "TTPersis", "TTPersisDb") {
+  foreach ($ad in "TTPersis", $script:DbHizmet) {
     $h = Get-Service -Name $ad -ErrorAction SilentlyContinue
     if ($h) { if ($h.Status -eq "Running") { Tamam "$ad çalışıyor" } else { Uyari "$ad durumu: $($h.Status)" } }
     else { Write-Host "  $ad kurulu değil (menü 9: Kurulum)" }
@@ -323,9 +323,10 @@ function Eve-Alma {
   Baslik "Eve alma / eve götürme"
   Write-Host "  Evde çalışmak için şirket verisini şifreli pakete alır; evdeki veriyi şirkete geri koyar."
   Write-Host "  1) Paket hazırla   (ŞİRKETTE; veriyi okur, değiştirmez)"
-  Write-Host "  2) Paketi aç       (EVDE; yalnız adı _ev ile biten veritabanına yazar)"
+  Write-Host "  2) Paketi aç       (EVDE; yalnız ev veritabanına yazar: ttpersishdb ya da adı _ev ile biten)"
   Write-Host "  3) Geri koy        (ŞİRKETTE; evdeki veriyi canlı yapar, önce tam yedek alır, eski veri saklanır)"
   Write-Host "  4) Yarım kalan geri koymayı kurtar"
+  Write-Host "  5) Evdeki veriyi paketle   (EVDE; şirkete götürmek ya da yedek için, veriyi okur, değiştirmez)"
   Write-Host "  q) Geri"
   $s = Read-Host "  Seçim"
   switch ($s) {
@@ -337,6 +338,7 @@ function Eve-Alma {
       if ($k) { Node-Betigi "geri-koy.mjs" @($k) }
     }
     "4" { Node-Betigi "geri-koy.mjs" @("--kurtar") }
+    "5" { Node-Betigi "eve-al.mjs" @("paket-ev") }
     default { }
   }
 }
@@ -345,7 +347,7 @@ function Veri-Aktar([string]$yon) {
   # Eski sistemin yedek dosyasını (ttpersis_dump_org.dump + künyesi) alır ya da son aktarımı geri alır. Eski sisteme bağlanmaz.
   Baslik $(if ($yon -eq "al") { "Eski sistemin yedeğini bu sunucuya al" } else { "Aktarımı geri al" })
   if (-not (Yonetici-Mi)) { Hata "Yönetici izni yok. Bu pencereyi kapatın, ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır' deyin. Hiçbir şey değiştirilmedi."; return }
-  Write-Host "  Veritabanı yönetici kullanıcısı: $($script:DbYonetici)   (parolası sorulacak; TTPersisDb kurulurken gösterilmişti)"
+  Write-Host "  Veritabanı yönetici kullanıcısı: $($script:DbYonetici)   (parolası sorulacak; $($script:DbHizmet) kurulurken gösterilmişti)"
   if ($yon -ne "al") { Node-Betigi "db-tasi.mjs" @("geri"); return }
   Write-Host "  Dosyadaki kullanıcı hesapları alınmaz; yalnız bu sunucudaki admin hesabı kalır."
   $k = (Read-Host "  ttpersis_dump_org.dump ve ttpersis_dump_org.kunye.json dosyalarının klasörü (boş = vazgeç)").Trim().Trim('"')
@@ -359,7 +361,7 @@ function Kurulum {
   Write-Host "  3) HTTPS sertifikası üret"
   Write-Host "  4) Güvenlik duvarı kuralını aç   5) Güvenlik duvarı kuralını kaldır"
   Write-Host "  6) Sunucu hizmetini kaldır, veriler kalır (yönetici gerekir)"
-  Write-Host "  7) Veritabanı hizmeti (TTPersisDb): denetim (hiçbir şey değişmez)"
+  Write-Host "  7) Veritabanı hizmeti ($($script:DbHizmet)): denetim (hiçbir şey değişmez)"
   Write-Host "  8) Veritabanı hizmetini kur (yönetici gerekir)"
   Write-Host "  9) Veritabanı hizmetini kaldır, veriler kalır (yönetici gerekir)"
   Write-Host "  10) Otomatik yedeği aç: her gün 20:00 (yönetici gerekir)"
@@ -1320,7 +1322,14 @@ function Drive-Kaldir {
 }
 
 # ---------------------------------------------------------------- TTPersisDb: programın kendi PostgreSQL hizmeti
+# Hizmet adı: ayardaki TT_DB_SERVICE, yoksa TTPersisDb. Ev bilgisayarı `ev-kur` ile kendi adlarını alır (Metin, 30 Aralık 2026).
+$script:EvHizmet = "ttpersis_home"
+$script:EvVeritabani = "ttpersishdb"   # apps\server\scripts\eve-ortak.mjs EV_VERITABANI ile aynı
+$script:EvKurulumu = $false
 $script:DbHizmet = "TTPersisDb"
+$dbHizmetAyari = ""
+try { $dbHizmetAyari = [string](Env-Oku)["TT_DB_SERVICE"] } catch { }   # ayar okunamıyorsa menünün maddesi kendisi söyler
+if ($dbHizmetAyari -match "^[A-Za-z][A-Za-z0-9_-]{0,62}$") { $script:DbHizmet = $dbHizmetAyari }
 $script:DbYonetici = "ttpersis_admin"
 
 function Pg19-Bul {
@@ -1391,7 +1400,7 @@ function Db-Kur {
   $ben = "*" + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
   $sorun = @()
 
-  Baslik "TTPersisDb: denetim (hiçbir şey değişmez)"
+  Baslik "$($script:DbHizmet): denetim (hiçbir şey değişmez)"
   Write-Host "  Kök klasör: $kok"
   if ($deneme -and -not $env:TT_ROOT) { Hata "-HizmetsizDeneme yalnız TT_ROOT ile geçici bir klasörde çalışır."; exit 1 }
   if (-not $deneme -and -not (Yonetici-Mi)) {
@@ -1408,6 +1417,10 @@ function Db-Kur {
   $ad = "ttpersis_main"; $kullanici = "ttpersis_app"
   if ($e["TT_DB_NAME"] -and $e["TT_DB_NAME"] -ne "ttpersis_dev") { $ad = $e["TT_DB_NAME"] }
   if ($e["TT_DB_USER"]) { $kullanici = $e["TT_DB_USER"] }
+  if ($script:EvKurulumu) {
+    $ad = $script:EvVeritabani
+    foreach ($x in "TTPersisDb", "TTPersis") { if (Get-Service -Name $x -ErrorAction SilentlyContinue) { $sorun += "Bu bilgisayarda '$x' hizmeti var; ev kurulumu yalnız ev bilgisayarında yapılır." } }
+  }
   foreach ($x in $ad, $kullanici) { if ($x -cnotmatch "^[a-z][a-z0-9_]{0,62}$") { $sorun += "Ayardaki '$x' adı kullanılamaz (küçük harf, rakam ve alt çizgi olmalı): $(Env-Dosyasi)" } }
   if ($kullanici -in "postgres", $script:DbYonetici) { $sorun += "TT_DB_USER '$kullanici' olamaz; uygulama yönetici hesabıyla bağlanmaz. ttpersis_app yazın." }
 
@@ -1581,7 +1594,7 @@ function Db-Kur {
   }
 
   if (-not $mevcutVeri) {
-    $yeni = [ordered]@{ TT_DB_HOST = "127.0.0.1"; TT_DB_PORT = "$port"; TT_DB_NAME = $ad; TT_DB_USER = $kullanici; TT_PG_BIN = $bin }
+    $yeni = [ordered]@{ TT_DB_HOST = "127.0.0.1"; TT_DB_PORT = "$port"; TT_DB_NAME = $ad; TT_DB_USER = $kullanici; TT_PG_BIN = $bin; TT_DB_SERVICE = $script:DbHizmet }
     try {
       if ($eskiEnv) { Copy-Item -LiteralPath $envDosya "$envDosya.onceki" -Force -ErrorAction Stop }
       else { Copy-Item -LiteralPath (Join-Path $script:Repo "config\server.env.example") $envDosya -ErrorAction Stop; $yeni["TT_PORT"] = "8444" }
@@ -1596,14 +1609,15 @@ function Db-Kur {
   }
   Write-Host ""
   Write-Host "KURULUM TAMAM: $($script:DbHizmet) (127.0.0.1:$port, veritabanı $ad)." -ForegroundColor Green
-  Write-Host "  Sıradaki: $($script:Repo) klasöründe 'npm ci' ve 'npm run db:migrate' (tabloları oluşturur)."
+  if ($script:EvKurulumu) { Write-Host "  Sıradaki: şirketten getirdiğiniz paketi açın (ttpersis menüsü 6 > 2), sonra 'npm run ev'." }
+  else { Write-Host "  Sıradaki: $($script:Repo) klasöründe 'npm ci' ve 'npm run db:migrate' (tabloları oluşturur)." }
   exit 0
 }
 
 function Db-Kaldir {
   # Yalnız hizmet kaydını kaldırır; veri klasörü, yedekler ve ayarlar kalır.
   $ErrorActionPreference = "Continue"
-  Baslik "TTPersisDb hizmetini kaldır"
+  Baslik "$($script:DbHizmet) hizmetini kaldır"
   if (-not (Yonetici-Mi)) { Hata "Yönetici gerekir (ttpersis.cmd'ye sağ tıklayıp 'Yönetici olarak çalıştır')."; exit 1 }
   $h = Db-HizmetBilgi
   if (-not $h) { Write-Host "  $($script:DbHizmet) kurulu değil; yapılacak bir şey yok."; exit 0 }
@@ -1857,6 +1871,7 @@ function Yardim {
   Write-Host "  ttpersis geri-yukle      yedeği deneme veritabanına açıp sınar (canlıya dokunmaz)"
   Write-Host "  ttpersis ozel [ad]       ops\custom içindeki betikleri listeler/çalıştırır"
   Write-Host "  ttpersis cihaz           onaylı ve bekleyen bilgisayarlar (cihaz onayla KOD | cihaz kapat)"
+  Write-Host "  ttpersis ev-kur          EVDE: ayrı veritabanı hizmeti kurar (ttpersis_home; -SadeceKontrol yalnız denetler)"
   Write-Host "  guncelle | eve-al | kur"
 }
 
@@ -1923,6 +1938,7 @@ switch ($Komut.ToLowerInvariant()) {
   "_sunucu-kur" { Sunucu-Kur }
   "_sunucu-kaldir" { Sunucu-Kaldir }
   "_db-kur" { Db-Kur }
+  "ev-kur" { $script:EvKurulumu = $true; $script:DbHizmet = $script:EvHizmet; Db-Kur }
   "_model-kur" { Model-Kur }
   "_model-kaldir" { Model-Kaldir }
   "_yedek-kur" { Yedek-Kur }

@@ -81,6 +81,12 @@ export function girdiKapat() { rl?.close(); rl = null; }
 
 // ---------------------------------------------------------------------------------------------------- ortam / PostgreSQL
 export function ortamAl() { return ortam(KOK); }
+/** Ev bilgisayarının kendi veritabanı adı (Metin, 30 Aralık 2026); ops/ttpersis.ps1 `ev-kur` bu adla kurar. Şirkette bu ad kullanılmaz. */
+export const EV_VERITABANI = "ttpersishdb";
+/** Ev kopyası mı? Yalnız bu adlara yazılır, şirkette bu adlar paketlenmez. Başka ad eklenmez: şirket verisini koruyan denetim budur. */
+export const evDbMi = (ad) => ad === EV_VERITABANI || /_ev$/.test(ad ?? "");
+/** Evde kullanılacak veritabanı: TT_EV_DB; yoksa ayar dosyasındaki ad bir ev adıysa o; yoksa eski varsayılan. */
+export const evDbAdi = (env) => (env.TT_EV_DB || (evDbMi(env.TT_DB_NAME?.trim()) ? env.TT_DB_NAME : "hrstudio_ev")).trim();
 export function adGecerli(ad) { return typeof ad === "string" && AD_DESENI.test(ad); }
 const tirnak = (ad) => { if (!adGecerli(ad)) throw new Hata(`Geçersiz veritabanı adı: ${ad}`); return `"${ad}"`; };
 export const damga = () => { const d = new Date(); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };

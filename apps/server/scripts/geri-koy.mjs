@@ -6,7 +6,7 @@
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
-  Hata, KOK, adim, bayrakAl, damga, dbAdiDegistir, dbListele, dbOlustur, dbSil, dbVarMi, denetimParmakIzi, evetMi, girdiKapat, kesmeNoktasi, ortamAl, paketOku, paketParolasi, paketTabani,
+  Hata, KOK, adim, bayrakAl, damga, dbAdiDegistir, dbListele, dbOlustur, dbSil, dbVarMi, denetimParmakIzi, evDbMi, evetMi, girdiKapat, kesmeNoktasi, ortamAl, paketOku, paketParolasi, paketTabani,
   paketYaz, paketiYukle, pgUyumunuDenetle, programMigrasyonNo, saglikBekle, sonHata, sor, sorgu, sunucuBaslat, sunucuDurdur, uygulamaCfg, veriDegisikligi, yaz, yoneticiCfg, yuklemeyiDogrula,
 } from "./eve-ortak.mjs";
 
@@ -56,7 +56,7 @@ async function kurtar() {
 async function geriKoy() {
   const canli = env.TT_DB_NAME;
   if (!canli) throw new Hata("TT_DB_NAME tanımlı değil (config/server.env).", 2);
-  if (/_ev$/.test(canli)) throw new Hata(`Bu araç şirkette çalıştırılır; TT_DB_NAME=${canli} bir ev veritabanı görünüyor. Durduruldu.`, 2);
+  if (evDbMi(canli)) throw new Hata(`Bu araç şirkette çalıştırılır; TT_DB_NAME=${canli} bir ev veritabanı görünüyor. Durduruldu.`, 2);
   if (canli.length > 40) throw new Hata("Veritabanı adı çok uzun.", 2);
   const T = TOPLAM;
 

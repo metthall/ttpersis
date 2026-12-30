@@ -35,6 +35,8 @@ Sunucu açılırken ayarlar doğrulanır: veritabanı adı/kullanıcısı/parola
 | `TT_DB_HOST` / `TT_DB_PORT` | Veritabanı adresi | `127.0.0.1` / `5433` |
 | `TT_DB_NAME` | Veritabanı adı | `ttpersis_main` |
 | `TT_DB_USER` | Uygulama rolü | `ttpersis_app` |
+| `TT_DB_SERVICE` | Veritabanının Windows hizmet adı; kurulum yazar, boşsa `TTPersisDb`. Evde `ttpersis_home` | `TTPersisDb` |
+| `TT_EV_DB` | Evde kullanılacak veritabanı; boşsa `TT_DB_NAME` bir ev adıysa (`ttpersishdb` ya da sonu `_ev`) o kullanılır | — |
 | `TT_DB_READONLY_USER` | Database ekranı için salt okunur rol | `ttpersis_ro` |
 | `TT_PG_BIN` | `pg_dump`/`pg_restore` klasörü | `C:\Servers\TTPersis_Server\pg\bin` |
 | `TT_BACKUP_DIR` | Yerel yedek klasörü | `...\backups` |

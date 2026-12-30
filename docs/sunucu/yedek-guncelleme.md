@@ -22,6 +22,8 @@
 Bazen evde çalışmak için gerçek veri eve götürülür. Dosyalar veritabanında olduğu sürece **DB + dosyalar tek pakettir.** Menü madde 6:
 - **Hızlı paket:** yalnız veritabanı.
 - **Tam paket:** veritabanı + `files\` (disk modundaysa dosyalar da).
+Evdeki veritabanı `ttpersishdb` ya da adı `_ev` ile biten veritabanıdır (`eve-ortak.mjs` `evDbMi`): paket yalnız ona açılır, şirkette bu adlar paketlenmez ve üzerine geri konmaz. Evden dönüş paketi 6 > 5 ile hazırlanır; aynı paket evdeki verinin yedeği olarak da alınabilir. Evde program `npm run ev` ile açılır.
+
 Eve alınan veri gerçek kişisel veri içerir: pakete yalnız Metin erişir, repoya, buluta (Drive hariç şifreli yedek) ya da paylaşılan klasörlere konmaz. Evden geri dönüşte paket yeniden şirkete taşınır ve geri yükleme kuralları geçerlidir.
 
 ## Dosya depolama (db ↔ disk)

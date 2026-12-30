@@ -1,13 +1,13 @@
 // "Eve al": şirketteki veritabanından şifreli tam paket hazırlar (paket) ya da paketi EVDE ayrı bir veritabanına açar (ac).
 // Kullanım:  node scripts/eve-al.mjs paket [--klasor=<hedef>]      (şirkette)
 //            node scripts/eve-al.mjs paket-ev [--klasor=<hedef>]   (evde, ev kopyasından)
-//            node scripts/eve-al.mjs ac <paket klasörü> [--db=hrstudio_ev]   (evde)
-// Ev tarafı yalnız adı "_ev" ile biten veritabanına yazar; "hrstudio_dev" ve canlı veritabanına ASLA dokunmaz.
+//            node scripts/eve-al.mjs ac <paket klasörü> [--db=<ev veritabanı>]   (evde)
+// Ev tarafı yalnız "ttpersishdb" ya da adı "_ev" ile biten veritabanına yazar (eve-ortak.mjs evDbMi); "hrstudio_dev" ve canlı veritabanına ASLA dokunmaz.
 // Ortam: TT_DB_* (uygulama rolü), TT_PG_BIN, TT_BACKUP_PASSWORD (≥16; yoksa sorulur), TT_DB_ADMIN_USER/PASSWORD (yalnız "ac": veritabanı oluşturma).
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
-  KOK, Hata, adGecerli, adim, bayrakAl, dbAdiDegistir, dbOlustur, dbSil, dbVarMi, damga, evetMi, girdiKapat, kimlikOlustur, ortamAl, paketOku, paketParolasi, paketTabani, evTabaniYaz,
+  KOK, Hata, adGecerli, adim, bayrakAl, dbAdiDegistir, dbOlustur, dbSil, dbVarMi, damga, evDbAdi, evDbMi, evetMi, girdiKapat, kimlikOlustur, ortamAl, paketOku, paketParolasi, paketTabani, evTabaniYaz,
   paketYaz, paketiYukle, pgUyumunuDenetle, programMigrasyonNo, sonHata, sor, sorgu, tabloSayilari, uygulamaCfg, yaz, yoneticiCfg, yuklemeyiDogrula, kesmeNoktasi,
 } from "./eve-ortak.mjs";
 
@@ -17,14 +17,14 @@ const env = ortamAl();
 async function paketHazirla(evden) {
   const T = 3;
   adim(1, T + 1, "Hangi veritabanı paketlenecek?");
-  // Evde: yalnız ev kopyası (_ev); şirkette: ayar dosyasındaki canlı veritabanı. Yanlış yönde paketlemeyi engeller; ayar dosyasına dokunulmaz.
-  const db = evden ? (env.TT_EV_DB || "hrstudio_ev").trim() : env.TT_DB_NAME;
+  // Evde: yalnız ev kopyası (evDbMi); şirkette: ayar dosyasındaki canlı veritabanı. Yanlış yönde paketlemeyi engeller; ayar dosyasına dokunulmaz.
+  const db = evden ? evDbAdi(env) : env.TT_DB_NAME;
   if (!db) throw new Hata("TT_DB_NAME tanımlı değil (config/server.env).", 2);
-  if (evden && !/_ev$/.test(db)) throw new Hata(`Evde yalnız "_ev" ile biten kopya paketlenir (verilen: ${db}).`, 2);
-  if (!evden && /_ev$/.test(db)) throw new Hata(`Bu seçenek ŞİRKETTE kullanılır, ama veritabanı "${db}" bir ev kopyası görünüyor. Evdeyseniz [3]'ü seçin.`, 2);
+  if (evden && !evDbMi(db)) throw new Hata(`Evde yalnız "ttpersishdb" ya da adı "_ev" ile biten kopya paketlenir (verilen: ${db}).`, 2);
+  if (!evden && evDbMi(db)) throw new Hata(`Bu seçenek ŞİRKETTE kullanılır, ama veritabanı "${db}" bir ev kopyası görünüyor. Evdeyseniz ttpersis menüsünde 6 > 5'i seçin.`, 2);
   if (!evden && /_dev$/.test(db)) throw new Hata(`"${db}" bir geliştirme veritabanı görünüyor; şirket verisi paketlenmez. Şirketteki sunucu bilgisayarında çalıştırın.`, 2);
   await sorgu(uygulamaCfg(env, db), "SELECT 1").catch((e) => {
-    if (e.code === "3D000") throw new Hata(`${db} adlı veritabanı bu bilgisayarda yok${evden ? " (önce eve-al.cmd → [2] ile paketi açın)" : ""}.`, 2);
+    if (e.code === "3D000") throw new Hata(`${db} adlı veritabanı bu bilgisayarda yok${evden ? " (önce ttpersis menüsü 6 > 2 ile paketi açın)" : ""}.`, 2);
     throw e;
   });
   yaz(`  PAKETLENECEK VERİTABANI: ${db}  (${evden ? "EV KOPYASI" : "ŞİRKET VERİSİ"})`);
@@ -64,9 +64,9 @@ async function evdeAc() {
   yaz(`  Paket no: ${k.paketKimligi}  (alındığı tarih: ${k.tarih}, bilgisayar: ${k.bilgisayar})`);
   yaz(`  Şema no : ${k.migrasyonNo}, denetim izi son kayıt: ${k.denetimSonId}`);
 
-  const hedef = (b.ayar.db || env.TT_EV_DB || "hrstudio_ev").trim();
+  const hedef = (b.ayar.db || evDbAdi(env)).trim();
   if (!adGecerli(hedef)) throw new Hata(`Geçersiz veritabanı adı: ${hedef}`, 2);
-  if (!/_ev$/.test(hedef)) throw new Hata(`Güvenlik: ev veritabanının adı "_ev" ile bitmeli (verilen: ${hedef}). Şirketteki/geliştirme veritabanlarına dokunulmaz.`, 2);
+  if (!evDbMi(hedef)) throw new Hata(`Güvenlik: ev veritabanının adı "ttpersishdb" olmalı ya da "_ev" ile bitmeli (verilen: ${hedef}). Şirketteki/geliştirme veritabanlarına dokunulmaz.`, 2);
   yaz(`  Hedef (ev) veritabanı: ${hedef}`);
 
   adim(2, T, "Program ve PostgreSQL uyumu");
@@ -82,7 +82,7 @@ async function evdeAc() {
   const uyg = env.TT_DB_USER;
   if (!uyg) throw new Hata("TT_DB_USER tanımlı değil (config/server.env).", 2);
   const geciciAd = `${hedef}_gecici`;
-  if (!/_ev$/.test(hedef) || geciciAd.length > 62) throw new Hata("Veritabanı adı çok uzun.", 2);
+  if (!evDbMi(hedef) || geciciAd.length > 62) throw new Hata("Veritabanı adı çok uzun.", 2);
   if (await dbVarMi(admin, hedef)) {
     const say = await tabloSayilari(uygulamaCfg(env, hedef)).catch(() => null);
     const dolu = say && Object.entries(say).some(([t, n]) => t !== "sema_surumu" && n > 0);
@@ -119,8 +119,8 @@ async function evdeAc() {
   yaz("\nEVDE AÇILDI.");
   yaz(`  Veritabanı: ${hedef}  (şema ${yeni.migrasyonNo}, denetim izi son kayıt ${yeni.denetimSonId})`);
   yaz("\nSıradaki adımlar (evdeki bilgisayarda):");
-  yaz("  1) hizmet klasöründeki evde-baslat.cmd'ye çift tıklayın (ayar dosyasına dokunmanız gerekmez).");
-  yaz("  3) Çalışmanız bitince eve-al.cmd → [3] ile paket hazırlayıp şirkette geri-koy.cmd ile geri koyun.");
+  yaz("  1) Program klasöründe 'npm run ev' çalıştırın (ayar dosyasına dokunmanız gerekmez).");
+  yaz("  2) Çalışmanız bitince ttpersis menüsü 6 > 5 ile paket hazırlayıp şirkette 6 > 3 ile geri koyun.");
   return hedef;
 }
 

@@ -172,6 +172,16 @@ describe.skipIf(!process.env.TT_DB_PASSWORD || !YONETICI)("eve-al / geri-koy —
     expect(r.status, cikti(r)).toBe(2);
     r = calistir(AL, ["paket", `--klasor=${join(kok, "x2")}`, "--evet"], { TT_DB_NAME: "hrstudio_dev" });
     expect(r.status, cikti(r)).toBe(2);
+    // "ttpersishdb" evin kendi veritabanıdır: şirket verisi gibi paketlenmez, üzerine geri konmaz; benzer adlar ev sayılmaz
+    r = calistir(AL, ["paket", `--klasor=${join(kok, "x1")}`, "--evet"], { TT_DB_NAME: "ttpersishdb" });
+    expect(r.status, cikti(r)).toBe(2);
+    r = koy(p, { TT_DB_NAME: "ttpersishdb" });
+    expect(r.status, cikti(r)).toBe(2);
+    expect(cikti(r)).toContain("ev veritabanı");
+    for (const ad of ["ttpersis_main", "ttpersishdb2", "x_ttpersishdb"]) {
+      r = calistir(AL, ["ac", p, `--db=${ad}`, "--evet"]);
+      expect(r.status, cikti(r)).toBe(2);
+    }
     r = calistir(AL, ["paket-ev", `--klasor=${join(kok, "x3")}`, "--evet"], { TT_EV_DB: canli });
     expect(r.status, cikti(r)).toBe(2);
     expect(cikti(r)).toContain("_ev");
@@ -182,7 +192,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD || !YONETICI)("eve-al / geri-koy —
     const EVDE = fileURLToPath(new URL("../scripts/evde-baslat.mjs", import.meta.url));
     let r = spawnSync(process.execPath, [EVDE], { env: ortam({ TT_EV_DB: `evt_yok_${son}_ev` }), encoding: "utf8" });
     expect(r.status, cikti(r)).toBe(2);
-    expect(cikti(r)).toContain("eve-al.cmd");
+    expect(cikti(r)).toContain("6 > 2");
     r = spawnSync(process.execPath, [EVDE], { env: ortam({ TT_EV_DB: "hrstudio_dev" }), encoding: "utf8" });
     expect(r.status, cikti(r)).toBe(2);
     expect(cikti(r)).toContain("_ev");
