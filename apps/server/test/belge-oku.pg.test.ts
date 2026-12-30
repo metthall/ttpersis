@@ -1,5 +1,5 @@
 /**
- * Belge Okuyucu (göç 0085): klasörden ve elle gelen belge, şablon seçimi, "elle bak", kişi eşleşmesi, onay, izinler. Veriler UYDURMADIR.
+ * Belge Okuyucu (göç 0088): klasörden ve elle gelen belge, şablon seçimi, "elle bak", kişi eşleşmesi, onay, izinler. Veriler UYDURMADIR.
  * Python işçisi (calamine, pypdfium2, reportlab) gerekir.
  */
 import { execFileSync } from "node:child_process";

@@ -1,4 +1,4 @@
--- 0085: Belge Okuyucu. Yüklenen ya da izlenen klasöre düşen belgeler (Excel, CSV, PDF, resim) kayıtlı şablonla okunur; yapay zekâ yoktur, dosya sunucudan çıkmaz.
+-- 0088: Belge Okuyucu. Yüklenen ya da izlenen klasöre düşen belgeler (Excel, CSV, PDF, resim) kayıtlı şablonla okunur; yapay zekâ yoktur, dosya sunucudan çıkmaz.
 -- Bu göç yalnız ekler. Okunan değerler iş tablolarına burada YAZILMAZ: önizleme ve onay mevcut aktarım kurallarından (ice:*) geçer.
 -- Kişisel veri: icerik ve okuma kişisel veri taşır; Database ekranının salt okunur rolüne verilmez, işi biten belgede 30 gün sonra silinir.
 ALTER TABLE veri_kaynagi DROP CONSTRAINT IF EXISTS veri_kaynagi_hedef_check;

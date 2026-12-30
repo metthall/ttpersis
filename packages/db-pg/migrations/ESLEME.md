@@ -196,5 +196,5 @@ Yalnız PG. AI > Bağlantılar: `baglanti` (Notion, Craft, Miro, Telegram, MCP, 
 ## 0083 vt_izleme
 Yalnız PG. Yönetim sayfası > Veritabanı: `vt_boyut` (günlük tablo boyutu), `vt_yavas_sorgu` (yavaş sorguların günlük toplamı, sabitleri silinmiş metin), `vt_denetim` (veri bütünlüğü sonuçları). Kullanan: `apps/server/src/vt-izleme.ts`, `rotalar/veritabani.ts`.
 
-## 0085 belge_okuyucu
+## 0088 belge_okuyucu
 Yalnız PG. Belge Okuyucu: `belge_okuma_sablonu` (alan kuralları) ve `belge_gelen` (dosya içeriği ve okunan metin kişisel veri taşır; Database ekranının okuma rolüne kapalı, biten belgede 30 gün sonra silinir). `veri_kaynagi.hedef` denetimine `belge` eklenir. Kullanan: `apps/server/src/belge-oku/`, `apps/server/src/rpc/belge-oku.ts`.

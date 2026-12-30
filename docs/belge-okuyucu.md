@@ -48,6 +48,6 @@ Tetikleyici **Belge okundu** (AI > Bağlantılar'ın "Klasöre dosya geldi" olay
 | OCR, gelen belge, klasör | `apps/server/src/belge-oku/` |
 | Kanallar (`belgeoku:*`) | `apps/server/src/rpc/belge-oku.ts` |
 | Ekran | `apps/desktop/src/renderer/src/sayfalar/BelgeOkuyucu.tsx`, `belge-oku/`, `components/DosyadanAl.tsx` |
-| Tablolar | göç 0085: `belge_okuma_sablonu`, `belge_gelen` |
+| Tablolar | göç 0088: `belge_okuma_sablonu`, `belge_gelen` |
 
 Yeni hedef: `belge-okuyucu.ts` içine tanım; Excel Aktarım türleri kendiliğinden hedef olur.
