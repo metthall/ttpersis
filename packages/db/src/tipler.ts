@@ -1065,8 +1065,8 @@ export interface PuantajIzinOnerisi {
   sicil: string;
   ad: string;
   lokasyon: string | null;
-  /** Puantajdaki gün kodu; Dİ ve Cİ mazeret izni olarak kaydedilir */
-  kod: "Yİ" | "Aİ" | "R" | "Üİ" | "DZ" | "Dİ" | "Cİ";
+  /** Puantajdaki gün kodu; Dİ, Cİ ve Eİ mazeret izni olarak kaydedilir */
+  kod: "Yİ" | "Aİ" | "R" | "Üİ" | "DZ" | "Dİ" | "Cİ" | "Eİ";
   tur: "YILLIK" | "ALACAK" | "RAPOR" | "ÜCRETSİZ" | "DEVAMSIZLIK" | "MAZERET";
   baslangic: string;
   bitis: string;

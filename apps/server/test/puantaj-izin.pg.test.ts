@@ -148,9 +148,10 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Puantajdan izin önerileri ve form
       ["ÜCRETSİZ", "2026-11-01", "2026-11-01", 1], ["ÜCRETSİZ", "2026-11-03", "2026-11-03", 1], ["ÜCRETSİZ", "2026-11-05", "2026-11-05", 1], ["DEVAMSIZLIK", "2026-11-06", "2026-11-06", 1], ["RAPOR", "2026-11-07", "2026-11-08", 2]]);
     await kilitAl(2026, 11);
     expect((await rpc(admin, "puantaj:izinKarar", l.map(sec), "ONAY")).json.sonuc).toEqual({ islenen: 5, atlanan: [] });
-    await gunler(c.kisiId, "2026-11", "Cİ Cİ Hİ Cİ Cİ ç Dİ Dİ ç");
+    await gunler(c.kisiId, "2026-11", "Cİ Cİ Hİ Cİ Cİ ç Dİ Dİ ç Eİ Eİ Eİ Eİ ç");
     const m = await oneriler(c.kisiId);
     expect(m.find((o) => o.kod === "Cİ")).toMatchObject({ tur: "MAZERET", gun: 4, bitis: "2026-11-05", uyari: "Yasal süre 3 gün, puantajda 4 gün yazıyor" });
+    expect(m.find((o) => o.kod === "Eİ")).toMatchObject({ tur: "MAZERET", gun: 4, uyari: "Yasal süre 3 gün, puantajda 4 gün yazıyor" });
     expect(m.find((o) => o.kod === "Dİ")).toMatchObject({ gun: 2, uyari: null });
     expect((await rpc(admin, "puantaj:izinKarar", [sec(m.find((o) => o.kod === "Cİ"))], "RET")).json.sonuc.islenen).toBe(1);
     expect((await rpc(admin, "puantaj:izinKarar", [sec(m.find((o) => o.kod === "Dİ"))], "ONAY")).json.sonuc.islenen).toBe(1);

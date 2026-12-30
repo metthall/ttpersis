@@ -1,24 +1,24 @@
 /**
  * Puantajdaki izin kodlarından izin dönemi bulma (saf; `@bordro/db/izin-bul`).
  * R, Üİ, DZ prim gününü düşürür: dönem yalnız art arda kod yazan günlerdir, aradaki tatil ya da çalışma böler (kullanıcı, 2026-12-30).
- * Dİ ve Cİ ücretlidir: aradaki tatil bölmez, çalışılan gün böler. Süreleri `resmiSure` ile karşılaştırılır.
+ * Dİ, Cİ ve Eİ ücretlidir: aradaki tatil bölmez, çalışılan gün böler. Süreleri `resmiSure` ile karşılaştırılır.
  * Yİ ve Aİ kuralı (kullanıcı, 2026-12-24): iki izin günü arasında tek gün varsa (çalışma, rapor, başka izin) dönem bölünmez; iki gün ve üzeri
  * boşlukta bölünür. Boşluğun tamamı hafta tatili ya da bayramsa kaç gün olursa olsun bölünmez. Gün sayısı yalnız kod yazan günlerdir.
  */
 import { tatilMi } from "./tatil.js";
 
-export const IZIN_KODU_TURU = { "Yİ": "YILLIK", "Aİ": "ALACAK", R: "RAPOR", "Üİ": "ÜCRETSİZ", DZ: "DEVAMSIZLIK", "Dİ": "MAZERET", "Cİ": "MAZERET" } as const;
+export const IZIN_KODU_TURU = { "Yİ": "YILLIK", "Aİ": "ALACAK", R: "RAPOR", "Üİ": "ÜCRETSİZ", DZ: "DEVAMSIZLIK", "Dİ": "MAZERET", "Cİ": "MAZERET", "Eİ": "MAZERET" } as const;
 export type PuantajIzinKodu = keyof typeof IZIN_KODU_TURU;
 /** Boşluk kuralı: ESNEK tek gün ve tatil bölmez, TATIL yalnız tatil bölmez, KESIN her boşluk böler. */
 export type BoslukKurali = "ESNEK" | "TATIL" | "KESIN";
-export const KOD_KURALI: Record<PuantajIzinKodu, BoslukKurali> = { "Yİ": "ESNEK", "Aİ": "ESNEK", R: "KESIN", "Üİ": "KESIN", DZ: "KESIN", "Dİ": "TATIL", "Cİ": "TATIL" };
+export const KOD_KURALI: Record<PuantajIzinKodu, BoslukKurali> = { "Yİ": "ESNEK", "Aİ": "ESNEK", R: "KESIN", "Üİ": "KESIN", DZ: "KESIN", "Dİ": "TATIL", "Cİ": "TATIL", "Eİ": "TATIL" };
 
 /**
- * Ücretli mazeret izninin yasal süresi (4857 s. K. ek m.2): eşin doğumu 10 gün (7578 s. K. m.16, 01.05.2026; öncesi 5), ölüm 3 gün.
+ * Ücretli mazeret izninin yasal süresi (4857 s. K. ek m.2): eşin doğumu 10 gün (7578 s. K. m.16, 01.05.2026; öncesi 5), ölüm ve evlenme 3 gün.
  * AÇIK: iş günü mü takvim günü mü olduğu kanunda yazmaz; kod yazan günler sayılır. 01.05.2026 öncesi doğumda sürenin hangisi olduğu.
  */
 export function resmiSure(kod: PuantajIzinKodu, baslangic: string): number | null {
-  return kod === "Dİ" ? (baslangic >= "2026-05-01" ? 10 : 5) : kod === "Cİ" ? 3 : null;
+  return kod === "Dİ" ? (baslangic >= "2026-05-01" ? 10 : 5) : kod === "Cİ" || kod === "Eİ" ? 3 : null;
 }
 export type PuantajIzinTuru = (typeof IZIN_KODU_TURU)[keyof typeof IZIN_KODU_TURU];
 /** Bundan uzun boşluk tamamı tatil olsa da bölünür (en uzun bayram birleşmesinin üstünde). */

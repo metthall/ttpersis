@@ -52,7 +52,7 @@ export function PuantajIzinleri() {
         type="button" onClick={() => setAcik(true)} data-puantaj-izin
         className={cn("flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-semibold",
           bekleyen ? "border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300" : "text-muted-foreground hover:text-foreground")}
-        title="Puantajda Yİ, Aİ, R, Üİ, DZ, Dİ ve Cİ yazan günlerden bulunan, izin kaydı olmayan dönemler"
+        title="Puantajda Yİ, Aİ, R, Üİ, DZ, Dİ, Cİ ve Eİ yazan günlerden bulunan, izin kaydı olmayan dönemler"
       >
         {bekleyen ? <><BellRing className="size-3.5" /> Puantajda {bekleyen} izin bulundu, onay bekliyor</> : <><CalendarCheck className="size-3.5" /> Puantajdan bulunan izinler ({liste.length})</>}
       </button>
@@ -126,7 +126,7 @@ function IzinPenceresi({ liste, cokFirma, kapat, yenile }: { liste: Oneri[]; cok
           <DialogTitle>Puantajdan bulunan izinler</DialogTitle>
           <DialogDescription>
             Rapor, ücretsiz izin ve devamsızlık onaylanınca prim gününden düşer; yalnız kod yazan günler sayılır, aradaki tatil düşmez. Yıllık ve alacak izni aradaki tek gün ya da tatil bölmez.
-            Babalık ve cenaze izni ücretlidir; yasal süreyi (10 ve 3 gün) aşan satır işaretsiz gelir. İşbaşı, izinden sonra basımı olan ilk gündür;
+            Babalık, cenaze ve evlilik izni ücretlidir; yasal süreyi (10, 3 ve 3 gün) aşan satır işaretsiz gelir. İşbaşı, izinden sonra basımı olan ilk gündür;
             görünmüyorsa izin sürüyor olabilir, bu satırlar işaretsiz gelir.
           </DialogDescription>
         </DialogHeader>

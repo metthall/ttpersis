@@ -216,3 +216,6 @@ SQLite v53 karşılığı. `cikis_kaydi.ihbar_bordroya_yaz` BOOLEAN: FALSE (uygu
 
 ## 0090 puantaj_izin_turleri
 Yalnız PG. `puantaj_izin_ret.tur` denetimi ve `ix_pdks_basim_izin` rapor, ücretsiz izin, devamsızlık, babalık ve cenaze günlerini de kapsar. Kullanan: `apps/server/src/rpc/puantaj-izin.ts`.
+
+## 0091 puantaj_evlilik_izni
+Yalnız PG. `ix_pdks_basim_izin` evlilik iznini (Eİ) de kapsar.

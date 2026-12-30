@@ -1,5 +1,5 @@
 /**
- * Puantajdaki Yİ, Aİ, R, Üİ, DZ, Dİ, Cİ günlerinden izin önerileri (`puantaj:izinOnerileri`, `puantaj:izinKarar`).
+ * Puantajdaki Yİ, Aİ, R, Üİ, DZ, Dİ, Cİ, Eİ günlerinden izin önerileri (`puantaj:izinOnerileri`, `puantaj:izinKarar`).
  * Dönem kuralı `@bordro/db/izin-bul`. Öneri kendiliğinden kayda dönüşmez: yalnız onaylanan dönem `personel_izni` olur.
  * Aynı türde izin kaydı bulunan günler önerilmez; bu yüzden aynı dönem iki kez yazılmaz.
  */
