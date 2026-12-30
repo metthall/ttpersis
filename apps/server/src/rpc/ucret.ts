@@ -12,23 +12,26 @@ import { degisenler, zamHesapla, type UcretKarari, type UcretKararOzeti, type Uc
 import { hesapla, parametre } from "@bordro/motor";
 import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
-import { HttpHatasi, firmaErisimi, firmaSuzgeci, type Kimlik } from "../kimlik.js";
+import { HttpHatasi, firmaErisimi, firmaSuzgeci, izinVar, type Kimlik } from "../kimlik.js";
 import type { Ctx } from "../sunucu.js";
+import { bantSql, GOREV_ADI, GOREV_ANAHTARI } from "./gorev-anahtar.js";
 import { kayitGuncelleTx } from "./kayit.js";
 import { islemOncesiYedek } from "./oneri.js";
 
-const dogrula = <T>(s: z.ZodType<T>, v: unknown): T => {
+export const dogrula = <T>(s: z.ZodType<T>, v: unknown): T => {
   const r = s.safeParse(v);
   if (!r.success) throw new HttpHatasi(422, "gecersiz-girdi", `Geçersiz girdi: ${r.error.issues[0]?.path.join(".") || "?"} ${r.error.issues[0]?.message ?? ""}`.trim());
   return r.data;
 };
-const idT = z.number().int().positive();
-const kurusT = z.number().int().positive().max(1e11);
-const yururlukT = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])-01$/, "Yürürlük ayın 1'i olmalı");
+export const idT = z.number().int().positive();
+export const kurusT = z.number().int().positive().max(1e11);
+export const yururlukT = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])-01$/, "Yürürlük ayın 1'i olmalı");
+const oranT = z.string().regex(/^\d{1,3}(\.\d{1,2})?$/, "Oran 0 ile 999 arasında olmalı");
+const matrisSatiri = z.object({ ALT: oranT, ORTA: oranT, UST: oranT }).strict();
 const metinT = z.string().max(200).nullable();
 const girdiT: z.ZodType<ZamGirdisi> = z.object({
   ayar: z.object({
-    yururluk: yururlukT, oran: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/, "Oran 0 ile 999 arasında olmalı"),
+    yururluk: yururlukT, oran: oranT, matris: z.object({ A: matrisSatiri, B: matrisSatiri, C: matrisSatiri, D: matrisSatiri }).strict().nullish(),
     tabanNetKurus: kurusT, tabanBrutKurus: kurusT, tamTl: z.boolean(),
     sikismaYuzde: z.number().int().min(0).max(100), kidemAy: z.number().int().min(1).max(120), sikismaDuzelt: z.boolean(),
   }).strict().refine((a) => a.tabanNetKurus < a.tabanBrutKurus, "Net asgari ücret brütten küçük olmalı"),
@@ -36,18 +39,25 @@ const girdiT: z.ZodType<ZamGirdisi> = z.object({
   elle: z.record(z.string().regex(/^\d+$/), kurusT), haric: z.array(idT).max(20000),
 }).strict();
 
+/** Performans notu ayrı izne bağlıdır; izni olmayan nota göre zam hazırlayamaz (herkes sessizce tek oran alırdı). */
+const notGorur = (k: Kimlik): boolean => izinVar(k, "kariyer.oku");
+const bantJson = (t: string): string => `CASE WHEN ${t}.alt_kurus IS NOT NULL THEN json_build_object('altKurus', ${t}.alt_kurus, 'ortaKurus', ${t}.orta_kurus, 'ustKurus', ${t}.ust_kurus) END`;
 const SAYILAR = ["personelId", "kisiId", "firmaId", "ucretKurus"] as const;
 async function personelOku(q: Sorgulayici, k: Kimlik, yururluk: string, kararId: number | null): Promise<UcretKisi[]> {
   const r = await q.query<Record<string, unknown>>(
     `SELECT p.id AS "personelId", p.kisi_id AS "kisiId", p.firma_id AS "firmaId", f.kod AS "firmaKod", p.ad, p.soyad, p.sicil_no AS "sicilNo", s.ad AS "subeAd", l.ad AS "lokasyonAd",
-            p.departman, COALESCE(g.ad, p.gorev) AS gorev, p.grup, p.sozlesme_turu AS sozlesme, to_char(COALESCE(p.kidem_baslangic, p.ise_giris),'YYYY-MM-DD') AS "kidemBaslangic",
+            p.departman, ${GOREV_ADI} AS gorev, p.grup, p.sozlesme_turu AS sozlesme, to_char(COALESCE(p.kidem_baslangic, p.ise_giris),'YYYY-MM-DD') AS "kidemBaslangic",
             p.ucret_kurus AS "ucretKurus", p.ucret_tipi AS "ucretTipi", p.ucret_sekli AS "ucretSekli", p.tahakkuk_sekli AS "tahakkukSekli",
             (SELECT to_char(max(uk.yururluk),'YYYY-MM-DD') FROM ucret_karari_satiri us JOIN ucret_karari uk ON uk.id = us.karar_id
-              WHERE us.personel_id = p.id AND uk.durum = 'UYGULANDI' AND uk.yururluk > $1::date - interval '6 months' AND uk.id IS DISTINCT FROM $3::bigint) AS "sonKarar"
+              WHERE us.personel_id = p.id AND uk.durum = 'UYGULANDI' AND uk.yururluk > $1::date - interval '6 months' AND uk.id IS DISTINCT FROM $3::bigint) AS "sonKarar",
+            k.kod AS "kademeKod", n.harf, ${bantJson("bo")} AS "bantOnce", ${bantJson("by")} AS bant
        FROM personel p JOIN firma f ON f.id = p.firma_id JOIN sube s ON s.id = p.sube_id
        LEFT JOIN lokasyon l ON l.id = p.lokasyon_id LEFT JOIN org_gorev g ON g.id = p.org_gorev_id
+       LEFT JOIN gorev_kademesi gk ON gk.gorev_anahtar = ${GOREV_ANAHTARI} LEFT JOIN ucret_kademesi k ON k.id = gk.kademe_id
+       ${bantSql("bo", "gk.kademe_id", "$1::date - 1")} ${bantSql("by", "gk.kademe_id", "$1::date")}
+       LEFT JOIN performans_notu n ON $4 AND n.personel_id = p.id AND n.yil = EXTRACT(YEAR FROM $1::date) - 1
       WHERE p.ise_giris <= $1::date AND (p.isten_cikis IS NULL OR p.isten_cikis >= $1::date) AND ($2::bigint[] IS NULL OR p.firma_id = ANY($2::bigint[]))
-      ORDER BY f.kod, p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`, [yururluk, firmaSuzgeci(k), kararId]);
+      ORDER BY f.kod, p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`, [yururluk, firmaSuzgeci(k), kararId, notGorur(k)]);
   return r.rows.map((x) => { for (const a of SAYILAR) if (x[a] != null) x[a] = Number(x[a]); return x as unknown as UcretKisi; });
 }
 
@@ -154,6 +164,7 @@ export const ucretKanallari = {
     const eskiId = a[2] == null ? null : dogrula(idT, a[2]), surum = eskiId === null ? 0 : dogrula(idT, a[3]);
     const k = c.kimlik!;
     if (girdi.kapsam.firmaId !== null && !firmaErisimi(k, girdi.kapsam.firmaId)) throw new HttpHatasi(403, "firma-izni-yok", "Bu firmaya erişim izniniz yok");
+    if (girdi.ayar.matris && !notGorur(k)) throw new HttpHatasi(403, "izin-yok", "Nota göre zam için performans notlarını görme izni gerekir");
     return islem(c.db, async (q) => {
       if (eskiId !== null) {
         const e = await kararKilitle(q, k, eskiId);
@@ -172,7 +183,7 @@ export const ucretKanallari = {
          SELECT $1, x.p, x.f, x.us, x.ts, x.e, x.y, x.et, x.yt, ARRAY(SELECT jsonb_array_elements_text(x.u))
            FROM jsonb_to_recordset($2::jsonb) AS x(p bigint, f bigint, us text, ts text, e bigint, y bigint, et text, yt text, u jsonb)`,
         [id, JSON.stringify(satirlar.map((s) => ({ p: s.kisi.personelId, f: s.kisi.firmaId, us: s.kisi.ucretSekli, ts: s.kisi.tahakkukSekli, e: s.eskiKurus, y: s.yeniKurus, et: s.kisi.ucretTipi, yt: s.yeniTipi, u: s.uyarilar })))]);
-      await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "ucret_karari", kayitId: id, islem: eskiId === null ? "EKLE" : "GÜNCELLE", yeni: { ad, yururluk: girdi.ayar.yururluk, oran: girdi.ayar.oran, kisi: satirlar.length }, ip: c.ip });
+      await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "ucret_karari", kayitId: id, islem: eskiId === null ? "EKLE" : "GÜNCELLE", yeni: { ad, yururluk: girdi.ayar.yururluk, oran: girdi.ayar.oran, ...(girdi.ayar.matris ? { matris: girdi.ayar.matris } : {}), kisi: satirlar.length }, ip: c.ip });
       return { id, surum: Number(r.surum) };
     });
   },

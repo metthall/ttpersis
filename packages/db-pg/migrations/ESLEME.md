@@ -189,3 +189,6 @@ Yalnız PG. AI > Agentlar, Skill'ler, Araçlar: `ai_skill`, `ai_arac`, `ai_kapal
 
 ## 0081 ucret_karari
 Yalnız PG. Ücretlendirme > Zam ve sıkışma: `ucret_karari` (taslak, uygulandı, geri alındı) ve kişi bazında eski/yeni ücret (`ucret_karari_satiri`). Kullanan: `apps/server/src/rpc/ucret.ts`.
+
+## 0082 kademe_kariyer
+Yalnız PG. Ücretlendirme > Kademe ve bantlar: `ucret_kademesi`, `ucret_bandi` (yürürlük ve net/brüt başına alt, orta, üst), `gorev_kademesi`. Personel > Kariyer ve yedekleme: `performans_notu` (kişi ve yıl başına A-D), `kariyer_adimi`, `kritik_gorev`, `halef_adayi`. Kullanan: `apps/server/src/rpc/ucret-yapi.ts`, `kariyer.ts`.

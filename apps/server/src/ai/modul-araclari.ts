@@ -8,6 +8,8 @@ import type {
   AnaOzetAyrinti, AphbVerisi, EksikGunler, FinansOzeti, HukukOzeti, MesaiAyi, MuhsgkVerisi, MutabakatOzeti, NormKadroOzeti, OdemeAyi, PrimAyi, PuantajAyi, PuantajAyKisi,
   ReelMaliyetVerisi, SatisPerformansi, SatisUrunOzeti, TaseronDonemHesabi, TaseronOzeti,
 } from "@bordro/db/tipler";
+import { ayrilmaOrani, EKSIK_ADI, hazirAdayVar, HAZIRLIK_ADI, yedekGucu, type AyrilmaSatiri, type KariyerAdayi, type KariyerAdimi, type KritikGorev, type PerformansSatiri } from "@bordro/db/kariyer";
+import { gecerliBant, type UcretYapisi } from "@bordro/db/ucret-bant";
 import { ZAM_UYARILARI, type UcretKarari, type UcretKararOzeti } from "@bordro/db/ucret-zam";
 import { z } from "zod";
 import { HttpHatasi } from "../kimlik.js";
@@ -151,6 +153,37 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
       if (!g.kararId) return liste(await kanal<UcretKararOzeti[]>(c, "ucret:kararlar"), { metin: g.metin });
       const k = await kanal<UcretKarari>(c, "ucret:karar", g.kararId);
       return { ...atla(k, "girdi", "satirlar"), ayar: k.girdi.ayar, kisiler: liste(k.satirlar.map((x) => ({ ...x, uyarilar: x.uyarilar.map((u) => ZAM_UYARILARI[u]).join("; ") || null })), g) };
+    },
+  }),
+  ucret_kademeleri: arac({
+    modul: "Ücretlendirme", etiket: "Ücret kademeleri ve bantları", sayfa: "ucretlendirme", girdi: z.object({ tarih: tarih.describe("Bandın geçerli olduğu gün, YYYY-AA-GG"), metin: daralt.metin }),
+    aciklama: "Kademeler, verilen günde geçerli net ve brüt bantları (alt, orta, üst; aylık) ve hangi görevin hangi kademede olduğu, çalışan sayısıyla. Net bant yalnız net ücretle, brüt bant yalnız brüt ücretle karşılaştırılır.",
+    async yurut(c, g) {
+      const y = await kanal<UcretYapisi>(c, "ucret:yapi");
+      return {
+        kademeler: y.kademeler.flatMap((k) => (["NET", "BRÜT"] as const).map((t) => ({ kod: k.kod, ad: k.ad, bicim: t, ...(gecerliBant(k, t, g.tarih) ?? { yururluk: null }) }))).filter((x) => x.yururluk || x.bicim === "NET"),
+        gorevler: liste(y.gorevler.map((x) => ({ gorev: x.ad, calisan: x.kisi, kademe: y.kademeler.find((k) => k.id === x.kademeId)?.kod ?? null })), { metin: g.metin }),
+      };
+    },
+  }),
+  kariyer: arac({
+    modul: "Kariyer ve Yedekleme", etiket: "Kariyer, yedekleme, ayrılma oranı", sayfa: "kariyer",
+    girdi: z.object({ ne: z.enum(["notlar", "basamaklar", "adaylar", "yedekleme", "ayrilma"]), yil: yil.optional().describe("notlar için"), sonAy: donem.optional().describe("ayrilma için: 12 aylık dönemin son ayı"), firmaId: firma.optional(), ...daralt }),
+    aciklama: "notlar: yılın performans notları (A en iyi, D en düşük). basamaklar: görevden göreve kariyer basamakları ve koşulları. adaylar: basamağı olan çalışanlar, eksik koşulları, terfi ücreti önerisi ve ayrılma riski. yedekleme: kritik görevler, görevdekiler, halef adayları ve yedek gücü. ayrilma: 12 aylık işten ayrılma oranı; firma, lokasyon, görev ve ay kırılımıyla (nakiller sayılmaz).",
+    async yurut(c, g) {
+      const suzgec = { metin: g.metin, personelId: g.personelId }, firmada = <T extends { firmaId: number }>(l: T[]): T[] => (g.firmaId ? l.filter((x) => x.firmaId === g.firmaId) : l);
+      if (g.ne === "notlar") {
+        if (!g.yil) throw hatali("notlar için yil verin");
+        return liste(firmada(await kanal<PerformansSatiri[]>(c, "kariyer:notlar", g.yil)).map((x) => atla(x, "aciklama")), suzgec);   // yazılı değerlendirme modele gitmez
+      }
+      if (g.ne === "basamaklar") return liste((await kanal<KariyerAdimi[]>(c, "kariyer:adimlar")).map((x) => atla(x, "kaynakAnahtar", "hedefAnahtar")), { metin: g.metin });
+      if (g.ne === "adaylar") return liste(firmada(await kanal<KariyerAdayi[]>(c, "kariyer:adaylar")).map(({ ucret, eksikler, ...x }) => ({ ...x, eksikler: eksikler.map((e) => EKSIK_ADI[e]).join("; ") || "Süre ve not tamam", ...(ucret ?? {}) })), suzgec);
+      if (g.ne === "yedekleme") {
+        const l = firmada(await kanal<KritikGorev[]>(c, "kariyer:yedekler"));
+        return { yedekGucuYuzde: yedekGucu(l), gorevler: liste(l.map((k) => ({ firma: k.firmaKod, lokasyon: k.lokasyonAd, gorev: k.gorevAd, gorevdekiler: k.gorevdekiler.join(", ") || null, hazirYedekVar: hazirAdayVar(k), adaylar: k.adaylar.map((a) => `${a.ad} (${a.ayrildi ? "işten ayrıldı" : HAZIRLIK_ADI[a.hazirlik]})`).join("; ") || null })), { metin: g.metin }) };
+      }
+      if (!g.sonAy) throw hatali("ayrilma için sonAy verin");
+      return liste((await kanal<AyrilmaSatiri[]>(c, "kariyer:ayrilma", g.sonAy, g.firmaId ?? null)).map((x) => ({ ...x, oranYuzde: ayrilmaOrani(x, x.ayrilan) })), { metin: g.metin });
     },
   }),
   prim_kurallari: arac({

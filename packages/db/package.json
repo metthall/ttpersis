@@ -33,6 +33,8 @@
     "./icra-gecmis-saf": "./src/icra-gecmis-saf.ts",
     "./taseron-hesap": "./src/taseron-hesap.ts",
     "./ucret-zam": "./src/ucret-zam.ts",
+    "./ucret-bant": "./src/ucret-bant.ts",
+    "./kariyer": "./src/kariyer.ts",
     "./veri-modeli": "./src/veri-modeli.ts",
     "./olcu-dili": "./src/olcu-dili.ts",
     "./akis": "./src/akis/index.ts",

@@ -15,7 +15,7 @@ const k = (tus: string, modul: string): Kisayol => ({ tus, modul });
 
 export const KISAYOL_GRUPLARI: readonly KisayolGrubu[] = [
   { baslik: "GENEL", kisayollar: [k("0", "ana"), k("o", "firmalar"), k("C", "calismaAlanlari"), k("J", "veriModeli")] },
-  { baslik: "PERSONEL", kisayollar: [k("p", "personel"), k("k", "kisiler"), k("O", "organizasyon"), k("A", "isAnalizi"), k("s", "taseron"), k("i", "izin"), k("l", "tanimlar")] },
+  { baslik: "PERSONEL", kisayollar: [k("p", "personel"), k("k", "kisiler"), k("O", "organizasyon"), k("A", "isAnalizi"), k("4", "kariyer"), k("s", "taseron"), k("i", "izin"), k("l", "tanimlar")] },
   { baslik: "PUANTAJ", kisayollar: [k("t", "puantaj"), k("e", "eksikGun"), k("N", "normKadro"), k("M", "mesai"), k("T", "pdks")] },
   { baslik: "BORDRO", kisayollar: [k("b", "bordro"), k("P", "prim"), k("S", "satisGecmisi"), k("u", "ucretlendirme")] },
   { baslik: "YASAL İŞLER", kisayollar: [k("n", "beyanname"), k("H", "hukuk")] },

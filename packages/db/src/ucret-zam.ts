@@ -1,10 +1,12 @@
 /**
  * Toplu zam ve ücret sıkışması: saf hesap. Ekran önizlemesi ile sunucudaki kayıt AYNI fonksiyonu kullanır.
  * Bordro hesabı DEĞİLDİR: yalnız karttaki ücret tutarı üzerinde çalışır; net/brüt çevirisi ve işveren maliyeti yapmaz.
+ * Oran tektir ya da performans notu × bant konumu tablosundan (matris) gelir.
  * Sıra: zam → yuvarlama → asgari ücret tabanı → (istenirse) sıkışma düzeltmesi. Elle girilen tutar hepsinin yerine geçer.
  * AÇIK: ay ortası zam, geriye dönük fark, yuvarlama tercihi (kuruş / tam TL), kısmi süreliye taban oranı.
  */
 import { D, Decimal } from "@bordro/motor";
+import { bantKonumu, type Harf, type UcretBandi, type ZamMatrisi } from "./ucret-bant.js";
 
 export interface UcretKisi {
   personelId: number; kisiId: number | null; firmaId: number; firmaKod: string; ad: string; soyad: string; sicilNo: string | null;
@@ -13,6 +15,11 @@ export interface UcretKisi {
   ucretKurus: number; ucretTipi: "ASGARİ" | "DİĞER"; ucretSekli: "AYLIK" | "GÜNLÜK"; tahakkukSekli: "NET" | "BRÜT";
   /** Son 6 ayda ya da sonrasında uygulanmış başka bir ücret kararının yürürlük tarihi. */
   sonKarar: string | null;
+  /** Yürürlükten önceki yılın performans notu (görme izni yoksa boş). */
+  harf?: Harf | null;
+  kademeKod?: string | null;
+  /** Zamdan önce geçerli bant (matristeki yeri belirler) ve yürürlükte geçerli bant (zamlı ücretle karşılaştırılır). */
+  bantOnce?: UcretBandi | null; bant?: UcretBandi | null;
 }
 export interface ZamAyari {
   /** Ayın 1'i, YYYY-MM-01 */
@@ -28,6 +35,8 @@ export interface ZamAyari {
   kidemAy: number;
   /** Sıkışan kıdemlileri eşiğe çıkar. */
   sikismaDuzelt: boolean;
+  /** Doluysa oran, performans notu ve bandın neresinde olduğuna göre buradan okunur; notu olmayana `oran` uygulanır. */
+  matris?: ZamMatrisi | null;
 }
 export interface ZamKapsami { firmaId: number | null; departman: string | null; gorev: string | null }
 export interface ZamGirdisi { ayar: ZamAyari; kapsam: ZamKapsami; elle: Record<string, number>; haric: number[] }
@@ -44,6 +53,10 @@ export const ZAM_UYARILARI = {
   COK_KART: "Birden çok kartı var",
   SON_KARAR: "Son 6 ayda zam almış",
   DUSUS: "Ücret düşüyor",
+  NOT_YOK: "Performans notu yok",
+  BANT_YOK: "Bandı yok",
+  BANT_ALTI: "Bandın altında",
+  BANT_USTU: "Bandın üstünde",
 } as const;
 export type ZamUyarisi = keyof typeof ZAM_UYARILARI;
 
@@ -90,7 +103,6 @@ export function zamHesapla(kisiler: readonly UcretKisi[], g: ZamGirdisi): ZamSon
   const haric = new Set(g.haric);
   const kartSayisi = new Map<number, number>();
   for (const k of kisiler) if (k.kisiId !== null) kartSayisi.set(k.kisiId, (kartSayisi.get(k.kisiId) ?? 0) + 1);
-  const carpan = D(ayar.oran).div(100).plus(1);
 
   const satirlar = kisiler.filter((k) => kapsamda(k, g.kapsam)).map((k): ZamSatiri => {
     const kat = k.ucretSekli === "GÜNLÜK" ? 30 : 1;
@@ -109,8 +121,12 @@ export function zamHesapla(kisiler: readonly UcretKisi[], g: ZamGirdisi): ZamSon
     else if (elle) yeni = elleTutar!;
     else if (!disarida) {
       // Asgari ücretli kart yüzdeyle değil, yeni asgari ücretle değişir (taban girilmediyse yüzde uygulanır).
-      const zamli = yuvarla(D(k.ucretKurus).times(carpan), ayar.tamTl);
-      yeni = k.ucretTipi === "ASGARİ" && taban ? taban : zamli;
+      // Nota göre zamda notu olan asgari ücretli de notunun karşılığını alır; tabana aşağıda çekilir.
+      const notlu = ayar.matris && k.harf ? ayar.matris[k.harf][k.bantOnce ? bantKonumu(k.ucretKurus * kat, k.bantOnce) : "ORTA"] : null;
+      if (ayar.matris && !k.harf) uyarilar.push("NOT_YOK");
+      if (notlu !== null && !k.bantOnce) uyarilar.push("BANT_YOK");
+      const zamli = yuvarla(D(k.ucretKurus).times(D(notlu ?? ayar.oran).div(100).plus(1)), ayar.tamTl);
+      yeni = k.ucretTipi === "ASGARİ" && taban && notlu === null ? taban : zamli;
       if (taban && yeni * kat < tabanAylik) { yeni = taban; uyarilar.push("TABANA_CEKILDI"); }
       if (ayar.sikismaDuzelt && kidemAy >= ayar.kidemAy && hedef > yeni) { yeni = hedef; uyarilar.push("SIKISMA_DUZELTILDI"); }
     }
@@ -120,6 +136,7 @@ export function zamHesapla(kisiler: readonly UcretKisi[], g: ZamGirdisi): ZamSon
     const sikisan = tabanAylik > 0 && k.ucretKurus > 0 && kidemAy >= ayar.kidemAy && yeni < hedef;
     if (sikisan) uyarilar.push("SIKISMA");
     if (yeni < k.ucretKurus) uyarilar.push("DUSUS");
+    if (k.bant && k.ucretKurus > 0 && !kismi) { if (yeniAylik < k.bant.altKurus) uyarilar.push("BANT_ALTI"); else if (yeniAylik > k.bant.ustKurus) uyarilar.push("BANT_USTU"); }
     if (kismi) uyarilar.push("KISMI"); else if (grupDisi) uyarilar.push("TABAN_DISI");
     if (k.kisiId !== null && kartSayisi.get(k.kisiId)! > 1) uyarilar.push("COK_KART");
     if (k.sonKarar) uyarilar.push("SON_KARAR");

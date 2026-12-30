@@ -174,6 +174,9 @@ export function yasakKolonlarGlobal(k: Kimlik): Set<string> {
   const ekle = (izin: string, cols: readonly string[]): void => { if (!izinVar(k, izin)) cols.forEach((c) => y.add(c)); };
   for (const t of Object.values(TABLOLAR)) for (const [izin, cols] of Object.entries(t.maske ?? {})) ekle(izin, cols);
   for (const [izin, cols] of Object.entries(KISISEL_MASKE)) ekle(izin, cols);
+  // TABLOLAR'da olmayan kayıtların denetim izi: ücret bandı ve performans notu / halef adayı
+  ekle(UCRET, ["altKurus", "ortaKurus", "ustKurus", "bantlar"]);
+  ekle("kariyer.oku", ["harf", "notAciklamasi", "hazirlik", "adaylar"]);
   return y;
 }
 
