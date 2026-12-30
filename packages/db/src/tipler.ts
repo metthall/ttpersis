@@ -1055,7 +1055,7 @@ export interface PdksEslesmeyenLokasyon {
   firmaId?: number;
 }
 
-/** Puantajdaki Yİ / Aİ günlerinden bulunan izin dönemi (kural: `izin-bul.ts`). */
+/** Puantajdaki izin günlerinden bulunan izin dönemi (kural: `izin-bul.ts`). */
 export type PuantajIzinDurumu = "YENİ" | "ÇAKIŞMA" | "KİLİTLİ" | "EŞLEŞMEMİŞ" | "YOK SAYILDI";
 export interface PuantajIzinOnerisi {
   firmaId: number;
@@ -1065,7 +1065,9 @@ export interface PuantajIzinOnerisi {
   sicil: string;
   ad: string;
   lokasyon: string | null;
-  tur: "YILLIK" | "ALACAK";
+  /** Puantajdaki gün kodu; Dİ ve Cİ mazeret izni olarak kaydedilir */
+  kod: "Yİ" | "Aİ" | "R" | "Üİ" | "DZ" | "Dİ" | "Cİ";
+  tur: "YILLIK" | "ALACAK" | "RAPOR" | "ÜCRETSİZ" | "DEVAMSIZLIK" | "MAZERET";
   baslangic: string;
   bitis: string;
   /** Bitişten sonra basımı olan ilk gün; puantajda henüz yoksa null */
@@ -1074,10 +1076,12 @@ export interface PuantajIzinOnerisi {
   durum: PuantajIzinDurumu;
   /** Aktarılamama nedeni */
   neden: string | null;
+  /** Yasal süreyi aşıyor; onaylanabilir ama kendiliğinden işaretlenmez */
+  uyari: string | null;
   /** Dönemi bölmeyen aradaki gün (ör. "05.12.2026 Rapor") */
   arada: string | null;
 }
-export interface PuantajIzinSecimi { kisiId: number; tur: "YILLIK" | "ALACAK"; baslangic: string; bitis: string }
+export interface PuantajIzinSecimi { kisiId: number; tur: "YILLIK" | "ALACAK" | "RAPOR" | "ÜCRETSİZ" | "DEVAMSIZLIK" | "MAZERET"; baslangic: string; bitis: string }
 export interface PuantajIzinSonucu { islenen: number; atlanan: Array<{ ad: string; neden: string }> }
 
 export interface PdksKadroOnerisi {

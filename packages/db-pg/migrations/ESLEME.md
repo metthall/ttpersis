@@ -213,3 +213,6 @@ Yalnız PG. Belge Okuyucu: `belge_okuma_sablonu` (alan kuralları) ve `belge_gel
 
 ## 0089 cikis_ihbar_bordroya_yaz
 SQLite v53 karşılığı. `cikis_kaydi.ihbar_bordroya_yaz` BOOLEAN: FALSE (uygulamanın yeni kayıtta yazdığı değer) ihbarı Tazminat Bordrosu'na, TRUE (istisna; eski kayıtlar) ücret bordrosuna gönderir. İhbarın vergileri `bordro_satiri.sonuc.tazminat` içinde saklanır; ayrı tablo yoktur.
+
+## 0090 puantaj_izin_turleri
+Yalnız PG. `puantaj_izin_ret.tur` denetimi ve `ix_pdks_basim_izin` rapor, ücretsiz izin, devamsızlık, babalık ve cenaze günlerini de kapsar. Kullanan: `apps/server/src/rpc/puantaj-izin.ts`.

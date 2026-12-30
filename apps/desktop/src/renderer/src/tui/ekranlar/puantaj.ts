@@ -73,9 +73,9 @@ export const puantaj: Ekran = {
       islemler: (_r, l, b) => (l.length ? [kirpKarar(b, l, "ONAY", "Kırpmayı onayla"), kirpKarar(b, l, "RET", "Ham süreyi kullan"), kirpKarar(b, l.filter((x) => x.g.kirpma), null, "Kararı kaldır")] : []),
     }),
     sekme<PuantajIzinOnerisi>({
-      ad: "Bulunan izinler", anahtar: (r) => `${r.kisiId}-${r.tur}-${r.baslangic}`, bos: "Puantajda izin kaydı eksik olan yıllık ya da alacak izin yok.",
+      ad: "Bulunan izinler", anahtar: (r) => `${r.kisiId}-${r.tur}-${r.baslangic}`, bos: "Puantajda izin kaydı eksik olan izin yok.",
       yukle: async (b) => ({ satirlar: (await api()["puantaj:izinOnerileri"](b.firmaId!)).filter((x) => x.durum !== "YOK SAYILDI") }),
-      kolonlar: [{ b: "Ad Soyad", d: (r) => r.ad, g: 26 }, { b: "Tür", d: (r) => IZIN_TURU_ADI[r.tur] }, { b: "Başlangıç", d: (r) => r.baslangic, t: "tarih" }, { b: "Bitiş", d: (r) => r.bitis, t: "tarih" }, { b: "İşbaşı", d: (r) => r.isbasi, t: "tarih" }, { b: "Gün", d: (r) => r.gun, t: "sayi", top: true }, { b: "Durum", d: (r) => (r.durum === "YENİ" ? (r.isbasi ? "hazır" : "işbaşı görünmüyor") : r.durum.toLocaleLowerCase("tr")), renk: (r) => (r.durum === "YENİ" && r.isbasi ? "iyi" : "uyari") }, { b: "Not", d: (r) => r.neden ?? r.arada }],
+      kolonlar: [{ b: "Ad Soyad", d: (r) => r.ad, g: 26 }, { b: "Tür", d: (r) => (r.tur === "MAZERET" ? GUN_KODLARI[r.kod] : IZIN_TURU_ADI[r.tur]) }, { b: "Başlangıç", d: (r) => r.baslangic, t: "tarih" }, { b: "Bitiş", d: (r) => r.bitis, t: "tarih" }, { b: "İşbaşı", d: (r) => r.isbasi, t: "tarih" }, { b: "Gün", d: (r) => r.gun, t: "sayi", top: true }, { b: "Durum", d: (r) => (r.durum === "YENİ" ? (r.isbasi ? "hazır" : "işbaşı görünmüyor") : r.durum.toLocaleLowerCase("tr")), renk: (r) => (r.durum === "YENİ" && r.isbasi ? "iyi" : "uyari") }, { b: "Not", d: (r) => r.neden ?? r.arada }],
       islemler: (_r, l, b) => {
         const hazir = l.filter((x) => x.durum === "YENİ");
         return hazir.length ? [izinKarar(b, hazir, "ONAY", "Onayla, izinlere aktar"), izinKarar(b, hazir, "RET", "Yok say")] : [];
