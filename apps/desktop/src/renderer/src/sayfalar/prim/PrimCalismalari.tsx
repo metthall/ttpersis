@@ -31,12 +31,14 @@ const kural = (c: PrimCalismaGirdisi) => (c.yontem === "SABIT" ? `Kişi başı $
 
 function CalismaFormu({ tur, ilk, kapat, bitti }: { tur: PrimCalismaTuru; ilk: PrimCalismaOzeti | null; kapat: () => void; bitti: (id: number) => unknown }) {
   const [d, setD] = useState(() => { const t = new Date(); return { ad: ilk?.ad ?? "", donem: ilk ? `${ilk.yil}-${String(ilk.ay).padStart(2, "0")}` : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`, yontem: ilk?.yontem ?? ("SABIT" as PrimCalismaYontemi), sabit: kurustanMetin(ilk?.sabitKurus), yuzde: String(ilk?.maasYuzde ?? 100), aciklama: ilk?.aciklama ?? "" }; });
+  const [mesgul, setMesgul] = useState(false);
   const kaydet = async () => {
+    setMesgul(true);
     try {
       const [yil, ay] = d.donem.split("-").map(Number) as [number, number];
       const id = await window.api["prim:calismaKaydet"](ilk?.id ?? null, { tur, ad: d.ad, yil, ay, yontem: d.yontem, sabitKurus: d.yontem === "SABIT" ? metindenKurus(d.sabit) : null, maasYuzde: d.yontem === "MAAS" ? Number(d.yuzde) : null, aciklama: d.aciklama || null });
       toast.success("Kaydedildi"); kapat(); await bitti(id);
-    } catch (e) { toast.error(hataMesaji(e)); }
+    } catch (e) { toast.error(hataMesaji(e)); } finally { setMesgul(false); }
   };
   const alan = (id: string, etiket: string, ic: React.ReactNode) => <div className="space-y-1"><Label htmlFor={id} className="text-xs">{etiket}</Label>{ic}</div>;
   return (
@@ -50,7 +52,7 @@ function CalismaFormu({ tur, ilk, kapat, bitti }: { tur: PrimCalismaTuru; ilk: P
         {d.yontem === "MAAS" && alan("pc-yuzde", "Net ücretin yüzdesi *", <Input id="pc-yuzde" required type="number" min={1} max={1000} className="h-8" value={d.yuzde} onChange={(e) => setD({ ...d, yuzde: e.target.value })} />)}
         <div className="sm:col-span-2">{alan("pc-aciklama", "Açıklama", <Input id="pc-aciklama" className="h-8" value={d.aciklama} onChange={(e) => setD({ ...d, aciklama: e.target.value })} />)}</div>
       </form>
-      <DialogFooter><Button size="sm" variant="outline" onClick={kapat}>Vazgeç</Button><Button size="sm" type="submit" form="pc-form">Kaydet</Button></DialogFooter>
+      <DialogFooter><Button size="sm" variant="outline" onClick={kapat}>Vazgeç</Button><Button size="sm" type="submit" form="pc-form" disabled={mesgul}>Kaydet</Button></DialogFooter>
     </DialogContent></Dialog>
   );
 }
@@ -89,14 +91,14 @@ export function PrimCalismalari({ tur, geri }: { tur: PrimCalismaTuru; geri: () 
   const calistir = async (is: () => Promise<string>) => { try { toast.success(await is(), { duration: 9000 }); } catch (e) { toast.error(hataMesaji(e), { duration: 12_000 }); } await yukle(); };
   const kisiYaz = (idler: number[], d: { performans?: number; elleKurus?: number | null; notu?: string | null }) => { if (c) void calistir(async () => { await window.api["prim:calismaKisiYaz"](c.id, idler, d); return "Kaydedildi"; }); };
   const kolonlar = useMemo((): ColDef<PrimCalismaKisisi>[] => [
-    { field: "ad", headerName: "Personel", flex: 1, minWidth: 160 }, { field: "sicilNo", headerName: "Sicil", width: 90 }, { field: "firmaKod", headerName: "Firma", width: 90 }, { field: "birim", headerName: "Birim", width: 100 }, { field: "lokasyon", headerName: "Lokasyon", width: 160 }, { field: "gorev", headerName: "Görev", width: 140 },
+    { field: "ad", headerName: "Personel", width: 170, pinned: "left" }, { field: "sicilNo", headerName: "Sicil", width: 90 }, { field: "firmaKod", headerName: "Firma", width: 90 }, { field: "birim", headerName: "Birim", width: 100 }, { field: "lokasyon", headerName: "Lokasyon", width: 160 }, { field: "gorev", headerName: "Görev", width: 140 },
     { field: "ucretKurus", headerName: "Net ücret", width: 110, ...SAYI_KOLONU, valueFormatter: (p) => (p.value == null ? "brüt / günlük" : kurustanMetin(p.value)) },
     { field: "performans", headerName: "Performans %", width: 115, ...SAYI_KOLONU, editable: yaz, cellEditor: "agNumberCellEditor", cellEditorParams: { min: 0, max: 300, precision: 0 }, valueSetter: (p) => { if (p.newValue != null && p.newValue !== p.oldValue) kisiYaz([p.data.personelId], { performans: Number(p.newValue) }); return false; } },
     { field: "elleKurus", headerName: "Elle tutar", width: 110, ...SAYI_KOLONU, editable: yaz, cellEditor: "agTextCellEditor", valueFormatter: (p) => kurustanMetin(p.value), cellEditorParams: (p: { value: number | null }) => ({ value: kurustanMetin(p.value) }),
       valueSetter: (p) => { try { const m = String(p.newValue ?? "").trim(), k = m ? metindenKurus(m) : null; if (k !== p.data.elleKurus) kisiYaz([p.data.personelId], { elleKurus: k }); } catch (e) { toast.error(hataMesaji(e)); } return false; } },
-    { field: "tutarKurus", headerName: "Net tutar", width: 115, ...SAYI_KOLONU, valueFormatter: (p) => (p.value == null ? "elle yazın" : kurustanMetin(p.value)), cellClassRules: { "text-destructive": (p) => p.value == null } },
-    { field: "oneri", headerName: "Bordro", width: 130, cellRenderer: (p: { value: PrimCalismaKisisi["oneri"] }) => (p.value ? <DurumRozeti ton={ONERI[p.value][1]}>{ONERI[p.value][0]}</DurumRozeti> : null) },
-    { field: "notu", headerName: "Not", width: 160, editable: yaz, valueSetter: (p) => { if ((p.newValue || null) !== p.data.notu) kisiYaz([p.data.personelId], { notu: p.newValue || null }); return false; } },
+    { field: "tutarKurus", headerName: "Net tutar", width: 115, pinned: "right", ...SAYI_KOLONU, valueFormatter: (p) => (p.value == null ? "elle yazın" : kurustanMetin(p.value)), cellClassRules: { "text-destructive": (p) => p.value == null } },
+    { field: "oneri", headerName: "Bordro", width: 130, pinned: "right", cellRenderer: (p: { value: PrimCalismaKisisi["oneri"] }) => (p.value ? <DurumRozeti ton={ONERI[p.value][1]}>{ONERI[p.value][0]}</DurumRozeti> : null) },
+    { field: "notu", headerName: "Not", minWidth: 160, flex: 1, editable: yaz, valueSetter: (p) => { if ((p.newValue || null) !== p.data.notu) kisiYaz([p.data.personelId], { notu: p.newValue || null }); return false; } },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [yaz, c?.id]);
   const onayla = () => { if (!c || !onay) return; return calistir(async () => {
@@ -129,9 +131,9 @@ export function PrimCalismalari({ tur, geri }: { tur: PrimCalismaTuru; geri: () 
             <div className="flex min-h-0 flex-col gap-3">
               <BilgiSeridi><b>{kural(c)}</b> × performans. Elle yazılan tutar her zaman geçerlidir. Toplam <b>{kurustanMetin(c.toplamKurus)} ₺ net</b>, {c.oneri.bekleyen} onay bekliyor, {c.oneri.onayli} bordroda{c.oneri.reddedilen ? `, ${c.oneri.reddedilen} reddedildi ya da geri alındı` : ""}.{c.eksikSayisi ? ` ${c.eksikSayisi} kişinin ücreti brüt ya da günlük: tutarını elle yazın.` : ""}{c.aciklama ? ` ${c.aciklama}` : ""}</BilgiSeridi>
               <VeriTablosu<PrimCalismaKisisi> baslik={c.ad} sinif="min-h-0 flex-1" rowData={c.kisiler} columnDefs={kolonlar} getRowId={(p) => String(p.data.personelId)} defaultColDef={{ sortable: true, filter: true, resizable: true }}
-                rowSelection={{ mode: "multiRow", checkboxes: true, headerCheckbox: true, enableClickSelection: false }} onSelectionChanged={(e) => setSecili(e.api.getSelectedRows().map((k) => k.personelId))} overlayNoRowsTemplate="Kişi yok. Kişileri ekle ile başlayın."
+                rowSelection={{ mode: "multiRow", checkboxes: true, headerCheckbox: true, selectAll: "filtered", enableClickSelection: false }} onSelectionChanged={(e) => setSecili(e.api.getSelectedRows().map((k) => k.personelId))} overlayNoRowsTemplate="Kişi yok. Kişileri ekle ile başlayın."
                 araclar={<>
-                  {yaz && <><Button size="sm" variant="outline" className="h-7" onClick={() => setEkle(true)}>Kişileri ekle</Button><Button size="sm" variant="outline" className="h-7" disabled={!secili.length} onClick={() => setOnay("cikar")}>Çıkar</Button><Button size="sm" variant="ghost" className="h-7" onClick={() => setForm(c)}>Düzenle</Button><Button size="sm" variant="ghost" className="h-7" onClick={() => setOnay("sil")}>Sil</Button></>}
+                  {yaz && <><Button size="sm" variant="outline" className="h-7" onClick={() => setEkle(true)}>Kişileri ekle</Button>{c.yontem === "MAAS" && <Button size="sm" variant="outline" className="h-7" disabled={!c.kisiSayisi} onClick={() => void calistir(async () => { const n = await window.api["prim:calismaUcretYenile"](c.id); return n ? `${n} kişinin ücreti yenilendi` : "Ücretler güncel"; })}>Ücretleri yenile</Button>}<Button size="sm" variant="outline" className="h-7" disabled={!secili.length} onClick={() => setOnay("cikar")}>Çıkar</Button><Button size="sm" variant="ghost" className="h-7" onClick={() => setForm(c)}>Düzenle</Button><Button size="sm" variant="ghost" className="h-7" onClick={() => setOnay("sil")}>Sil</Button></>}
                   {gonderir && !!c.oneri.bekleyen && <Button size="sm" variant="outline" className="h-7" onClick={() => setOnay("geri")}>Öneriyi geri çek</Button>}
                   {gonderir && (c.durum === "TASLAK" || !!c.oneri.reddedilen) && <Button size="sm" className="h-7" disabled={!c.kisiSayisi} onClick={() => setOnay("gonder")}>Bordroya öner</Button>}
                 </>} />

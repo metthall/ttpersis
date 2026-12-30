@@ -196,6 +196,7 @@ export const mesaiExcelKanallari = {
     if (on.genelHatalar.length) throw new HttpHatasi(422, "gecersiz-girdi", on.genelHatalar[0]!);
     const sec = secim ? new Set(secim) : null;
     return islem(c.db, async (q) => {
+      await mesaiAyiAcik(q, firmaId, yil, ay);
       let yazilan = 0, atlanan = 0;
       for (const s of on.satirlar) {
         if (s.durum === "HATA" || s.personelId === null) { atlanan++; continue; }
@@ -222,6 +223,7 @@ export const mesaiExcelKanallari = {
     await mesaiAyiAcik(c.db, firmaId, yil, ay);
     const sec = secim ? new Set(secim) : null;
     return islem(c.db, async (q) => {
+      await mesaiAyiAcik(q, firmaId, yil, ay);
       const tumu = (await q.query<{ id: number; personel_id: number }>(
         "SELECT e.* FROM mesai_excel e JOIN personel p ON p.id = e.personel_id WHERE p.firma_id = $1 AND e.yil = $2 AND e.ay = $3", [firmaId, yil, ay])).rows;
       let silinen = 0;
@@ -255,6 +257,7 @@ export const mesaiExcelKanallari = {
       throw new HttpHatasi(kod === 4 ? 409 : 503, kod === 4 ? "yedek-suruyor" : "yedek-alinamadi", (e as Error).message);
     }
     return islem(c.db, async (q) => {
+      await mesaiAyiAcik(q, firmaId, yil, ay); // yedek alınırken ay kapatılmış olabilir
       const m = await mesaiAyiHesapla(q, k, firmaId, yil, ay, bugun);
       if (!m.bitti) throw new HttpHatasi(409, "ay-bitmedi", "Ay bitmeden mesai onaylanmaz");
       if (m.bordroKilitli) throw new HttpHatasi(409, "ay-kilitli", "Bu ayın bordrosu kilitli; mesai onaylamak için önce kilidi açın");
@@ -301,6 +304,7 @@ export const mesaiExcelKanallari = {
     await kilitGerekli(c.db, k, firmaId, yil, ay);
     await mesaiAyiAcik(c.db, firmaId, yil, ay);
     return islem(c.db, async (q) => {
+      await mesaiAyiAcik(q, firmaId, yil, ay);
       const bordro = await bordroGetir(q, firmaId, yil, ay);
       if (bordro.durum === "KİLİTLİ") throw new HttpHatasi(409, "ay-kilitli", "Bu ayın bordrosu kilitli; önce kilidi açın");
       const sonSatirlar = new Map(bordro.satirlar.filter((s) => s.istihdamId === null).map((s) => [s.personelId, s]));

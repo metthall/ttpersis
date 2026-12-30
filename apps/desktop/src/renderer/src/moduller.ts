@@ -124,6 +124,7 @@ const MODUL_IZNI: Record<string, string> = {
 /** Modül, ana okuma kanalları için ek izinler de ister (yoksa ekran açılışta 403 alıp boş kalırdı): menüde görünmez. */
 const MODUL_EK_IZIN: Record<string, string[]> = {
   mesai: ["bordro.oku", "alan.ucret"], prim: ["alan.ucret"], ucretlendirme: ["alan.ucret"], karsilastirma: ["bordro.oku", "alan.ucret"], aktarim: ["personel.yaz", "alan.ucret"], sgkRapor: ["alan.tc", "kaynak.oku"],
+  yhYolYakit: ["alan.ucret"], yhSaglik: ["alan.ucret"], yhHediye: ["alan.ucret"], yhAracGsm: ["alan.ucret"], yhOzet: ["alan.ucret"], yhKurallar: ["alan.ucret"],
 };
 export const kullaniciIzinleri = (): readonly string[] | null => (window as unknown as { __izinler?: string[] }).__izinler ?? null;
 /** Sunucu sürümünde (PostgreSQL) karşılığı henüz olmayan modüller: web'de menüde gösterilmez (masaüstünde hepsi açık). Şu an yok. */

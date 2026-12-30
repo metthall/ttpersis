@@ -1,6 +1,6 @@
+import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
-import { PythonIsci } from "../src/cikti/isci.js";
 import { sessizLog } from "../src/log.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
 import { sunucuOlustur } from "../src/sunucu.js";
@@ -10,7 +10,8 @@ const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
 const PAROLA = "Sifre-Deneme-4471";
 
 describe.skipIf(!process.env.TT_DB_PASSWORD)("Yan Haklar — gerçek PostgreSQL (uydurma veri)", () => {
-  const isci = new PythonIsci();
+  let excel: { basliklar: string[]; satirlar: unknown[][] } = { basliklar: [], satirlar: [] };
+  const isci = { cagir: async () => ({ dosya: "", sayfalar: ["Liste"], sayfa: "Liste", baslikSatiri: 1, basliklar: excel.basliklar, satirlar: excel.satirlar.map((h, i) => ({ no: i + 2, h })) }), durdur: () => undefined } as never;
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban: string, admin = "", ikX = "", muhX = "";
   const sema = `t_yanhak_${Date.now().toString(36)}`;
   let fX = 0, fY = 0, sX = 0, pA = 0, pB = 0, pAyr = 0, pY = 0;
@@ -41,7 +42,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yan Haklar — gerçek PostgreSQL 
     havuz = havuzOlustur(cfg, { sema });
     await migrasyonUygula(havuz);
     const s = sunucuOlustur({ cfg: { host: "127.0.0.1", port: 0, tls: null }, havuz, log: sessizLog, ayar: AYAR, isci });
-    durdur = async () => { isci.durdur(); await s.durdur(); };
+    durdur = async () => { await s.durdur(); };
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
     fX = Number((await sql("INSERT INTO firma (kod, unvan) VALUES ('UX','Örnek Firma X A.Ş.') RETURNING id"))[0].id);
     fY = Number((await sql("INSERT INTO firma (kod, unvan) VALUES ('UY','Örnek Firma Y A.Ş.') RETURNING id"))[0].id);
@@ -146,5 +147,37 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yan Haklar — gerçek PostgreSQL 
     await tamam(admin, "yanhak:kaydet", "kural", null, { tur: "SAĞLIK", gorev: "kasiyer", kidem_ay: 60, baslangic: "2020-01-01" });
     expect((await ay(admin, 12)).eksikler.map((e: any) => e.personelId)).toEqual([pY]);
     expect(pB).toBeGreaterThan(0);
+  });
+  it("aynı ayda çakışan ikinci nakit hak reddedilir; ay ortasında değişen nakit hak kişi bazında atlanır", async () => {
+    const hak = (ek: object) => ({ personel_id: pY, tur: "LOJMAN", sekil: "AYLIK", tutar_kurus: 400_000, odeme: "NAKİT", baslangic: "2026-01-01", ...ek });
+    const ilk = await tamam(admin, "yanhak:kaydet", "hak", null, hak({}));
+    await hata(admin, "yanhak:kaydet", 409, "hak", null, hak({ plan: "Yeni", baslangic: "2026-10-16", tutar_kurus: 500_000 }));
+    await tamam(admin, "yanhak:kaydet", "hak", ilk, hak({ bitis: "2026-10-15" }));
+    await tamam(admin, "yanhak:kaydet", "hak", null, hak({ plan: "Yeni", baslangic: "2026-10-16", tutar_kurus: 500_000 }));
+    expect((await tamam(admin, "yanhak:bordroyaOner", 2026, 10)).atlanan.join()).toMatch(/UY: 1 kişi önerilmedi/);
+    expect(await sql("SELECT 1 FROM modul_onerisi WHERE kaynak_modul = 'yanhak' AND personel_id = $1 AND ay = 10 AND durum = 'onerildi'", [pY])).toEqual([]);
+  });
+
+  it("Excel: ön izleme yazmaz; hatalı satır ötekini bozmaz; ikinci yükleme aynıdır; boş ya da eksik sütun dolu alanı silmez", async () => {
+    const yukle = async () => {
+      const wb = new ExcelJS.Workbook(); wb.addWorksheet("S").addRow(["x"]);
+      const r = await fetch(`${taban}/api/yukle?amac=yanhak&ad=liste.xlsx`, { method: "POST", headers: { authorization: `Bearer ${admin}` }, body: new Uint8Array(await wb.xlsx.writeBuffer()) });
+      const j = await r.json() as { id: string };
+      expect(r.status, JSON.stringify(j)).toBeLessThan(300);
+      return tamam(admin, "yanhak:excelOku", "varlik", `yukleme:${j.id}`);
+    };
+    const uygula = async () => tamam(admin, "yanhak:excelUygula", "varlik", (await yukle()).anahtar);
+    const oku = async () => (await sql("SELECT ad, aylik_kurus::int AS aylik, limit_kurus::int AS limit FROM yanhak_varlik WHERE kod = '34 ORN 99'"))[0];
+    const durum = (r: any) => r.satirlar.map((s: any) => s.durum);
+    excel = { basliklar: ["Firma kodu", "Tür", "Plaka / hat no", "Model / tarife", "Aylık sabit gider", "Aylık limit", "Başlangıç"], satirlar: [["UX", "ARAÇ", "34 ORN 99", "Model A", 25_000, 5_000, "01.01.2026"], ["YOK", "ARAÇ", "34 ORN 98", null, null, null, "01.01.2026"]] };
+    expect(durum(await yukle())).toEqual(["YENİ", "HATA"]);
+    expect(await oku()).toBeUndefined();
+    expect(durum(await uygula())).toEqual(["YENİ", "HATA"]);
+    expect(await oku()).toEqual({ ad: "Model A", aylik: 2_500_000, limit: 500_000 });
+    expect(durum(await uygula())).toEqual(["AYNI", "HATA"]);
+    excel = { basliklar: ["Firma kodu", "Tür", "Plaka / hat no", "Aylık sabit gider", "Başlangıç", "Aylık limit"], satirlar: [["UX", "ARAÇ", "34 ORN 99", 26_000, "01.01.2026", null]] };
+    const r = await uygula();
+    expect([durum(r), r.satirlar[0].degisen]).toEqual([["DEĞİŞİR"], expect.stringContaining("Aylık sabit gider")]);
+    expect(await oku()).toEqual({ ad: "Model A", aylik: 2_600_000, limit: 500_000 });
   });
 });

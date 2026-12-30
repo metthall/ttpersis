@@ -177,13 +177,18 @@ export function yasakKolonlarGlobal(k: Kimlik): Set<string> {
   return y;
 }
 
-/** Denetim izi satırlarında (eski/yeni) kullanıcının göremeyeceği kolonları çıkarır. */
+/** Tablo tanımı olmayan modüllerin denetim izinde geçen, kişiye ödenen tutarlar (yan hak, prim çalışması, kişiye özel mesai, bordro önerisi). */
+const DENETIM_UCRETI = ["sabit_kurus", "sabitKurus", "elle_kurus", "elleKurus", "hak_kurus", "birim_kurus", "kullanilan_kurus", "calisan_kurus", "net_kurus", "netKurus", "oncekiKurus"];
+
+/** Denetim izi satırlarında (eski/yeni) kullanıcının göremeyeceği kolonları çıkarır; iç nesne ve listelere de bakar. */
 export function denetimSuz<T extends Record<string, unknown>>(k: Kimlik, satirlar: T[]): T[] {
   const y = yasakKolonlarGlobal(k);
+  if (!izinVar(k, UCRET)) DENETIM_UCRETI.forEach((x) => y.add(x));
   if (!y.size) return satirlar;
   const suz = (v: unknown): unknown => {
-    if (v === null || typeof v !== "object" || Array.isArray(v) || v instanceof Date) return v;
-    return Object.fromEntries(Object.entries(v as object).filter(([c]) => !y.has(c)));
+    if (v === null || typeof v !== "object" || v instanceof Date) return v;
+    if (Array.isArray(v)) return v.map(suz);
+    return Object.fromEntries(Object.entries(v as object).filter(([c]) => !y.has(c)).map(([c, x]) => [c, suz(x)]));
   };
   return satirlar.map((r) => ({ ...r, ...("eski" in r ? { eski: suz(r.eski) } : {}), ...("yeni" in r ? { yeni: suz(r.yeni) } : {}) }));
 }

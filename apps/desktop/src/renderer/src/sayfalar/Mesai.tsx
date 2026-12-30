@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LISTE_SUZGEC } from "@/components/TabloSuzgeci";
 import { VeriTablosu } from "@/components/VeriTablosu";
+import { islemIzni } from "@/lib/alan-izin";
 import { hataMesaji, tl } from "@/lib/bicim";
 import { ISLEM_KOLONU, ORTA_KOLON } from "@/lib/grid";
 import { cn } from "@/lib/utils";
@@ -146,6 +147,7 @@ export default function Mesai() {
   const [onayAcik, setOnayAcik] = useState(false);
   const [carpanAcik, setCarpanAcik] = useState(false);
   const [ozel, setOzel] = useState<Satir | null>(null);
+  const acabilir = islemIzni("mesai.geriAl");
   const [kapanisSor, setKapanisSor] = useState(false);
   // Tüm firmalar'da tek firmaya yazan işlemler (Excel yükleme, bordroya onay) firmayı işlemin içinde sorar
   const [islemFirma, setIslemFirma] = useState<Firma | null>(null);
@@ -346,7 +348,7 @@ export default function Mesai() {
         <Button size="sm" variant="outline" disabled={saltOkunur || yazilacak.length === 0} onClick={() => setDepoOnayi(true)}>
           Eksileri depoya yaz ({yazilacak.length})
         </Button>
-        <Button size="sm" variant="outline" disabled={saltOkunur || !veri?.bitti} onClick={() => setKapanisSor(true)} data-mesai-kapanis>
+        <Button size="sm" variant="outline" disabled={saltOkunur || !veri?.bitti || (hepsiKapali && !acabilir)} title={hepsiKapali && !acabilir ? "Ayı yeniden açma izniniz yok" : undefined} onClick={() => setKapanisSor(true)} data-mesai-kapanis>
           {hepsiKapali ? <><LockOpen /> Ayı yeniden aç</> : <><Lock /> Ayı kapat</>}
         </Button>
         <Button size="sm" disabled={saltOkunur || !veri?.bitti || kilitli || !onaylanabilir} onClick={() => (firma ? setOnayAcik(true) : setFirmaSorulan("onay"))}>
@@ -413,7 +415,7 @@ export default function Mesai() {
               toast.success("Onay geri alındı");
             }),
           }] : []),
-          ...(!saltOkunur && satir.bicim === "ÖZEL" && satir.personelId !== null ? [{
+          ...(!saltOkunur && islemIzni("alan.ucret.degistir") && satir.bicim === "ÖZEL" && satir.personelId !== null ? [{
             etiket: "Kişiye özel hesap…",
             ikon: SlidersHorizontal,
             onClick: () => setOzel(satir),
@@ -449,7 +451,7 @@ export default function Mesai() {
               <DialogTitle>{hepsiKapali ? "Mesai ayını yeniden aç" : "Mesai ayını kapat"}</DialogTitle>
               <DialogDescription>
                 {donemAdi(donem!)} · {firma?.kod ?? (hepsiKapali ? "tüm firmalar" : hedefler.filter((f) => !veri.kapaliFirmalar.includes(f.kod)).map((f) => f.kod).join(", "))}.{" "}
-                {hepsiKapali ? "Açılınca Excel, onay, depo ve mahsup yeniden değiştirilebilir." : "Kapalı ayda Excel, onay, depo ve mahsup değiştirilemez; bordro etkilenmez. Ay sonradan yeniden açılabilir."}
+                {hepsiKapali ? "Açılınca Excel, onay, depo ve mahsup yeniden değiştirilebilir." : "Kapalı ayda Excel, onay, depo ve mahsup değiştirilemez; bordro etkilenmez. "}{!hepsiKapali && (acabilir ? "Ay sonradan yeniden açılabilir." : "Yeniden açma izniniz yok; açmak için yetkili birine gerekir.")}
               </DialogDescription>
             </DialogHeader>
             {!hepsiKapali && (onaysiz > 0 || degisen > 0 || yazilacak.length > 0) && (
@@ -470,7 +472,7 @@ export default function Mesai() {
         </Dialog>
       )}
       {firmaSorulan && (
-        <FirmaSecimPenceresi firmalar={firmalar} baslik={firmaSorulan === "excel" ? "Mesai Excel'i hangi firma için?" : "Hangi firmanın mesaisi bordroya işlensin?"}
+        <FirmaSecimPenceresi firmalar={firmalar.filter((f) => !tumu.some((s) => s.firmaId === f.id && s.kilitli))} aciklama="Bu işlem tek firmaya yazılır. Bordrosu kilitli ya da mesai ayı kapalı firmalar listelenmez." baslik={firmaSorulan === "excel" ? "Mesai Excel'i hangi firma için?" : "Hangi firmanın mesaisi bordroya işlensin?"}
           kapat={() => setFirmaSorulan(null)}
           sec={(f) => { setIslemFirma(f); if (firmaSorulan === "excel") setExcelAcik(true); else setOnayAcik(true); setFirmaSorulan(null); }} />
       )}

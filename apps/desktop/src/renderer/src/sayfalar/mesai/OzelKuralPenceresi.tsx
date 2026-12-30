@@ -4,13 +4,16 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import type { MesaiOzelKural, MesaiSatiri } from "../../../../shared/api";
+import { Onay } from "@/components/Onay";
 import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { sayiMetni, tl } from "@/lib/bicim";
+import { AY_ADI } from "@/lib/donem";
 
+const ayYaz = (d: string) => `${AY_ADI[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 const sayi = (n: number) => String(n).replace(".", ",");
 const coz = (s: string) => { try { return s.trim() ? Number(sayiMetni(s)) : NaN; } catch { return NaN; } };
 
@@ -34,6 +37,7 @@ export function OzelKuralPenceresi({ satir, donem, kapat, islem }: Props) {
   const [sinir, setSinir] = useState(k?.ustSinirDk ? sayi(Math.round((k.ustSinirDk / 60) * 100) / 100) : "");
   const [sabit, setSabit] = useState(k?.sabitKurus ? sayi(k.sabitKurus / 100) : "");
   const [aciklama, setAciklama] = useState(k?.aciklama ?? "");
+  const [silOnay, setSilOnay] = useState(false);
   const [baslangic, setBaslangic] = useState(donem);
 
   const gonder = async () => {
@@ -58,7 +62,7 @@ export function OzelKuralPenceresi({ satir, donem, kapat, islem }: Props) {
         <DialogHeader>
           <DialogTitle>{satir.ad} · kişiye özel hesap</DialogTitle>
           <DialogDescription>
-            {k ? `Geçerli kural: ${ozelKuralMetni(k)} (${k.baslangic} ayından beri).` : "Henüz kural yok; bu kişinin mesai tutarı 0 kalır."} Bordroya yine yalnız onayla yazılır.
+            {k ? `Geçerli kural: ${ozelKuralMetni(k)} (${ayYaz(k.baslangic)} ayından beri).` : "Henüz kural yok; bu kişinin mesai tutarı 0 kalır."} Bordroya yine yalnız onayla yazılır.
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3">
@@ -76,10 +80,13 @@ export function OzelKuralPenceresi({ satir, donem, kapat, islem }: Props) {
         </div>
         {tur === "SABİT" && <p className="text-xs text-muted-foreground">Kişinin o ay çalışılan günü yoksa tutar önerilmez.</p>}
         <DialogFooter>
-          {k && <Button variant="outline" className="mr-auto text-destructive" onClick={() => void islem(() => window.api["mesai:ozelKuralSil"](satir.firmaId, satir.personelId!, k.baslangic), "Kural silindi")}>Kuralı sil</Button>}
+          {k && <Button variant="outline" className="mr-auto text-destructive" onClick={() => setSilOnay(true)}>Kuralı sil</Button>}
           <Button variant="outline" onClick={kapat}>Vazgeç</Button>
           <Button onClick={() => void gonder()}>Kaydet</Button>
         </DialogFooter>
+        {k && <Onay acik={silOnay} kapat={() => setSilOnay(false)} baslik="Kural silinsin mi?"
+          aciklama={`${ayYaz(k.baslangic)} ayından beri geçerli kural silinecek; o aydan sonraki açık ayların mesai hesabı değişir. Yalnız bundan sonrasını değiştirmek için silmek yerine yeni ayla kaydedin.`}
+          onayla={() => islem(() => window.api["mesai:ozelKuralSil"](satir.firmaId, satir.personelId!, k.baslangic), "Kural silindi")} />}
       </DialogContent>
     </Dialog>
   );

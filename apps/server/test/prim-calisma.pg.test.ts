@@ -111,4 +111,22 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("İkramiye ve Merkez – Depo prim 
     expect(o.merkezDepo).toMatchObject({ calismaSayisi: 1, lokasyonSayisi: 1, personelSayisi: 1, toplamKurus: 250_000 });
     expect([fY, sX, pB].every(Boolean)).toBe(true);
   });
+  it("ay içinde firma değiştiren kişi bir kez eklenir; ücret değişince yenilenmeden gönderilmez; kişi varken ay değişmez", async () => {
+    const kisi = (await sql("INSERT INTO kisi (tc_kimlik_no, ad, soyad) VALUES ('10000000146','Personel C','Örnek') RETURNING id"))[0].id;
+    await sql("UPDATE personel SET kisi_id = $1 WHERE id = ANY($2::bigint[])", [kisi, [pAyr, pY]]);
+    await sql("UPDATE personel SET ise_giris = '2026-11-11', tahakkuk_sekli = 'NET' WHERE id = $1", [pY]);
+    const c = await tamam(admin, "prim:calismaKaydet", null, yeni({ tur: "MERKEZ_DEPO", ad: "Firma değişimi" }));
+    await sql("UPDATE personel SET lokasyon_id = (SELECT id FROM lokasyon LIMIT 1) WHERE id = ANY($1::bigint[])", [[pAyr, pY]]);
+    expect(await tamam(admin, "prim:calismaKisiEkle", c, { firmaId: null, birim: null, kidemAy: 0 })).toBe(2);
+    expect((await tamam(admin, "prim:calismaGetir", c)).kisiler.map((k: any) => k.personelId).sort()).toEqual([pA, pY].sort());
+    await hata(admin, "prim:calismaKaydet", 409, c, yeni({ tur: "MERKEZ_DEPO", ad: "Firma değişimi", ay: 12 }));
+    await tamam(admin, "prim:calismaKisiCikar", c, [pA]);
+    await tamam(admin, "prim:calismaGonder", c);
+    await sql("UPDATE personel SET ucret_kurus = 4000000 WHERE id = $1", [pY]);
+    expect((await hata(admin, "prim:calismaGonder", 409, c)).mesaj).toMatch(/Ücretleri yenile/);
+    expect(await tamam(admin, "prim:calismaUcretYenile", c)).toBe(1);
+    // Değişiklik bekleyen öneriyi düşürür: eski tutar onaylanamaz
+    expect((await oneriler()).filter((o) => o.p === pY && o.kalem === "TEŞVİK PRİMİ" && o.durum === "onerildi")).toEqual([]);
+    expect(await tamam(admin, "prim:calismaGonder", c)).toMatchObject({ onerilen: 1, toplamKurus: 2_000_000 });
+  });
 });

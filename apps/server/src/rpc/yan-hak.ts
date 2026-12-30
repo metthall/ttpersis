@@ -87,10 +87,10 @@ async function denetle(q: Istemci, k: Kimlik, tablo: YanHakTablosu, s: Kayit, id
       const v = await varlikKapisi(q, k, s.varlik_id as number, true);
       const p = await kisiKapisi(q, k, s.personel_id as number);
       if (p.cikis && String(s.baslangic) > p.cikis) throw hata422(`Kişi ${gosterTarih(p.cikis)} tarihinde ayrılmış; zimmet daha sonra başlayamaz`);
-      const c = (await q.query<{ ad: string; bas: string; bit: string | null }>(
-        `SELECT p.ad || ' ' || p.soyad AS ad, to_char(z.baslangic,'YYYY-MM-DD') AS bas, to_char(z.bitis,'YYYY-MM-DD') AS bit FROM yanhak_zimmet z JOIN personel p ON p.id = z.personel_id
+      const c = (await q.query<{ ad: string; firma_id: number; bas: string; bit: string | null }>(
+        `SELECT p.ad || ' ' || p.soyad AS ad, p.firma_id, to_char(z.baslangic,'YYYY-MM-DD') AS bas, to_char(z.bitis,'YYYY-MM-DD') AS bit FROM yanhak_zimmet z JOIN personel p ON p.id = z.personel_id
           WHERE z.varlik_id = $1 AND z.id IS DISTINCT FROM $2 AND z.baslangic <= COALESCE($4::date, 'infinity') AND COALESCE(z.bitis, 'infinity') >= $3::date LIMIT 1`, [s.varlik_id, id, s.baslangic, s.bitis])).rows[0];
-      if (c) throw new HttpHatasi(409, "cakisma", `${v.kod} bu tarihlerde ${c.ad} üzerinde (${gosterTarih(c.bas)} – ${c.bit ? gosterTarih(c.bit) : "sürüyor"}). Önce o zimmete bitiş tarihi verin.`);
+      if (c) throw new HttpHatasi(409, "cakisma", `${v.kod} bu tarihlerde ${firmaErisimi(k, Number(c.firma_id)) ? c.ad : "başka bir firmanın çalışanı"} üzerinde (${gosterTarih(c.bas)} – ${c.bit ? gosterTarih(c.bit) : "sürüyor"}). Önce o zimmete bitiş tarihi verin.`);
       return;
     }
     case "gider":
@@ -103,6 +103,12 @@ async function denetle(q: Istemci, k: Kimlik, tablo: YanHakTablosu, s: Kayit, id
       if (s.calisan_kurus != null && Number(s.calisan_kurus) > Number(s.tutar_kurus)) throw hata422("Çalışan payı tutardan büyük olamaz");
       if ((await q.query("SELECT 1 FROM yanhak_hak WHERE personel_id = $1 AND tur = $2 AND baslangic = $3 AND COALESCE(plan,'') = COALESCE($4,'') AND id IS DISTINCT FROM $5", [s.personel_id, s.tur, s.baslangic, s.plan, id])).rowCount)
         throw new HttpHatasi(409, "cakisma", "Bu kişide aynı tür, plan ve başlangıçla kayıt var");
+      if (s.odeme === "NAKİT") {
+        const c = (await q.query<{ bas: string; bit: string | null }>(
+          `SELECT to_char(baslangic,'YYYY-MM-DD') AS bas, to_char(bitis,'YYYY-MM-DD') AS bit FROM yanhak_hak WHERE personel_id = $1 AND tur = $2 AND odeme = 'NAKİT' AND id IS DISTINCT FROM $3
+              AND baslangic <= COALESCE($5::date, 'infinity') AND COALESCE(bitis, 'infinity') >= $4::date LIMIT 1`, [s.personel_id, s.tur, id, s.baslangic, s.bitis])).rows[0];
+        if (c) throw new HttpHatasi(409, "cakisma", `Bu kişide aynı tarihlerde başka bir nakit kayıt var (${gosterTarih(c.bas)} – ${c.bit ? gosterTarih(c.bit) : "sürüyor"}); ikisi birden bordroya önerilirdi. Önce o kayda bitiş tarihi verin.`);
+      }
       return;
     case "zeyil": await kisiKapisi(q, k, s.personel_id as number); return;
     case "destek":
@@ -127,7 +133,7 @@ async function eskiKayit(q: Istemci, k: Kimlik, tablo: YanHakTablosu, id: number
   const e = (await q.query<Kayit>(`SELECT ${sutunlar(tablo)} FROM yanhak_${tablo} x WHERE x.id = $1 FOR UPDATE`, [id])).rows[0];
   if (!e) throw yok();
   cevir(e);
-  if (tablo === "varlik") firmaKapisi(k, e.firma_id as number);
+  if (tablo === "varlik") { if (!firmaErisimi(k, e.firma_id as number)) throw yok(); }
   else if (tablo === "destek") destekKapisi(k, e.firma_id);
   else if (tablo === "kural") tumFirmaKapisi(k, "Hak kurallarını değiştirmek için bütün firmalara yetki gerekir");
   else if (e.varlik_id != null) await varlikKapisi(q, k, e.varlik_id as number);
@@ -135,13 +141,16 @@ async function eskiKayit(q: Istemci, k: Kimlik, tablo: YanHakTablosu, id: number
   return e;
 }
 
-/** Ekler ya da değiştirir; değişen yoksa yazmaz. `ek`: tanımda olmayan sütun (gider sırası). */
-async function yazTx(q: Istemci, c: Ctx, tablo: YanHakTablosu, id: number | null, veri: unknown, ek: Record<string, number> = {}): Promise<{ id: number; sonuc: "YENİ" | "DEĞİŞİR" | "AYNI" }> {
+type YazSonucu = { id: number; sonuc: "YENİ" | "DEĞİŞİR" | "AYNI"; degisen?: string };
+const goster = (a: YanHakAlani, v: unknown): string => (v == null ? "boş" : a.tip === "tutar" ? (Number(v) / 100).toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : a.tip === "tarih" ? gosterTarih(String(v)) : a.tip === "firma" ? "başka firma" : String(v));
+/** Ekler ya da değiştirir; değişen yoksa yazmaz. `ek`: tanımda olmayan sütun (gider sırası). `koru`: verilmeyen alan eski değerinde kalır (Excel). */
+async function yazTx(q: Istemci, c: Ctx, tablo: YanHakTablosu, id: number | null, veri: unknown, ek: Record<string, number> = {}, koru = false): Promise<YazSonucu> {
   const k = c.kimlik!;
   const eski = id === null ? null : await eskiKayit(q, k, tablo, id);
   if (eski) for (const a of ["varlik_id", "destek_id"]) if (eski[a] != null && Number((veri as Kayit)?.[a]) !== eski[a]) throw hata422("Kayıt başka bir varlığa ya da desteğe taşınamaz");
-  const s = duzelt(tablo, veri);
+  const s = duzelt(tablo, eski && koru ? { ...Object.fromEntries(YANHAK_ALANLARI[tablo].map((t) => [t.alan, eski[t.alan]])), ...(veri as Kayit) } : veri);
   await denetle(q, k, tablo, s, id);
+  if (tablo === "destek" && eski && s.firma_id !== eski.firma_id && (await q.query("SELECT 1 FROM yanhak_destek_kisi WHERE destek_id = $1 LIMIT 1", [id])).rowCount) throw new HttpHatasi(409, "bagli-kayit", "Kişisi olan desteğin firması değiştirilemez; yeni destek açın");
   if (eski && Object.keys(s).every((a) => s[a] === eski[a])) return { id: id!, sonuc: "AYNI" };
   const yaz = { ...s, ...(eski ? {} : ek) }, adlar = Object.keys(yaz), degerler = Object.values(yaz);
   if (!eski && tablo === "gider" && (await q.query("SELECT 1 FROM yanhak_gider WHERE varlik_id = $1 AND tarih = $2 AND tur = $3 AND tutar_kurus = $4 AND COALESCE(belge_no,'') = COALESCE($5,'') AND sira = $6",
@@ -149,8 +158,13 @@ async function yazTx(q: Istemci, c: Ctx, tablo: YanHakTablosu, id: number | null
   const yeniId = eski
     ? (await q.query(`UPDATE yanhak_${tablo} SET ${adlar.map((a, i) => `${a} = $${i + 2}`).join(", ")}, guncelleme = now() WHERE id = $1`, [id, ...degerler]), id!)
     : Number((await q.query<{ id: number }>(`INSERT INTO yanhak_${tablo} (${adlar.join(", ")}) VALUES (${adlar.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING id`, degerler)).rows[0]!.id);
+  if (tablo === "destek" && eski && s.birim_kurus !== eski.birim_kurus) {
+    // Yeni tutar, teslim edilmemiş ve elle değiştirilmemiş kişilere de uygulanır
+    const r = await q.query<{ id: number }>("UPDATE yanhak_destek_kisi SET hak_kurus = $2, guncelleme = now() WHERE destek_id = $1 AND hak_kurus = $3 AND teslim IS NULL RETURNING id", [id, s.birim_kurus, eski.birim_kurus]);
+    if (r.rowCount) await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "yanhak_destek", kayitId: yeniId, islem: "GÜNCELLE", olay: "KISI_TUTARI", eski: { hak_kurus: eski.birim_kurus }, yeni: { hak_kurus: s.birim_kurus, kisiler: r.rows.map((x) => Number(x.id)) }, ip: c.ip });
+  }
   await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: `yanhak_${tablo}`, kayitId: yeniId, islem: eski ? "GÜNCELLE" : "EKLE", eski: eski ?? undefined, yeni: s, ip: c.ip });
-  return { id: yeniId, sonuc: eski ? "DEĞİŞİR" : "YENİ" };
+  return eski ? { id: yeniId, sonuc: "DEĞİŞİR", degisen: YANHAK_ALANLARI[tablo].filter((t) => s[t.alan] !== eski[t.alan]).map((t) => `${t.ad}: ${goster(t, eski[t.alan])} → ${goster(t, s[t.alan])}`).join(", ") } : { id: yeniId, sonuc: "YENİ" };
 }
 
 /* ------------------------------------------------------------------ Okuma */
@@ -234,21 +248,21 @@ async function excelIsle(q: Istemci, c: Ctx, tur: YanHakExcelTuru, kaynak: IceKa
       konu = String(v._kod ?? v.kod ?? v._sicil ?? "");
       const { _firma, _sicil, _zimmet, _kod, ...kayit } = v;
       const firmaKod = _firma ? String(_firma) : null;
-      let r: { id: number; sonuc: "YENİ" | "DEĞİŞİR" | "AYNI" };
+      let r: YazSonucu;
       if (tur === "varlik") {
         const f = (await q.query<{ id: number }>("SELECT id FROM firma WHERE lower(kod) = lower($1)", [firmaKod])).rows[0];
         if (!f) throw hata422(`Firma kodu bulunamadı: ${firmaKod ?? "boş"}`);
         const kod = String(kayit.kod ?? "").trim().toLocaleUpperCase("tr-TR").replace(/\s+/g, " ");
         const m = (await q.query<{ id: number }>("SELECT id FROM yanhak_varlik WHERE tur = $1 AND kod = $2", [kayit.tur, kod])).rows[0];
-        r = await yazTx(q, c, "varlik", m ? Number(m.id) : null, { ...kayit, firma_id: Number(f.id) });
+        r = await yazTx(q, c, "varlik", m ? Number(m.id) : null, { ...kayit, firma_id: Number(f.id) }, {}, true);
         if (_sicil) {
           const personelId = await kisiBul(q, k, null, String(_sicil)).catch(() => kisiBul(q, k, firmaKod, String(_sicil)));
           const acik = (await q.query<{ personel_id: number }>("SELECT personel_id FROM yanhak_zimmet WHERE varlik_id = $1 AND bitis IS NULL", [r.id])).rows[0];
-          if (Number(acik?.personel_id) !== personelId) { await yazTx(q, c, "zimmet", null, { varlik_id: r.id, personel_id: personelId, baslangic: _zimmet ?? kayit.baslangic }); if (r.sonuc === "AYNI") r = { ...r, sonuc: "DEĞİŞİR" }; }
+          if (Number(acik?.personel_id) !== personelId) { await yazTx(q, c, "zimmet", null, { varlik_id: r.id, personel_id: personelId, baslangic: _zimmet ?? kayit.baslangic ?? (await q.query<{ b: string }>("SELECT to_char(baslangic,'YYYY-MM-DD') AS b FROM yanhak_varlik WHERE id = $1", [r.id])).rows[0]!.b }); if (r.sonuc !== "YENİ") r = { ...r, sonuc: "DEĞİŞİR", degisen: [r.degisen, `Zimmetli sicil: ${_sicil}`].filter(Boolean).join(", ") }; }
         }
       } else if (tur === "gider") {
         const kod = String(_kod ?? "").trim().toLocaleUpperCase("tr-TR").replace(/\s+/g, "");
-        const m = (await q.query<{ id: number }>("SELECT id FROM yanhak_varlik WHERE replace(kod, ' ', '') = $1 ORDER BY id LIMIT 2", [kod])).rows;
+        const m = (await q.query<{ id: number }>("SELECT id FROM yanhak_varlik WHERE replace(kod, ' ', '') = $1 AND ($2::bigint[] IS NULL OR firma_id = ANY($2::bigint[])) ORDER BY id LIMIT 2", [kod, firmaSuzgeci(k)])).rows;
         if (m.length !== 1) throw hata422(m.length ? `${_kod} hem araç hem hat olarak kayıtlı` : `${_kod ?? "Boş plaka"} kayıtlı değil; önce varlığı ekleyin`);
         const varlikId = Number(m[0]!.id), a = JSON.stringify([varlikId, kayit.tarih, kayit.tur, kayit.tutar_kurus, kayit.belge_no ?? ""]), sira = (ayniGider.get(a) ?? 0) + 1;
         ayniGider.set(a, sira);
@@ -258,10 +272,10 @@ async function excelIsle(q: Istemci, c: Ctx, tur: YanHakExcelTuru, kaynak: IceKa
       } else {
         const personelId = await kisiBul(q, k, firmaKod, String(_sicil ?? ""));
         const m = (await q.query<{ id: number }>("SELECT id FROM yanhak_hak WHERE personel_id = $1 AND tur = $2 AND baslangic = $3 AND COALESCE(plan,'') = COALESCE($4,'')", [personelId, kayit.tur ?? null, kayit.baslangic ?? null, kayit.plan ?? null])).rows[0];
-        r = await yazTx(q, c, "hak", m ? Number(m.id) : null, { ...kayit, personel_id: personelId });
+        r = await yazTx(q, c, "hak", m ? Number(m.id) : null, { ...kayit, personel_id: personelId }, {}, true);
       }
       await q.query("RELEASE SAVEPOINT satir");
-      sonuc.push({ satir: satir.no, durum: r.sonuc, konu, hata: null });
+      sonuc.push({ satir: satir.no, durum: r.sonuc, konu, hata: null, ...(r.degisen ? { degisen: r.degisen } : {}) });
     } catch (e) {
       if (!(e instanceof HttpHatasi)) throw e;
       await q.query("ROLLBACK TO SAVEPOINT satir");
@@ -348,10 +362,11 @@ export const yanHakKanallari = {
   async destekTeslim(c: Ctx, a: unknown[]): Promise<number> {
     const [id, idler, tarih] = dogrula(z.tuple([idT, z.array(idT).min(1).max(20000), tarihT.nullable()]), a), k = c.kimlik!;
     return islem(c.db, async (q) => {
+      const once = new Map((await q.query<{ id: number; t: string | null }>("SELECT id, to_char(teslim,'YYYY-MM-DD') AS t FROM yanhak_destek_kisi WHERE destek_id = $1 AND id = ANY($2::bigint[]) FOR UPDATE", [id, idler])).rows.map((x) => [Number(x.id), x.t]));
       const r = await q.query<{ id: number }>(
         `UPDATE yanhak_destek_kisi x SET teslim = $3, guncelleme = now() FROM personel p
           WHERE x.destek_id = $1 AND x.id = ANY($2::bigint[]) AND p.id = x.personel_id AND x.teslim IS DISTINCT FROM $3::date AND ($4::bigint[] IS NULL OR p.firma_id = ANY($4::bigint[])) RETURNING x.id`, [id, idler, tarih, firmaSuzgeci(k)]);
-      if (r.rowCount) await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "yanhak_destek", kayitId: id, islem: "GÜNCELLE", olay: "TESLIM", yeni: { teslim: tarih, kisiler: r.rows.map((x) => Number(x.id)) }, ip: c.ip });
+      if (r.rowCount) await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "yanhak_destek", kayitId: id, islem: "GÜNCELLE", olay: "TESLIM", eski: { kisiler: r.rows.map((x) => ({ id: Number(x.id), teslim: once.get(Number(x.id)) ?? null })) }, yeni: { teslim: tarih, kisiler: r.rows.map((x) => Number(x.id)) }, ip: c.ip });
       return r.rowCount ?? 0;
     });
   },
@@ -394,12 +409,15 @@ export const yanHakKanallari = {
     const [yil, ay] = dogrula(z.tuple([yilT, ayT]), a), k = c.kimlik!;
     const g = await ayOku(c.db, k, yil, ay), { satirlar } = yanHakHesapla(g);
     const firmaKod = new Map((await c.db.query<{ id: number; kod: string }>("SELECT id, kod FROM firma")).rows.map((r) => [Number(r.id), r.kod]));
-    const eksikGun = new Set(satirlar.filter((s) => s.kaynak === "hak" && s.uyari).map((s) => s.firmaId));
-    const atlanan = [...eksikGun].map((f) => `${firmaKod.get(f)}: puantaj günü olmadığı için aktarılmadı`);
+    const anahtar = (s: { firmaId: number; tur: string; birim: string }) => `${s.firmaId}|${s.tur}|${s.birim}`;
+    // Günü bilinmeyen kişi varsa yalnız o firma, tür ve birimin toplamı aktarılmaz
+    const eksikGun = new Map(satirlar.filter((s) => s.kaynak === "hak" && !s.bordroKalemi && s.uyari).map((s) => [anahtar(s), s]));
+    const atlanan = [...eksikGun.values()].map((s) => `${firmaKod.get(s.firmaId)} ${s.tur} ${s.birim}: puantaj günü olmadığı için aktarılmadı`);
     const hedef = new Map<string, { firmaId: number; tur: string; birim: LokasyonBirim; kurus: number; iade: number }>();
     for (const s of satirlar) {
-      if (s.bordroKalemi || eksikGun.has(s.firmaId)) continue;
-      const an = `${s.firmaId}|${s.tur}|${s.birim}`, h = hedef.get(an) ?? { firmaId: s.firmaId, tur: s.tur, birim: s.birim, kurus: 0, iade: 0 };
+      const an = anahtar(s);
+      if (s.bordroKalemi || eksikGun.has(an)) continue;
+      const h = hedef.get(an) ?? { firmaId: s.firmaId, tur: s.tur, birim: s.birim, kurus: 0, iade: 0 };
       h.kurus += s.kurus; h.iade += s.iadeKurus; hedef.set(an, h);
     }
     return islem(c.db, async (q) => {
@@ -407,7 +425,7 @@ export const yanHakKanallari = {
         "SELECT firma_id, tur, birim, toplam_kurus, indirim_kurus, aciklama FROM maliyet_yan_hak WHERE yil = $1 AND ay = $2 AND tur = ANY($3) AND ($4::bigint[] IS NULL OR firma_id = ANY($4::bigint[])) FOR UPDATE", [yil, ay, YANHAK_MALIYET_TURLERI, firmaSuzgeci(k)])).rows
         .map((r) => [`${r.firma_id}|${r.tur}|${r.birim}`, r]));
       // Önceki aktarımdan kalıp artık tutarı olmayan satır sıfırlanır
-      for (const [an, m] of mevcut) if (!hedef.has(an) && m.aciklama === KAYNAK_NOTU && !eksikGun.has(Number(m.firma_id))) hedef.set(an, { firmaId: Number(m.firma_id), tur: m.tur, birim: m.birim, kurus: 0, iade: 0 });
+      for (const [an, m] of mevcut) if (!hedef.has(an) && m.aciklama === KAYNAK_NOTU && !eksikGun.has(an)) hedef.set(an, { firmaId: Number(m.firma_id), tur: m.tur, birim: m.birim, kurus: 0, iade: 0 });
       let yazilan = 0;
       for (const [an, h] of hedef) {
         const m = mevcut.get(an);
@@ -424,18 +442,26 @@ export const yanHakKanallari = {
   /** Nakit verilen hakları Aylık Bordro'ya net ödeme olarak önerir. Kesinti önermez (ceza, limit aşımı: AÇIK). */
   async bordroyaOner(c: Ctx, a: unknown[]): Promise<{ onerilen: number; atlanan: string[] }> {
     const [yil, ay] = dogrula(z.tuple([yilT, ayT]), a), k = c.kimlik!, y = { kullanici: k.kullaniciAdi, ip: c.ip };
-    const g = await ayOku(c.db, k, yil, ay), { satirlar } = yanHakHesapla(g);
+    const g = await ayOku(c.db, k, yil, ay), { satirlar } = yanHakHesapla(g), aybitti = g.bugun > aySiniri(yil, ay)[1];
     const firmaKod = new Map((await c.db.query<{ id: number; kod: string }>("SELECT id, kod FROM firma")).rows.map((r) => [Number(r.id), r.kod]));
-    const yeni = bordroOnerisi(satirlar), eksikGun = new Set(satirlar.filter((s) => s.bordroKalemi && s.uyari).map((s) => s.firmaId));
+    const yeni = bordroOnerisi(satirlar), sorunlu = new Map<string, { firmaId: number; neden: string }>();
+    // Tutarı kesin olmayan kişi önerilmez; onaylı tutarına da dokunulmaz
+    for (const s of satirlar) if (s.bordroKalemi && s.personelId !== null) {
+      const neden = s.uyari ?? (s.gun !== null && !aybitti ? "ay bitmeden günlük tutar önerilmez" : null);
+      if (neden) sorunlu.set(`${s.personelId}|${s.bordroKalemi}`, { firmaId: s.firmaId, neden });
+    }
+    const kesin = (x: { personelId: number; kalem: string }) => !sorunlu.has(`${x.personelId}|${x.kalem}`);
     return islem(c.db, async (q) => {
       const eski = (await q.query<{ firma_id: number; personel_id: number; kalem: string; net_kurus: number; durum: string }>(
         "SELECT firma_id, personel_id, kalem, net_kurus, durum FROM modul_onerisi WHERE kaynak_modul = $1 AND yil = $2 AND ay = $3 AND durum IN ('onerildi', 'onaylandi') AND ($4::bigint[] IS NULL OR firma_id = ANY($4::bigint[]))", [MODUL, yil, ay, firmaSuzgeci(k)])).rows;
       const atlanan: string[] = [];
       let onerilen = 0;
-      for (const f of new Set([...yeni.map((x) => x.firmaId), ...eski.map((x) => Number(x.firma_id)), ...eksikGun])) {
-        if (eksikGun.has(f)) { atlanan.push(`${firmaKod.get(f)}: puantaj günü olmadığı için önerilmedi`); continue; }
+      for (const f of new Set([...yeni.map((x) => x.firmaId), ...eski.map((x) => Number(x.firma_id)), ...[...sorunlu.values()].map((x) => x.firmaId)])) {
         if (await ayKilitli(q, f, yil, ay)) { atlanan.push(`${firmaKod.get(f)}: bordro kilitli`); continue; }
-        const gonder = degisenOneriler(yeni.filter((x) => x.firmaId === f), eski.filter((x) => Number(x.firma_id) === f && x.durum === "onaylandi").map((o) => ({ firmaId: f, personelId: Number(o.personel_id), kalem: o.kalem, netKurus: Number(o.net_kurus) })));
+        const gonder = degisenOneriler(yeni.filter((x) => x.firmaId === f && kesin(x)), eski.filter((x) => Number(x.firma_id) === f && x.durum === "onaylandi").map((o) => ({ firmaId: f, personelId: Number(o.personel_id), kalem: o.kalem, netKurus: Number(o.net_kurus) })).filter(kesin));
+        const nedenler = new Map<string, number>();
+        for (const x of sorunlu.values()) if (x.firmaId === f) nedenler.set(x.neden, (nedenler.get(x.neden) ?? 0) + 1);
+        for (const [neden, n] of nedenler) atlanan.push(`${firmaKod.get(f)}: ${n} kişi önerilmedi (${neden})`);
         const b = (await q.query<{ id: number; surum: number }>("INSERT INTO yanhak_bordro (firma_id, yil, ay) VALUES ($1,$2,$3) ON CONFLICT (firma_id, yil, ay) DO UPDATE SET surum = yanhak_bordro.surum + 1 RETURNING id, surum", [f, yil, ay])).rows[0]!;
         onerilen += await oner(q, { modul: MODUL, id: Number(b.id), surum: Number(b.surum) }, gonder.map((x) => ({ ...x, yil, ay })), y);
       }

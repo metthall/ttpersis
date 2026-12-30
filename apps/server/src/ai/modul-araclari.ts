@@ -157,7 +157,7 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
   }),
   yan_haklar: arac({
     modul: "Yan Haklar", etiket: "Yan haklar", sayfa: "yhOzet", girdi: z.object({ yil, ay, ne: z.enum(["maliyet", "araclar", "gsm", "saglik", "yolLojman", "hediyeGiyim", "uyarilar"]), firmaId: firma, ...daralt }),
-    aciklama: "Yan haklar bir ay için (Multinet kartı hariç). maliyet: tür ve kişi başına firma maliyeti, bordrodan ödenen kalem. araclar, gsm: araç ya da hat, zimmetli kişi, aylık tutar, limit. saglik: özel sağlık poliçesi hakları ve zeyiller. yolLojman: yol ve lojman hakları. hediyeGiyim: hediye, giyim ve özel gün destekleri. uyarilar: çıkışta kapanmamış zimmet ve haklar, kurala göre hakkı dolup kaydı olmayanlar, limit aşımı ve cezalar (yalnız bilgi; ücretten kesilmez).",
+    aciklama: "Yan haklar bir ay için (Multinet kartı hariç). maliyet: tür ve kişi başına firma maliyeti, bordrodan ödenen kalem. araclar, gsm: araç ya da hat, zimmetli kişi, aylık tutar, limit. saglik: özel sağlık poliçesi hakları ve zeyiller (kapsam, poliçe no ve açıklama verilmez). yolLojman: yol ve lojman hakları. hediyeGiyim: hediye, giyim ve özel gün destekleri. uyarilar: çıkışta kapanmamış zimmet ve haklar, kurala göre hakkı dolup kaydı olmayanlar, limit aşımı ve cezalar (yalnız bilgi; ücretten kesilmez).",
     async yurut(c, g) {
       const v = await kanal<YanHakAyi>(c, "yanhak:ay", g.yil, g.ay);
       const kisi = new Map(v.kisiler.filter((k) => g.firmaId === null || k.firmaId === g.firmaId).map((k) => [k.personelId, k]));
@@ -173,8 +173,8 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
         return liste(v.varliklar.filter((x) => (x.tur === "ARAÇ") === (g.ne === "araclar") && (g.firmaId === null || x.firma_id === g.firmaId)).map((x) => ({ ...atla(x, "id", "tur"), ...kimin(son.get(x.id)?.personel_id ?? null), zimmetBaslangic: son.get(x.id)?.baslangic ?? null })), g);
       }
       if (g.ne === "saglik" || g.ne === "yolLojman") {
-        const haklar = liste(v.haklar.filter((h) => gorunur(h.personel_id) && (h.tur === "SAĞLIK") === (g.ne === "saglik")).map((h) => ({ ...atla(h, "id", "personel_id"), ...kimin(h.personel_id) })), g);
-        return g.ne === "yolLojman" ? haklar : { haklar, zeyiller: liste(v.zeyiller.filter((x) => gorunur(x.personel_id)).map((x) => ({ ...atla(x, "id", "personel_id"), ...kimin(x.personel_id) })), g) };
+        const haklar = liste(v.haklar.filter((h) => gorunur(h.personel_id) && (h.tur === "SAĞLIK") === (g.ne === "saglik")).map((h) => ({ ...atla(h, "id", "personel_id", ...(g.ne === "saglik" ? ["kapsam", "belge_no", "aciklama"] as const : [])), ...kimin(h.personel_id) })), g);
+        return g.ne === "yolLojman" ? haklar : { haklar, zeyiller: liste(v.zeyiller.filter((x) => gorunur(x.personel_id)).map((x) => ({ ...atla(x, "id", "personel_id", "aciklama"), ...kimin(x.personel_id) })), g) };
       }
       if (g.ne === "hediyeGiyim") {
         const d = new Map(v.destekler.map((x) => [x.id, x]));

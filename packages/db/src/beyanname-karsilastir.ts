@@ -59,7 +59,8 @@ const para = (v: string | null | undefined): string => {
   if (!t) return "0.00";
   // Zirve bazı dosyalarda ondalığı virgülle yazar
   const n = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
-  if (!/^-?\d+(\.\d+)?$/.test(n)) throw new Error(`Tutar okunamadı: ${t}`);
+  // "38.500" binlik mi ondalık mı belli değil: yanlış fark göstermek yerine okunamadı denir
+  if (!/^-?\d+(\.\d{1,2})?$/.test(n)) throw new Error(`Tutar okunamadı: ${t}`);
   return D(n).toFixed(2);
 };
 /** GGAA; tek haneli gün/ay sıfırla doldurulur */

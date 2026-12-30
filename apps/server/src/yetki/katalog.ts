@@ -133,7 +133,7 @@ ekran("Yan Haklar", "Multinet / Yemek Kartı", [
   ["multinet.yukle", "Multinet yükleme Excel'ini indirme", "Onaylı aylık listeden Multinet kart yükleme dosyasını üretir (kart numaraları dosyada tam yer alır)."],
 ]);
 ekran("Yan Haklar", "Yol, sağlık, araç, GSM, lojman ve destekler", [
-  ["yanhak.oku", "Yan hakları görme", "Yol, yakıt, sağlık sigortası, hediye ve destek, araç, GSM, lojman kayıtları, aylık maliyet ve hak kuralları (kişi tutarları dahil).", "muhasebe.oku"],
+  ["yanhak.oku", "Yan hakları görme", "Yol, yakıt, sağlık sigortası, hediye ve destek, araç, GSM, lojman kayıtları, aylık maliyet ve hak kuralları. Kişi tutarları göründüğü için ücret görme izni de gerekir.", "muhasebe.oku"],
   ["yanhak.yaz", "Yan hak kaydı girme", "Varlık, zimmet, gider, hak, zeyil, destek ve kural ekler, değiştirir, siler; Excel'den alır.", "muhasebe.yaz"],
   ["yanhak.aktar", "Yan hakları maliyete aktarma / bordroya önerme", "Aylık toplamı Konsolide Maliyet'e yazar; nakit hakları bordroya önerir (bordro onayı ayrı izindir).", "muhasebe.yaz"],
 ]);

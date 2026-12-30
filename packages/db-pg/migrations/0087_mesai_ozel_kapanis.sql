@@ -26,6 +26,8 @@ CREATE TABLE mesai_kapanis (
   firma_id   BIGINT NOT NULL REFERENCES firma(id) ON DELETE CASCADE,
   yil        INTEGER NOT NULL CHECK (yil BETWEEN 2000 AND 2100),
   ay         INTEGER NOT NULL CHECK (ay BETWEEN 1 AND 12),
+  -- Kapanıştaki genel çarpanlar ve tatil ayarı (JSON); kapalı ay sonradan değişen ayarla yeniden hesaplanmaz
+  kurallar   TEXT NOT NULL,
   kullanici  TEXT NOT NULL,
   zaman      TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (firma_id, yil, ay)

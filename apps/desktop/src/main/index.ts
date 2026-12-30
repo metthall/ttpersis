@@ -553,6 +553,7 @@ const isleyiciler: Isleyiciler = {
   "prim:calismaSil": () => sunucuyaOzgu("Prim"),
   "prim:calismaKisiEkle": () => sunucuyaOzgu("Prim"),
   "prim:calismaKisiYaz": () => sunucuyaOzgu("Prim"),
+  "prim:calismaUcretYenile": () => sunucuyaOzgu("Prim"),
   "prim:calismaKisiCikar": () => sunucuyaOzgu("Prim"),
   "prim:calismaGonder": () => sunucuyaOzgu("Prim"),
   "prim:calismaGeriCek": () => sunucuyaOzgu("Prim"),

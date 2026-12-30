@@ -121,7 +121,9 @@ export async function onayla(q: Istemci, firmaId: number, yil: number, ay: numbe
     )).rows[0];
     const eskiOnay = e ? cevir(e) : null;
     const bizim = !!eskiOnay && (mevcut ?? 0) === eskiOnay.netKurus;
-    if (mevcut && !bizim && mevcut !== o.netKurus) cakisan.push({ oneriId: o.id, personelId: o.personelId, adSoyad: `${s.ad} ${s.soyad}`, kalem: o.kalem, mevcutKurus: mevcut, yeniKurus: o.netKurus });
+    // Aynı kalemi başka bir modül doldurmuşsa tutar eşit olsa da sorulur: yoksa iki ödemeden biri sessizce kaybolurdu
+    const baskaModul = !!mevcut && !bizim && !!(await q.query("SELECT 1 FROM modul_onerisi WHERE kaynak_modul <> $1 AND personel_id = $2 AND COALESCE(istihdam_id, 0) = COALESCE($3::bigint, 0) AND yil = $4 AND ay = $5 AND kalem = $6 AND durum = 'onaylandi' AND net_kurus > 0 LIMIT 1", [o.modul, o.personelId, o.istihdamId, yil, ay, o.kalem])).rowCount;
+    if (mevcut && !bizim && (mevcut !== o.netKurus || baskaModul)) cakisan.push({ oneriId: o.id, personelId: o.personelId, adSoyad: `${s.ad} ${s.soyad}`, kalem: o.kalem, mevcutKurus: mevcut, yeniKurus: o.netKurus });
     if (o.netKurus > 0) od[o.kalem] = o.netKurus; else delete od[o.kalem];
     odemeler.set(anahtar, mevcutKayit);
     isler.push({ o, eskiOnay, onceki: bizim ? eskiOnay!.oncekiKurus : mevcut });

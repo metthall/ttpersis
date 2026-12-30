@@ -19,7 +19,7 @@ import { hataMesaji } from "@/lib/bicim";
 import { firmalardan, firmayla, useHedefFirmalar, type FirmaBilgisi } from "@/lib/coklu-firma";
 import { useVeriTazele } from "@/lib/tazele";
 import { useCalisma } from "../../calisma";
-import { useSaltOkunur } from "../../uygulama";
+import { useSaltOkunur, useUygulama } from "../../uygulama";
 import { OzlukDosyasi } from "./OzlukDosyasi";
 
 type Satir = OzlukTakipSatiri & FirmaBilgisi;
@@ -29,7 +29,9 @@ const bugun = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/I
 export function OzlukTakip() {
   const { firma, personelAc } = useCalisma();
   const hedefler = useHedefFirmalar();
-  const saltOkunur = useSaltOkunur();
+  const { mod } = useUygulama();
+  // Belge ekleme kartın yazma iznidir; zorunlu liste ise parametre (modülün kendi yazma izni parametre.yaz)
+  const ayarKapali = useSaltOkunur(), saltOkunur = mod === "goruntule" || !islemIzni("personel.yaz");
   const [veri, setVeri] = useState<{ zorunlu: string[]; satirlar: Satir[] } | null>(null);
   const [ara, setAra] = useState("");
   const [hepsi, setHepsi] = useState(false);
@@ -81,7 +83,7 @@ export function OzlukTakip() {
         <label className="flex items-center gap-1.5 text-xs"><Checkbox checked={hepsi} onCheckedChange={(v) => setHepsi(v === true)} /> Eksiği olmayanları da göster</label>
         <span className="text-xs text-muted-foreground">{veri && `${kapsam.length} çalışan · eksik belgesi olan ${eksikli.length}`}</span>
         <div className="flex-1" />
-        {!saltOkunur && islemIzni("parametre.yaz") && <Button size="sm" variant="outline" disabled={!veri} onClick={() => setAyar(veri!.zorunlu)}><ListChecks /> Zorunlu belgeler</Button>}
+        {!ayarKapali && islemIzni("parametre.yaz") && <Button size="sm" variant="outline" disabled={!veri} onClick={() => setAyar(veri!.zorunlu)}><ListChecks /> Zorunlu belgeler</Button>}
       </div>
       <VeriTablosu<Satir>
         baslik="Eksik Özlük Evrakı"

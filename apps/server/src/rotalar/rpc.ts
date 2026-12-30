@@ -114,6 +114,7 @@ export const KANALLAR: Record<string, Kanal> = {
   "prim:calismaSil": (c, a) => primCalismaKanallari.sil(c, a),
   "prim:calismaKisiEkle": (c, a) => primCalismaKanallari.kisiEkle(c, a),
   "prim:calismaKisiYaz": (c, a) => primCalismaKanallari.kisiYaz(c, a),
+  "prim:calismaUcretYenile": (c, a) => primCalismaKanallari.ucretYenile(c, a),
   "prim:calismaKisiCikar": (c, a) => primCalismaKanallari.kisiCikar(c, a),
   "prim:calismaGonder": (c, a) => primCalismaKanallari.gonder(c, a),
   "prim:calismaGeriCek": (c, a) => primCalismaKanallari.geriCek(c, a),

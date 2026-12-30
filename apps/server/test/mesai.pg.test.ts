@@ -158,4 +158,16 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Mesai Hesabı kanalları — gerç
     expect((await rpc(admin, "mesai:depoyaYaz", fA, 2026, 10)).durum).toBe(200);
     expect((await sql("SELECT islem FROM denetim_izi WHERE tablo = 'mesai_kapanis' ORDER BY id")).map((x: any) => x.islem)).toEqual(["EKLE", "SİL"]);
   });
+  it("KAPALI AY: sonradan değişen genel çarpan ve tatil ayarı kapalı ayın tutarını değiştirmez", async () => {
+    await sql("UPDATE personel SET mesai_bicimi = 'ÜCRET' WHERE id = $1", [pA]);
+    await rpc(admin, "mesai:kurallarKaydet", { fazlaSaatYuzde: 150, resmiTatilYuzde: 100, tatilOtomatik: false });
+    const once = await satir(admin, pA);
+    expect(once.tutarKurus).toBeGreaterThan(0);
+    expect((await rpc(admin, "mesai:kapat", fA, 2026, 10)).durum).toBe(200);
+    await rpc(admin, "mesai:kurallarKaydet", { fazlaSaatYuzde: 200, resmiTatilYuzde: 150, tatilOtomatik: true });
+    const kapali = await satir(admin, pA);
+    expect([kapali.tutarKurus, kapali.tatilDk]).toEqual([once.tutarKurus, once.tatilDk]);
+    await rpc(admin, "mesai:ac", fA, 2026, 10);
+    expect((await satir(admin, pA)).tutarKurus).toBeGreaterThan(once.tutarKurus);
+  });
 });

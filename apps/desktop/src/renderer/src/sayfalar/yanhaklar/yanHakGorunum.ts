@@ -2,7 +2,7 @@
  * Yan Haklar ekranlarının (Multinet dışı) sekme tanımları: satırlar, sütunlar, özet ve işlemler.
  * Klasik sayfa (`YanHakEkrani.tsx`) ile terminal ekranı (`tui/ekranlar/yanhak.ts`) aynı tanımı çizer; hesap `@bordro/db/yan-hak-kayit` içindedir.
  */
-import { aySiniri, bordroOnerisi, yanHakAlaniGecerli, YANHAK_ALANLARI, YANHAK_BIRIMLERI, YANHAK_MALIYET_TURLERI, type YanHakAyi, type YanHakExcelTuru, type YanHakHak, type YanHakKisi, type YanHakTablosu, type YanHakVarlik } from "@bordro/db/yan-hak-kayit";
+import { aySiniri, bordroOnerisi, CIFT_NAKIT, yanHakAlaniGecerli, YANHAK_ALANLARI, YANHAK_BIRIMLERI, YANHAK_MALIYET_TURLERI, type YanHakAyi, type YanHakExcelTuru, type YanHakHak, type YanHakKisi, type YanHakTablosu, type YanHakVarlik } from "@bordro/db/yan-hak-kayit";
 import { kurustanMetin, metindenKurus, tarihGoster } from "@/lib/dogrulama";
 import type { RozetTon } from "./YanHaklarOrtak";
 
@@ -11,7 +11,7 @@ export interface YhKpi { etiket: string; deger: string; alt: string; ton?: "uyar
 export type YhKolon = readonly [baslik: string, alan: string, tur?: "kurus" | "sayi" | "tarih" | "durum"];
 export interface YhSatir { anahtar: string; h: Record<string, string | number | null>; ton?: RozetTon; id?: number; tablo?: YanHakTablosu; /** Düzenlenecek kayıt */ kayit?: object }
 export interface YhIslem {
-  ad: string; onay?: string; ilk?: boolean;
+  ad: string; onay?: string; /** Onayda gösterilen kapsam ve toplam (süzülmemiş ay) */ ozet?: (tum: YanHakAyi) => string; ilk?: boolean;
   /** Satır seçmeden çalışır. */
   genel?: boolean; izin?: string;
   calis: (v: YanHakAyi, secili: YhSatir[]) => Promise<string>;
@@ -49,7 +49,7 @@ const kisiHucre = (k: YanHakKisi | undefined) => ({ ad: k?.ad ?? "—", sicil: k
 const donemYazi = (x: { baslangic: string; bitis: string | null }) => `${tarihGoster(x.baslangic)} – ${x.bitis ? tarihGoster(x.bitis) : "sürüyor"}`;
 const hakDurumu = (v: YanHakAyi, h: YanHakHak, k: YanHakKisi | undefined, uyari: string | null | undefined): [string, RozetTon] =>
   v.acikKalanlar.some((a) => a.tablo === "hak" && a.id === h.id) ? [`Ayrıldı (${tarihGoster(k?.cikis)}), hak açık`, "tehlike"]
-    : uyari ? ["Puantaj günü yok", "uyari"] : !kesisir(v, h) ? ["Başlamadı", "notr"] : h.odeme === "NAKİT" ? ["Bordroya önerilir", "uyari"] : ["Şirket öder", "yesil"];
+    : uyari ? [uyari === CIFT_NAKIT ? "İki nakit kayıt" : "Puantaj günü yok", "uyari"] : !kesisir(v, h) ? ["Başlamadı", "notr"] : h.odeme === "NAKİT" ? ["Bordroya önerilir", "uyari"] : ["Şirket öder", "yesil"];
 
 function hakSatirlari(v: YanHakAyi, tur: YanHakHak["tur"]): YhSatir[] {
   const kisi = kisiler(v), maliyet = new Map(v.satirlar.filter((s) => s.kaynak === "hak").map((s) => [s.kaynakId, s]));
@@ -71,7 +71,7 @@ function varlikSatirlari(v: YanHakAyi, tur: YanHakVarlik["tur"]): YhSatir[] {
   return v.varliklar.filter((x) => x.tur === tur && (guncel(v, x) || v.giderler.some((g) => g.varlik_id === x.id))).map((x) => {
     const g = (...t: string[]) => topla(v.giderler.filter((y) => y.varlik_id === x.id && t.includes(y.tur)), (y) => y.tutar_kurus);
     const k = kisi(sahip(v, x)), ana = tur === "ARAÇ" ? "KİRA" : "FATURA";
-    const sabit = v.giderler.some((y) => y.varlik_id === x.id && y.tur === ana) ? g(ana) : kesisir(v, x) ? x.aylik_kurus ?? 0 : 0;
+    const sabit = g(ana) + (v.giderler.some((y) => y.varlik_id === x.id && y.tur === ana && y.tutar_kurus > 0) || !kesisir(v, x) ? 0 : x.aylik_kurus ?? 0);
     const harcama = tur === "ARAÇ" ? g("YAKIT") : sabit, fark = x.limit_kurus == null ? null : harcama - x.limit_kurus;
     const cikan = v.zimmetler.map((z) => (z.varlik_id === x.id ? acik.get(z.id) : undefined)).find(Boolean);
     const [durum, ton]: [string, RozetTon] = cikan ? [`Zimmetli ayrıldı (${tarihGoster(cikan.cikis)})`, "tehlike"] : fark != null && fark > 0 ? ["Limit aşıldı", "tehlike"] : !k ? ["Zimmetsiz", "uyari"] : ["Kullanımda", "yesil"];
@@ -93,7 +93,8 @@ const kapatIslemi: YhIslem = {
   ad: "Çıkış tarihinde kapat", onay: "Ayrılan kişinin açık kalan kaydına çıkış tarihi bitiş olarak yazılacak.",
   calis: async (_v, l) => {
     const liste = l.flatMap((s) => (s.id && (s.tablo === "hak" || s.tablo === "zimmet") ? [{ tablo: s.tablo, id: s.id }] : []));
-    return `${await window.api["yanhak:kapat"](liste)} kayıt kapatıldı.`;
+    const n = await window.api["yanhak:kapat"](liste);
+    return n ? `${n} kayıt kapatıldı.` : "Seçilenler arasında ayrılmış kişinin açık kaydı yok.";
   },
 };
 const acikKpi = (v: YanHakAyi, konu: (k: string) => boolean): YhKpi => { const n = v.acikKalanlar.filter((a) => konu(a.konu)); return { etiket: "Ayrılanda açık kalan", deger: String(n.length), alt: "Maliyet & Mutabakat ekranından kapatılır", ton: n.length ? "tehlike" : undefined }; };
@@ -122,7 +123,7 @@ export const SAGLIK: YhEkran = {
   baslik: "Özel Sağlık / TSS", aciklama: "Özel ve tamamlayıcı sağlık sigortası: katılımcılar, giriş ve çıkış zeyilleri, maliyet dağıtımı.",
   sekmeler: [
     { ad: "Poliçe ve katılımcılar", satirlar: (v) => hakSatirlari(v, "SAĞLIK"), bos: "Bu ay geçerli sigorta kaydı yok.", excel: "hak", yeni: [{ tablo: "hak", ad: "Sigorta kaydı", sabit: { tur: "SAĞLIK", odeme: "ŞİRKET ÖDER" } }],
-      not: "Aile fertlerinin adı yazılmaz; kapsam sütununa yalnız \"Eş\", \"Aile\" gibi bilgi girin. Primin gelir vergisi matrahından indirimi hesaplanmaz (mali müşavir kararı AÇIK).",
+      not: "Aile fertlerinin adı yazılmaz; kapsam sütununa yalnız \"Eş\", \"Aile\" gibi bilgi girin. Primin gelir vergisi matrahından indirimi hesaplanmaz (mali müşavir kararı bekleniyor).",
       kolonlar: [["Personel", "ad"], ["Sicil", "sicil"], ["Firma", "firma"], ["Plan", "plan"], ["Kapsam", "kapsam"], ["Prim", "hesap"], ["Çalışan payı", "calisan", "kurus"], ["Şirket, bu ay", "tutar", "kurus"], ["Poliçe no", "belge"], ["Dönem", "donem"], ["Durum", "durum", "durum"]],
       kpi: (v) => { const l = v.satirlar.filter((s) => s.tur === "ÖZEL SAĞLIK" && s.kaynak === "hak"), b = v.zeyiller.filter((z) => z.durum !== "TAMAMLANDI" && z.tutar_kurus < 0); return [
         { etiket: "Sigortalı personel", deger: String(new Set(l.map((s) => s.personelId)).size), alt: "Bu ay geçerli" }, { etiket: "Aylık şirket payı", deger: tl(topla(l, (s) => s.kurus)), alt: "Yıllık primin 1/12'si" },
@@ -141,7 +142,7 @@ export const SAGLIK: YhEkran = {
 
 const destekSekmesi = (ad: string, tur: "HEDİYE" | "GİYİM" | "ÖZEL GÜN", yeni: string): YhSekme => ({
   ad, bos: "Bu yıl kayıt yok.", yeni: [{ tablo: "destek", ad: yeni, sabit: { tur } }],
-  not: "Önce desteği açın, sonra \"Kişileri ekle\" ile tarihte çalışan ve kıdem şartını dolduranları listeye alın. Ayni desteğin vergisi hesaplanmaz (AÇIK).",
+  not: "Önce desteği açın, sonra \"Kişileri ekle\" ile tarihte çalışan ve kıdem şartını dolduranları listeye alın. Ayni desteğin vergisi hesaplanmaz (mali müşavir kararı bekleniyor).",
   kolonlar: [["Destek", "ad"], ["Tarih", "tarih", "tarih"], ["Kapsam", "kapsam"], ["Kişi başı", "birim", "kurus"], ["Kişi", "kisi", "sayi"], ["Teslim edilen", "teslim", "sayi"], ["Toplam hak", "toplam", "kurus"], ...(tur === "GİYİM" ? [["Kullanılan", "kullanilan", "kurus"] as const] : []), ["Ödeme", "odeme"], ["Durum", "durum", "durum"]],
   satirlar: (v) => {
     const kod = new Map(v.kisiler.map((k) => [k.firmaId, k.firmaKod]));
@@ -178,7 +179,7 @@ export const ARAC_GSM: YhEkran = {
   baslik: "Araç, GSM & Lojman", aciklama: "Şirket araçları ve hatları, zimmetleri, giderleri; lojman ve kira desteği.",
   sekmeler: [
     { ad: "Araçlar", excel: "varlik", bos: "Araç kaydı yok.", yeni: [{ tablo: "varlik", ad: "Araç", sabit: { tur: "ARAÇ" } }, { tablo: "zimmet", ad: "Zimmet" }, { tablo: "gider", ad: "Gider" }], satirlar: (v) => varlikSatirlari(v, "ARAÇ"),
-      not: "O ayın kirası girilmemişse aylık sabit gider kullanılır. Cezalar yalnız gösterilir; ücretten kesinti önerilmez (yazılı rıza gerekir, AÇIK).",
+      not: "O ayın kirası girilmemişse aylık sabit gider kullanılır. Cezalar yalnız gösterilir; ücretten kesinti önerilmez (yazılı rıza gerekir).",
       kolonlar: [["Plaka", "kod"], ["Araç", "model"], ["Zimmetli personel", "ad"], ["Firma", "firma"], ["Kira", "sabit", "kurus"], ["Yakıt", "harcama", "kurus"], ["HGS", "hgs", "kurus"], ["Ceza", "ceza", "kurus"], ["Toplam", "toplam", "kurus"], ["Durum", "durum", "durum"]],
       kpi: (v) => { const a = varlikSatirlari(v, "ARAÇ"), c = v.yansitmalar.filter((y) => y.konu.startsWith("Trafik")); return [
         { etiket: "Araç / hat", deger: `${a.length} / ${varlikSatirlari(v, "GSM").length}`, alt: "Bu ay kayıtlı" }, { etiket: "Araç gideri", deger: tl(turToplam(v, "ARAÇ", "YAKIT")), alt: "Kira, yakıt, HGS, ceza" },
@@ -209,14 +210,14 @@ export const OZET: YhEkran = {
       kpi: (v) => { const mt = topla(v.multinet, (m) => m.kurus), diger = topla(v.satirlar, (s) => s.kurus - s.iadeKurus), acik = v.acikKalanlar, o = bordroOnerisi(v.satirlar); return [
         { etiket: "Toplam yan hak", deger: tl(mt + diger), alt: "Multinet dahil" }, { etiket: "Multinet", deger: tl(mt), alt: "Onaylı yüklemeler" }, { etiket: "Diğer yan haklar", deger: tl(diger), alt: "Bu ekranın kayıtları" },
         { etiket: "Ayrılanda açık kalan", deger: String(acik.length), alt: `Aylık ${tl(topla(acik, (a) => a.aylikKurus))}`, ton: acik.length ? "tehlike" : undefined },
-        { etiket: "Bordro önerisi", deger: tl(topla(o, (x) => x.netKurus)), alt: `${v.oneri.bekleyen} bekliyor, ${v.oneri.onayli} onaylı`, ton: v.oneri.bekleyen ? "uyari" : undefined } ]; },
-      islemler: [{ ad: "Konsolide Maliyet'e aktar", genel: true, ilk: true, izin: "yanhak.aktar", onay: "Bu ayın yan hak giderleri, yetkili olduğunuz bütün firmalar için Konsolide Maliyet'e yazılacak. Elle girilmiş kayıtların üstüne yazılmaz.", calis: async (v) => { const r = await window.api["yanhak:maliyeteAktar"](v.yil, v.ay); return sonucMetni(r.yazilan, "maliyet kaydı yazıldı", r.atlanan); } }] },
+        { etiket: "Bordro önerisi", deger: tl(topla(o, (x) => x.netKurus)), alt: `${v.oneri.bekleyen} bekliyor, ${v.oneri.onayli} onaylı (bütün firmalar)`, ton: v.oneri.bekleyen ? "uyari" : undefined } ]; },
+      islemler: [{ ad: "Konsolide Maliyet'e aktar", genel: true, ilk: true, izin: "yanhak.aktar", onay: "Bu ayın yan hak giderleri, yetkili olduğunuz bütün firmalar için Konsolide Maliyet'e yazılacak. Elle girilmiş kayıtların üstüne yazılmaz; artık gideri olmayan eski aktarım sıfırlanır.", ozet: (t) => `Bütün firmalar: net ${tl(topla(t.satirlar.filter((s) => !s.bordroKalemi), (s) => s.kurus - s.iadeKurus))}.`, calis: async (v) => { const r = await window.api["yanhak:maliyeteAktar"](v.yil, v.ay); return sonucMetni(r.yazilan, "maliyet kaydı yazıldı", r.atlanan); } }] },
     { ad: "Ayrılanda açık kalan", bos: "Ayrılan personelde açık kalan yan hak yok.", islemler: [kapatIslemi], kolonlar: [["Personel", "ad"], ["Firma", "firma"], ["Çıkış", "cikis", "tarih"], ["Açık kalan", "konu"], ["Aylık", "aylik", "kurus"]],
       satirlar: (v) => { const kisi = kisiler(v); return v.acikKalanlar.map((a) => ({ anahtar: `${a.tablo}${a.id}`, id: a.id, tablo: a.tablo, h: { ...kisiHucre(kisi(a.personelId)), cikis: a.cikis, konu: a.konu, aylik: a.aylikKurus } })); } },
     { ad: "Bordro önerisi", bos: "Bu ay nakit ödenecek yan hak yok.", not: "Tutar net olarak önerilir; bordroya Aylık Bordro ekranında onaylanınca yazılır.", kolonlar: [["Personel", "ad"], ["Sicil", "sicil"], ["Firma", "firma"], ["Bordro kalemi", "kalem"], ["Net tutar", "tutar", "kurus"]],
       satirlar: (v) => { const kisi = kisiler(v); return bordroOnerisi(v.satirlar).map((o) => ({ anahtar: `${o.personelId}|${o.kalem}`, h: { ...kisiHucre(kisi(o.personelId)), kalem: o.kalem, tutar: o.netKurus } })); },
-      islemler: [{ ad: "Bordroya öner", genel: true, ilk: true, izin: "yanhak.aktar", onay: "Nakit yan haklar, yetkili olduğunuz bütün firmalar için bordroya önerilecek. Kilitli aylar atlanır; bordroya ancak onaydan sonra yazılır.", calis: async (v) => { const r = await window.api["yanhak:bordroyaOner"](v.yil, v.ay); return sonucMetni(r.onerilen, "öneri gönderildi", r.atlanan); } }] },
-    { ad: "Yansıtılabilecekler", bos: "Bu ay ceza ya da limit aşımı yok.", not: "Yalnız bilgi: ücretten kesinti için kişinin yazılı rızası gerekir, program kesinti önermez (AÇIK).", kolonlar: [["Personel", "ad"], ["Firma", "firma"], ["Plaka / hat", "kod"], ["Konu", "konu"], ["Tutar", "tutar", "kurus"]],
+      islemler: [{ ad: "Bordroya öner", genel: true, ilk: true, izin: "yanhak.aktar", onay: "Nakit yan haklar, yetkili olduğunuz bütün firmalar için bordroya önerilecek. Kilitli aylar atlanır; bordroya ancak onaydan sonra yazılır. Artık hakkı olmayanın bekleyen önerisi kalkar.", ozet: (t) => { const o = bordroOnerisi(t.satirlar); return `Bütün firmalar: ${o.length} kişi kalemi, net ${tl(topla(o, (x) => x.netKurus))}.`; }, calis: async (v) => { const r = await window.api["yanhak:bordroyaOner"](v.yil, v.ay); return sonucMetni(r.onerilen, "öneri gönderildi", r.atlanan); } }] },
+    { ad: "Yansıtılabilecekler", bos: "Bu ay ceza ya da limit aşımı yok.", not: "Yalnız bilgi: ücretten kesinti için kişinin yazılı rızası gerekir, program kesinti önermez.", kolonlar: [["Personel", "ad"], ["Firma", "firma"], ["Plaka / hat", "kod"], ["Konu", "konu"], ["Tutar", "tutar", "kurus"]],
       satirlar: (v) => { const kisi = kisiler(v), x = new Map(v.varliklar.map((y) => [y.id, y.kod])); return v.yansitmalar.map((y, i) => ({ anahtar: String(i), h: { ...kisiHucre(kisi(y.personelId)), kod: x.get(y.varlikId) ?? "", konu: y.konu, tutar: y.kurus } })); } },
   ],
 };

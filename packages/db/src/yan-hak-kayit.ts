@@ -137,6 +137,13 @@ const onIkide = (k: number) => Math.floor((k + 6) / 12);
 const HAK_MALIYETI: Record<YanHakHak["tur"], YanHakMaliyetTuru> = { "YOL": "YOL", "SAĞLIK": "ÖZEL SAĞLIK", "LOJMAN": "LOJMAN" };
 const HAK_KALEMI: Record<YanHakHak["tur"], string | null> = { "YOL": "YOL ÜCRETİ", "SAĞLIK": null, "LOJMAN": "KİRA YARDIMI" };
 
+/** Yıllık tutar 12 paydır: başlangıcın ay dönümü bitişi geçtiyse o aya pay yazılmaz (15.03 – 14.03 poliçesi 13 değil 12 ay). */
+const taksitBitti = (h: YanHakHak, yil: number, ay: number): boolean => {
+  const [y, a] = h.baslangic.split("-").map(Number) as [number, number], n = yil * 12 + ay - y * 12 - a;
+  return n > 0 && !!h.bitis && ayEkle(h.baslangic, n) > h.bitis;
+};
+export const CIFT_NAKIT = "Bu ay aynı türde iki nakit kayıt var; geçerli tutarı seçip öbürünün tarihini düzeltin";
+
 /** Hakkın bir aylık tutarı ve çalışan payı. Günlük hakta gün bilinmiyorsa tutar 0'dır, uyarı döner. */
 export function hakAylik(h: YanHakHak, gun: number | null): { kurus: number; calisan: number; uyari: string | null } {
   if (h.sekil === "YILLIK") return { kurus: onIkide(h.tutar_kurus), calisan: onIkide(h.calisan_kurus ?? 0), uyari: null };
@@ -151,15 +158,19 @@ export function yanHakHesapla(g: YanHakGirdisi): YanHakSonucu {
   const kisi = new Map(g.kisiler.map((k) => [k.personelId, k]));
   const birim = (id: number | null): LokasyonBirim => (id === null ? null : kisi.get(id)?.birim) ?? "DİĞER";
   const satirlar: YanHakMaliyetSatiri[] = [], yansitmalar: YanHakYansitma[] = [];
-  const gunu = (k: YanHakKisi): number | null => { const f = g.gunler[k.firmaId]; return f ? f[k.personelId] ?? 0 : null; };
+  const gunu = (k: YanHakKisi): number | null => { const f = g.gunler[k.firmaId]; return f?.[k.personelId] ?? null; };
+  // Aynı ay içinde iki nakit kayıt: hangi tutarın geçerli olduğu AÇIK; toplanıp önerilmez, kişi uyarıyla atlanır
+  const nakit = new Map<string, number>();
+  for (const h of g.haklar) if (h.odeme === "NAKİT" && kesisir(h, bas, son)) { const a = `${h.personel_id}|${h.tur}`; nakit.set(a, (nakit.get(a) ?? 0) + 1); }
 
   for (const h of g.haklar) {
     const k = kisi.get(h.personel_id);
-    if (!k || !kesisir(h, bas, son) || (k.cikis && k.cikis < bas)) continue;
+    if (!k || !kesisir(h, bas, son) || (k.cikis && k.cikis < bas) || (h.sekil === "YILLIK" && taksitBitti(h, g.yil, g.ay))) continue;
+    const cift = h.odeme === "NAKİT" && nakit.get(`${h.personel_id}|${h.tur}`)! > 1;
     const gun = h.sekil === "GÜNLÜK" ? gunu(k) : null, t = hakAylik(h, gun);
     satirlar.push({
       tur: HAK_MALIYETI[h.tur], kaynak: "hak", kaynakId: h.id, firmaId: k.firmaId, birim: birim(k.personelId), personelId: k.personelId, konu: h.plan ?? "",
-      gun, kurus: Math.max(0, t.kurus - t.calisan), iadeKurus: 0, bordroKalemi: h.odeme === "NAKİT" ? HAK_KALEMI[h.tur] : null, uyari: t.uyari,
+      gun, kurus: Math.max(0, t.kurus - t.calisan), iadeKurus: 0, bordroKalemi: h.odeme === "NAKİT" ? HAK_KALEMI[h.tur] : null, uyari: t.uyari ?? (cift ? CIFT_NAKIT : null),
     });
   }
 
@@ -175,7 +186,8 @@ export function yanHakHesapla(g: YanHakGirdisi): YanHakSonucu {
     const sahip = zim.filter((z) => kesisir(z, bas, son)).sort((a, b) => b.baslangic.localeCompare(a.baslangic))[0]?.personel_id ?? null;
     const topla = (...t: YanHakGider["tur"][]) => gider.filter((x) => t.includes(x.tur)).reduce((s, x) => s + x.tutar_kurus, 0);
     const ana = v.tur === "ARAÇ" ? "KİRA" : "FATURA";
-    const sabit = gider.some((x) => x.tur === ana) ? topla(ana) : acik ? v.aylik_kurus ?? 0 : 0;
+    // Sabit tutarın yerini yalnız gerçek kira/fatura alır; tek başına iade sabit tutardan düşülür
+    const sabit = topla(ana) + (gider.some((x) => x.tur === ana && x.tutar_kurus > 0) || !acik ? 0 : v.aylik_kurus ?? 0);
     const ekle = (tur: YanHakMaliyetTuru, kurus: number) => {
       if (kurus) satirlar.push({ tur, kaynak: "varlik", kaynakId: v.id, firmaId: v.firma_id, birim: birim(sahip), personelId: sahip, konu: v.kod, gun: null, kurus: Math.max(0, kurus), iadeKurus: Math.max(0, -kurus), bordroKalemi: null, uyari: sahip === null ? "Zimmetli kişi yok" : null });
     };
@@ -239,11 +251,11 @@ export function yanHakHesapla(g: YanHakGirdisi): YanHakSonucu {
   return { satirlar, acikKalanlar, eksikler, yansitmalar };
 }
 
-/** Kişi × bordro kalemi net toplamı (nakit verilen haklar). */
+/** Kişi × bordro kalemi net toplamı (nakit verilen haklar). Uyarılı satır (gün yok, iki nakit kayıt) girmez. */
 export function bordroOnerisi(satirlar: readonly YanHakMaliyetSatiri[]): Array<{ firmaId: number; personelId: number; kalem: string; netKurus: number }> {
   const m = new Map<string, { firmaId: number; personelId: number; kalem: string; netKurus: number }>();
   for (const s of satirlar) {
-    if (!s.bordroKalemi || s.personelId === null || s.kurus <= 0) continue;
+    if (!s.bordroKalemi || s.personelId === null || s.kurus <= 0 || s.uyari) continue;
     const a = `${s.personelId}|${s.bordroKalemi}`, o = m.get(a);
     if (o) o.netKurus += s.kurus; else m.set(a, { firmaId: s.firmaId, personelId: s.personelId, kalem: s.bordroKalemi, netKurus: s.kurus });
   }
@@ -257,5 +269,5 @@ export interface YanHakAyi extends Omit<YanHakGirdisi, "gunler">, YanHakSonucu {
   /** Bu ay bordroya önerilmiş / onaylanmış kayıt sayıları */
   oneri: { bekleyen: number; onayli: number };
 }
-export interface YanHakExcelSonucu { anahtar: string; dosya: string; satirlar: Array<{ satir: number; durum: "YENİ" | "DEĞİŞİR" | "AYNI" | "HATA"; konu: string; hata: string | null }>; yeni: number; degisir: number; ayni: number; hatali: number }
+export interface YanHakExcelSonucu { anahtar: string; dosya: string; satirlar: Array<{ satir: number; durum: "YENİ" | "DEĞİŞİR" | "AYNI" | "HATA"; konu: string; hata: string | null; /** Değişen alanlar: eski → yeni */ degisen?: string }>; yeni: number; degisir: number; ayni: number; hatali: number }
 export type YanHakExcelTuru = "varlik" | "gider" | "hak";

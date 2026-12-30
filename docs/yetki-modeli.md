@@ -15,7 +15,7 @@ Sunucuda uygulandı (`apps/server/src/yetki/`: `katalog.ts`, `cozucu.ts`, `kanal
 10. **Son yönetici koruması:** etkin `kullanici.yonet` + `yetki.yonet` sahibi en az bir aktif kullanıcı kalmıyorsa değişiklik reddedilir (409 `son-yonetici`).
 11. Yeni ince taneli izin eklerken `ima` ile ilgili genel anahtarı verilmiş gruplara bir kez eklenir; var olan davranış değişmez. Alan "değiştirme" izni yalnız `personel.yaz` verilmiş gruplara kopyalanır.
 12. **Rapor şablon izni** `rapor.sablon`: ortak rapor sütun şablonlarını kaydetme/silme. Şablonu kullanmak için gerekmez; bilerek `ima`sızdır.
-13. **Yan haklar:** `yanhak.oku` (görme), `yanhak.yaz` (kayıt ve Excel), `yanhak.aktar` (maliyete aktarma ve bordroya öneri). İkramiye ve Merkez–Depo primi var olan `prim.oku/yaz/gonder` + `alan.ucret` ile, mesai ayını kapatma `mesai.onayla`, açma ayrıca `mesai.geriAl` ile çalışır. Zorunlu özlük belgelerini `parametre.yaz` sahibi seçer.
+13. **Yan haklar:** `yanhak.oku` (görme), `yanhak.yaz` (kayıt ve Excel), `yanhak.aktar` (maliyete aktarma ve bordroya öneri). Bu ekranlar kişiye ödenen tutarı gösterdiği için hepsi ayrıca `alan.ucret` ister (yalnız boş Excel şablonu istemez). Ücreti göremeyen kullanıcı aynı tutarları denetim izinde de göremez. İkramiye ve Merkez–Depo primi var olan `prim.oku/yaz/gonder` + `alan.ucret` ile, mesai ayını kapatma `mesai.onayla`, açma ayrıca `mesai.geriAl` ile çalışır. Zorunlu özlük belgelerini `parametre.yaz` sahibi seçer.
 14. **Parametre çift onayı:** yalnız `parametre_seti` için; ikinci onaylayan şirketin müdürüdür. İkinci yönetici yoksa parametre değişmez (güvenli taraf).
 
 ## Uçlar (izin `yetki.yonet`; okuma `kullanici.yonet` ile de)

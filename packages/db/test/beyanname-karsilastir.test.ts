@@ -52,4 +52,8 @@ describe("beyanname karşılaştırma", () => {
   it("tanınmayan dosya reddedilir", () => {
     expect(() => beyanXmlOku("x.xml", "<html/>")).toThrow("değil");
   });
+  it("binlik mi ondalık mı belli olmayan tutar tahmin edilmez, dosya reddedilir", () => {
+    const v = veri([g(1)]), xml = aphbXml(v, 1);
+    expect(() => beyanXmlOku("a.xml", xml.replaceAll("40000.00", "40.000"))).toThrow("Tutar okunamadı: 40.000");
+  });
 });

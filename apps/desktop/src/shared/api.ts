@@ -373,6 +373,7 @@ export interface Api {
   "prim:calismaKaydet": (id: number | null, girdi: PrimCalismaGirdisi) => number;
   "prim:calismaSil": (id: number) => void;
   "prim:calismaKisiEkle": (id: number, kapsam: PrimCalismaKapsami) => number;
+  "prim:calismaUcretYenile": (id: number) => number;
   "prim:calismaKisiYaz": (id: number, personelIdler: number[], degisim: { performans?: number; elleKurus?: number | null; notu?: string | null }) => number;
   "prim:calismaKisiCikar": (id: number, personelIdler: number[]) => number;
   "prim:calismaGonder": (id: number) => { onerilen: number; degismeyen: number; toplamKurus: number };

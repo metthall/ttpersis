@@ -5,6 +5,7 @@ import { aySiniri, YANHAK_BIRIMLERI } from "@bordro/db/yan-hak-kayit";
 import type { LokasyonBirim } from "@bordro/db/tipler";
 import { z } from "zod";
 import { degisenOneriler, oner, oneriGeriCek, type Yapan } from "../bordro/modul-onerisi.js";
+import { bordroGetir } from "../bordro/servis.js";
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi } from "../kimlik.js";
 import { merkezDepoLokasyonlari } from "../prim/servis.js";
@@ -62,12 +63,32 @@ export async function calismaOzeti(q: Q, tur: PrimCalismaTuru): Promise<{ calism
   return { calismaSayisi: l.length, sonDonem: son, toplamKurus: s.reduce((t, c) => t + c.toplamKurus, 0), kisiSayisi: s.reduce((t, c) => t + c.kisiSayisi, 0) };
 }
 
+/**
+ * "Net ücretin yüzdesi" için kişinin çalışma ayındaki net aylık ücreti: önce o ayın bordrosu, bordroda yoksa kart. Brüt ya da günlük ücretlide null.
+ * Yalnız kayıtlı ücretten farklı olanlar döner.
+ */
+async function ucretFarklari(q: Istemci, id: number, yil: number, ay: number): Promise<Array<{ personelId: number; eski: number | null; yeni: number | null }>> {
+  const l = (await q.query<{ personel_id: number; firma_id: number; ucret_kurus: number | null; kart: number | null }>(
+    `SELECT k.personel_id, k.firma_id, k.ucret_kurus, CASE WHEN p.tahakkuk_sekli = 'NET' AND p.ucret_sekli = 'AYLIK' AND p.ucret_kurus > 0 THEN p.ucret_kurus END AS kart
+       FROM prim_ozel_kisi k JOIN personel p ON p.id = k.personel_id WHERE k.calisma_id = $1`, [id])).rows;
+  const bordro = new Map<number, number | null>();
+  for (const f of new Set(l.map((x) => Number(x.firma_id))))
+    for (const s of (await bordroGetir(q, f, yil, ay)).satirlar) if (s.istihdamId === null) bordro.set(s.personelId, s.tahakkukSekli === "NET" && s.ucretSekli === "AYLIK" && s.ucretKurus ? s.ucretKurus : null);
+  return l.map((x) => { const p = Number(x.personel_id); return { personelId: p, eski: nn(x.ucret_kurus), yeni: bordro.has(p) ? bordro.get(p)! : nn(x.kart) }; }).filter((x) => x.eski !== x.yeni);
+}
+async function ucretleriYaz(q: Istemci, id: number, l: Awaited<ReturnType<typeof ucretFarklari>>): Promise<void> {
+  if (l.length) await q.query("UPDATE prim_ozel_kisi k SET ucret_kurus = x.yeni FROM unnest($2::bigint[], $3::bigint[]) AS x(pid, yeni) WHERE k.calisma_id = $1 AND k.personel_id = x.pid", [id, l.map((x) => x.personelId), l.map((x) => x.yeni)]);
+}
+
 /** Çalışmayı değiştiren her işlem: kilitler, işi yapar, durumu taslağa çeker, denetim izi yazar. */
 const degistir = <T>(c: Ctx, id: number, olay: string, is: (q: Istemci, k: Awaited<ReturnType<typeof bul>>, y: Yapan) => Promise<{ sonuc: T; yeni: Record<string, unknown> | null; eski?: Record<string, unknown> }>): Promise<T> => {
   const y = kapi(c);
   return islem(c.db, async (q) => {
     const r = await is(q, await bul(q, id, true), y);
     if (r.yeni) {
+      // Eski tutarla onaylanmasın: bekleyen öneri aynı işlemde düşer, çalışma yeniden gönderilir
+      const dusen = await oneriGeriCek(q, PRIM_CALISMA_MODULU, id, y);
+      if (dusen) r.yeni = { ...r.yeni, dusenOneri: dusen };
       await q.query("UPDATE prim_ozel_calisma SET durum = 'TASLAK', guncelleme = now() WHERE id = $1", [id]);
       await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_ozel_calisma", kayitId: id, islem: "GÜNCELLE", olay, eski: r.eski, yeni: r.yeni, ip: y.ip });
     }
@@ -86,6 +107,7 @@ export const primCalismaKanallari = {
     if (id !== null) return degistir(c, id, "PRIM_CALISMA", async (q, k) => {
       if (k.tur !== g.tur) throw new HttpHatasi(422, "gecersiz-girdi", "Çalışmanın türü değiştirilemez");
       if ((k.yil !== g.yil || k.ay !== g.ay) && k.surum > 0) throw new HttpHatasi(409, "gonderildi", "Bordroya gönderilmiş çalışmanın ayı değiştirilemez; yeni çalışma açın");
+      if ((k.yil !== g.yil || k.ay !== g.ay) && (await q.query("SELECT 1 FROM prim_ozel_kisi WHERE calisma_id = $1 LIMIT 1", [id])).rowCount) throw new HttpHatasi(409, "kisi-var", "Listede kişi varken ay değiştirilemez (o ayda çalışanlar farklıdır). Önce kişileri çıkarın ya da yeni çalışma açın");
       await ayni(q);
       await q.query("UPDATE prim_ozel_calisma SET ad = $2, yil = $3, ay = $4, yontem = $5, sabit_kurus = $6, maas_yuzde = $7, aciklama = $8 WHERE id = $1", [id, ...deger]);
       return { sonuc: id, eski: k, yeni: g };
@@ -111,19 +133,32 @@ export const primCalismaKanallari = {
     return null;
   },
 
-  /** O ayda çalışan ve kapsama uyan, listede olmayan kişileri ekler. Merkez – Depo çalışmasında yalnız merkez ve depo lokasyonları. */
+  /** O ayda çalışan ve kapsama uyan, listede olmayan kişileri ekler. Ay içinde firma değiştiren kişi bir kez, son kartıyla eklenir (AÇIK: bölünür mü). Merkez – Depo çalışmasında yalnız merkez ve depo lokasyonları. */
   kisiEkle: async (c: Ctx, a: unknown[]): Promise<number> => {
     const [id, kapsam] = dogrula(z.tuple([idT, kapsamT]), a);
     return degistir(c, id, "KISI_EKLENDI", async (q, k) => {
       const [bas, son] = aySiniri(k.yil, k.ay), lok = k.tur === "MERKEZ_DEPO" ? await merkezDepoLokasyonlari(q) : null;
       const r = await q.query<{ personel_id: number }>(
         `INSERT INTO prim_ozel_kisi (calisma_id, personel_id, firma_id, ucret_kurus)
-         SELECT $1, p.id, p.firma_id, CASE WHEN p.tahakkuk_sekli = 'NET' AND p.ucret_sekli = 'AYLIK' AND p.ucret_kurus > 0 THEN p.ucret_kurus END
+         SELECT DISTINCT ON (COALESCE(p.kisi_id, -p.id)) $1::bigint, p.id, p.firma_id, CASE WHEN p.tahakkuk_sekli = 'NET' AND p.ucret_sekli = 'AYLIK' AND p.ucret_kurus > 0 THEN p.ucret_kurus END
            FROM personel p LEFT JOIN lokasyon l ON l.id = p.lokasyon_id
           WHERE p.ise_giris <= $3::date AND (p.isten_cikis IS NULL OR p.isten_cikis >= $2::date) AND ($4::bigint[] IS NULL OR p.lokasyon_id = ANY($4::bigint[]))
             AND ($5::bigint IS NULL OR p.firma_id = $5) AND ($6::text IS NULL OR COALESCE(l.birim, 'DİĞER') = $6) AND COALESCE(p.kidem_baslangic, p.ise_giris) + make_interval(months => $7) <= $3::date
+            AND NOT EXISTS (SELECT 1 FROM prim_ozel_kisi v JOIN personel vp ON vp.id = v.personel_id WHERE v.calisma_id = $1 AND vp.kisi_id = p.kisi_id)
+          ORDER BY COALESCE(p.kisi_id, -p.id), p.ise_giris DESC, p.id DESC
          ON CONFLICT DO NOTHING RETURNING personel_id`, [id, bas, son, lok, kapsam.firmaId, kapsam.birim, kapsam.kidemAy]);
+      if (r.rowCount) { const yeniler = new Set(r.rows.map((x) => Number(x.personel_id))); await ucretleriYaz(q, id, (await ucretFarklari(q, id, k.yil, k.ay)).filter((x) => yeniler.has(x.personelId))); }
       return { sonuc: r.rowCount ?? 0, yeni: r.rowCount ? { kapsam, personelIdler: r.rows.map((x) => Number(x.personel_id)) } : null };
+    });
+  },
+
+  /** Listedeki ücretleri çalışma ayının bordrosundan yeniler; değişen kişi sayısını döner. */
+  ucretYenile: async (c: Ctx, a: unknown[]): Promise<number> => {
+    const [id] = dogrula(z.tuple([idT]), a);
+    return degistir(c, id, "UCRET_YENILENDI", async (q, k) => {
+      const l = await ucretFarklari(q, id, k.yil, k.ay);
+      await ucretleriYaz(q, id, l);
+      return { sonuc: l.length, eski: { kisiler: l.map((x) => ({ personelId: x.personelId, ucret_kurus: x.eski })) }, yeni: l.length ? { kisiler: l.map((x) => ({ personelId: x.personelId, ucret_kurus: x.yeni })) } : null };
     });
   },
 
@@ -151,12 +186,16 @@ export const primCalismaKanallari = {
     const [id] = dogrula(z.tuple([idT]), a), y = kapi(c);
     return islem(c.db, async (q) => {
       const { surum } = await bul(q, id, true), k = (await oku(q, "id = $1", id))[0]!, kalem = PRIM_CALISMA_KALEMI[k.tur];
+      if (k.yontem === "MAAS") {
+        const elle = new Set(k.kisiler.filter((x) => x.elleKurus !== null).map((x) => x.personelId)), fark = (await ucretFarklari(q, id, k.yil, k.ay)).filter((x) => !elle.has(x.personelId));
+        if (fark.length) throw new HttpHatasi(409, "ucret-degisti", `${fark.length} kişinin ücreti listeye eklendikten sonra değişmiş. "Ücretleri yenile" ile güncelleyip yeniden gönderin.`);
+      }
       if (k.eksikSayisi) throw new HttpHatasi(422, "eksik-veri", `${k.eksikSayisi} kişinin tutarı belli değil (ücreti brüt ya da günlük); tutarlarını elle yazın`);
       await q.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${PRIM_CALISMA_MODULU}|${k.yil}|${k.ay}`]);
       const hedef = k.kisiler.filter((x) => x.tutarKurus! > 0).map((x) => ({ firmaId: x.firmaId, personelId: x.personelId, kalem, netKurus: x.tutarKurus!, dokumBaglantisi: `prim-calisma:${id}` }));
       const cift = (await q.query<{ ad: string; calisma: string }>(
         `SELECT DISTINCT p.ad || ' ' || p.soyad AS ad, c.ad AS calisma FROM modul_onerisi o JOIN prim_ozel_calisma c ON c.id = o.kaynak_id JOIN personel p ON p.id = o.personel_id
-          WHERE o.kaynak_modul = $1 AND o.kaynak_id <> $2 AND o.yil = $3 AND o.ay = $4 AND o.kalem = $5 AND o.durum IN ('onerildi', 'onaylandi') AND o.net_kurus > 0 AND o.personel_id = ANY($6::bigint[]) ORDER BY 1`,
+          WHERE o.kaynak_modul = $1 AND o.kaynak_id <> $2 AND o.yil = $3 AND o.ay = $4 AND o.kalem = $5 AND o.durum IN ('onerildi', 'onaylandi') AND o.net_kurus > 0 AND COALESCE(p.kisi_id, -p.id) IN (SELECT COALESCE(kisi_id, -id) FROM personel WHERE id = ANY($6::bigint[])) ORDER BY 1`,
         [PRIM_CALISMA_MODULU, id, k.yil, k.ay, kalem, hedef.map((h) => h.personelId)])).rows;
       if (cift.length) throw new HttpHatasi(409, "cift-calisma", `${cift.length} kişi bu ay başka bir çalışmayla da ${kalem} almış: ${cift.slice(0, 3).map((x) => `${x.ad} (${x.calisma})`).join(", ")}. Kişiyi birinden çıkarın.`);
       const onayli = (await q.query<{ firma_id: number; personel_id: number; kalem: string; net_kurus: number }>("SELECT firma_id, personel_id, kalem, net_kurus FROM modul_onerisi WHERE kaynak_modul = $1 AND kaynak_id = $2 AND durum = 'onaylandi'", [PRIM_CALISMA_MODULU, id])).rows

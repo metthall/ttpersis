@@ -53,8 +53,10 @@ export async function kurallariOku(q: Havuz | Istemci): Promise<MesaiKurallari> 
 
 interface KuralSatiri { personel_id: number; baslangic: string; tur: MesaiOzelKural["tur"]; fazla_yuzde: number | null; tatil_yuzde: number | null; ust_sinir_dk: number | null; sabit_kurus: number | null; aciklama: string | null }
 
-/** Kapalı mesai ayına yazan her işlem bunu çağırır. */
+const ayKilidi = (q: Havuz | Istemci, firmaId: number, yil: number, ay: number) => q.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`mesai|${firmaId}|${yil}|${ay}`]);
+/** Kapalı mesai ayına yazan her işlem bunu YAZMA İŞLEMİNİN İÇİNDE çağırır: kapatma ile aynı kilidi alır, işlem bitene kadar ay kapatılamaz. */
 export async function mesaiAyiAcik(q: Havuz | Istemci, firmaId: number, yil: number, ay: number): Promise<void> {
+  await ayKilidi(q, firmaId, yil, ay);
   if ((await q.query("SELECT 1 FROM mesai_kapanis WHERE firma_id = $1 AND yil = $2 AND ay = $3", [firmaId, yil, ay])).rows.length) throw new HttpHatasi(409, "mesai-ay-kapali", "Bu mesai ayı kapatılmış; önce ayı yeniden açın");
 }
 
@@ -75,14 +77,14 @@ function kisileriBirlestir(kisiler: PuantajAyKisi[]): PuantajAyKisi[] {
 
 export async function mesaiAyiHesapla(db: Havuz | Istemci, k: Kimlik, firmaId: number, yil: number, ay: number, bugun = new Date()): Promise<MesaiAyi> {
   const p = await puantajKanallari.ay(db as Havuz, k, [firmaId, yil, ay]);
-  const kurallar = await kurallariOku(db);
   const bordroVerisi = await bordroGetir(db, firmaId, yil, ay);
   const bordroKilitli = bordroVerisi.durum === "KİLİTLİ";
   const exceller = new Map((await db.query<ExcelSatiri>(
     "SELECT e.personel_id, e.fazla_dk, e.tatil_dk, e.tutar_kurus FROM mesai_excel e JOIN personel p ON p.id = e.personel_id WHERE p.firma_id = $1 AND e.yil = $2 AND e.ay = $3",
     [firmaId, yil, ay])).rows.map((e) => [Number(e.personel_id), e]));
-  const kapanis = (await db.query<{ kullanici: string; zaman: string }>(`SELECT kullanici, ${ZAMAN("zaman")} AS zaman FROM mesai_kapanis WHERE firma_id = $1 AND yil = $2 AND ay = $3`, [firmaId, yil, ay])).rows[0];
-  const sonuc: MesaiAyi = { yil, ay, bitti: ayBitti(yil, ay, bugun), bordroKilitli, kurallar, ...(kapanis ? { kapanis } : {}), excelAdet: exceller.size, satirlar: [] };
+  const kapanis = (await db.query<{ kullanici: string; zaman: string; kurallar: string }>(`SELECT kurallar, kullanici, ${ZAMAN("zaman")} AS zaman FROM mesai_kapanis WHERE firma_id = $1 AND yil = $2 AND ay = $3`, [firmaId, yil, ay])).rows[0];
+  const kurallar: MesaiKurallari = kapanis ? { ...VARSAYILAN, ...(JSON.parse(kapanis.kurallar) as Partial<MesaiKurallari>) } : await kurallariOku(db);
+  const sonuc: MesaiAyi = { yil, ay, bitti: ayBitti(yil, ay, bugun), bordroKilitli, kurallar, ...(kapanis ? { kapanis: { kullanici: kapanis.kullanici, zaman: kapanis.zaman } } : {}), excelAdet: exceller.size, satirlar: [] };
   if (!sonuc.bitti) return sonuc;
   const onaylar = new Map((await db.query<OnaySatiri>(
     `SELECT o.personel_id, o.kaynak, o.fazla_dk, o.tatil_dk, o.tutar_kurus, ${ZAMAN("o.zaman")} AS zaman, o.kullanici
@@ -158,6 +160,7 @@ export async function mesaiAyiHesapla(db: Havuz | Istemci, k: Kimlik, firmaId: n
       else if (!b.ucretKurus) uyarilar.push("Kartta ücret yok");
     }
     if (excel && bicim && bicim !== "ÜCRET" && tutarKurus > 0) uyarilar.push(`Kartta mesai biçimi ${BICIM_ADI[bicim]} (Excel değeri esas alındı)`);
+    if (!excel && carpanli?.ustSinirDk != null && arti > carpanli.ustSinirDk) uyarilar.push(`Üst sınır nedeniyle ${Math.floor((arti - carpanli.ustSinirDk) / 60)}:${String((arti - carpanli.ustSinirDk) % 60).padStart(2, "0")} saat ödenmiyor`);
     const eksiDk = bicim && DEPOLU.has(bicim) ? Math.max(0, -a.mesaiDk) : 0;
     const depoEksiDk = buAy("EKSİ");
     if (mahsupDk > arti) uyarilar.push("Mahsup bu ayın artı saatinden büyük");
@@ -287,8 +290,10 @@ export const mesaiKanallari = {
     firmaKapisi(k, firmaId);
     if (!ayBitti(yil, ay, bugun)) throw new HttpHatasi(409, "ay-bitmedi", "Ay bitmeden mesai ayı kapatılmaz");
     await islem(db, async (q) => {
-      const r = await q.query<{ id: number }>("INSERT INTO mesai_kapanis (firma_id, yil, ay, kullanici) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id", [firmaId, yil, ay, k.kullaniciAdi]);
-      if (r.rows[0]) await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "mesai_kapanis", kayitId: Number(r.rows[0].id), islem: "EKLE", yeni: { firma_id: firmaId, yil, ay }, ip });
+      await ayKilidi(q, firmaId, yil, ay);
+      const kurallar = JSON.stringify(await kurallariOku(q));
+      const r = await q.query<{ id: number }>("INSERT INTO mesai_kapanis (firma_id, yil, ay, kurallar, kullanici) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id", [firmaId, yil, ay, kurallar, k.kullaniciAdi]);
+      if (r.rows[0]) await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "mesai_kapanis", kayitId: Number(r.rows[0].id), islem: "EKLE", yeni: { firma_id: firmaId, yil, ay, kurallar }, ip });
     });
   },
   async ac(db: Havuz, k: Kimlik, a: unknown[], ip: string | null): Promise<void> {

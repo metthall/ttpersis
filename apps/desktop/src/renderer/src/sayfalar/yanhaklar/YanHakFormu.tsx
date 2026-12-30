@@ -21,7 +21,7 @@ export function YanHakFormu({ istek, v, kapat, bitti }: { istek: YhFormIstegi; v
   const [d, setD] = useState<Record<string, string>>(() => ({ ...kayittanForma(tablo, istek.ilk), ...sabit }));
   const [mesgul, setMesgul] = useState(false);
   const yaz = (alan: string, deger: string | null) => setD((x) => ({ ...x, [alan]: deger ?? "" }));
-  const kisiler = useMemo(() => v.kisiler.map((k) => ({ id: k.personelId, ad: k.ad, soyad: "", firma_id: k.firmaId, isten_cikis: k.cikis })), [v.kisiler]);
+  const kisiler = useMemo(() => v.kisiler.map((k) => ({ id: k.personelId, ad: k.ad, soyad: "", firma_id: k.firmaId, isten_cikis: k.cikis, sicil_no: k.sicilNo })), [v.kisiler]);
   const kodlar = useMemo(() => new Map(firmalar.map((f) => [f.id, f.kod])), [firmalar]);
   const kaydet = async () => {
     setMesgul(true);

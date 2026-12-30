@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 /** Listenin kullandığı alanlar: tam personel kaydı şart değil. */
-export type SecilenPersonel = Pick<Personel, "id" | "ad" | "soyad" | "firma_id" | "isten_cikis"> & { tc_kimlik_no?: string | null };
+export type SecilenPersonel = Pick<Personel, "id" | "ad" | "soyad" | "firma_id" | "isten_cikis"> & { tc_kimlik_no?: string | null; /** Verilirse (null dahil) etikette ve aramada kayıt numarası yerine sicil kullanılır */ sicil_no?: string | null };
 interface Props {
   personeller: readonly SecilenPersonel[];
   deger: number | null;
@@ -16,9 +16,10 @@ interface Props {
 }
 
 const kucult = (s: string) => s.toLocaleLowerCase("tr");
+const numara = (p: SecilenPersonel): string => (p.sicil_no === undefined ? String(p.id) : p.sicil_no ?? "");
 
 export function PersonelSecici({ personeller, deger, degisti, devreDisi, firmaKodlari }: Props) {
-  const etiket = (p: SecilenPersonel) => `${p.ad} ${p.soyad} · ${p.id}${firmaKodlari ? ` · ${firmaKodlari.get(p.firma_id) ?? ""}` : ""}${p.isten_cikis ? " (çıkmış)" : ""}`;
+  const etiket = (p: SecilenPersonel) => `${`${p.ad} ${p.soyad}`.trim()}${numara(p) ? ` · ${numara(p)}` : ""}${firmaKodlari ? ` · ${firmaKodlari.get(p.firma_id) ?? ""}` : ""}${p.isten_cikis ? " (çıkmış)" : ""}`;
   const secili = personeller.find((p) => p.id === deger) ?? null;
   const [ara, setAra] = useState<string | null>(null);
   const [vurgu, setVurgu] = useState(0);
@@ -29,7 +30,7 @@ export function PersonelSecici({ personeller, deger, degisti, devreDisi, firmaKo
     if (ara === null) return [];
     const k = kucult(ara.trim());
     const liste = k
-      ? personeller.filter((p) => kucult(`${p.ad} ${p.soyad} ${p.ad} ${p.soyad} ${p.id} ${p.tc_kimlik_no ?? ""}`).includes(k))
+      ? personeller.filter((p) => kucult(`${p.ad} ${p.soyad} ${p.ad} ${p.soyad} ${numara(p)} ${p.tc_kimlik_no ?? ""}`).includes(k))
       : personeller.filter((p) => !p.isten_cikis);
     return liste.slice(0, 50);
   }, [ara, personeller]);
@@ -44,7 +45,7 @@ export function PersonelSecici({ personeller, deger, degisti, devreDisi, firmaKo
       <Input
         className="h-8"
         disabled={devreDisi}
-        placeholder="Ad, soyad, sicil veya TC yazın…"
+        placeholder={personeller.some((p) => p.tc_kimlik_no) ? "Ad, soyad, sicil veya TC yazın…" : "Ad, soyad veya sicil yazın…"}
         value={acik ? ara : secili ? etiket(secili) : ""}
         onFocus={() => { setAra(""); setVurgu(0); }}
         onBlur={(e) => { if (!kutu.current?.contains(e.relatedTarget as Node)) setAra(null); }}

@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { hataMesaji, tl } from "@/lib/bicim";
 import { useCalisma } from "../calisma";
 import { useVeriTazele } from "@/lib/tazele";
+import type { OkunanDosya } from "@bordro/db/beyanname-karsilastir";
 import { Karsilastir } from "./beyanname/Karsilastir";
 import "./beyanname/beyanname.css";
 
@@ -88,6 +89,7 @@ export default function Beyannameler() {
   const [tavanlar, setTavanlar] = useState<Array<[string, number]>>([]);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [sekme, setSekme] = useState<Sekme>("aphb");
+  const [dosyalar, setDosyalar] = useState<OkunanDosya[]>([]);
   const [arama, setArama] = useState("");
   const [hizli, setHizli] = useState<Hizli>("hepsi");
   const [kanunSuzgeci, setKanunSuzgeci] = useState("hepsi");
@@ -540,7 +542,7 @@ export default function Beyannameler() {
             );
           })()}
 
-          {sekme === "karsilastir" && <Karsilastir aphblar={aphblar} />}
+          {sekme === "karsilastir" && <Karsilastir aphblar={aphblar} dosyalar={dosyalar} setDosyalar={setDosyalar} />}
 
           {sekme === "ozet" && parcalar.map(({ firma: pf, muh }) => (
             <div key={pf.id} className="space-y-2">

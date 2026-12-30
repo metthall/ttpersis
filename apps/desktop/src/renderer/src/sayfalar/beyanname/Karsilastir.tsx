@@ -2,7 +2,7 @@
  * Karşılaştır sekmesi: Zirve'nin ürettiği ya da kuruma verilmiş XML ile bordrodan üretilen e-Bildirge verisi kişi kişi karşılaştırılır.
  * Dosya yalnız tarayıcıda okunur; sunucuya gönderilmez ve saklanmaz.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { FileCode2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { beyanKarsilastir, beyanXmlOku, xmlMetni, type BeyanFarki, type OkunanDosya } from "@bordro/db/beyanname-karsilastir";
@@ -20,8 +20,7 @@ const deger = (f: BeyanFarki, v: string) => {
   return f.alan === "girisGun" || f.alan === "cikisGun" ? `${v.slice(0, 2)}.${v.slice(2)}` : v;
 };
 
-export function Karsilastir({ aphblar }: { aphblar: AphbVerisi[] }) {
-  const [dosyalar, setDosyalar] = useState<OkunanDosya[]>([]);
+export function Karsilastir({ aphblar, dosyalar, setDosyalar }: { aphblar: AphbVerisi[]; /** Ekranda tutulur: sekme değişince dosyalar kaybolmaz */ dosyalar: OkunanDosya[]; setDosyalar: Dispatch<SetStateAction<OkunanDosya[]>> }) {
   const [suzgec, setSuzgec] = useState<Durum | null>(null);
   const sonuc = useMemo(() => (dosyalar.length && aphblar.length ? beyanKarsilastir(aphblar, dosyalar) : null), [aphblar, dosyalar]);
 
@@ -40,7 +39,7 @@ export function Karsilastir({ aphblar }: { aphblar: AphbVerisi[] }) {
     <div className="space-y-3">
       <div className="by-bg-surface by-border space-y-3 rounded-xl p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="by-accent inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold hover:opacity-90">
+          <label className="by-accent inline-flex cursor-pointer focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold hover:opacity-90">
             <FileCode2 className="h-3.5 w-3.5" /> XML dosyası seç
             <input type="file" accept=".xml" multiple className="sr-only" onChange={(e) => { void sec(e.target.files); e.target.value = ""; }} />
           </label>
