@@ -4,6 +4,7 @@
  * Bordroya YAZMAZ: nakit haklar `modul_onerisi` ile önerilir, Aylık Bordro'da onaylanır. Maliyete aktarım yalnız bu modülün yazdığı satırı günceller;
  * elle girilmiş satırın üstüne yazmaz. Firma kapsamı: varlık firmasından, hak ve destek kişinin firmasından denetlenir.
  */
+import { pgHatasi } from "./kayit.js";
 import { islem, type Havuz, type Istemci } from "@bordro/db-pg";
 import { bosMu, hucreCoz, sade } from "@bordro/db/ice-alanlar";
 import type { IceHucre, IceKaynak, LokasyonBirim } from "@bordro/db/tipler";
@@ -81,7 +82,11 @@ async function denetle(q: Istemci, k: Kimlik, tablo: YanHakTablosu, s: Kayit, id
     case "varlik":
       firmaKapisi(k, s.firma_id as number);
       s.kod = String(s.kod).toLocaleUpperCase("tr-TR").replace(/\s+/g, " ");
-      if ((await q.query("SELECT 1 FROM yanhak_varlik WHERE tur = $1 AND kod = $2 AND id IS DISTINCT FROM $3", [s.tur, s.kod, id])).rowCount) throw new HttpHatasi(409, "cakisma", `${s.kod} zaten kayıtlı`);
+      if (String(s.kod).length > 40) throw hata422("Plaka / hat no en çok 40 karakter olabilir");
+      await q.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`yanhak-varlik|${s.tur}|${s.kod}`]);
+      // Aynı plaka ya da hat başka firmaya geçebilir; tarihleri çakışmamalı
+      if ((await q.query("SELECT 1 FROM yanhak_varlik WHERE tur = $1 AND kod = $2 AND id IS DISTINCT FROM $3 AND baslangic <= COALESCE($5::date, 'infinity') AND COALESCE(bitis, 'infinity') >= $4::date", [s.tur, s.kod, id, s.baslangic, s.bitis])).rowCount)
+        throw new HttpHatasi(409, "cakisma", `${s.kod} bu tarihlerde zaten kayıtlı. Başka firmaya geçtiyse önce eski kayda bitiş tarihi verin.`);
       return;
     case "zimmet": {
       const v = await varlikKapisi(q, k, s.varlik_id as number, true);
@@ -144,13 +149,19 @@ async function eskiKayit(q: Istemci, k: Kimlik, tablo: YanHakTablosu, id: number
 type YazSonucu = { id: number; sonuc: "YENİ" | "DEĞİŞİR" | "AYNI"; degisen?: string };
 const goster = (a: YanHakAlani, v: unknown): string => (v == null ? "boş" : a.tip === "tutar" ? (Number(v) / 100).toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : a.tip === "tarih" ? gosterTarih(String(v)) : a.tip === "firma" ? "başka firma" : String(v));
 /** Ekler ya da değiştirir; değişen yoksa yazmaz. `ek`: tanımda olmayan sütun (gider sırası). `koru`: verilmeyen alan eski değerinde kalır (Excel). */
-async function yazTx(q: Istemci, c: Ctx, tablo: YanHakTablosu, id: number | null, veri: unknown, ek: Record<string, number> = {}, koru = false): Promise<YazSonucu> {
+async function yazTx(...a: Parameters<typeof yazIc>): Promise<YazSonucu> {
+  // Veritabanı kısıtına takılan girdi anlaşılır hata olur; Excel'de yalnız o satırı düşürür
+  try { return await yazIc(...a); } catch (e) { throw pgHatasi(e); }
+}
+async function yazIc(q: Istemci, c: Ctx, tablo: YanHakTablosu, id: number | null, veri: unknown, ek: Record<string, number> = {}, koru = false): Promise<YazSonucu> {
   const k = c.kimlik!;
   const eski = id === null ? null : await eskiKayit(q, k, tablo, id);
   if (eski) for (const a of ["varlik_id", "destek_id"]) if (eski[a] != null && Number((veri as Kayit)?.[a]) !== eski[a]) throw hata422("Kayıt başka bir varlığa ya da desteğe taşınamaz");
   const s = duzelt(tablo, eski && koru ? { ...Object.fromEntries(YANHAK_ALANLARI[tablo].map((t) => [t.alan, eski[t.alan]])), ...(veri as Kayit) } : veri);
   await denetle(q, k, tablo, s, id);
   if (tablo === "destek" && eski && s.firma_id !== eski.firma_id && (await q.query("SELECT 1 FROM yanhak_destek_kisi WHERE destek_id = $1 LIMIT 1", [id])).rowCount) throw new HttpHatasi(409, "bagli-kayit", "Kişisi olan desteğin firması değiştirilemez; yeni destek açın");
+  if (tablo === "varlik" && eski && s.firma_id !== eski.firma_id && (await q.query("SELECT 1 FROM yanhak_gider WHERE varlik_id = $1 UNION ALL SELECT 1 FROM yanhak_zimmet WHERE varlik_id = $1 LIMIT 1", [id])).rowCount)
+    throw new HttpHatasi(409, "bagli-kayit", "Gideri ya da zimmeti olan kaydın firması değiştirilemez; geçmiş ayların maliyeti öbür firmaya kayardı. Bu kayda bitiş tarihi verip yeni firmada yeni kayıt açın.");
   if (eski && Object.keys(s).every((a) => s[a] === eski[a])) return { id: id!, sonuc: "AYNI" };
   const yaz = { ...s, ...(eski ? {} : ek) }, adlar = Object.keys(yaz), degerler = Object.values(yaz);
   if (!eski && tablo === "gider" && (await q.query("SELECT 1 FROM yanhak_gider WHERE varlik_id = $1 AND tarih = $2 AND tur = $3 AND tutar_kurus = $4 AND COALESCE(belge_no,'') = COALESCE($5,'') AND sira = $6",
@@ -253,7 +264,7 @@ async function excelIsle(q: Istemci, c: Ctx, tur: YanHakExcelTuru, kaynak: IceKa
         const f = (await q.query<{ id: number }>("SELECT id FROM firma WHERE lower(kod) = lower($1)", [firmaKod])).rows[0];
         if (!f) throw hata422(`Firma kodu bulunamadı: ${firmaKod ?? "boş"}`);
         const kod = String(kayit.kod ?? "").trim().toLocaleUpperCase("tr-TR").replace(/\s+/g, " ");
-        const m = (await q.query<{ id: number }>("SELECT id FROM yanhak_varlik WHERE tur = $1 AND kod = $2", [kayit.tur, kod])).rows[0];
+        const m = (await q.query<{ id: number }>("SELECT id FROM yanhak_varlik WHERE tur = $1 AND kod = $2 AND firma_id = $3 AND baslangic <= COALESCE($5::date, 'infinity') AND COALESCE(bitis, 'infinity') >= COALESCE($4::date, '-infinity') ORDER BY (baslangic = $4::date) DESC, baslangic DESC LIMIT 1", [kayit.tur, kod, Number(f.id), kayit.baslangic ?? null, kayit.bitis ?? null])).rows[0];
         r = await yazTx(q, c, "varlik", m ? Number(m.id) : null, { ...kayit, firma_id: Number(f.id) }, {}, true);
         if (_sicil) {
           const personelId = await kisiBul(q, k, null, String(_sicil)).catch(() => kisiBul(q, k, firmaKod, String(_sicil)));
@@ -262,8 +273,10 @@ async function excelIsle(q: Istemci, c: Ctx, tur: YanHakExcelTuru, kaynak: IceKa
         }
       } else if (tur === "gider") {
         const kod = String(_kod ?? "").trim().toLocaleUpperCase("tr-TR").replace(/\s+/g, "");
-        const m = (await q.query<{ id: number }>("SELECT id FROM yanhak_varlik WHERE replace(kod, ' ', '') = $1 AND ($2::bigint[] IS NULL OR firma_id = ANY($2::bigint[])) ORDER BY id LIMIT 2", [kod, firmaSuzgeci(k)])).rows;
-        if (m.length !== 1) throw hata422(m.length ? `${_kod} hem araç hem hat olarak kayıtlı` : `${_kod ?? "Boş plaka"} kayıtlı değil; önce varlığı ekleyin`);
+        const hepsi = (await q.query<{ id: number; icinde: boolean }>("SELECT id, COALESCE(baslangic <= $3::date AND COALESCE(bitis, 'infinity') >= $3::date, FALSE) AS icinde FROM yanhak_varlik WHERE replace(kod, ' ', '') = $1 AND ($2::bigint[] IS NULL OR firma_id = ANY($2::bigint[]))", [kod, firmaSuzgeci(k), kayit.tarih ?? null])).rows;
+        // Firma değiştiren araçta gider, o tarihte geçerli kayda yazılır
+        const icinde = hepsi.filter((x) => x.icinde), m = icinde.length ? icinde : hepsi;
+        if (m.length !== 1) throw hata422(m.length ? `${_kod} birden çok kayıtta var ve gider tarihi hangisine ait belli değil; gideri ekrandan girin` : `${_kod ?? "Boş plaka"} kayıtlı değil; önce varlığı ekleyin`);
         const varlikId = Number(m[0]!.id), a = JSON.stringify([varlikId, kayit.tarih, kayit.tur, kayit.tutar_kurus, kayit.belge_no ?? ""]), sira = (ayniGider.get(a) ?? 0) + 1;
         ayniGider.set(a, sira);
         await varlikKapisi(q, k, varlikId);
@@ -276,7 +289,8 @@ async function excelIsle(q: Istemci, c: Ctx, tur: YanHakExcelTuru, kaynak: IceKa
       }
       await q.query("RELEASE SAVEPOINT satir");
       sonuc.push({ satir: satir.no, durum: r.sonuc, konu, hata: null, ...(r.degisen ? { degisen: r.degisen } : {}) });
-    } catch (e) {
+    } catch (ham) {
+      const e = pgHatasi(ham);
       if (!(e instanceof HttpHatasi)) throw e;
       await q.query("ROLLBACK TO SAVEPOINT satir");
       sonuc.push({ satir: satir.no, durum: "HATA", konu, hata: e.message });

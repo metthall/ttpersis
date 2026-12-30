@@ -42,7 +42,7 @@ async function oku(q: Q, kosul: string, deger: unknown): Promise<PrimCalismasi[]
   const kisiler = (await q.query<Record<string, unknown>>(
     `SELECT k.*, p.ad || ' ' || p.soyad AS ad, p.sicil_no, f.kod AS firma_kod, l.birim, l.ad AS lokasyon, COALESCE(g.ad, p.gorev) AS gorev, o.durum AS oneri
        FROM prim_ozel_kisi k JOIN personel p ON p.id = k.personel_id JOIN firma f ON f.id = k.firma_id LEFT JOIN lokasyon l ON l.id = p.lokasyon_id LEFT JOIN org_gorev g ON g.id = p.org_gorev_id
-       LEFT JOIN LATERAL (SELECT durum FROM modul_onerisi o WHERE o.kaynak_modul = '${PRIM_CALISMA_MODULU}' AND o.kaynak_id = k.calisma_id AND o.personel_id = k.personel_id AND o.durum <> 'dustu' ORDER BY o.kaynak_surum DESC, o.id DESC LIMIT 1) o ON TRUE
+       LEFT JOIN (SELECT DISTINCT ON (kaynak_id, personel_id) kaynak_id, personel_id, durum FROM modul_onerisi WHERE kaynak_modul = '${PRIM_CALISMA_MODULU}' AND kaynak_id = ANY($1::bigint[]) AND durum <> 'dustu' ORDER BY kaynak_id, personel_id, kaynak_surum DESC, id DESC) o ON o.kaynak_id = k.calisma_id AND o.personel_id = k.personel_id
       WHERE k.calisma_id = ANY($1::bigint[]) ORDER BY p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu", p.id`, [l.map((c) => c.id)])).rows;
   const grup = new Map<number, Record<string, unknown>[]>();
   for (const k of kisiler) { const id = Number(k.calisma_id), g = grup.get(id); if (g) g.push(k); else grup.set(id, [k]); }
@@ -125,7 +125,7 @@ export const primCalismaKanallari = {
     await islem(c.db, async (q) => {
       const k = await bul(q, id, true);
       if ((await q.query("SELECT 1 FROM modul_onerisi WHERE kaynak_modul = $1 AND kaynak_id = $2 AND durum = 'onaylandi' LIMIT 1", [PRIM_CALISMA_MODULU, id])).rowCount) throw new HttpHatasi(409, "onayli-oneri", "Bu çalışmadan bordroya onaylanmış tutar var. Önce Aylık Bordro'da onayı geri alın.");
-      const kisiler = (await q.query("SELECT personel_id, performans, elle_kurus, notu FROM prim_ozel_kisi WHERE calisma_id = $1", [id])).rows;
+      const kisiler = (await q.query("SELECT personel_id, firma_id, ucret_kurus, performans, elle_kurus, notu FROM prim_ozel_kisi WHERE calisma_id = $1", [id])).rows;
       await oneriGeriCek(q, PRIM_CALISMA_MODULU, id, y);
       await q.query("DELETE FROM prim_ozel_calisma WHERE id = $1", [id]);
       await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_ozel_calisma", kayitId: id, islem: "SİL", eski: { ...k, kisiler }, ip: y.ip });
@@ -195,7 +195,7 @@ export const primCalismaKanallari = {
       const hedef = k.kisiler.filter((x) => x.tutarKurus! > 0).map((x) => ({ firmaId: x.firmaId, personelId: x.personelId, kalem, netKurus: x.tutarKurus!, dokumBaglantisi: `prim-calisma:${id}` }));
       const cift = (await q.query<{ ad: string; calisma: string }>(
         `SELECT DISTINCT p.ad || ' ' || p.soyad AS ad, c.ad AS calisma FROM modul_onerisi o JOIN prim_ozel_calisma c ON c.id = o.kaynak_id JOIN personel p ON p.id = o.personel_id
-          WHERE o.kaynak_modul = $1 AND o.kaynak_id <> $2 AND o.yil = $3 AND o.ay = $4 AND o.kalem = $5 AND o.durum IN ('onerildi', 'onaylandi') AND o.net_kurus > 0 AND COALESCE(p.kisi_id, -p.id) IN (SELECT COALESCE(kisi_id, -id) FROM personel WHERE id = ANY($6::bigint[])) ORDER BY 1`,
+          WHERE o.kaynak_modul = $1 AND o.kaynak_id <> $2 AND o.yil = $3 AND o.ay = $4 AND o.kalem = $5 AND (o.durum = 'onerildi' OR (o.durum = 'onaylandi' AND o.net_kurus > 0)) AND COALESCE(p.kisi_id, -p.id) IN (SELECT COALESCE(kisi_id, -id) FROM personel WHERE id = ANY($6::bigint[])) ORDER BY 1`,
         [PRIM_CALISMA_MODULU, id, k.yil, k.ay, kalem, hedef.map((h) => h.personelId)])).rows;
       if (cift.length) throw new HttpHatasi(409, "cift-calisma", `${cift.length} kişi bu ay başka bir çalışmayla da ${kalem} almış: ${cift.slice(0, 3).map((x) => `${x.ad} (${x.calisma})`).join(", ")}. Kişiyi birinden çıkarın.`);
       const onayli = (await q.query<{ firma_id: number; personel_id: number; kalem: string; net_kurus: number }>("SELECT firma_id, personel_id, kalem, net_kurus FROM modul_onerisi WHERE kaynak_modul = $1 AND kaynak_id = $2 AND durum = 'onaylandi'", [PRIM_CALISMA_MODULU, id])).rows

@@ -180,4 +180,30 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yan Haklar — gerçek PostgreSQL 
     expect([durum(r), r.satirlar[0].degisen]).toEqual([["DEĞİŞİR"], expect.stringContaining("Aylık sabit gider")]);
     expect(await oku()).toEqual({ ad: "Model A", aylik: 2_600_000, limit: 500_000 });
   });
+  it("araç firma değiştirince geçmiş eski firmada kalır: firma değişmez, eski kayıt biter, yenisi açılır; Excel gideri tarihine göre yazar", async () => {
+    const v = (ek: object) => ({ firma_id: fX, tur: "ARAÇ", kod: "34 ORN 50", baslangic: "2026-01-01", ...ek });
+    const eski = await tamam(admin, "yanhak:kaydet", "varlik", null, v({}));
+    await tamam(admin, "yanhak:kaydet", "gider", null, { varlik_id: eski, tarih: "2026-05-05", tur: "YAKIT", tutar_kurus: 1_000 });
+    await hata(admin, "yanhak:kaydet", 409, "varlik", eski, v({ firma_id: fY }));
+    await hata(admin, "yanhak:kaydet", 409, "varlik", null, v({ firma_id: fY, baslangic: "2026-06-01" }));
+    await tamam(admin, "yanhak:kaydet", "varlik", eski, v({ bitis: "2026-05-31" }));
+    const yeni = await tamam(admin, "yanhak:kaydet", "varlik", null, v({ firma_id: fY, baslangic: "2026-06-01" }));
+    await hata(admin, "yanhak:kaydet", 409, "varlik", eski, v({ bitis: "2026-06-01" }));
+    excel = { basliklar: ["Plaka / hat no", "Tarih", "Gider türü", "Tutar"], satirlar: [["34 ORN 50", "10.05.2026", "HGS", 10], ["34 ORN 50", "10.06.2026", "HGS", 20], ["34 ORN 50", "10.12.2025", "HGS", 30]] };
+    const wb = new ExcelJS.Workbook(); wb.addWorksheet("S").addRow(["x"]);
+    const y = await (await fetch(`${taban}/api/yukle?amac=yanhak&ad=g.xlsx`, { method: "POST", headers: { authorization: `Bearer ${admin}` }, body: new Uint8Array(await wb.xlsx.writeBuffer()) })).json() as { id: string };
+    const r = await tamam(admin, "yanhak:excelUygula", "gider", (await tamam(admin, "yanhak:excelOku", "gider", `yukleme:${y.id}`)).anahtar);
+    expect(r.satirlar.map((x: any) => x.durum)).toEqual(["YENİ", "YENİ", "HATA"]);
+    expect((await sql("SELECT varlik_id::int AS v FROM yanhak_gider WHERE tur = 'HGS' AND varlik_id = ANY($1::bigint[]) ORDER BY tarih", [[eski, yeni]])).map((x) => x.v)).toEqual([eski, yeni]);
+  });
+
+  it("veritabanı kısıtına takılan girdi 500 değil anlaşılır hata verir", async () => {
+    await hata(admin, "yanhak:kaydet", 422, "varlik", null, { firma_id: fX, tur: "ARAÇ", kod: "X".repeat(45), baslangic: "2026-01-01" });
+    await hata(admin, "yanhak:kaydet", 422, "varlik", null, { firma_id: fX, tur: "ARAÇ", kod: "34 ORN 51", baslangic: "0000-01-01" });
+    const g = (belge_no: string) => ({ varlik_id: arac, tarih: "2026-08-01", tur: "HGS", tutar_kurus: 500, belge_no });
+    await tamam(admin, "yanhak:kaydet", "gider", null, g("1"));
+    const iki = await tamam(admin, "yanhak:kaydet", "gider", null, g("2"));
+    await hata(admin, "yanhak:kaydet", 409, "gider", iki, g("1"));
+    await tamam(admin, "yanhak:bordroyaOner", 2015, 1);
+  });
 });

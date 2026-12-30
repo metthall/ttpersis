@@ -54,6 +54,8 @@ export async function kurallariOku(q: Havuz | Istemci): Promise<MesaiKurallari> 
 interface KuralSatiri { personel_id: number; baslangic: string; tur: MesaiOzelKural["tur"]; fazla_yuzde: number | null; tatil_yuzde: number | null; ust_sinir_dk: number | null; sabit_kurus: number | null; aciklama: string | null }
 
 const ayKilidi = (q: Havuz | Istemci, firmaId: number, yil: number, ay: number) => q.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`mesai|${firmaId}|${yil}|${ay}`]);
+/** Özel kural birden çok ayı etkiler: kural yazma ve ay kapatma firma başına sıraya girer (kapatmada önce bu, sonra ay kilidi). */
+const kuralKilidi = (q: Istemci, firmaId: number) => q.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`mesai-kural|${firmaId}`]);
 /** Kapalı mesai ayına yazan her işlem bunu YAZMA İŞLEMİNİN İÇİNDE çağırır: kapatma ile aynı kilidi alır, işlem bitene kadar ay kapatılamaz. */
 export async function mesaiAyiAcik(q: Havuz | Istemci, firmaId: number, yil: number, ay: number): Promise<void> {
   await ayKilidi(q, firmaId, yil, ay);
@@ -290,6 +292,7 @@ export const mesaiKanallari = {
     firmaKapisi(k, firmaId);
     if (!ayBitti(yil, ay, bugun)) throw new HttpHatasi(409, "ay-bitmedi", "Ay bitmeden mesai ayı kapatılmaz");
     await islem(db, async (q) => {
+      await kuralKilidi(q, firmaId);
       await ayKilidi(q, firmaId, yil, ay);
       const kurallar = JSON.stringify(await kurallariOku(q));
       const r = await q.query<{ id: number }>("INSERT INTO mesai_kapanis (firma_id, yil, ay, kurallar, kullanici) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id", [firmaId, yil, ay, kurallar, k.kullaniciAdi]);
@@ -316,6 +319,7 @@ async function ozelKuralYaz(db: Havuz, k: Kimlik, ip: string | null, firmaId: nu
     const p = (await q.query<{ mesai_bicimi: MesaiBicimi }>("SELECT mesai_bicimi FROM personel WHERE id = $1 AND firma_id = $2", [personelId, firmaId])).rows[0];
     if (!p) throw new HttpHatasi(404, "bulunamadi", "Personel bulunamadı");
     if (yeni && p.mesai_bicimi !== "ÖZEL") throw new HttpHatasi(422, "gecersiz-girdi", "Kişiye özel hesap yalnız kartında mesai biçimi \"Kişiye özel\" olan personelde girilir");
+    await kuralKilidi(q, firmaId);
     const kapali = (await q.query<{ d: string }>("SELECT to_char(make_date(yil, ay, 1), 'MM.YYYY') AS d FROM mesai_kapanis WHERE firma_id = $1 AND make_date(yil, ay, 1) >= $2::date ORDER BY yil, ay LIMIT 1", [firmaId, gun])).rows[0];
     if (kapali) throw new HttpHatasi(409, "mesai-ay-kapali", `${kapali.d} mesai ayı kapalı; bu kural o ayın hesabını değiştirir. Sonraki aydan başlatın ya da ayı yeniden açın`);
     const eski = (await q.query<{ id: number }>("SELECT * FROM mesai_ozel_kural WHERE personel_id = $1 AND baslangic = $2::date FOR UPDATE", [personelId, gun])).rows[0];

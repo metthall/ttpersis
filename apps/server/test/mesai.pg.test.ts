@@ -170,4 +170,18 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Mesai Hesabı kanalları — gerç
     await rpc(admin, "mesai:ac", fA, 2026, 10);
     expect((await satir(admin, pA)).tutarKurus).toBeGreaterThan(once.tutarKurus);
   });
+  it("KAPALI AY: ay kapatılırken gelen özel kural bekler ve reddedilir", async () => {
+    await sql("UPDATE personel SET mesai_bicimi = 'ÖZEL' WHERE id = $1", [pA]);
+    const c = await havuz.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`mesai-kural|${fA}`]);
+      await c.query("INSERT INTO mesai_kapanis (firma_id, yil, ay, kurallar, kullanici) VALUES ($1,2026,10,'{}','x')", [fA]);
+      const kural = rpc(admin, "mesai:ozelKuralKaydet", fA, pA, { baslangic: "2026-10", tur: "ÇARPAN", fazlaYuzde: 175, tatilYuzde: 100, ustSinirDk: null, sabitKurus: null, aciklama: null });
+      await new Promise((ok) => setTimeout(ok, 300));
+      await c.query("COMMIT");
+      expect((await kural).durum).toBe(409);
+    } finally { c.release(); }
+    await sql("DELETE FROM mesai_kapanis");
+  });
 });

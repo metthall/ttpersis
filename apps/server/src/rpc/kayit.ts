@@ -458,7 +458,7 @@ export async function kayitGuncelleTx(db: Havuz, q: Istemci, k: Kimlik, tabloAdi
 }
 
 /** Bütünlük ihlallerini anlamlı HTTP hatasına çevirir (ham SQL iletisi sızdırılmaz). */
-function pgHatasi(e: unknown): unknown {
+export function pgHatasi(e: unknown): unknown {
   const kod = (e as { code?: string }).code;
   if (kod === "23505") return new HttpHatasi(409, "tekrar-kayit", "Aynı kayıt zaten var (benzersizlik ihlali)");
   if (kod === "23503") return new HttpHatasi(409, "bagli-kayit", "Başka kayıtlarla ilişkili olduğu için işlem yapılamaz ya da ilişkili kayıt yok");
