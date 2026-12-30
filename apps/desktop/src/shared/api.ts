@@ -652,6 +652,9 @@ export interface Api {
   "vk:gozat": (yol: string, girdi?: VeriKaynagiGirdi, id?: number) => VeriKaynagiOge[];
   "vk:cek": (id: number) => void;
   "vk:detay": (id: number) => VeriKaynagiDetay;
+  /** Dosya seçtiren ekranlardaki kaynak menüsü (web/DosyaKaynagi.tsx). */
+  "vk:secilebilir": () => SecilebilirKaynak[];
+  "vk:secimDosyalari": (kaynakId: number, altKlasor: string, uzantilar: string[]) => SecimListesi;
   /** Belge Okuyucu (yalnız sunucu sürümü). `biten`: aktarılan ve yok sayılan belgeler. */
   "belgeoku:liste": (biten: boolean) => GelenBelge[];
   /** `yol`: `dosya:belgeSec` sonucu. `hedef` verilirse yalnız o hedefin şablonları denenir. */
@@ -983,6 +986,9 @@ export interface VeriKaynagiTest { tamam: boolean; mesaj: string | null; sutunla
 export interface VeriKaynagiSurucu { harf: string; yol: string }
 export interface VeriKaynagiYapisi { dosyalar: Array<{ ad: string; boyut: number; degisim: string }>; sayfalar: string[]; sayfa: string | null; sutunlar: string[] }
 export interface VeriKaynagiOge { ad: string; yol: string; klasor: boolean }
+/** `dosyali`: içinden dosya seçilir; değilse son çekilen tablo Excel olarak alınır. */
+export interface SecilebilirKaynak { id: number; ad: string; tur: VeriKaynagiTuru; durum: VeriKaynagi["durum"]; dosyali: boolean; sonVeri: string | null }
+export interface SecimListesi { klasorler: string[]; dosyalar: Array<{ ad: string; boyut: number; degisim: string }>; /** Yalnız en yeni 500 dosya gösterildi. */ kisaltildi: boolean }
 export interface VeriKaynagiDetay {
   veri: { sutunlar: string[]; satirlar: unknown[][]; toplam: number; zaman: string } | null;
   gecmis: Array<{ zaman: string; sureMs: number; sonuc: "DEGISTI" | "AYNI" | "HATA"; satir: number; aciklama: string | null }>;
@@ -1108,7 +1114,7 @@ export const KANALLAR: readonly Kanal[] = [
   "odeme:ay", "odeme:kalemSirasi", "odeme:birinciSabitle", "odeme:birinciAc", "odeme:eksiCoz", "odeme:eksiGeriAl",
   "isa:ozet", "isa:rapor", "isa:surecKaydet", "isa:surecSil", "isa:threadKaydet", "isa:threadSil", "isa:pipelineKaydet", "isa:pipelineSil", "isa:adimKaydet",
   "belgeoku:liste", "belgeoku:yukle", "belgeoku:icerik", "belgeoku:sablonDene", "belgeoku:sablonlar", "belgeoku:sablonKaydet", "belgeoku:sablonSil", "belgeoku:sec", "belgeoku:denetle", "belgeoku:uygula", "belgeoku:yoksay", "belgeoku:yenidenAc", "belgeoku:dosya", "dosya:belgeSec",
-  "vk:liste", "vk:kaydet", "vk:sil", "vk:durum", "vk:dosyaAl", "vk:veriAl", "vk:ayar", "vk:test", "vk:gozat", "vk:suruculer", "vk:yapi", "vk:cek", "vk:detay", "sgkrapor:liste", "sgkrapor:dosyalar", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
+  "vk:liste", "vk:kaydet", "vk:sil", "vk:durum", "vk:dosyaAl", "vk:veriAl", "vk:ayar", "vk:test", "vk:gozat", "vk:suruculer", "vk:yapi", "vk:cek", "vk:detay", "vk:secilebilir", "vk:secimDosyalari", "sgkrapor:liste", "sgkrapor:dosyalar", "sgkrapor:yenidenOku", "sgkrapor:izneAktar", "sgkrapor:izinDuzelt",
   "ucret:yapi", "ucret:kademeKaydet", "ucret:kademeSil", "ucret:bantKaydet", "ucret:gorevKademe",
   "kariyer:gorevler", "kariyer:notlar", "kariyer:adimlar", "kariyer:adaylar", "kariyer:yedekler", "kariyer:ayrilma", "kariyer:notKaydet", "kariyer:adimKaydet", "kariyer:adimSil", "kariyer:kritikKaydet", "kariyer:kritikSil", "kariyer:adayKaydet",
   "ucret:personel", "ucret:kararlar", "ucret:karar", "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl",

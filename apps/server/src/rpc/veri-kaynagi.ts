@@ -10,14 +10,14 @@
  */
 import { mkdir, readFile, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
-import ExcelJS from "exceljs";
 import { islem, type Havuz } from "@bordro/db-pg";
 import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
 import { AYAR_SEMALARI, agOturumu, cek, dosyaTablosu, dosyaTuru, gozat, hataMetni, kaynakYapisi, kokteGozat, parolaAdresi, sutunGizle, TURLER, ZAMAN_ASIMI_MS, type KaynakTuru, type KaynakYapisi, type Oge, type Tanim } from "../kaynak/baglayici.js";
 import { gizliCoz, gizliSifrele } from "../kaynak/gizli.js";
 import { sheetOkuYetkili } from "../google/sheets.js";
-import { agPaylasimi, csvdenXlsx, gercekKlasor, hata422, klasorCoz, klasorHatasi, METIN_DOSYASI, dosyaKalibi, okunanHedef, TABLO_DOSYASI, tamYol, tara, veriKoku, type Hedef } from "../kaynak/klasor.js";
+import { agPaylasimi, csvdenXlsx, gercekKlasor, hata422, klasorCoz, klasorHatasi, METIN_DOSYASI, dosyaKalibi, okunanHedef, TABLO_DOSYASI, tabloXlsx, tamYol, tara, veriKoku, type Hedef } from "../kaynak/klasor.js";
+import { secimDosyasi, secimListesi, type SecimKaynagi } from "../kaynak/secim.js";
 import { baglantiOku, cekiliyor, kaynakCek, kaynakIscisi } from "../kaynak/motor.js";
 import { HttpHatasi, firmaErisimi, izinVar, type Kimlik } from "../kimlik.js";
 import { AMACLAR, YUKLEME_BOYUT_SINIRI } from "../rotalar/yukleme.js";
@@ -229,6 +229,20 @@ export const veriKaynagiKanallari = {
     };
   },
 
+  /** `vk:secilebilir()` → dosya seçtiren ekranların kaynak menüsü: içeriğini açabileceği, duraklatılmamış kaynaklar. Adres ve ayar dönmez. */
+  async secilebilir(db: Havuz, k: Kimlik) {
+    gerekli(k, ...VERI_IZNI);
+    const r = (await db.query("SELECT * FROM veri_kaynagi WHERE aktif ORDER BY lower(ad)")).rows.map(cevir).filter((x) => gorur(k, x) && icerikGorur(k, x));
+    return r.map((x) => ({ id: x.id, ad: x.ad, tur: x.tur, durum: cekiliyor(x.id) ? "CEKIYOR" as const : x.durum, dosyali: dosyaTuru(x.tur) || x.tur === "SYNOLOGY_DSM", sonVeri: x.son_degisim?.toISOString() ?? null }));
+  },
+
+  /** `vk:secimDosyalari(id, altKlasor, uzantilar)` → kaynağın içindeki klasörler ve ekranın kabul ettiği dosyalar (canlı okunur). */
+  async secimDosyalari(db: Havuz, k: Kimlik, a: unknown[]) {
+    gerekli(k, ...VERI_IZNI);
+    const s = await secimKaynagi(db, k, dogrula(kimlik, a[0]));
+    try { return await secimListesi(s, secimYolu(a[1]), dogrula(uzantiSema, a[2]), kaynakIscisi()); } catch (e) { throw e instanceof HttpHatasi ? e : hata422(hataMetni(e, s.gizli)); }
+  },
+
   async durum(db: Havuz, k: Kimlik, a: unknown[], ip: string | null): Promise<void> {
     gerekli(k, "kaynak.oku"); gerekli(k, "kaynak.isle");
     const id = dogrula(kimlik, a[0]), durum = dogrula(z.enum(["YENI", "ISLENDI", "ATLANDI"]), a[1]);
@@ -240,6 +254,33 @@ export const veriKaynagiKanallari = {
   },
 };
 
+const uzantiSema = z.array(z.string().regex(/^[a-z0-9]{1,5}$/)).max(20);
+/** "Kasım/liste.xlsx" → parçalar. Üst klasöre çıkan, gizli ya da sürücü/akış belirten ad kabul edilmez. */
+function secimYolu(ham: unknown): string[] {
+  const p = dogrula(z.string().max(1000), ham ?? "").split("/").filter(Boolean);
+  // eslint-disable-next-line no-control-regex -- dosya adında yer alamaz
+  if (p.length > 20 || p.some((x) => /^[.~]|[\\:\u0000-\u001f]|[. ]$/.test(x))) throw hata422("Klasör yolu geçersiz");
+  return p;
+}
+/** Dosya seçme menüsünden açılan kaynak; hedef ekranı ne olursa olsun kullanılabilir. Alt klasöre yalnız kaynağı tanımlayabilen (`kaynak.yaz`) iner. */
+async function secimKaynagi(db: Havuz, k: Kimlik, id: number): Promise<SecimKaynagi> {
+  const x = await icerikIcinGetir(db, k, id, false);
+  if (!x.aktif) throw new HttpHatasi(409, "duraklatildi", "Kaynak duraklatılmış; önce düzenleyip açın");
+  const b = await baglantiOku(db, x.id); let gizli: string | null = null;
+  try { gizli = b.gizliMetin ? gizliCoz(b.gizliMetin, x.id) : null; } catch (e) { throw hata422((e as Error).message); }
+  return { tanim: { tur: x.tur, hedef: x.hedef, klasor: x.klasor, desen: x.desen, ayar: b.ayar }, gizli, altKlasor: izinVar(k, "kaynak.yaz") };
+}
+/** Son çekilen veri: gelen .xlsx aynen, ötekiler satırlardan üretilir. */
+async function sonVeriXlsx(db: Havuz, x: Kaynak): Promise<{ ad: string; icerik: Buffer; toplam: number }> {
+  const v = (await db.query("SELECT sutunlar, satirlar, toplam, dosya_ad, dosya FROM veri_kaynagi_veri WHERE kaynak_id = $1", [x.id])).rows[0];
+  if (!v) throw new HttpHatasi(409, "veri-yok", "Bu kaynaktan henüz veri çekilmedi");
+  const toplam = Number(v.toplam);
+  if (v.dosya && /\.xlsx$/i.test(v.dosya_ad ?? "")) return { ad: (v.dosya_ad as string).replace(/[\\/]/g, "_"), icerik: v.dosya as Buffer, toplam };
+  const satirlar = v.satirlar as unknown[][];
+  if (satirlar.length < toplam) throw hata422(`Kaynakta ${toplam} satır var, en çok ${satirlar.length} satır aktarılabilir; sorguyu daraltın`);
+  return { ad: `${x.ad.replace(/[^\p{L}\p{N} ._-]/gu, "_")}.xlsx`, icerik: await tabloXlsx(v.sutunlar as string[], satirlar), toplam };
+}
+
 async function baskaTablodanXlsx(x: Kaynak, ad: string): Promise<Buffer> {
   try { return Buffer.from((await kaynakIscisi().cagir<{ dosyaB64: string }>("excel.cevir", { yol: join(await gercekKlasor(x.klasor!), ad) }, 60_000)).dosyaB64, "base64"); }
   catch (e) { throw hata422(hataMetni(e, null)); }
@@ -248,14 +289,6 @@ const dosyaYanit = (c: Ctx, icerik: Buffer, ad: string): void => {
   c.yanit.writeHead(200, { "content-type": "application/octet-stream", "content-length": icerik.length, "cache-control": "no-store", "content-disposition": `attachment; filename="dosya"; filename*=UTF-8''${encodeURIComponent(ad)}` });
   c.yanit.end(icerik);
 };
-/** Metin metin kalır (baştaki sıfır, TC); saat kısmı boş veritabanı tarihi "YYYY-AA-GG" yazılır. */
-async function tabloXlsx(sutunlar: string[], satirlar: unknown[][]): Promise<Buffer> {
-  const w = new ExcelJS.Workbook(), s = w.addWorksheet("Veri");
-  s.addRow(sutunlar);
-  for (const r of satirlar) s.addRow(r.map((v) => (typeof v === "string" ? v.replace(/^(\d{4}-\d\d-\d\d)T00:00:00(\.0+)?$/, "$1") : v)));
-  return Buffer.from(await w.xlsx.writeBuffer());
-}
-
 /** Dosyanın kendisi: `GET /api/veri-kaynagi/dosya/:id` (tarayıcı alır, hedef ekrana normal yükleme olarak verir). */
 export const veriKaynagiRotalari: Rota[] = [{
   yontem: "GET", desen: "/api/veri-kaynagi/dosya/:id",
@@ -301,16 +334,27 @@ export const veriKaynagiRotalari: Rota[] = [{
     gerekli(k, ...VERI_IZNI);
     if (!Number.isSafeInteger(id) || id <= 0) throw new HttpHatasi(400, "gecersiz-girdi", "Geçersiz kimlik");
     const x = await icerikIcinGetir(c.db, k, id, true);
-    const v = (await c.db.query("SELECT sutunlar, satirlar, toplam, dosya_ad, dosya FROM veri_kaynagi_veri WHERE kaynak_id = $1", [id])).rows[0];
-    if (!v) throw new HttpHatasi(409, "veri-yok", "Bu kaynaktan henüz veri çekilmedi");
-    let icerik: Buffer, ad = `${x.ad.replace(/[^\p{L}\p{N} ._-]/gu, "_")}.xlsx`;
-    if (v.dosya && /\.xlsx$/i.test(v.dosya_ad ?? "")) { icerik = v.dosya as Buffer; ad = (v.dosya_ad as string).replace(/[\\/]/g, "_"); }
-    else {
-      const satirlar = v.satirlar as unknown[][];
-      if (satirlar.length < Number(v.toplam)) throw hata422(`Kaynakta ${v.toplam} satır var, en çok ${satirlar.length} satır aktarılabilir; sorguyu daraltın`);
-      icerik = await tabloXlsx(v.sutunlar as string[], satirlar);
-    }
-    await denetimYaz(c.db, { kullanici: k.kullaniciAdi, tablo: "veri_kaynagi", kayitId: id, olay: "DOSYA_ACILDI", yeni: { kaynak: id, hedef: x.hedef, satir: Number(v.toplam) }, ip: c.ip });
+    const { ad, icerik, toplam } = await sonVeriXlsx(c.db, x);
+    await denetimYaz(c.db, { kullanici: k.kullaniciAdi, tablo: "veri_kaynagi", kayitId: id, olay: "DOSYA_ACILDI", yeni: { kaynak: id, hedef: x.hedef, satir: toplam }, ip: c.ip });
     dosyaYanit(c, icerik, ad);
+  },
+}, {
+  /** Dosya seçme menüsü: `?yol=` verilirse kaynaktaki o dosya (`uzantilar`: ekranın kabul ettikleri), verilmezse son çekilen veri. Denetime dosya adı yazılmaz (kişisel veri olabilir). */
+  yontem: "GET", desen: "/api/veri-kaynagi/secim/:id",
+  async yurut(c) {
+    const k = c.kimlik!, id = Number(c.params.id);
+    gerekli(k, ...VERI_IZNI);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new HttpHatasi(400, "gecersiz-girdi", "Geçersiz kimlik");
+    const s = await secimKaynagi(c.db, k, id), yol = secimYolu(c.sorgu.get("yol"));
+    const dosyali = dosyaTuru(s.tanim.tur) || s.tanim.tur === "SYNOLOGY_DSM";
+    if (dosyali && !yol.length) throw hata422("Dosya seçilmedi");
+    let d: { ad: string; icerik: Buffer };
+    if (!dosyali) d = await sonVeriXlsx(c.db, await icerikIcinGetir(c.db, k, id, false));
+    else {
+      const uzantilar = dogrula(uzantiSema, (c.sorgu.get("uzantilar") ?? "").split(",").filter(Boolean));
+      try { d = await secimDosyasi(s, yol, uzantilar, kaynakIscisi()); } catch (e) { throw e instanceof HttpHatasi ? e : hata422(hataMetni(e, s.gizli)); }
+    }
+    await denetimYaz(c.db, { kullanici: k.kullaniciAdi, tablo: "veri_kaynagi", kayitId: id, olay: "DOSYA_ACILDI", yeni: { kaynak: id, secim: true, uzanti: d.ad.split(".").pop(), boyut: d.icerik.length }, ip: c.ip });
+    dosyaYanit(c, d.icerik, d.ad);
   },
 }];

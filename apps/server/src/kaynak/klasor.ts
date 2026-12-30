@@ -29,6 +29,8 @@ export const METIN_DOSYASI = /\.(csv|tsv)$/i;
 export const RAPOR_DOSYASI = /\.(pdf|png|jpe?g|tiff?)$/i;
 /** Belge Okuyucu ikisini de okur. */
 export const BELGE_DOSYASI = /\.(xlsx|xlsm|xlsb|xls|ods|csv|tsv|txt|pdf|png|jpe?g|tiff?)$/i;
+/** Aktarım ekranlarına "veri kaynağından al" ile verilebilen dosyalar. */
+export const SECILEBILIR_DOSYA = /\.(xlsx|xlsm|xlsb|xls|ods|csv|tsv|txt|pdf|png|jpe?g|tiff?|docx|xml|md)$/i;
 export const dosyaKalibi = (hedef: Hedef | null): RegExp => (hedef === "sgk_rapor" ? RAPOR_DOSYASI : hedef === "belge" ? BELGE_DOSYASI : TABLO_DOSYASI);
 const WIN = process.platform === "win32";
 const AG_ZAMAN_ASIMI_MS = 15_000;
@@ -174,4 +176,10 @@ export async function csvdenXlsx(b: Buffer): Promise<Buffer> {
   for (const satir of csvCoz(b)) s.addRow(satir);
   return Buffer.from(await w.xlsx.writeBuffer());
 }
-
+/** Metin metin kalır (baştaki sıfır, TC); saat kısmı boş veritabanı tarihi "YYYY-AA-GG" yazılır. */
+export async function tabloXlsx(sutunlar: string[], satirlar: unknown[][]): Promise<Buffer> {
+  const w = new ExcelJS.Workbook(), s = w.addWorksheet("Veri");
+  s.addRow(sutunlar);
+  for (const r of satirlar) s.addRow(r.map((v) => (typeof v === "string" ? v.replace(/^(\d{4}-\d\d-\d\d)T00:00:00(\.0+)?$/, "$1") : v)));
+  return Buffer.from(await w.xlsx.writeBuffer());
+}

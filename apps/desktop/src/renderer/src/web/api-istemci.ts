@@ -5,6 +5,7 @@
  */
 import { terminalHtml } from "../../../shared/terminal-html";
 import { YAZMA_KANALLARI, type ApiIstemci, type Kanal, type UygulamaBilgisi } from "../../../shared/api";
+import { dosyaSec } from "../lib/dosya-sec";
 import { veriDegisti } from "../lib/tazele";
 import { finansRaporTablosuOzetten, maasListesiRaporTablosuVeriden } from "@bordro/db/finans-rapor";
 import type { BelgeOnaySonucu } from "@bordro/db/belge-okuyucu";
@@ -160,30 +161,28 @@ const seciliDosyalar = new Map<string, File>();
 const yuklenenler = new Map<string, number>();
 let dosyaSayaci = 0;
 
-function dosyaSecDialog(uzantilar: string): Promise<string | null> {
-  return dosyalarSecDialog(uzantilar, false).then((l) => l[0] ?? null);
+function bellegeAl(f: File): string {
+  const belirtec = `yukleme-${++dosyaSayaci}/${f.name}`;
+  seciliDosyalar.set(belirtec, f);
+  return belirtec;
 }
-/** Bir ya da birden çok dosya seçtirir; her biri için belirteç döner (iptal = boş liste). */
-function dosyalarSecDialog(uzantilar: string, coklu: boolean): Promise<string[]> {
-  return new Promise((coz) => {
-    const g = document.createElement("input");
-    g.type = "file"; g.accept = uzantilar; g.multiple = coklu; g.style.display = "none";
-    let bitti = false;
-    const bit = (v: string[]) => { if (bitti) return; bitti = true; g.remove(); coz(v); };
-    g.addEventListener("change", () => {
-      const l: string[] = [];
-      for (const f of Array.from(g.files ?? [])) {
-        const belirtec = `yukleme-${++dosyaSayaci}/${f.name}`;
-        seciliDosyalar.set(belirtec, f);
-        l.push(belirtec);
-      }
-      bit(l);
-    });
-    g.addEventListener("cancel", () => bit([]));
-    document.body.appendChild(g);
-    g.click();
-  });
+/** Bir ya da birden çok dosya seçtirir (bilgisayardan ya da veri kaynağından); her biri için belirteç döner (iptal = boş liste). */
+const dosyalarSecDialog = async (uzantilar: string, coklu: boolean): Promise<string[]> => (await dosyaSec(uzantilar, coklu)).map(bellegeAl);
+const dosyaSecDialog = async (uzantilar: string): Promise<string | null> => (await dosyalarSecDialog(uzantilar, false))[0] ?? null;
+
+async function kaynakDosyasi(adres: string): Promise<File> {
+  const r = await fetch(adres, { credentials: "same-origin" });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({} as Record<string, string>));
+    if (r.status === 401) oturumDustu();
+    throw new SunucuHatasi(r.status, j.hata ?? "hata", j.mesaj ?? `Dosya alınamadı (${r.status})`);
+  }
+  const ad = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? "dosya.xlsx");
+  return new File([await r.blob()], ad);
 }
+/** Kaynak menüsünden seçilen dosya; `yol` null ise kaynağın son çekilen verisi (Excel). */
+export const kaynaktanDosya = (id: number, yol: string | null, uzantilar: string[]): Promise<File> =>
+  kaynakDosyasi(`/api/veri-kaynagi/secim/${id}?${new URLSearchParams(yol === null ? {} : { yol, uzantilar: uzantilar.join(",") })}`);
 
 /** Kanal önekine göre yükleme amacı (sunucudaki AMACLAR). */
 function yuklemeAmaci(kanal: string): string {
@@ -237,8 +236,7 @@ async function dosyaYukle(belirtec: string, amac: string, firmaId?: number, bagl
 /** Belge Okuyucu'nun hazırladığı Excel, kullanıcı seçmiş gibi belleğe alınır; hedef ekran onu kendi amacıyla yükler. */
 function okunanDosya(s: BelgeOnaySonucu): BelgeOnaySonucu {
   if (!s.dosya) return s;
-  const belirtec = `yukleme-${++dosyaSayaci}/${s.dosya.dosyaAdi}`;
-  seciliDosyalar.set(belirtec, new File([Uint8Array.from(atob(s.dosya.veri), (c) => c.charCodeAt(0))], s.dosya.dosyaAdi));
+  const belirtec = bellegeAl(new File([Uint8Array.from(atob(s.dosya.veri), (c) => c.charCodeAt(0))], s.dosya.dosyaAdi));
   return { ...s, dosya: { ...s.dosya, veri: belirtec } };
 }
 
@@ -320,12 +318,7 @@ const rpcCagir = async (kanal: string, a: unknown[]) => (await istek<{ sonuc: un
 async function dosyaKanali(kanal: string, a: unknown[]): Promise<{ var: boolean; deger?: unknown }> {
   switch (kanal) {
     case "vk:dosyaAl": case "vk:veriAl": {
-      const r = await fetch(`/api/veri-kaynagi/${kanal === "vk:veriAl" ? "veri" : "dosya"}/${Number(a[0])}`, { credentials: "same-origin" });
-      if (!r.ok) { const j = await r.json().catch(() => ({} as Record<string, string>)); throw new SunucuHatasi(r.status, j.hata ?? "hata", j.mesaj ?? `Dosya alınamadı (${r.status})`); }
-      const ad = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? "dosya.xlsx");
-      const belirtec = `yukleme-${++dosyaSayaci}/${ad}`;
-      seciliDosyalar.set(belirtec, new File([await r.blob()], ad));
-      return { var: true, deger: belirtec };
+      return { var: true, deger: bellegeAl(await kaynakDosyasi(`/api/veri-kaynagi/${kanal === "vk:veriAl" ? "veri" : "dosya"}/${Number(a[0])}`)) };
     }
     case "belgeoku:dosya": {
       const s = await rpcCagir(kanal, a) as { dosyaAdi: string; mime: string; veri: string };

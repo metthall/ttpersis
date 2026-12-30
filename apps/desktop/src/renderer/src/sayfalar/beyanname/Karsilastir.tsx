@@ -9,6 +9,7 @@ import { beyanKarsilastir, beyanXmlOku, xmlMetni, type BeyanFarki, type OkunanDo
 import type { AphbVerisi } from "../../../../shared/api";
 import { hataMesaji, tl } from "@/lib/bicim";
 import { cn } from "@/lib/utils";
+import { dosyaSec } from "@/lib/dosya-sec";
 
 const DURUM_RENGI = { "FARKLI": "by-pill-am10", "YALNIZ BORDRO": "by-pill-ro10", "YALNIZ DOSYA": "by-pill-ro10" } as const;
 const DURUM_ADI = { "FARKLI": "Farklı", "YALNIZ BORDRO": "Dosyada yok", "YALNIZ DOSYA": "Bordroda yok" } as const;
@@ -24,9 +25,9 @@ export function Karsilastir({ aphblar, dosyalar, setDosyalar }: { aphblar: AphbV
   const [suzgec, setSuzgec] = useState<Durum | null>(null);
   const sonuc = useMemo(() => (dosyalar.length && aphblar.length ? beyanKarsilastir(aphblar, dosyalar) : null), [aphblar, dosyalar]);
 
-  const sec = async (liste: FileList | null) => {
+  const sec = async () => {
     const yeni: OkunanDosya[] = [];
-    for (const f of liste ?? []) {
+    for (const f of await dosyaSec(".xml", true)) {
       try { yeni.push(beyanXmlOku(f.name, xmlMetni(new Uint8Array(await f.arrayBuffer())))); }
       catch (e) { toast.error(hataMesaji(e)); }
     }
@@ -39,11 +40,10 @@ export function Karsilastir({ aphblar, dosyalar, setDosyalar }: { aphblar: AphbV
     <div className="space-y-3">
       <div className="by-bg-surface by-border space-y-3 rounded-xl p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="by-accent inline-flex cursor-pointer focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold hover:opacity-90">
+          <button type="button" onClick={() => void sec()} className="by-accent inline-flex cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold hover:opacity-90">
             <FileCode2 className="h-3.5 w-3.5" /> XML dosyası seç
-            <input type="file" accept=".xml" multiple className="sr-only" onChange={(e) => { void sec(e.target.files); e.target.value = ""; }} />
-          </label>
-          <span className="by-text-muted text-xs">Zirve'den alınan ya da kuruma verilmiş e-Bildirge veya MuhSGK XML'i. Birden çok şube dosyası birlikte seçilebilir. Dosya bu bilgisayardan çıkmaz.</span>
+          </button>
+          <span className="by-text-muted text-xs">Zirve'den alınan ya da kuruma verilmiş e-Bildirge veya MuhSGK XML'i. Birden çok şube dosyası birlikte seçilebilir. Karşılaştırma bu ekranda yapılır, dosya sunucuya yüklenmez.</span>
         </div>
         {!!dosyalar.length && (
           <div className="flex flex-wrap gap-1.5">

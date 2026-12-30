@@ -20,6 +20,7 @@ import Kararlar from "./calisma/Kararlar";
 import Formlar from "./calisma/Formlar";
 import { islemIzni } from "../lib/alan-izin";
 import { cn } from "@/lib/utils";
+import { dosyaSec } from "@/lib/dosya-sec";
 import { AlanGorunumleri } from "./veri-modeli/AlanGorunumleri";
 
 const SEKMELER = ["Genel", "Kanallar", "Görevler", "Pano", "Takvim", "Çalışmalar", "Belgeler", "Notlar", "Kararlar", "Formlar", "Dosyalar", "Görünümler", "Üyeler"] as const;
@@ -236,7 +237,7 @@ function Dosyalar({ ic, yenile }: Alt) {
   }, hata);
   return (
     <div className="max-w-2xl space-y-2 text-sm">
-      {ic.duzenle && <input type="file" onChange={(e) => { void yukle(e.target.files?.[0]); e.target.value = ""; }} />}
+      {ic.duzenle && <Button size="sm" variant="outline" onClick={() => void dosyaSec("", false).then(([f]) => yukle(f))}><Plus className="size-3" /> Dosya ekle</Button>}
       <p className="text-xs text-muted-foreground">En çok {DOSYA_SINIRI / 1000} KB. Büyük dosyalar için yükleme yolu sonraki dilimde.</p>
       {ic.dosyalar.map((d) => (
         <div key={d.id} className="flex items-center justify-between rounded border px-3 py-2">

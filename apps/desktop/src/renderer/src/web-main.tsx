@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import App from "./App";
 import { temaBaslat } from "./lib/tema";
 import { GirisFormu, ParolaDegistir } from "./web/Giris";
+import { DosyaKaynagi } from "./web/DosyaKaynagi";
 import { OkumaSeridi } from "./web/OkumaSeridi";
 import { SunucuHatasi, apiKur, csrfAyarla, istek, kimlikAyarla, oturumDegistiHaberVer, oturumDusunce, type Ben } from "./web/api-istemci";
 import { tazelemeBaslat, veriDinle } from "./lib/tazele";
@@ -51,7 +52,7 @@ function Kok() {
   if (durum === "yukleniyor") icerik = <div className="flex h-full items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>;
   else if (durum === "giris") icerik = <GirisFormu bitti={() => void yukle()} />;
   else if (durum === "parola") icerik = <ParolaDegistir bitti={() => void yukle()} />;
-  else icerik = <App />;
+  else icerik = <><App /><DosyaKaynagi /></>;
   if (!deneme) return <>{icerik}<OkumaSeridi /></>;
   return (
     <div className="flex h-full flex-col">

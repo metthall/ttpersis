@@ -129,6 +129,43 @@ def test_synology_akim_ve_hata_cevirisi():
         synology_oku("https://192.168.1.50:5001", "metin", "yanlis", "/passgage", acici=mock_acici)
 
 
+def test_synology_tek_dosya_indirme():
+    import base64
+    import json
+    import urllib.parse
+    from isci.synology import synology_indir, synology_klasorler
+
+    icerik = {"ham": b"%PDF-1.4 deneme"}
+
+    def acici(req, _timeout):
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(req.full_url).query or (req.data or b"").decode())
+        api, method = qs["api"][0], qs["method"][0]
+        if api == "SYNO.API.Auth":
+            return json.dumps({"success": True, "data": {"sid": "S"}}).encode()
+        if method == "list":
+            assert qs["folder_path"] == ["/ortak/a"]
+            return json.dumps({"success": True, "data": {"files": [
+                {"name": "x.pdf", "path": "/ortak/a/x.pdf", "isdir": False, "additional": {"time": {"mtime": 200}, "size": 15}},
+                {"name": "buyuk.pdf", "path": "/ortak/a/buyuk.pdf", "isdir": False, "additional": {"size": 5000}},
+                {"name": "alt", "path": "/ortak/a/alt", "isdir": True},
+            ]}}).encode()
+        assert qs["path"] == ["/ortak/a/x.pdf"]
+        return icerik["ham"]
+
+    def indir(yol):
+        return synology_indir("https://nas.example:5001", "u", "p", yol, 1000, acici=acici)
+
+    assert base64.b64decode(indir("/ortak/a/x.pdf")["dosyaB64"]) == icerik["ham"]
+    for yol, hata in [("/ortak/a/yok.pdf", FileNotFoundError), ("/ortak/a/alt", FileNotFoundError), ("/ortak/a/buyuk.pdf", ValueError), ("x.pdf", ValueError)]:
+        with pytest.raises(hata):
+            indir(yol)
+    icerik["ham"] = b'{"error":{"code":105},"success":false}'
+    with pytest.raises(RuntimeError, match="yetkisi yok"):
+        indir("/ortak/a/x.pdf")
+    liste = synology_klasorler("https://nas.example:5001", "u", "p", "/ortak/a", ayrinti=True, acici=acici)
+    assert liste[0] == {"ad": "x.pdf", "yol": "/ortak/a/x.pdf", "klasor": False, "boyut": 15, "mtime": 200}
+
+
 def test_synology_quickconnect_id_ve_tunel():
     import json
     import urllib.parse
