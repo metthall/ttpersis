@@ -69,6 +69,14 @@ describe("yerel model", () => {
       { role: "tool", tool_call_id: "toolu_1", content: "2 firma" }, { role: "user", content: "devam" },
     ]);
   });
+  it("ekran kartsız makinedeki modelden düşünmesiz ve kısa yanıt ister, ötekilerden istemez", async () => {
+    yanit = { durum: 200, metin: parca({ choices: [{ index: 0, delta: { content: "uzun" }, finish_reason: "length" }] }) };
+    const dene = (hafif: boolean) => openaiSaglayici({ adres: taban, model: "qwen3.5:4b", yerel: true, hafif }).uret({ sistem: "Y", araclar: [], mesajlar: [{ role: "user", content: [{ type: "text", text: "s" }] }], sinyal: new AbortController().signal, metin: () => {} });
+    expect((await dene(true)).durma).toBe("sinir");
+    expect(son.govde).toMatchObject({ reasoning_effort: "none", max_tokens: 1500 });
+    await dene(false);
+    expect(son.govde).not.toHaveProperty("reasoning_effort"); expect(son.govde).not.toHaveProperty("max_tokens");
+  });
   it("kapalı bilgisayar ve araçsız model anlaşılır söylenir", async () => {
     yanit = { durum: 400, metin: JSON.stringify({ error: { message: "registry.ollama.ai/library/x does not support tools" } }) };
     await expect(uret(true, "x")).rejects.toMatchObject({ kod: "model" });

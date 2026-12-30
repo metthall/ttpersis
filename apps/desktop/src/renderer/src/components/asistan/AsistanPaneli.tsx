@@ -22,7 +22,7 @@ const EN_COK_GORUNTU = 4;
 
 interface Kaynak { etiket: string; sayfa: string | null }
 interface Ileti { rol: "user" | "assistant"; metin: string; araclar: Kaynak[]; altGorevler?: string[]; gorseller?: Gorsel[]; goruntuler?: string[]; hata?: string }
-interface Model { id: string; ad: string; servis: string; ajan: boolean; yalnizAjan: boolean; uyelikle: boolean }
+interface Model { id: string; ad: string; servis: string; ajan: boolean; yalnizAjan: boolean; uyelikle: boolean; /** Sunucunun kendi işlemcisinde çalışır, yavaştır */ hafif?: boolean }
 interface Komut { komut: string; baslik: string; aciklama: string }
 interface Durum { hazir: boolean; modeller: Model[]; komutlar: Komut[]; agentlar: Array<{ id: number; ad: string; aciklama: string; komutlar: Komut[] }> }
 interface SohbetOzeti { id: number; baslik: string; son: string; agent: string | null }
@@ -181,7 +181,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
                   : <Button key={j} size="sm" variant="outline" className="max-w-full" onClick={() => ekranAc(g)}><SquareArrowOutUpRight /><span className="truncate">Veri Modeli'nde aç: {g.baslik}</span></Button>)}
                 {m.metin && <BicimliMetin metin={m.metin} />}
                 {!!m.altGorevler?.length && <ul className="space-y-0.5 border-l-2 pl-2 text-xs text-muted-foreground">{m.altGorevler.map((a, j) => <li key={j}>Alt görev: {a}</li>)}</ul>}
-                {suruyor && i === iletiler.length - 1 && <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />{m.araclar.length && !m.metin ? `${m.araclar.at(-1)!.etiket} okunuyor` : "Yazıyor"}</div>}
+                {suruyor && i === iletiler.length - 1 && <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />{m.araclar.length && !m.metin ? `${m.araclar.at(-1)!.etiket} okunuyor` : m.metin || !model?.hafif ? "Yazıyor" : "Sunucudaki model okuyor, birkaç dakika sürebilir"}</div>}
                 {m.hata && <p className="text-destructive">{m.hata}</p>}
                 {m.araclar.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"><span>Kaynak:</span>
@@ -247,7 +247,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
             <input type="checkbox" className="accent-primary" checked={uzunIs} disabled={suruyor} onChange={(e) => setUzunIs(e.target.checked)} />Uzun iş (Claude Agent)
           </label>
         )}
-        <p className="mt-1.5 text-[11px] text-muted-foreground">{firma ? firma.unvan : "Tüm firmalar"}{aktif === "veriModeli" ? " · ekrandaki sorgu iletilir" : ""} · TC ve IBAN yapay zekâya gönderilmez{model?.uyelikle && (model.yalnizAjan || uzun) ? ` · ${model.yalnizAjan ? model.servis : "Claude üyeliği"}` : ""}</p>
+        <p className="mt-1.5 text-[11px] text-muted-foreground">{firma ? firma.unvan : "Tüm firmalar"}{aktif === "veriModeli" ? " · ekrandaki sorgu iletilir" : ""} · {model?.hafif ? "Model sunucuda çalışır, TC ve IBAN gönderilmez" : "TC ve IBAN yapay zekâya gönderilmez"}{model?.uyelikle && (model.yalnizAjan || uzun) ? ` · ${model.yalnizAjan ? model.servis : "Claude üyeliği"}` : ""}</p>
       </div>
       {buyuk && (
         <Dialog open onOpenChange={(a) => !a && setBuyuk(null)}>

@@ -8,8 +8,8 @@ import { randomUUID } from "node:crypto";
 import OpenAI, { APIConnectionError, APIError } from "openai";
 import { SaglayiciHatasi, type Blok, type Mesaj, type ModelIstegi, type ModelYaniti, type Saglayici } from "./saglayici.js";
 
-export interface OpenAiAyari { anahtar?: string; adres?: string; model: string; yerel?: boolean }
-const EN_COK_CIKTI = 32_000;
+export interface OpenAiAyari { anahtar?: string; adres?: string; model: string; yerel?: boolean; /** Ekran kartsız makinede küçük model: düşünmeden ve kısa yanıtlar */ hafif?: boolean }
+const EN_COK_CIKTI = 32_000, HAFIF_CIKTI = 1_500;
 export const MUHAKEME = "muhakeme";
 
 const istemciKur = (a: Pick<OpenAiAyari, "anahtar" | "adres" | "yerel">): OpenAI =>
@@ -94,9 +94,10 @@ async function responsesUret(istemci: OpenAI, model: string, i: ModelIstegi): Pr
   };
 }
 
-async function sohbetUret(istemci: OpenAI, model: string, i: ModelIstegi): Promise<ModelYaniti> {
+async function sohbetUret(istemci: OpenAI, model: string, i: ModelIstegi, hafif = false): Promise<ModelYaniti> {
   const akis = await istemci.chat.completions.create({
     model, messages: sohbetGirdisi(i.sistem, i.mesajlar), stream: true, stream_options: { include_usage: true },
+    ...(hafif ? { reasoning_effort: "none" as const, max_tokens: HAFIF_CIKTI } : {}),
     ...(i.araclar.length ? { tools: i.araclar.map((a) => ({ type: "function" as const, function: { name: a.ad, description: a.aciklama, parameters: a.girdi } })) } : {}),
   }, { signal: i.sinyal });
   let metin = "", neden: string | null = null, kullanim = { girdi: 0, cikti: 0, onbellek: 0 };
@@ -127,7 +128,7 @@ export function openaiSaglayici(ayar: OpenAiAyari): Saglayici {
   return {
     model: ayar.model,
     async uret(i) {
-      try { return await (ayar.yerel ? sohbetUret : responsesUret)(istemci, ayar.model, i); }
+      try { return await (ayar.yerel ? sohbetUret(istemci, ayar.model, i, ayar.hafif) : responsesUret(istemci, ayar.model, i)); }
       catch (e) { i.sinyal.throwIfAborted(); throw openaiHatasi(e, ayar.yerel); }
     },
   };
