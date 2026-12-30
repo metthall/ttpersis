@@ -15,14 +15,14 @@ const k = (tus: string, modul: string): Kisayol => ({ tus, modul });
 
 export const KISAYOL_GRUPLARI: readonly KisayolGrubu[] = [
   { baslik: "GENEL", kisayollar: [k("0", "ana"), k("o", "firmalar"), k("C", "calismaAlanlari"), k("J", "veriModeli")] },
-  { baslik: "PERSONEL", kisayollar: [k("p", "personel"), k("k", "kisiler"), k("O", "organizasyon"), k("A", "isAnalizi"), k("4", "kariyer"), k("s", "taseron"), k("i", "izin"), k("l", "tanimlar")] },
+  { baslik: "PERSONEL", kisayollar: [k("p", "personel"), k("k", "kisiler"), k("O", "organizasyon"), k("A", "isAnalizi"), k("5", "kariyer"), k("s", "taseron"), k("i", "izin"), k("l", "tanimlar")] },
   { baslik: "PUANTAJ", kisayollar: [k("t", "puantaj"), k("e", "eksikGun"), k("N", "normKadro"), k("M", "mesai"), k("T", "pdks")] },
   { baslik: "BORDRO", kisayollar: [k("b", "bordro"), k("P", "prim"), k("S", "satisGecmisi"), k("u", "ucretlendirme")] },
   { baslik: "YASAL İŞLER", kisayollar: [k("n", "beyanname"), k("H", "hukuk")] },
   { baslik: "ÖDEMELER", kisayollar: [k("f", "finans"), k("F", "maasListesi"), k("a", "tahakkuk"), k("m", "konsolide"), k("R", "reelMaliyet")] },
   { baslik: "YAN HAKLAR", kisayollar: [k("y", "yhMultinet"), k("Y", "yhYolYakit"), k("G", "yhSaglik"), k("h", "yhHediye"), k("v", "yhAracGsm"), k("V", "yhOzet"), k("K", "yhKurallar")] },
   { baslik: "OFİS ARAÇLARI", kisayollar: [k("D", "dokuman"), k("B", "ofisTakvim"), k("L", "belgeStudyosu")] },
-  { baslik: "AI", kisayollar: [k("1", "aiAgentlar"), k("2", "aiSkiller"), k("3", "aiAraclar"), k("Q", "otomasyon"), k("c", "aiModeller")] },
+  { baslik: "AI", kisayollar: [k("1", "aiAgentlar"), k("2", "aiSkiller"), k("3", "aiAraclar"), k("Q", "otomasyon"), k("4", "aiBaglantilar"), k("c", "aiModeller")] },
   { baslik: "RAPOR · BELGE", kisayollar: [k("r", "rapor"), k("d", "belge")] },
   { baslik: "VERİ", kisayollar: [k("w", "veriKaynaklari"), k("X", "sgkRapor"), k("x", "iceaktar"), k("z", "aktarim"), k("Z", "karsilastirma"), k("q", "db")] },
   { baslik: "YÖNETİM", kisayollar: [k(",", "ayarlar"), k("W", "parametreler"), k("U", "kullaniciYetki"), k("I", "disApi"), k("E", "yardim")] },

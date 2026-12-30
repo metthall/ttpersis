@@ -44,7 +44,8 @@ Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
 | Yapay zekâ asistanı ve skill'ler | DENEME | Üst çubuktaki ✨ düğmesi; yalnız okur, tanımlı model yoksa kapalıdır |
 | AI > Agentlar, Skill'ler, Araçlar | DENEME | Yardımcı, yöntem ve araç yazma; kimin neyi kullanacağını seçme. Ayrıntı `yapay-zeka.md` |
 | AI > Modeller | DENEME | ChatGPT üyeliği, OpenAI API, Claude API, yerel model; asistanda soru başına seçilir |
-| Belge anlama, agent, Notion/Craft/Miro bağlantısı | PLANLI | Öner→onayla ilkesiyle |
+| AI > Bağlantılar | DENEME | Notion, Craft, Miro, Telegram, MCP, HTTP, klasör, webhook; akışta adım, agentta araç olur. Ayrıntı `sunucu/baglantilar.md` |
+| Belge anlama | PLANLI | Öner→onayla ilkesiyle |
 
 ## Modül notları (bilinmesi gerekenler)
 - **Veri Modeli, bordro kaynağı:** "Ayın lokasyonu", ili ve birimi, kişinin o ay çalıştığı yeri verir (bordro satırında saklı lokasyon, yoksa karttaki). Kaydedilmemiş taslak aylar görünmez.

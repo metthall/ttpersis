@@ -1,4 +1,4 @@
--- 0082: Ücret kademeleri ve bantları, performans notu, kariyer basamakları, yedekleme (kritik görev ve halef adayları).
+-- 0084: Ücret kademeleri ve bantları, performans notu, kariyer basamakları, yedekleme (kritik görev ve halef adayları).
 -- Kademe, görev eşlemesi ve basamaklar grup genelidir (firma ayrımı yok). Hiçbiri bordroyu ya da karttaki ücreti değiştirmez.
 -- gorev_anahtar: görev adının büyük harfli (Türkçe), boşlukları sadeleşmiş hâli; kartlardaki görev metniyle bununla eşleşir.
 CREATE TABLE ucret_kademesi (
