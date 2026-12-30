@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { denetimSuz } from "../src/rpc/kayit.js";
-import type { Kimlik } from "../src/kimlik-servisi.js";
+import type { Kimlik } from "../src/kimlik.js";
 
 const kimlik = (...izinler: string[]) => ({ kullaniciId: 1, kullaniciAdi: "x", izinler: new Set(izinler), tumFirmalar: true, firmalar: [] }) as unknown as Kimlik;
 const satir = { id: 1, eski: null, yeni: { ad: "Yıl sonu", sabitKurus: 100, kisiler: [{ personelId: 5, ucret_kurus: 300, elle_kurus: 7, notu: "n" }] } };
