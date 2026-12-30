@@ -3,10 +3,11 @@
  * `rapor:getir` içinden çağrılır (rpc/rapor.ts).
  */
 import type { Havuz, Sorgulayici } from "@bordro/db-pg";
-import { D, hesapla, hizmetSuresi, izinUcreti, kidemTazminati, type Decimal } from "@bordro/motor";
+import { D, hesapla, hizmetSuresi, ihbarTazminati, izinUcreti, kidemTazminati, type Decimal } from "@bordro/motor";
+import { tazminatBordrosuTablosu, tazminatKaydiSql, type TazminatFirmasi, type TazminatKaydi } from "@bordro/db/tazminat-saf";
 import { CIKIS_KODLARI, type RaporGrafik, type RaporKolonu, type RaporKpi, type RaporTablosu } from "@bordro/db/tipler";
 import { bordroGetir } from "../bordro/servis.js";
-import { HttpHatasi, firmaErisimi, type Kimlik } from "../kimlik.js";
+import { HttpHatasi, firmaErisimi, izinVar, type Kimlik } from "../kimlik.js";
 import { izinOzelKanallari } from "./izin-ozel.js";
 import { aylar as ayAraligi, baslikGrupEki, firmalar, kayitliAylar, lokasyonGrupCoz, lokasyonTipGrubuCoz, maliyet, tek, tum } from "./rapor.js";
 
@@ -474,6 +475,7 @@ export async function kidemIzinKarsiligi(q: Sorgulayici, k: Kimlik, firmaId: num
 
   let topKidem = D(0);
   let topIzin = D(0);
+  let topIhbar = D(0);
   let topIzinGun = 0;
   let hakKazanan = 0;
 
@@ -528,6 +530,8 @@ export async function kidemIzinKarsiligi(q: Sorgulayici, k: Kimlik, firmaId: num
       const kalanGun = Math.max(0, izinMap.get(p.id) ?? 0);
       const izinTutar = izinUcreti(aylikBrut, kalanGun);
       const toplamKarsilik = kidemBrut.plus(izinTutar);
+      const ihbarTutar = ihbarTazminati(hizmetSuresi(p.ise_giris, tarih), aylikBrut).tutar;
+      topIhbar = topIhbar.plus(ihbarTutar);
 
       topKidem = topKidem.plus(kidemBrut);
       topIzin = topIzin.plus(izinTutar);
@@ -542,7 +546,7 @@ export async function kidemIzinKarsiligi(q: Sorgulayici, k: Kimlik, firmaId: num
         kidemBas: bas, sure: `${sure.yil}y ${sure.ay}a ${sure.gun}g`,
         aylikBrut: para(aylikBrut), kidemBrut: para(kidemBrut),
         izinGun: Number(kalanGun.toFixed(1)), izinTutar: para(izinTutar),
-        toplam: para(toplamKarsilik),
+        toplam: para(toplamKarsilik), ihbarBrut: para(ihbarTutar), yuk: para(toplamKarsilik.plus(ihbarTutar)),
       });
     }
   }
@@ -555,7 +559,7 @@ export async function kidemIzinKarsiligi(q: Sorgulayici, k: Kimlik, firmaId: num
     .slice(0, 12);
 
   return {
-    baslik: `Kıdem & yıllık izin karşılığı${baslikGrupEki(grupFiltre?.etiket)} (${tarih} itibarıyla)`,
+    baslik: `Tazminat ve izin yükü${baslikGrupEki(grupFiltre?.etiket)} (${tarih} itibarıyla)`,
     kolonlar: [
       ...(coklu ? [{ alan: "firma", baslik: "Firma", tur: "metin" as const }] : []),
       { alan: "sicil", baslik: "Sicil", tur: "metin" },
@@ -567,26 +571,44 @@ export async function kidemIzinKarsiligi(q: Sorgulayici, k: Kimlik, firmaId: num
       { alan: "kidemBrut", baslik: "Kıdem Karşılığı", tur: "para" },
       { alan: "izinGun", baslik: "Kalan İzin (g)", tur: "sayi" },
       { alan: "izinTutar", baslik: "İzin Karşılığı", tur: "para" },
-      { alan: "toplam", baslik: "Toplam Karşılık", tur: "para" },
+      { alan: "toplam", baslik: "Kıdem + İzin (ihbar hariç)", tur: "para" },
+      { alan: "ihbarBrut", baslik: "İhbar (bildirimsiz çıkışta)", tur: "para" },
+      { alan: "yuk", baslik: "İhbar Dahil Yük", tur: "para" },
     ],
     satirlar,
     toplam: {
       personel: `${satirlar.length} kişi`,
       kidemBrut: para(topKidem), izinGun: Number(topIzinGun.toFixed(1)),
-      izinTutar: para(topIzin), toplam: para(genel),
+      izinTutar: para(topIzin), toplam: para(genel), ihbarBrut: para(topIhbar), yuk: para(genel.plus(topIhbar)),
     },
     uyarilar: [
       "Hizmet süresi 1 yılın altındaki çalışanlarda kıdem karşılığı 0 TL gösterilir; yalnızca mevcut aylık brüt (giydirilmiş ek ödemesiz) ve kalan yıllık izin üzerinden tahmini yük hesaplanır.",
+      "İhbar, kişi bugün bildirim süresi verilmeden çıkarılsa doğacak brüt tutardır; karşılık toplamına katılmaz, ayrı sütunda gösterilir.",
     ],
     kpiler: [
-      { etiket: "Genel Karşılık Yükü", deger: trPara(para(genel)), alt: `${satirlar.length} aktif çalışan` },
-      { etiket: "Kıdem Karşılığı", deger: trPara(para(topKidem)), alt: `${hakKazanan} kişi ≥ 1 yıl` },
-      { etiket: "Yıllık İzin Karşılığı", deger: trPara(para(topIzin)), alt: `${topIzinGun.toFixed(0)} gün bakiye` },
+      { etiket: "İhbar dahil yük", deger: trPara(para(genel.plus(topIhbar))), alt: `${satirlar.length} çalışan` },
+      { etiket: "Kıdem + izin karşılığı (ihbar hariç)", deger: trPara(para(genel)) },
+      { etiket: "Kıdem karşılığı", deger: trPara(para(topKidem)), alt: `${hakKazanan} kişi ≥ 1 yıl` },
+      { etiket: "Yıllık izin karşılığı", deger: trPara(para(topIzin)), alt: `${topIzinGun.toFixed(0)} gün bakiye` },
+      { etiket: "İhbar (bildirimsiz çıkışta)", deger: trPara(para(topIhbar)) },
     ],
     grafikler: grafikNoktalar.length
       ? [{ baslik: "Şube bazlı toplam karşılık yükü (TL)", tur: "yatay", birim: "para", noktalar: grafikNoktalar }]
       : [],
   };
+}
+
+/** Tazminat Bordrosu: ayın kıdem ve ihbar tazminatları (packages/db/src/tazminat-saf.ts). */
+export async function tazminatBordrosu(q: Sorgulayici, k: Kimlik, firmaId: number | null, yil: number, ay: number, lokasyonGrupId?: number | null): Promise<RaporTablosu> {
+  const donem = `${yil}-${iki(ay)}`;
+  const hedef: TazminatFirmasi[] = [];
+  for (const f of await firmalar(q, k, firmaId)) {
+    const kayitlar = (await tum<TazminatKaydi>(q, tazminatKaydiSql(":f", ":d", "pg"), { f: f.id, d: donem })).map((x) => ({ ...x, hukukGizli: !izinVar(k, "hukuk.oku"), icra: x.icra && izinVar(k, "alan.icra") }));
+    if (!kayitlar.length) continue;
+    const b = await bordroGetir(q, f.id, yil, ay);
+    hedef.push({ kod: f.kod, durum: b.durum, kayitlar, satirlar: b.satirlar });
+  }
+  return tazminatBordrosuTablosu(hedef, firmaId === null, donem, await lokasyonGrupCoz(q, lokasyonGrupId));
 }
 
 // ---------------------------------------------------------------------------

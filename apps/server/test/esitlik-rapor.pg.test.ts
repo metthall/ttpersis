@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   Veritabani, ekle as sqliteEkle, puantajKaydet as sqlitePuantaj, bordroGetir as sqliteGetir, donemKilitle as sqliteKilitle, cikisKaydet as sqliteCikis,
   maliyetRaporu, personelListesi, ucretGecmisi, izinDokumu, avansDokumu, bankaListesi, muhasebeFisi,
-  bordroKarsilastirma, turnoverRaporu, kidemIzinKarsiligi, demografiRaporu, tesvikRaporu, kalemAnalizi, mesaiDevamsizlikRaporu, personelBordroKarnesi,
+  bordroKarsilastirma, turnoverRaporu, kidemIzinKarsiligi, tazminatBordrosu, demografiRaporu, tesvikRaporu, kalemAnalizi, mesaiDevamsizlikRaporu, personelBordroKarnesi,
   tahakkukIcmali, finansSenkronize, finansOzeti, maasListesi, izinGunuOner, type PuantajGirdi,
 } from "@bordro/db";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
@@ -134,6 +134,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Rapor, muhasebe, finans eşitliği
     ["turnover SUBE", { tur: "turnover", bas: "2026-01", son: "2026-03", grup: "SUBE" }, () => turnoverRaporu(vt, f, "2026-01", "2026-03", "SUBE")],
     ["turnover NEDEN", { tur: "turnover", bas: "2026-01", son: "2026-03", grup: "NEDEN" }, () => turnoverRaporu(vt, f, "2026-01", "2026-03", "NEDEN")],
     ["turnover DETAY", { tur: "turnover", bas: "2026-01", son: "2026-03", grup: "DETAY" }, () => turnoverRaporu(vt, f, "2026-01", "2026-03", "DETAY")],
+    ["tazminat bordrosu (Mart)", { tur: "tazminat", yil: 2026, ay: 3 }, () => tazminatBordrosu(vt, f, 2026, 3)],
     ["kıdem/izin karşılığı", { tur: "karsilik", tarih: "2026-03-31" }, () => kidemIzinKarsiligi(vt, f, "2026-03-31")],
     ["demografi", { tur: "demografi", tarih: "2026-03-31" }, () => demografiRaporu(vt, f, "2026-03-31")],
     ["teşvik KANUN", { tur: "tesvik", bas: "2026-01", son: "2026-03", grup: "KANUN" }, () => tesvikRaporu(vt, f, "2026-01", "2026-03", "KANUN")],

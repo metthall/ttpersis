@@ -3,6 +3,7 @@
  * girişleri — packages/db/src/muhasebe.ts ile aynı kurallar. AÇIK (sunucuya taşınmadı): `muhasebe:konsolide`, `muhasebe:yillik`, `muhasebe:reel`
  * (büyük raporlar, ayrı dilim) ve Excel çıktıları (`muhasebe:aylikExcel|yillikExcel`).
  */
+import { tazminatSonucu } from "@bordro/db/bordro-saf";
 import { islem, type Havuz, type Sorgulayici } from "@bordro/db-pg";
 import { D } from "@bordro/motor";
 import { kurusa } from "@bordro/db/para";
@@ -87,13 +88,14 @@ async function tahakkuk(q: Sorgulayici, k: Kimlik, firmaId: number | null, yil: 
   const ekHarita = new Map((await tum<{ id: number; sicil_no: string | null; departman: string | null }>(q, "SELECT id, sicil_no, departman FROM personel WHERE firma_id = ANY(:f::bigint[])", { f: firmalar.map((f) => f.id) })).map((r) => [Number(r.id), r]));
   const gruplar = new Map<string, TahakkukSatiri>();
   const kesintiler: KesintiSatiri[] = [];
-  let taslakFirma = 0;
+  let taslakFirma = 0, tazminatli = 0;
   for (const f of firmalar) {
     const donem = await bordroGetir(q, f.id, yil, ay);
     if (donem.satirlar.length === 0) continue;
     if (donem.durum !== "KİLİTLİ") taslakFirma++;
     for (const s of donem.satirlar) {
       if (!s.sonuc) continue;
+      if (tazminatSonucu(s.sonuc)) tazminatli++;
       const m = satirMetrikleri(s);
       const bes = s.puantaj.kesintiler[BES_KESINTISI] ?? 0;
       const anahtar = `${f.id}:${s.subeId}:${s.grup}`;
@@ -120,6 +122,7 @@ async function tahakkuk(q: Sorgulayici, k: Kimlik, firmaId: number | null, yil: 
     return acc;
   }, { avansKurus: 0, besKurus: 0, nafakaKurus: 0, hacizKurus: 0, digerKesintiKurus: 0, toplamKesintiKurus: 0 });
   const uyarilar = taslakFirma > 0 ? [`${taslakFirma} firmada dönem kilitli değil; taslak bordrodan hesaplandı.`] : [];
+  if (tazminatli) uyarilar.push(`Tazminat Bordrosu'ndaki ${tazminatli} kişinin ihbarı ve vergisi bu tabloda yoktur; muhtasarda ikisi toplanır.`);
   return { firmaId, yil, ay, tahakkuk: tahakkukListe, tahakkukToplam: toplam, kesintiler, kesintiToplam, uyarilar };
 }
 

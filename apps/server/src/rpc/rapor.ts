@@ -15,7 +15,7 @@ import { bordroGetir, kilitliMaliyetSatirlari, type MaliyetSatiri } from "../bor
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi, firmaErisimi, firmaSuzgeci, izinVar, type Kimlik } from "../kimlik.js";
 import { arabuluculukBordroDahilKisiler } from "./hukuk.js";
-import { bordroKarsilastirma, demografiRaporu, kalemAnalizi, kidemIzinKarsiligi, mesaiDevamsizlikRaporu, personelBordroKarnesi, tesvikRaporu, turnoverRaporu } from "./rapor-merkezi.js";
+import { bordroKarsilastirma, demografiRaporu, kalemAnalizi, kidemIzinKarsiligi, mesaiDevamsizlikRaporu, personelBordroKarnesi, tazminatBordrosu, tesvikRaporu, turnoverRaporu } from "./rapor-merkezi.js";
 
 type Satir = Awaited<ReturnType<typeof bordroGetir>>["satirlar"][number];
 type MaliyetGrubu = "AY" | "SUBE" | "LOKASYON" | "LOKASYON_GRUP" | "PERSONEL";
@@ -462,7 +462,7 @@ async function muhasebeFisi(q: Sorgulayici, k: Kimlik, firmaId: number | null, y
   const hedef = await firmalar(q, k, firmaId);
   const coklu = firmaId === null;
   const grupFiltre = await lokasyonGrupCoz(q, lokasyonGrupId);
-  const uyarilar = ["Hesap kodları tek düzen hesap planı varsayılanıdır; firmanın planına göre düzenleyin (AÇIK)."];
+  const uyarilar = ["Hesap kodları tek düzen hesap planı varsayılanıdır; firmanın planına göre düzenleyin (AÇIK).", "Tazminat Bordrosu'ndaki kıdem ve ihbar bu fişte yoktur; onlar için Tazminat Bordrosu'nu kullanın."];
   const satirlar: Record<string, string | number | null>[] = [];
   let taslak = 0, borc = D(0), alacak = D(0);
   for (const f of hedef) {
@@ -535,6 +535,7 @@ export const raporIstegi = z.discriminatedUnion("tur", [
     lokasyonTipId: z.number().int().positive().nullable().optional(),
     lokasyonGrupId: z.number().int().positive().nullable().optional(),
   }),
+  z.object({ tur: z.literal("tazminat"), yil: yilT, ay: ayT, lokasyonGrupId: z.number().int().positive().nullable().optional() }),
   z.object({ tur: z.literal("karsilik"), tarih: tarihT, lokasyonGrupId: z.number().int().positive().nullable().optional() }),
   z.object({ tur: z.literal("demografi"), tarih: tarihT, lokasyonGrupId: z.number().int().positive().nullable().optional() }),
   z.object({
@@ -577,6 +578,7 @@ export const raporKanallari = {
     const [firmaId, istek] = dogrula(z.tuple([z.number().int().positive().nullable(), raporIstegi]), a);
     // Ücret taşıyan raporlar alan.ucret ister (kanal izni); banka listesi ayrıca IBAN izni ister.
     if (istek.tur === "banka" && !izinVar(k, "alan.iban")) throw new HttpHatasi(403, "izin-yok", "Banka listesi için IBAN alanı izni gerekir", { izin: "alan.iban" });
+    if (istek.tur === "tazminat" && !izinVar(k, "cikis.oku")) throw new HttpHatasi(403, "izin-yok", "Tazminat Bordrosu için çıkış hesabını görme izni gerekir", { izin: "cikis.oku" });
     switch (istek.tur) {
       case "maliyet": return maliyetRaporu(db, k, firmaId, istek.bas, istek.son, istek.grup, { lokasyonTipId: istek.lokasyonTipId, lokasyonGrupId: istek.lokasyonGrupId });
       case "personel": return personelListesi(db, k, firmaId, istek.tarih, istek.lokasyonGrupId);
@@ -587,6 +589,7 @@ export const raporKanallari = {
       case "fis": return muhasebeFisi(db, k, firmaId, istek.yil, istek.ay, istek.lokasyonGrupId);
       case "karsilastirma": return bordroKarsilastirma(db, k, firmaId, istek.yil1, istek.ay1, istek.yil2, istek.ay2, istek.lokasyonGrupId);
       case "turnover": return turnoverRaporu(db, k, firmaId, istek.bas, istek.son, istek.grup, { lokasyonTipId: istek.lokasyonTipId, lokasyonGrupId: istek.lokasyonGrupId });
+      case "tazminat": return tazminatBordrosu(db, k, firmaId, istek.yil, istek.ay, istek.lokasyonGrupId);
       case "karsilik": return kidemIzinKarsiligi(db, k, firmaId, istek.tarih, istek.lokasyonGrupId);
       case "demografi": return demografiRaporu(db, k, firmaId, istek.tarih, istek.lokasyonGrupId);
       case "tesvik": return tesvikRaporu(db, k, firmaId, istek.bas, istek.son, istek.grup, { lokasyonTipId: istek.lokasyonTipId, lokasyonGrupId: istek.lokasyonGrupId });

@@ -16,6 +16,8 @@ import { HttpHatasi, firmaErisimi, firmaSuzgeci, type Kimlik } from "../kimlik.j
 import type { Ctx } from "../sunucu.js";
 import { D } from "@bordro/motor";
 import { kurusa } from "@bordro/db/para";
+import { tazminatSonucu, type TazminatSonucu } from "@bordro/db/bordro-saf";
+import { CIKISLAR_PG } from "@bordro/db/tazminat-saf";
 import { aylikKapanisExcel, yillikMaliyetExcel } from "../cikti/muhasebe-excel.js";
 import { muhasebeKanallari } from "./muhasebe.js";
 
@@ -150,16 +152,26 @@ function metrikTopla(hedef: KonsolideMetrik, k: KonsolideMetrik): void {
   hedef.magazaYeniSayisi += k.magazaYeniSayisi;
 }
 
-async function tazminatlariTopla(q: Sorgulayici, firmalar: FirmaRow[], yil: number, ay: number | null, ihbarBordrodaSet: Set<string>): Promise<TazminatDokumSatiri[]> {
+/** "firma:ay:personel" → ihbar ücret bordrosunda mı, Tazminat Bordrosu'ndaysa vergileri. */
+type IhbarHaritasi = Map<string, { bordroda: boolean; tazminat: TazminatSonucu | null }>;
+function ihbarlariTopla(h: IhbarHaritasi, satirlar: ReadonlyArray<SatirB>, onek: string): void {
+  for (const s of satirlar) {
+    if (!s.sonuc) continue;
+    const k = `${onek}:${s.personelId}`, tazminat = tazminatSonucu(s.sonuc), bordroda = satirMetrikleri(s).ihbarBordroda;
+    if (bordroda || tazminat) h.set(k, { bordroda: bordroda || !!h.get(k)?.bordroda, tazminat: tazminat ?? h.get(k)?.tazminat ?? null });
+  }
+}
+
+async function tazminatlariTopla(q: Sorgulayici, firmalar: FirmaRow[], yil: number, ay: number | null, ihbarlar: IhbarHaritasi): Promise<TazminatDokumSatiri[]> {
   const firmaIdler = firmalar.map((f) => f.id);
   const firmaKodlari = new Map(firmalar.map((f) => [f.id, f.kod]));
   const donemSql = (kolon: string) => (ay === null ? `to_char(${kolon}, 'YYYY') = $2` : `to_char(${kolon}, 'YYYY-MM') = $2`);
   const donemDeger = ay === null ? String(yil) : `${yil}-${iki(ay)}`;
 
-  const arabKidemKisiler = new Set((await q.query<{ personel_id: number }>(
-    `SELECT DISTINCT a.personel_id FROM arabuluculuk a JOIN arabuluculuk_kalem k ON k.arabuluculuk_id = a.id
+  const arabKalemler = new Set((await q.query<{ k: string }>(
+    `SELECT DISTINCT k.tur || ':' || a.personel_id AS k FROM arabuluculuk a JOIN arabuluculuk_kalem k ON k.arabuluculuk_id = a.id
       WHERE a.firma_id = ANY($1::bigint[]) AND a.personel_id IS NOT NULL AND a.durum IN ('ANLAŞMA', 'KAPANDI')
-        AND k.yon = 'HAKEDİŞ' AND k.tur = 'KIDEM' AND k.tutar_kurus > 0`, [firmaIdler])).rows.map((r) => Number(r.personel_id)));
+        AND k.yon = 'HAKEDİŞ' AND k.tur IN ('KIDEM', 'IHBAR') AND k.tutar_kurus > 0`, [firmaIdler])).rows.map((r) => r.k));
 
   const sonuc: TazminatDokumSatiri[] = [];
   const arablar = (await q.query<{ id: number; firma_id: number; personel_id: number | null; kisi_ad: string; donem: string; durum: string; arabulucu_ucret_payi: string | null; arabulucu_ucret_kurus: number | null }>(
@@ -196,9 +208,9 @@ async function tazminatlariTopla(q: Sorgulayici, firmalar: FirmaRow[], yil: numb
     }
   }
 
-  const cikislar = (await q.query<{ id: number; firma_id: number; personel_id: number; donem: string; cikis_kodu: string; kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; kisi_ad: string }>(
-    `SELECT c.id, p.firma_id, c.personel_id, to_char(c.cikis_tarihi, 'YYYY-MM') AS donem, c.cikis_kodu, c.kidem_brut_kurus, c.kidem_damga_kurus, c.ihbar_kurus, p.ad || ' ' || p.soyad AS kisi_ad
-       FROM cikis_kaydi c JOIN personel p ON p.id = c.personel_id
+  const cikislar = (await q.query<{ id: number; firma_id: number; personel_id: number; donem: string; cikis_kodu: string; kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; ihbar_bordroya_yaz: boolean; kisi_ad: string }>(
+    `SELECT c.id, p.firma_id, c.personel_id, to_char(c.cikis_tarihi, 'YYYY-MM') AS donem, c.cikis_kodu, c.kidem_brut_kurus, c.kidem_damga_kurus, c.ihbar_kurus, c.ihbar_bordroya_yaz, p.ad || ' ' || p.soyad AS kisi_ad
+       FROM ${CIKISLAR_PG} c JOIN personel p ON p.id = c.personel_id
       WHERE p.firma_id = ANY($1::bigint[]) AND ${donemSql("c.cikis_tarihi")}`, [firmaIdler, donemDeger])).rows;
   for (const c of cikislar) {
     const firmaId = Number(c.firma_id), personelId = Number(c.personel_id);
@@ -206,17 +218,26 @@ async function tazminatlariTopla(q: Sorgulayici, firmalar: FirmaRow[], yil: numb
     const y = Number(c.donem.slice(0, 4));
     const m = Number(c.donem.slice(5, 7));
     const kidemBrut = num(c.kidem_brut_kurus), kidemDamga = num(c.kidem_damga_kurus), ihbar = num(c.ihbar_kurus);
-    if (kidemBrut > 0 && !arabKidemKisiler.has(personelId)) {
+    if (kidemBrut > 0 && !arabKalemler.has(`KIDEM:${personelId}`)) {
       sonuc.push({
         kaynak: "CIKIS", kaynakId: Number(c.id), yil: y, ay: m, donem: c.donem, firmaId, firmaKod: fKod, personelId, adSoyad: c.kisi_ad,
         neden: `İşten Çıkış (${c.cikis_kodu})`, tur: "KIDEM", bordroyaDahil: false, netKurus: Math.max(0, kidemBrut - kidemDamga), damgaKurus: kidemDamga, gvKurus: 0, toplamKurus: kidemBrut,
       });
     }
-    if (ihbar > 0) {
+    // Tazminat Bordrosu'ndaki ihbar vergisiyle gider sayılır; arabuluculukta ihbar kalemi varsa neti oradan sayılmıştır, burada yalnız vergisi
+    const kayit = ihbarlar.get(`${firmaId}:${c.donem}:${personelId}`);
+    const tz = c.ihbar_bordroya_yaz ? null : kayit?.tazminat;
+    if (ihbar > 0 && (c.ihbar_bordroya_yaz || !arabKalemler.has(`IHBAR:${personelId}`))) {
       sonuc.push({
         kaynak: "CIKIS", kaynakId: Number(c.id), yil: y, ay: m, donem: c.donem, firmaId, firmaKod: fKod, personelId, adSoyad: c.kisi_ad,
-        neden: `İşten Çıkış (${c.cikis_kodu})`, tur: "IHBAR", bordroyaDahil: ihbarBordrodaSet.has(`${firmaId}:${c.donem}:${personelId}`),
-        netKurus: ihbar, damgaKurus: 0, gvKurus: 0, toplamKurus: ihbar,
+        neden: `İşten Çıkış (${c.cikis_kodu})`, tur: "IHBAR", bordroyaDahil: c.ihbar_bordroya_yaz && !!kayit?.bordroda,
+        netKurus: tz ? kurusa(tz.net) : ihbar, damgaKurus: tz ? kurusa(tz.damga) : 0, gvKurus: tz ? kurusa(tz.odenecekGv) : 0, toplamKurus: ihbar,
+      });
+    } else if (tz && kurusa(tz.odenecekGv) + kurusa(tz.damga) > 0) {
+      const gv = kurusa(tz.odenecekGv), damga = kurusa(tz.damga);
+      sonuc.push({
+        kaynak: "CIKIS", kaynakId: Number(c.id), yil: y, ay: m, donem: c.donem, firmaId, firmaKod: fKod, personelId, adSoyad: c.kisi_ad,
+        neden: "İhbar vergisi (neti arabuluculukta)", tur: "IHBAR", bordroyaDahil: false, netKurus: 0, damgaKurus: damga, gvKurus: gv, toplamKurus: gv + damga,
       });
     }
   }
@@ -293,7 +314,6 @@ function ayFirmaMetrigiHesapla(
   return { metrik: m, mesaiSaatToplam, mesaiSaatKisi };
 }
 
-const ihbarVarMi = (s: SatirB) => satirMetrikleri(s).ihbarBordroda;
 
 /* ---------------- Aylık konsolide ---------------- */
 
@@ -305,16 +325,16 @@ async function konsolide(c: Ctx, firmaId: number | null, yil: number, ay: number
   const tumTicari = await muhasebeKanallari.ticariListe(q as never, k, [firmaId, yil, ay]);
   const uyarilar: string[] = [];
   const bordroSonuclari = new Map<number, Awaited<ReturnType<typeof bordroGetir>>>();
-  const ihbarBordrodaSet = new Set<string>();
+  const ihbarlar: IhbarHaritasi = new Map();
   let taslak = 0;
   for (const f of firmalar) {
     const donem = await bordroGetir(q, f.id, yil, ay);
     bordroSonuclari.set(f.id, donem);
     if (donem.satirlar.some((s) => s.sonuc) && donem.durum !== "KİLİTLİ") taslak++;
-    for (const s of donem.satirlar) if (s.sonuc && ihbarVarMi(s)) ihbarBordrodaSet.add(`${f.id}:${yil}-${iki(ay)}:${s.personelId}`);
+    ihbarlariTopla(ihbarlar, donem.satirlar, `${f.id}:${yil}-${iki(ay)}`);
   }
   if (taslak > 0) uyarilar.push(`${taslak} firmada dönem kilitli değil; taslak bordrodan hesaplandı.`);
-  const tumTazminat = await tazminatlariTopla(q, firmalar, yil, ay, ihbarBordrodaSet);
+  const tumTazminat = await tazminatlariTopla(q, firmalar, yil, ay, ihbarlar);
   const firmaKolonlari: KonsolideMaliyetVerisi["firmalar"] = [];
   const toplam = bosMetrik();
   let topSaat = 0, topSaatKisi = 0;
@@ -359,7 +379,7 @@ async function yillik(c: Ctx, firmaId: number | null, yil: number): Promise<Yill
     lokasyonKod: r.lokasyon_kod, lokasyonAd: r.lokasyon_ad, kanal: r.kanal, ciroKurus: num(r.ciro_kurus), kotaKurus: num(r.kota_kurus), adet: num(r.adet), durum: r.durum, aciklama: r.aciklama,
   }));
 
-  const ihbarBordrodaSet = new Set<string>();
+  const ihbarlar: IhbarHaritasi = new Map();
   const ayBordrolari = new Map<string, SatirB[]>();
   let taslakAy = 0;
   for (let ay = 1; ay <= 12; ay++) {
@@ -368,12 +388,12 @@ async function yillik(c: Ctx, firmaId: number | null, yil: number): Promise<Yill
       const donem = await bordroGetir(q, f.id, yil, ay);
       if (donem.durum !== "KİLİTLİ") taslakAy++;
       ayBordrolari.set(`${f.id}:${ay}`, donem.satirlar);
-      for (const s of donem.satirlar) if (s.sonuc && ihbarVarMi(s)) ihbarBordrodaSet.add(`${f.id}:${yil}-${iki(ay)}:${s.personelId}`);
+      ihbarlariTopla(ihbarlar, donem.satirlar, `${f.id}:${yil}-${iki(ay)}`);
     }
   }
   if (taslakAy > 0) uyarilar.push(`${taslakAy} firma-ay kilitli değil; taslak bordrodan hesaplandı.`);
 
-  const yilTazminat = await tazminatlariTopla(q, firmalar, yil, null, ihbarBordrodaSet);
+  const yilTazminat = await tazminatlariTopla(q, firmalar, yil, null, ihbarlar);
   const aylar: YillikMaliyetVerisi["aylar"] = [];
   const toplam = bosMetrik();
   let topSaat = 0, topSaatKisi = 0;

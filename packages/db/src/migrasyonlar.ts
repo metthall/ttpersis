@@ -1923,4 +1923,11 @@ ALTER TABLE personel ADD COLUMN satici_kodu TEXT;
 UPDATE personel SET satici_kodu = sicil_no WHERE satici_kodu IS NULL AND sicil_no IS NOT NULL AND trim(sicil_no) <> '';
 `,
   },
+  {
+    surum: 53,
+    ad: "İşten çıkış: ihbar Tazminat Bordrosu'na gider, ücret bordrosuna yalnız istisna seçilirse yazılır (eski kayıtlar yazılır kabul edilir)",
+    sql: `
+ALTER TABLE cikis_kaydi ADD COLUMN ihbar_bordroya_yaz INTEGER NOT NULL DEFAULT 1 CHECK (ihbar_bordroya_yaz IN (0, 1));
+`,
+  },
 ];

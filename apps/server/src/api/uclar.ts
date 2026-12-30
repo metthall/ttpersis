@@ -13,7 +13,7 @@ interface Uc { desen: string; grup: ApiGrubu | null; yurut(g: UcGirdisi): Promis
 const RAPORLAR: ReadonlyArray<readonly [string, string]> = [
   ["maliyet", "Maliyet Raporu"], ["karsilastirma", "Aydan Aya Karşılaştırma"], ["kalem", "Ek Ödeme & Kesinti"], ["karne", "Kişi 12 Ay Karnesi"], ["banka", "Banka Ödeme Listesi"], ["fis", "Muhasebe Fişi Taslağı"],
   ["personel", "Personel Listesi"], ["turnover", "Giriş/Çıkış & Turnover"], ["demografi", "Kadro & Demografi (%3)"], ["ucret", "Ücret Değişim Geçmişi"],
-  ["izin", "İzin Dökümü"], ["mesaiDevamsizlik", "Fazla Mesai (270s) & Devam"], ["avans", "Avans Dökümü"], ["karsilik", "Kıdem & İzin Karşılığı"], ["tesvik", "SGK Teşvik Kazancı"],
+  ["izin", "İzin Dökümü"], ["mesaiDevamsizlik", "Fazla Mesai (270s) & Devam"], ["avans", "Avans Dökümü"], ["tazminat", "Tazminat Bordrosu"], ["karsilik", "Tazminat ve İzin Yükü"], ["tesvik", "SGK Teşvik Kazancı"],
 ];
 
 const kimlikNo = (v: string | undefined, ad: string): number => {

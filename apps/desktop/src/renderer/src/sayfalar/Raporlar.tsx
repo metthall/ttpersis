@@ -1,6 +1,6 @@
 /**
  * Rapor Merkezi (Faz 9 / 9b):
- * - Kategorili sol menü (15 rapor: Bordro & Maliyet, İK & Kadro, İzin & Mesai, Yasal & Karşılık)
+ * - Kategorili sol menü (16 rapor: Bordro & Maliyet, İK & Kadro, İzin & Mesai, Yasal & Karşılık)
  * - Seçili Firma / Tüm Firmalar geçişi, KPI kartları, etkileşimli grafikler
  * - Özel sütun seçimi + kayıtlı şablonlar, Excel ve antetli PDF çıktısı
  */
@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { hataMesaji, tl } from "@/lib/bicim";
 import { ORTA_KOLON, SAYI_KOLONU } from "@/lib/grid";
 import { cn } from "@/lib/utils";
+import { tazminatDosyalari } from "@/lib/tazminat-cikti";
 import { useCalisma, useGosterim, useTumFirmalarSecimi } from "../calisma";
 import { lokasyonGrupSecenekleri as grupSecenekListesi, seciliGrupLokasyonIdleri } from "@/lib/lokasyon-grup";
 import { useSaltOkunur } from "../uygulama";
@@ -72,7 +73,8 @@ const KATALOG: readonly RaporKatalog[] = [
   {
     kategori: "Yasal & Karşılık",
     ogeler: [
-      { tur: "karsilik", etiket: "Kıdem & İzin Karşılığı" },
+      { tur: "tazminat", etiket: "Tazminat Bordrosu" },
+      { tur: "karsilik", etiket: "Tazminat ve İzin Yükü" },
       { tur: "tesvik", etiket: "SGK Teşvik Kazancı" },
     ],
   },
@@ -172,6 +174,7 @@ function istek(a: Ayar): RaporIstegi {
       ...(a.turnoverGrup === "LOKASYON_GRUP" && a.lokasyonTipId ? { lokasyonTipId: a.lokasyonTipId } : {}),
       ...lg,
     };
+    case "tazminat": return { tur: "tazminat", yil: y, ay: m, ...lg };
     case "karsilik": return { tur: "karsilik", tarih: a.tarih || bugunTarih, ...lg };
     case "demografi": return { tur: "demografi", tarih: a.tarih || bugunTarih, ...lg };
     case "tesvik": return {
@@ -400,9 +403,16 @@ export default function Raporlar() {
     );
   }
 
+  /** Muhasebeye giden belge: her firma ayrı dosya. */
+  const tazminatCikti = async (bicim: "excel" | "pdf") => {
+    const yollar = await tazminatDosyalari({ bicim, firmaId: etkinFirmaId, firmalar, kolonlar: etkinKolonAdlari, getir: (f) => window.api["rapor:getir"](f, istek(ayar)) });
+    if (yollar.length) toast.success(yollar.length === 1 ? "Dosya kaydedildi" : `${yollar.length} firma için ayrı dosya kaydedildi`);
+  };
+
   const excel = async () => {
     if (!rapor) return;
     try {
+      if (ayar.tur === "tazminat") { await tazminatCikti("excel"); return; }
       const yol = await window.api["rapor:excel"](etkinFirmaId, rapor, etkinKolonAdlari);
       if (yol) toast.success("Excel dosyası kaydedildi");
     } catch (e) { toast.error(hataMesaji(e)); }
@@ -411,6 +421,7 @@ export default function Raporlar() {
   const pdf = async () => {
     if (!rapor) return;
     try {
+      if (ayar.tur === "tazminat") { await tazminatCikti("pdf"); return; }
       const yol = await window.api["rapor:pdf"](etkinFirmaId, rapor, etkinKolonAdlari);
       if (yol) toast.success("PDF dosyası kaydedildi");
     } catch (e) { toast.error(hataMesaji(e)); }
@@ -418,6 +429,7 @@ export default function Raporlar() {
 
   const googleSheetsAktar = async () => {
     if (!rapor) return;
+    if (ayar.tur === "tazminat" && etkinFirmaId === null) { toast.error("Tazminat Bordrosu firma başına ayrı dosyadır; Google Sheets için önce firma seçin."); return; }
     const secili = etkinKolonAdlari
       ? rapor.kolonlar.filter((k) => etkinKolonAdlari.includes(k.alan))
       : rapor.kolonlar;
@@ -457,7 +469,7 @@ export default function Raporlar() {
   };
 
   const aralik = ["maliyet", "ucret", "izin", "avans", "turnover", "tesvik", "kalem"].includes(ayar.tur);
-  const tekAy = ["banka", "fis"].includes(ayar.tur);
+  const tekAy = ["banka", "fis", "tazminat"].includes(ayar.tur);
   const tekTarih = ["karsilik", "demografi"].includes(ayar.tur);
   const turSablonlari = sablonlar.filter((s) => s.tur === ayar.tur);
 

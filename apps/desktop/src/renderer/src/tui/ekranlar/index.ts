@@ -11,11 +11,11 @@ import { yhAracGsm, yhHediye, yhKurallar, yhOzet, yhSaglik, yhYolYakit } from ".
 import { eksikGun, mesai, normKadro, pdks, puantaj } from "./puantaj";
 import { yhMultinet } from "./multinet";
 import { prim } from "./prim";
-import { belge, rapor } from "./rapor";
+import { belge, rapor, tazminat } from "./rapor";
 import { taseron } from "./taseron";
 import { disApi, kullaniciYetki } from "./yonetim";
 
 export const EKRANLAR: Record<string, Ekran | undefined> = {
-  ana, firmalar, tanimlar, parametreler, db, ayarlar, yardim, personel, kisiler, izin, taseron, bordro, prim, satisGecmisi, puantaj, mesai, eksikGun, normKadro, pdks,
+  ana, firmalar, tanimlar, parametreler, db, ayarlar, yardim, personel, kisiler, izin, taseron, bordro, tazminat, prim, satisGecmisi, puantaj, mesai, eksikGun, normKadro, pdks,
   hukuk, finans, maasListesi, tahakkuk, konsolide, reelMaliyet, beyanname, yhMultinet, yhYolYakit, yhSaglik, yhHediye, yhAracGsm, yhOzet, yhKurallar, ucretlendirme, rapor, belge, iceaktar, aktarim, karsilastirma, kullaniciYetki, disApi, organizasyon,
 };

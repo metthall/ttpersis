@@ -521,6 +521,10 @@ export function personelGuncelle(
           aciklama: "İşten çıkış / fesih",
         });
       } else {
+        // Kart tek başına temizlenirse çıkış hesabı kalır ve tazminatı işlemeye devam eder (sunucuda da reddedilir)
+        if (vt.tek("SELECT 1 AS v FROM cikis_kaydi WHERE personel_id = :p", { p: personelId })) {
+          throw new Error('Bu kişinin kayıtlı çıkış hesabı var; çıkış tarihini karttan silmek yerine Personel > İşten çıkış penceresindeki "Çıkışı geri al" düğmesini kullanın.');
+        }
         kayitEkle({
           tarih: bugunTarih,
           tur: "ÇIKIŞ",

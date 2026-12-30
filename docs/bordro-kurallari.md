@@ -41,7 +41,12 @@ Zirve Müşavir yalnız **hesap davranışı** için referanstır. Hesap dışı
 - **BES:** `floor(SGK matrahı × oran/100)` tam TL, oran ≥ %3; TUTAR modunda max(tutar, %3). Zorunlu: emekli değil ve 45 yaş altı.
 - **İcra/nafaka:** nafaka önce, haciz sıralı 1/4 tam TL, kalan borç girdiden.
 - **Prim günü:** tam ay 30; ay içi giriş/çıkışta fiilî gün; eksik gün varsa min(30, fiilî gün − eksik).
-- **İşten çıkış:** kıdem (tavan çıkış tarihinden, yalnız damga, bordro dışı), ihbar (14/28/42/56 gün; brüt/30 × gün; SGK'sız, GV+damga), kullanılmayan izin (aylık/30 × gün). Çıkış kodu varsayılanları ve Zirve karşılaştırması AÇIK.
+- **İşten çıkış:** kıdem (tavan çıkış tarihinden, yalnız damga), ihbar (14/28/42/56 gün; brüt/30 × gün; SGK'sız, GV+damga), kullanılmayan izin (aylık/30 × gün).
+  - **Kıdem ve ihbar Tazminat Bordrosu'na, izin ücreti çıkış ayının ücret bordrosuna girer** (Metin, 30 Aralık 2026). Çok istisna durumda ihbar ücret bordrosuna yazılabilir: çıkış kaydındaki istisna kutusu (`cikis_kaydi.ihbar_bordroya_yaz`), varsayılan kapalı. Bu karardan önceki kayıtlar açık kalır; pencerede kutu kaldırılıp kaydedilince ihbar Tazminat Bordrosu'na geçer.
+  - İhbarın vergisi = ay ihbarla hesaplanınca çıkan vergi − ihbarsız vergi (`bordro-saf.ts` `tazminatEkle`). Yani toplam vergi, net ve sonraki aya devreden matrah, ihbar ücret bordrosunda olsaydı çıkacak olanla aynıdır. Sonuç bordro satırının `sonuc.tazminat` alanında saklanır ve ayla birlikte kilitlenir.
+  - Muhtasar (MuhSGK) ikisini toplar; finansta net kıdem + net ihbar tek "TAZMİNAT" ödemesidir, vergisi vergi ödemesine katılır. Arabuluculuk anlaşmasında KIDEM / IHBAR kalemi varsa o tutar oradan ödenir; anlaşma var ama ihbar kalemi yoksa ihbar ödemeye eklenmez, uyarı çıkar. Çıkış geri alınır ya da ihbar ücret bordrosuna geçerse ödenmemiş tazminat planı kendiliğinden iptal edilir (ödenmişse uyarı verilir). Yeniden işe girişte eski çıkışın tazminatı kendi ayında kalır. Muhasebe fişi taslağı ve tahakkuk tazminatı içermez.
+  - Ücret bordrosunda çıkıştan gelen hücreyi boşaltmak ya da 0 yazmak tutarı siler (`cikisElle`); çıkışı geri almak kayıttan gelen tutarları kaldırır, elle yazılmış farklı tutar kalır.
+  - **AÇIK (mali müşavir):** çıkış kodu varsayılanları ve Zirve karşılaştırması; kullanılmamış asgari ücret istisnasının ihbara da uygulanması; açık icra/nafaka dosyasında tazminattan kesinti (program uyarır, kesmez); ihbarın MuhSGK'da ücretle aynı satırda beyanı.
 - **Yıllık izin:** Pazar ve bayram hariç, Cumartesi dahil (AÇIK); dini bayramlar yalnız 2025–2026 tanımlı.
 
 ## Doğrulama durumu (altın küme: Zirve 2026, 7.126 satır)

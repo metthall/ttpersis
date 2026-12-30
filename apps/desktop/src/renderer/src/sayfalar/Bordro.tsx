@@ -81,7 +81,7 @@ const BORDRO_GORUNUM_ANAHTARI = "bordro.aylik.gorunum";
 const AVANS = "AVANS KESİNTİSİ";
 const BES = "BES KESİNTİSİ";
 const ICRA = new Set(["HACİZ KESİNTİSİ", "NAFAKA KESİNTİSİ"]);
-/** Çıkış kaydından otomatik gelen ödemeler (elle yazılınca otomasyon durur, boşaltınca döner). */
+/** Çıkış kaydından gelen ödemeler: yazmak da boşaltmak da elle değişikliktir (boşaltınca silinir); kayıttaki tutar İşten çıkış penceresinden yeniden yazılır. */
 const CIKIS = new Set(["İHBAR TAZMİNATI", "YILLIK İZİN ÜCRETİ", "YILLIK İZİN ÜCRETİ (BRÜT)"]);
 
 const KISA_KALEM_SOZLUGU: Record<string, string> = {
@@ -306,7 +306,7 @@ export default function Bordro() {
     const tumOdemeler = new Set([...(veri?.odemeTanimlari ?? []), ...odemeSutunlari]);
     for (const a of tumOdemeler) {
       m.set(`o:${a}`, (p, t) => {
-        if (CIKIS.has(a)) p.cikisElle = t !== "";
+        if (CIKIS.has(a)) p.cikisElle = true;
         tekrarYaz(p, `o:${a}`, t);
         p.odemeler = { ...p.odemeler, [a]: metindenKurus(t || "0") };
       });
@@ -446,6 +446,15 @@ export default function Bordro() {
               : Object.keys(p.data.icra ?? {}).length ? "Otomatik: personel kartındaki icra/nafaka dosyalarından (nafaka önce, haciz netin 1/4'ü)."
               : "Dosya yoksa elle girilir (personel kartı > İcra / nafaka).")
             : undefined)
+          : CIKIS.has(colId.slice(2))
+          ? (p) => {
+            if (!p.data || p.node?.rowPinned) return undefined;
+            const yeniden = colId === "o:İHBAR TAZMİNATI"
+              ? "İhbar normalde Tazminat Bordrosu'ndadır; oraya almak için İşten çıkış penceresinde istisna kutusunu kaldırıp kaydedin."
+              : "Çıkış hesabındaki tutarı yeniden yazmak için çıkışı geri alıp yeniden kaydedin.";
+            if (!al(p.data.puantaj)) return p.data.puantaj.cikisElle && p.data.istenCikis ? `Çıkış ödemesi bu satırda yok; elle değiştirilmiş. ${yeniden}` : undefined;
+            return `${p.data.puantaj.cikisElle ? "Bu satırın çıkış ödemeleri elle değiştirildi." : "İşten çıkış kaydından geldi."} Silmek için hücreyi boşaltın. ${yeniden}`;
+          }
           : tekrar.has(colId)
           ? (p) => {
             if (!p.data || p.node?.rowPinned) return undefined;
@@ -943,7 +952,7 @@ export default function Bordro() {
                   ...(yaz ? [
                     { tur: "ayrac" as const },
                     {
-                      etiket: "Hücreyi otomatiğe döndür / temizle",
+                      etiket: CIKIS.has(colId.slice(2)) ? "Tutarı sil" : "Hücreyi otomatiğe döndür / temizle",
                       ikon: RotateCcw,
                       onClick: () => hucreYaz(satir, colId, ""),
                     },

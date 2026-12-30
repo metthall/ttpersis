@@ -2,7 +2,7 @@
  * Bordro hesabının sürücüden bağımsız (saf) yardımcıları. Hem SQLite yolu (bordro.ts) hem PostgreSQL sunucu yolu
  * (apps/server) aynı kodu kullanır: iki yol aynı kuruşu verir.
  */
-import { D } from "@bordro/motor";
+import { D, type BordroGirdi, type BordroSonuc, type Odeme } from "@bordro/motor";
 import { tatilMi } from "./tatil.js";
 import type { PuantajGirdi, TekrarDegeri } from "./tipler.js";
 
@@ -201,3 +201,110 @@ export function aydakiDonemler<K extends IstihdamDonemiSaf, G extends IstihdamDo
   if (ortusur(kart)) l.push(kart);
   return l.sort((a, b) => a.ise_giris.localeCompare(b.ise_giris));
 }
+
+export const IHBAR_TAZMINATI = "İHBAR TAZMİNATI";
+/** Çıkış kaydından ücret bordrosuna gelebilen ödemeler. */
+export const CIKIS_ODEMELERI: ReadonlyArray<string> = [IHBAR_TAZMINATI, "YILLIK İZİN ÜCRETİ", "YILLIK İZİN ÜCRETİ (BRÜT)"];
+
+/** Çıkış kaydının tutarları (kuruş). İhbar Tazminat Bordrosu'na aittir; `ihbar_bordroya_yaz` yalnız istisnadır. */
+export interface CikisTutarlari { ihbar_kurus: number; izin_kurus: number; izin_tanimi: string | null; ihbar_bordroya_yaz: boolean | number }
+
+/** Çıkış kaydının ücret bordrosuna verdiği ödemeler: izin ücreti her zaman, ihbar yalnız istisna seçildiyse. */
+export function cikisOdemeleri(k: CikisTutarlari | null | undefined): Record<string, number> {
+  const r: Record<string, number> = {};
+  if (k?.ihbar_bordroya_yaz && Number(k.ihbar_kurus)) r[IHBAR_TAZMINATI] = Number(k.ihbar_kurus);
+  if (k?.izin_tanimi && Number(k.izin_kurus)) r[k.izin_tanimi] = Number(k.izin_kurus);
+  return r;
+}
+
+/** Tazminat Bordrosu'na giden ihbar (kuruş). */
+export const tazminatIhbari = (k: CikisTutarlari | null | undefined): number => (k && !k.ihbar_bordroya_yaz ? Number(k.ihbar_kurus) : 0);
+
+/** Çıkış kaydı ve ait olduğu dönem: kartın dönemiyse `istihdam_id` null, yeniden işe girişte arşivlendiyse o dönemin id'si. */
+export interface DonemCikisi extends CikisTutarlari { istihdam_id: number | null; cikis_tarihi: string }
+
+/**
+ * Bir bordro satırının çıkış kaydı. `kayitlar`: kişinin o aydaki çıkışları. Yeniden işe giriş çıkış kaydını
+ * dönem geçmişine taşır; aynı ayda dönülürse eski dönemin satırına, sonraki ayda dönülürse o ayın tek satırına (çıkış tarihiyle) bağlanır.
+ */
+export function donemCikisi(kayitlar: ReadonlyArray<DonemCikisi> | undefined, istihdamId: number | null, istenCikis: string | null): DonemCikisi | null {
+  const l = kayitlar ?? [];
+  return (istihdamId !== null ? l.find((x) => x.istihdam_id != null && Number(x.istihdam_id) === istihdamId)
+    : l.find((x) => x.istihdam_id == null) ?? l.find((x) => x.cikis_tarihi.slice(0, 10) === istenCikis)) ?? null;
+}
+
+/** Satırın çıkış ödemeleri (izin ücreti, istisna ihbar). Arşivdeki çıkışta satır kayıtlıysa tutarlar zaten satırdadır; elle düzeltme ezilmez. */
+export const donemCikisOdemeleri = (k: DonemCikisi | null, kayitli: boolean): Record<string, number> | null =>
+  (k && (k.istihdam_id == null || !kayitli) ? cikisOdemeleri(k) : null);
+
+/** Çıkış kaydının bordro satırı (`donemCikisi` ile aynı bağ). */
+export const cikisSatiri = <T extends { personelId: number; istihdamId: number | null }>(satirlar: ReadonlyArray<T>, personelId: number, istihdamId: number | null): T | undefined =>
+  (istihdamId == null ? undefined : satirlar.find((x) => x.personelId === personelId && x.istihdamId === Number(istihdamId)))
+  ?? satirlar.find((x) => x.personelId === personelId && x.istihdamId === null);
+
+/**
+ * Çıkış kaydı değişince (`eski` → `yeni`; geri almada `yeni` null) kayıtlı satırdaki çıkış ödemelerini eşitler (saf); değişecek bir şey yoksa null.
+ * - Satır otomatikse çıkış ödemeleri satırdan kalkar; hesap onları yeni kayıttan alır.
+ * - Elle yazılan ya da silinen tutar (kayıttan farklı) korunur. Üç durumda kayıt geçerli olur: kayıttaki tutar değiştiyse,
+ *   ihbar Tazminat Bordrosu'na gidiyorsa (ücret bordrosunda kalamaz), istisna yeniden seçildiyse (`ihbarYenile`).
+ */
+export function cikisSatiriniEsitle(p: PuantajGirdi, eski: CikisTutarlari | null, yeni: CikisTutarlari | null, ihbarYenile = false): PuantajGirdi | null {
+  const once = cikisOdemeleri(eski), sonra = cikisOdemeleri(yeni);
+  const elle = new Map<string, number>();
+  if (p.cikisElle) {
+    for (const ad of CIKIS_ODEMELERI) {
+      const v = p.odemeler[ad] ?? 0, o = once[ad] ?? 0, s = sonra[ad] ?? 0;
+      if (v === o || (!yeni && !v) || (s > 0 && s !== o)) continue;
+      if (ad === IHBAR_TAZMINATI && yeni && (!yeni.ihbar_bordroya_yaz || ihbarYenile)) continue;
+      elle.set(ad, v);
+    }
+  }
+  const odemeler = Object.fromEntries(Object.entries(p.odemeler).filter(([ad]) => !CIKIS_ODEMELERI.includes(ad)));
+  if (elle.size) {
+    Object.assign(odemeler, sonra);
+    for (const [ad, v] of elle) if (v) odemeler[ad] = v; else delete odemeler[ad];
+  }
+  const cikisElle = elle.size > 0;
+  const adlar = new Set([...Object.keys(odemeler), ...Object.keys(p.odemeler)]);
+  if (!!p.cikisElle === cikisElle && [...adlar].every((ad) => (odemeler[ad] ?? 0) === (p.odemeler[ad] ?? 0))) return null;
+  return { ...p, odemeler, cikisElle };
+}
+
+/** Tazminat Bordrosu'ndaki ihbarın vergileri; bordro satırının `sonuc.tazminat` alanında saklanır ve ayla birlikte kilitlenir. */
+export interface TazminatSonucu { ihbarBrut: string; gvMatrahi: string; gelirVergisi: string; asgariIstisna: string; odenecekGv: string; damga: string; net: string }
+export type TazminatliSonuc = BordroSonuc & { tazminat?: TazminatSonucu };
+
+/**
+ * İhbarın gelir ve damga vergisi: ay ihbarla birlikte bir kez daha hesaplanır, aradaki fark ihbarındır. Böylece vergi, ihbar ücret
+ * bordrosundaymış gibi aynı kümülatif matrah ve dilimle çıkar; ücret bordrosunun kendisi değişmez, yalnız sonraki aya devreden matrah
+ * ihbarı içerir. Kullanılmamış asgari ücret istisnası ihbara da uygulanır (önceki davranışla aynı; AÇIK).
+ */
+export function tazminatEkle(girdi: BordroGirdi, sonuc: BordroSonuc, ihbar: Odeme, hesap: (g: BordroGirdi) => BordroSonuc): TazminatliSonuc {
+  const t = hesap({ ...girdi, odemeler: [...(girdi.odemeler ?? []), { ...ihbar, sgkLi: false, sgkDevirUygun: false }] });
+  const fark = (ad: "brutToplam" | "gvMatrahi" | "gelirVergisi" | "asgariIstisna" | "odenecekGv" | "damga" | "netOdenecek") => t[ad].minus(sonuc[ad]).toFixed(2);
+  return {
+    ...sonuc, devirMatrahSonra: t.devirMatrahSonra,
+    tazminat: {
+      ihbarBrut: fark("brutToplam"), gvMatrahi: fark("gvMatrahi"), gelirVergisi: fark("gelirVergisi"), asgariIstisna: fark("asgariIstisna"),
+      odenecekGv: fark("odenecekGv"), damga: fark("damga"), net: fark("netOdenecek"),
+    },
+  };
+}
+
+/** Saklanan bordro sonucundaki ihbar tazminatı (Tazminat Bordrosu); yoksa null. */
+export const tazminatSonucu = (sonuc: unknown): TazminatSonucu | null => (sonuc as { tazminat?: TazminatSonucu } | null | undefined)?.tazminat ?? null;
+
+/** Muhtasar için: ücret bordrosu sonucu + Tazminat Bordrosu'ndaki ihbar (brüt ve vergiler; net ve SGK ücret bordrosununkidir). */
+export function vergiyeEsasSonuc<T>(sonuc: T): T {
+  const t = tazminatSonucu(sonuc);
+  if (!t) return sonuc;
+  const s = sonuc as Record<string, unknown>;
+  const topla = (ad: string, ek: string) => D(String(s[ad] ?? "0")).plus(ek).toString();
+  return {
+    ...sonuc, brutToplam: topla("brutToplam", t.ihbarBrut), gvMatrahi: topla("gvMatrahi", t.gvMatrahi), gelirVergisi: topla("gelirVergisi", t.gelirVergisi),
+    asgariIstisna: topla("asgariIstisna", t.asgariIstisna), odenecekGv: topla("odenecekGv", t.odenecekGv), damga: topla("damga", t.damga),
+  };
+}
+
+/** Finans ödemesinin adı. */
+export const tazminatOdemeAdi = (kidem: number, ihbar: number): string => (kidem > 0 && ihbar > 0 ? "Kıdem ve İhbar Tazminatı" : ihbar > 0 ? "İhbar Tazminatı" : "Kıdem Tazminatı");

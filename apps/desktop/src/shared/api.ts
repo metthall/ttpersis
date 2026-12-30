@@ -1195,6 +1195,7 @@ export type RaporIstegi =
   | { tur: "fis"; yil: number; ay: number; lokasyonGrupId?: number | null }
   | { tur: "karsilastirma"; yil1: number; ay1: number; yil2: number; ay2: number; lokasyonGrupId?: number | null }
   | { tur: "turnover"; bas: string; son: string; grup: "AY" | "SUBE" | "LOKASYON" | "LOKASYON_GRUP" | "NEDEN" | "DETAY"; lokasyonTipId?: number | null; lokasyonGrupId?: number | null }
+  | { tur: "tazminat"; yil: number; ay: number; lokasyonGrupId?: number | null }
   | { tur: "karsilik"; tarih: string; lokasyonGrupId?: number | null }
   | { tur: "demografi"; tarih: string; lokasyonGrupId?: number | null }
   | { tur: "tesvik"; bas: string; son: string; grup: "KANUN" | "SUBE" | "LOKASYON" | "LOKASYON_GRUP" | "AY"; lokasyonTipId?: number | null; lokasyonGrupId?: number | null }

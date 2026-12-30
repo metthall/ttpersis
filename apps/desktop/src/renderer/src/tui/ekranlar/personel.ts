@@ -98,29 +98,42 @@ async function personelEkle(b: Baglam): Promise<boolean> {
 const cikisBolumleri = (h: CikisHesabi): Bolum[] => [
   bolum("Çıkış", [cift("Tarih", tarihGoster(h.girdi.cikisTarihi)), cift("Kod", `${h.girdi.cikisKodu} ${CIKIS_KODLARI.find((k) => k.kod === h.girdi.cikisKodu)?.ad ?? ""}`), cift("Hizmet süresi", `${h.hizmet.yil} yıl ${h.hizmet.ay} ay ${h.hizmet.gun} gün`)]),
   ...(h.kidem ? [bolum("Kıdem tazminatı", [cift("Esas ücret", tl(h.kidem.esasUcret)), cift("Tavan", tl(h.kidem.tavan)), cift("Brüt", tl(h.kidem.brut)), cift("Damga", tl(h.kidem.damga)), cift("Net", tl(h.kidem.net), "vurgu")])] : []),
-  ...(h.ihbar ? [bolum("İhbar tazminatı", [cift("Gün", `${h.ihbar.gun} (yasal ${h.ihbar.yasalGun})`), cift("Brüt", tl(h.ihbar.brut), "vurgu")])] : []),
+  ...(h.ihbar ? [bolum("İhbar tazminatı", [cift("Gün", `${h.ihbar.gun} (yasal ${h.ihbar.yasalGun})`), cift("Brüt", tl(h.ihbar.brut), h.ihbar.vergi ? undefined : "vurgu"), ...(h.ihbar.vergi ? [cift("Gelir vergisi", tl(h.ihbar.vergi.gelirVergisi)), cift("Damga", tl(h.ihbar.vergi.damga)), cift("Net", tl(h.ihbar.vergi.net), "vurgu")] : [])])] : []),
   ...(h.izin ? [bolum("Kullanılmayan izin", [cift("Gün", h.izin.gun), cift(h.izin.netMi ? "Net tutar" : "Brüt tutar", tl(h.izin.tutar), "vurgu")])] : []),
   ...(h.bordro ? [bolum(`Son bordro ${h.bordro.donem} (${h.bordro.durum})`, [cift("Brüt", tl(h.bordro.brutToplam)), cift("Net ödenecek", tl(h.bordro.netOdenecek))])] : []),
   bolum("Toplam ödenecek", [cift("Net", tl(h.toplamOdenecek), "iyi")]),
   ...(h.uyarilar.length ? [bolum("Uyarılar", h.uyarilar.map((u) => cift("!", u, "uyari")))] : []),
 ];
-async function istenCikis(b: Baglam, p: Personel): Promise<boolean> {
-  const h = await api()["cikis:getir"](p.id);
+/** Çıkış formu ve hesap dökümü; `yalnizHesap` kayıtlı çıkışı okumaz, istisnayı sormaz. */
+async function cikisHesapla(b: Baglam, p: Personel, yalnizHesap: boolean) {
+  const h = yalnizHesap ? null : await api()["cikis:getir"](p.id);
   const g = h?.girdi;
   const hak = [{ deger: "", etiket: "çıkış koduna göre" }, { deger: "1", etiket: "var" }, { deger: "0", etiket: "yok" }];
   const hakD = (x: boolean | null | undefined) => (x == null ? "" : x ? "1" : "0");
-  const d = await b.arac.form(`İşten çıkış: ${p.ad} ${p.soyad}`, [
+  const d = await b.arac.form(`${yalnizHesap ? "Tazminat hesabı" : "İşten çıkış"}: ${p.ad} ${p.soyad}`, [
     { ad: "tarih", etiket: "Çıkış tarihi", t: "tarih", zorunlu: true }, { ad: "kod", etiket: "SGK çıkış kodu", t: "secim", zorunlu: true, secenekler: CIKIS_KODLARI.map((k) => ({ deger: k.kod, etiket: `${k.kod} ${k.ad}` })) },
     { ad: "kidem", etiket: "Kıdem başlangıcı", t: "tarih", ipucu: "boş: işe giriş" }, { ad: "brut", etiket: "Giydirilmiş brüt", t: "kurus", ipucu: "boş: bordrodan" }, { ad: "kidemHak", etiket: "Kıdem hakkı", t: "secim", secenekler: hak }, { ad: "ihbarHak", etiket: "İhbar hakkı", t: "secim", secenekler: hak },
-    { ad: "ihbarGun", etiket: "İhbar günü", t: "sayi", ipucu: "boş: yasal süre" }, { ad: "izinGun", etiket: "Kullanılmayan izin", t: "sayi", ipucu: "boş: bakiyeden" }, { ad: "aciklama", etiket: "Açıklama" },
-  ], { tarih: g?.cikisTarihi ?? p.isten_cikis ?? b.bugun, kod: g?.cikisKodu ?? p.cikis_nedeni ?? "", kidem: g?.kidemBaslangic ?? "", brut: para(g?.giydirilmisBrutKurus), kidemHak: hakD(g?.kidemHak), ihbarHak: hakD(g?.ihbarHak), ihbarGun: metin(g?.ihbarGun), izinGun: metin(g?.izinGun), aciklama: g?.aciklama ?? "" },
-  { aciklama: "Önce hesap gösterilir; onaylarsanız kaydedilir.", dugme: "Hesapla" });
-  if (!d) return false;
+    { ad: "ihbarGun", etiket: "İhbar günü", t: "sayi", ipucu: "boş: yasal süre" }, { ad: "izinGun", etiket: "Kullanılmayan izin", t: "sayi", ipucu: "boş: bakiyeden" }, ...(yalnizHesap ? [] : [{ ad: "yaz", etiket: "İhbar nereye", t: "secim", secenekler: [{ deger: "0", etiket: "Tazminat Bordrosu" }, { deger: "1", etiket: "ücret bordrosu (istisna)" }] } satisfies Alan]), { ad: "aciklama", etiket: "Açıklama" },
+  ], { tarih: g?.cikisTarihi ?? p.isten_cikis ?? b.bugun, kod: g?.cikisKodu ?? p.cikis_nedeni?.padStart(2, "0") ?? "", kidem: g?.kidemBaslangic ?? "", brut: para(g?.giydirilmisBrutKurus), kidemHak: hakD(g?.kidemHak), ihbarHak: hakD(g?.ihbarHak), ihbarGun: metin(g?.ihbarGun), izinGun: metin(g?.izinGun), yaz: g?.ihbarBordroyaYaz ? "1" : "0", aciklama: g?.aciklama ?? "" },
+  { aciklama: yalnizHesap ? "Yalnız hesaplar; hiçbir şey kaydetmez." : "Önce hesap gösterilir; onaylarsanız kaydedilir.", dugme: "Hesapla" });
+  if (!d) return null;
   const hakC = (x: string | undefined) => (x === "" || x === undefined ? null : x === "1");
-  const girdi: CikisGirdi = { cikisTarihi: d.tarih!, cikisKodu: d.kod!, kidemBaslangic: bosNull(d.kidem), giydirilmisBrutKurus: kurusNull(d.brut), kidemHak: hakC(d.kidemHak), ihbarHak: hakC(d.ihbarHak), ihbarGun: sayiNull(d.ihbarGun), izinGun: bosNull(d.izinGun), aciklama: bosNull(d.aciklama) };
+  const girdi: CikisGirdi = { cikisTarihi: d.tarih!, cikisKodu: d.kod!, kidemBaslangic: bosNull(d.kidem), giydirilmisBrutKurus: kurusNull(d.brut), kidemHak: hakC(d.kidemHak), ihbarHak: hakC(d.ihbarHak), ihbarGun: sayiNull(d.ihbarGun), izinGun: bosNull(d.izinGun), aciklama: bosNull(d.aciklama), ihbarBordroyaYaz: d.yaz === "1" };
   const o = await api()["cikis:onizle"](p.id, girdi);
-  await b.arac.bilgi("Çıkış hesabı (henüz kaydedilmedi)", cikisBolumleri(o));
-  return onayla(b, `${p.ad} ${p.soyad} için çıkış ${tarihGoster(girdi.cikisTarihi)} tarihiyle kaydedilsin mi?`, () => api()["cikis:kaydet"](p.id, girdi), "İşten çıkış kaydedildi.", { aciklama: `Toplam ödenecek ${tl(o.toplamOdenecek)} TL. Personel kartına çıkış tarihi ve nedeni yazılır.` });
+  await b.arac.bilgi(yalnizHesap ? "Tazminat hesabı (kaydedilmez)" : "Çıkış hesabı (henüz kaydedilmedi)", cikisBolumleri(o));
+  return { g, girdi, o };
+}
+export async function tazminatHesabi(b: Baglam): Promise<void> {
+  const { liste, secenekler } = await personelSecenekleri(b);
+  const id = await b.arac.sec("Kimin tazminatı hesaplansın?", secenekler);
+  const p = id ? liste.find((x) => String(x.id) === String(id)) : undefined;
+  if (p) await cikisHesapla(b, p, true);
+}
+async function istenCikis(b: Baglam, p: Personel): Promise<boolean> {
+  const s = await cikisHesapla(b, p, false);
+  if (!s) return false;
+  const { g, girdi, o } = s;
+  return onayla(b, `${p.ad} ${p.soyad} için çıkış ${tarihGoster(girdi.cikisTarihi)} tarihiyle kaydedilsin mi?`, () => api()["cikis:kaydet"](p.id, { ...girdi, ihbarBordroyaYaz: g && g.ihbarBordroyaYaz === girdi.ihbarBordroyaYaz ? null : girdi.ihbarBordroyaYaz }), "İşten çıkış kaydedildi.", { aciklama: `Toplam ödenecek ${tl(o.toplamOdenecek)} TL. Personel kartına çıkış tarihi ve nedeni yazılır; kıdem${girdi.ihbarBordroyaYaz ? " Tazminat Bordrosu'na, ihbar ve izin ücreti" : " ve ihbar Tazminat Bordrosu'na, izin ücreti"} ücret bordrosuna girer.` });
 }
 
 const bordroGecmisi = (p: { id: number; ad: string; soyad: string }): Ekran => ({
@@ -163,7 +176,7 @@ export const personel: Ekran = {
         { ad: "İşten çıkış: kıdem, ihbar, izin", yazma: true, calis: () => istenCikis(b, r) },
         ...(r.isten_cikis ? [
           { ad: "Çıkış dökümü (PDF)", calis: () => dosya(b, () => api()["cikis:dokum"](r.id)) },
-          { ad: "İşten çıkışı geri al", yazma: true, calis: () => onayla(b, `${r.ad} ${r.soyad} için kayıtlı çıkış geri alınsın mı?`, () => api()["cikis:sil"](r.id), "Çıkış geri alındı.", { tehlike: true }) },
+          { ad: "İşten çıkışı geri al", yazma: true, calis: () => onayla(b, `${r.ad} ${r.soyad} için kayıtlı çıkış geri alınsın mı?`, () => api()["cikis:sil"](r.id), "Çıkış geri alındı.", { tehlike: true, aciklama: "Kişi Tazminat Bordrosu'ndan düşer; bu kayıttan ücret bordrosuna yazılan izin ücreti (ve istisna ihbar) kaldırılır." }) },
           { ad: "Yeniden işe giriş", yazma: true, calis: () => formKaydet(b, "Yeniden işe giriş", [{ ad: "t", etiket: "Yeni giriş tarihi", t: "tarih", zorunlu: true }], { t: b.bugun }, (d) => api()["personel:yenidenGiris"](r.id, d.t!)) },
         ] : [{ ad: "Başka SGK işyerine nakil", yazma: true, calis: async () => {
           const [subeler, loks] = await tanimlar(r.firma_id);
