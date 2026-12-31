@@ -403,7 +403,7 @@ async function dosyaKanali(kanal: string, a: unknown[]): Promise<{ var: boolean;
     case "sablon:disaAktar": return { var: true, deger: await belgeIndir(`/api/belge/sablon/${a[0]}`) };
     case "ozluk:ac": await belgeIndir(`/api/belge/ozluk/${a[0]}`); return { var: true, deger: undefined };
     case "ozluk:disaAktar": return { var: true, deger: await belgeIndir(`/api/belge/ozluk/${a[0]}`) };
-    case "yemek:yuklemeExcel": case "yemek:ekExcel": case "rapor:excel": case "rapor:pdf": case "ice:sablonBos": case "ice:kayitliListe": case "org:sablon": case "isa:sablon": case "yanhak:sablon": case "pdks:sablonBos": case "prim:sablon": case "lokasyon:eslesmeSablon": case "muhasebe:aylikExcel": case "muhasebe:yillikExcel": {
+    case "yemek:yuklemeExcel": case "yemek:ekExcel": case "rapor:excel": case "rapor:pdf": case "ice:sablonBos": case "ice:kayitliListe": case "org:sablon": case "isa:sablon": case "yanhak:sablon": case "pdks:sablonBos": case "prim:sablon": case "prim:calismaSablon": case "prim:calismaCikti": case "lokasyon:eslesmeSablon": case "muhasebe:aylikExcel": case "muhasebe:yillikExcel": {
       const s = await rpcCagir(kanal, a) as { dosyaAdi: string; mime: string; veri: string };
       tarayicidaIndir(new Blob([Uint8Array.from(atob(s.veri), (c) => c.charCodeAt(0))], { type: s.mime }), s.dosyaAdi);
       return { var: true, deger: `İndirilenler/${s.dosyaAdi}` };

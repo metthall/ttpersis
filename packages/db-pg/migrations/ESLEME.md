@@ -222,3 +222,6 @@ Yalnız PG. `ix_pdks_basim_izin` evlilik iznini (Eİ) de kapsar.
 
 ## 0092 ai_gorsel_rapor
 Yalnız PG. `ai_gorsel_rapor` tablosu (AI `gorsel_rapor` aracı ve otomasyon `grafikRapor` adımının PNG/PDF görsel raporları; BYTEA ≤ 15 MB, `spec` ≤ 2 MB, `olusturma` indeksiyle günde bir partili 90 günlük temizlik, salt okunur SQL rolüne kapalı). Kullanan: `apps/server/src/ai/gorsel-rapor.ts`, `apps/server/src/rotalar/ai.ts`.
+
+## 0093 prim_ozel_calisma_gelismis
+Yalnız PG. `prim_ozel_calisma` tablosuna `senaryo` (BOOLEAN, varsayılan false; bordroya önerilemez) ve `kurallar` (JSONB, varsayılan `{}`) eklendi; `prim_ozel_kisi` tablosuna kişi anlık görüntü sütunları (`kidem_ay`, `calisilan_gun`, `donem_gun`, `dusulen_izin_gun`, `kademe_kod`, `performans_harf`, `brut_ucret_mi`) ve `ix_prim_ozel_calisma_tur_donem` indeksi eklendi. Kullanan: `apps/server/src/rpc/prim-calisma.ts`, `apps/server/src/prim/calisma-analiz.ts`, `apps/server/src/prim/calisma-cikti.ts`.

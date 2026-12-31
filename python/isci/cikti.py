@@ -33,6 +33,12 @@ def _sayi(v) -> str:
     return str(int(d)) if d == d.to_integral() else str(d)
 
 
+def _excel_metin(v) -> str:
+    """Excel formül enjeksiyonuna karşı kullanıcı metnini nötrleştirir (=, +, -, @, sekme, satır başı)."""
+    s = str(v)
+    return "'" + s if s.startswith(("=", "+", "-", "@", "\t", "\r")) else s
+
+
 @yontem("cikti.xlsx")
 def xlsx(belge: dict, yol: str) -> dict:
     from openpyxl import Workbook
@@ -48,10 +54,13 @@ def xlsx(belge: dict, yol: str) -> dict:
             ad = ad.replace(ch, "-")
         ws = wb.create_sheet(ad)
         satir = 1
-        ws.cell(satir, 1, belge.get("baslik", "")).font = Font(bold=True, size=13)
+        c_bas = ws.cell(satir, 1, _excel_metin(belge.get("baslik", "")))
+        c_bas.data_type = "s"
+        c_bas.font = Font(bold=True, size=13)
         satir += 1
         if belge.get("altBaslik"):
-            ws.cell(satir, 1, belge["altBaslik"])
+            c_alt = ws.cell(satir, 1, _excel_metin(belge["altBaslik"]))
+            c_alt.data_type = "s"
             satir += 1
         if taslak:
             h = ws.cell(satir, 1, f"{_ESKI} — kilitli değil, resmi çıktı değildir")
@@ -76,7 +85,8 @@ def xlsx(belge: dict, yol: str) -> dict:
                 elif k.get("tur") == "sayi":
                     c = ws.cell(satir, j, int(Decimal(str(v))))
                 else:
-                    ws.cell(satir, j, str(v))
+                    c = ws.cell(satir, j, _excel_metin(v))
+                    c.data_type = "s"
         tk = b.get("toplamKolonlari")
         if b.get("toplam") and b.get("satirlar"):
             satir += 1
@@ -93,7 +103,8 @@ def xlsx(belge: dict, yol: str) -> dict:
     if belge.get("notlar"):
         ws = wb.create_sheet("Notlar")
         for i, n in enumerate(belge["notlar"], 1):
-            ws.cell(i, 1, str(n))
+            c_not = ws.cell(i, 1, _excel_metin(n))
+            c_not.data_type = "s"
     if not wb.sheetnames:
         wb.create_sheet("Boş")
     Path(yol).parent.mkdir(parents=True, exist_ok=True)

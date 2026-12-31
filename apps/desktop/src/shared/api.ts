@@ -21,7 +21,7 @@ import type { BelgeDenetimi, BelgeDetayi, BelgeHedef, BelgeOnaySecenegi, BelgeOn
 import type { AyrilmaSatiri, Hazirlik, KariyerAdayi, KariyerAdimGirdisi, KariyerAdimi, KritikGorev, KritikGorevGirdisi, PerformansGirdisi, PerformansSatiri } from "@bordro/db/kariyer";
 import type { GorevSatiri, Tahakkuk, UcretBandi, UcretYapisi } from "@bordro/db/ucret-bant";
 import type { UcretKarari, UcretKararOzeti, UcretPersoneli, ZamGirdisi } from "@bordro/db/ucret-zam";
-import type { PrimCalismaGirdisi, PrimCalismaKapsami, PrimCalismaOzeti, PrimCalismasi, PrimCalismaTuru } from "@bordro/db/prim-calisma";
+import type { ButceHedefi, PrimCalismaGirdisi, PrimCalismaKapsami, PrimCalismaKopyaGirdisi, PrimCalismaOzeti, PrimCalismaSecenekleri, PrimCalismasi, PrimCalismaTuru, PrimCiktiSecenek, PrimExcelOnizleme, PrimMaliyetAnalizi, PrimSenaryoKiyasSonucu } from "@bordro/db/prim-calisma";
 import type { YanHakAyi, YanHakExcelSonucu, YanHakExcelTuru, YanHakTablosu } from "@bordro/db/yan-hak-kayit";
 import type { AkisCizimi, AkisDetayi, AkisGirdisi, AkisKarari, AkisOnerisi, AkisOzeti, AkisSecenekleri, Alan, CalismaDetayi, CalismaOzeti, DenemeSonucu, Deger, KararSonucu } from "@bordro/db/akis";
 import type { Avans, Izin, KayitTablolari, TabloAdi } from "./tablolar";
@@ -381,6 +381,16 @@ export interface Api {
   "prim:calismaKisiCikar": (id: number, personelIdler: number[]) => number;
   "prim:calismaGonder": (id: number) => { onerilen: number; degismeyen: number; toplamKurus: number };
   "prim:calismaGeriCek": (id: number) => number;
+  "prim:calismaKopyala": (id: number, girdi: PrimCalismaKopyaGirdisi) => number;
+  "prim:calismaResmilestir": (id: number) => void;
+  "prim:calismaSecenekler": (id: number) => PrimCalismaSecenekleri;
+  "prim:calismaMaliyet": (id: number, kiyasDonem?: { yil: number; ay: number } | null) => PrimMaliyetAnalizi;
+  "prim:calismaKiyasla": (idler: number[], maliyetDahil?: boolean) => PrimSenaryoKiyasSonucu;
+  "prim:calismaButceUygula": (id: number, hedef: ButceHedefi) => { olcekOnBinde: number; sonucKurus: number; uyarilar: string[] };
+  "prim:calismaSablon": (id: number) => string | null;
+  "prim:calismaExcelOku": (id: number, yol: string) => PrimExcelOnizleme;
+  "prim:calismaExcelUygula": (id: number, anahtar: string) => { eklenen: number; guncellenen: number; hataSayisi: number };
+  "prim:calismaCikti": (id: number, bicim: "xlsx" | "pdf", secenek?: PrimCiktiSecenek) => string | null;
   "prim:ay": (yil: number, ay: number) => PrimAyi;
   "prim:kadroYenile": (yil: number, ay: number, lokasyonGrupId?: number | null) => { kisi: number; korunan: number; lokasyonGrupId: number | null };
   "prim:kapsamSec": (yil: number, ay: number, lokasyonGrupId: number | null) => void;
@@ -1107,6 +1117,7 @@ export const KANALLAR: readonly Kanal[] = [
   "yemek:ekler", "yemek:ekEkle", "yemek:ekSil", "yemek:ekOnayla", "yemek:farkOner", "yemek:ekExcel", "yemek:siparisler", "yemek:siparisKaydet", "yemek:siparisSil", "yemek:bakiyeRaporu", "yemek:tarifeKaydet",
   "yemek:kartlar", "yemek:kartGecmisi", "yemek:kartKaydet", "yemek:kartExcelOnizle", "yemek:kartExcelUygula", "yemek:yuklemeKontrol", "yemek:yuklemeExcel", "yemek:ayrilis",
   "prim:calismaListe", "prim:calismaGetir", "prim:calismaKaydet", "prim:calismaSil", "prim:calismaKisiEkle", "prim:calismaKisiYaz", "prim:calismaKisiCikar", "prim:calismaGonder", "prim:calismaGeriCek",
+  "prim:calismaKopyala", "prim:calismaResmilestir", "prim:calismaSecenekler", "prim:calismaMaliyet", "prim:calismaKiyasla", "prim:calismaButceUygula", "prim:calismaSablon", "prim:calismaExcelOku", "prim:calismaExcelUygula", "prim:calismaCikti",
   "prim:ozetler", "prim:ay", "prim:gecmis", "prim:sablon", "prim:kadroYenile", "prim:kapsamSec", "prim:hucre", "prim:sebep", "prim:gorev", "prim:mudurAta", "prim:mkdAta", "prim:mkdKaldir", "prim:bolgeReelGuncelle", "prim:bolgeDestekEkle", "prim:bolgeDestekSil", "prim:magaza", "prim:eslestir", "prim:yoksaymayiKaldir", "prim:sayimSecimi", "prim:odemeDagitim", "prim:gonder", "prim:geriCek", "prim:gecmistenAl", "prim:dosyaAktar", "prim:parametreler", "prim:onizle", "prim:parametreKaydet", "prim:sayim", "prim:sayimEkle",
   "api:ozet", "api:ac", "api:grupAc", "api:anahtarEkle", "api:anahtarGuncelle", "api:anahtarYenile", "api:anahtarIptal", "api:gunluk",
   "satis:dosyaOku", "satis:dosyalar", "satis:dosyaMagazalari", "satis:onayla", "satis:sil", "satis:magazaBirlestir", "satis:performans", "satis:kisi", "satis:kisiGunleri", "satis:urunler",
@@ -1173,6 +1184,7 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "ucret:kararKaydet", "ucret:kararSil", "ucret:kararUygula", "ucret:kararGeriAl", "ucret:kademeKaydet", "ucret:kademeSil", "ucret:bantKaydet", "ucret:gorevKademe",
   "kariyer:notKaydet", "kariyer:adimKaydet", "kariyer:adimSil", "kariyer:kritikKaydet", "kariyer:kritikSil", "kariyer:adayKaydet",
   "prim:calismaKaydet", "prim:calismaSil", "prim:calismaKisiEkle", "prim:calismaKisiYaz", "prim:calismaKisiCikar", "prim:calismaGonder", "prim:calismaGeriCek",
+  "prim:calismaKopyala", "prim:calismaResmilestir", "prim:calismaButceUygula", "prim:calismaExcelUygula",
   "yanhak:kaydet", "yanhak:sil", "yanhak:kapat", "yanhak:destekDoldur", "yanhak:destekTeslim", "yanhak:excelUygula", "yanhak:maliyeteAktar", "yanhak:bordroyaOner",
   "org:birimKaydet", "org:birimSil", "org:gorevKaydet", "org:gorevSil", "org:tanimKaydet", "org:tanimDurum", "org:personelEsle",
   "isa:surecKaydet", "isa:surecSil", "isa:threadKaydet", "isa:threadSil", "isa:pipelineKaydet", "isa:pipelineSil", "isa:adimKaydet", "org:excelUygula", "isa:excelUygula",

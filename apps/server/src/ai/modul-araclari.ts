@@ -199,7 +199,7 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
   }),
   prim_calismalari: arac({
     modul: "Prim / İkramiye", etiket: "İkramiye ve merkez/depo primi", sayfa: "prim", girdi: z.object({ tur: z.enum(["IKRAMIYE", "MERKEZ_DEPO"]), calismaId: id.optional(), ...daralt }),
-    aciklama: "İkramiye ya da merkez ve depo primi çalışmaları (mağaza primleri prim_ayi aracındadır). calismaId verilmezse çalışmaların listesi: ay, yöntem, kişi sayısı, net toplam, durum (TASLAK, GÖNDERİLDİ) ve bordro önerisinin sonucu. calismaId ile kişi kişi performans ve tutar gelir. Gönderilen tutar öneridir; onaylanmadan bordroya girmez.",
+    aciklama: "İkramiye ya da merkez ve depo primi çalışmaları (mağaza primleri prim_ayi aracındadır). calismaId verilmezse çalışmaların listesi: ay, yöntem, senaryo durumu, kurallar, kişi sayısı, net toplam, durum (TASLAK, GÖNDERİLDİ) ve bordro önerisinin sonucu. calismaId ile kişi kişi performans, hesap özeti ve tutar gelir. Gönderilen tutar öneridir; onaylanmadan bordroya girmez.",
     async yurut(c, g) {
       if (!g.calismaId) return liste((await kanal<PrimCalismaOzeti[]>(c, "prim:calismaListe", g.tur)).map(({ oneri, ...x }) => ({ ...x, oneriBekleyen: oneri.bekleyen, oneriOnayli: oneri.onayli, oneriReddedilen: oneri.reddedilen })), { metin: g.metin });
       const v = await kanal<PrimCalismasi>(c, "prim:calismaGetir", g.calismaId);

@@ -7,12 +7,12 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { islem, type Havuz, type Sorgulayici } from "@bordro/db-pg";
 import type { IzinSatiri } from "@bordro/db/izin";
-import { aydakiDonemler, ayAraligi, firmaBesKapsamindaMi, iki, maliyetiTazele, puantajDogrula, tanimlariBirlestir, tekrarAnahtarlari, type CikisTutarlari, type DonemCikisi, type OtomatikBesKapsam } from "@bordro/db/bordro-saf";
+import { aydakiDonemler, ayAraligi, bosPuantaj, firmaBesKapsamindaMi, iki, maliyetiTazele, puantajDogrula, tanimlariBirlestir, tekrarAnahtarlari, type CikisTutarlari, type DonemCikisi, type OtomatikBesKapsam } from "@bordro/db/bordro-saf";
 import { CIKISLAR_PG } from "@bordro/db/tazminat-saf";
 import { sgkAnahtari } from "@bordro/db/sgk-devir";
 import { kurusa, kurustan } from "@bordro/db/para";
 import type { BordroDonemi, BordroSatiri, DonemDurumu, PuantajGirdi, PuantajKaydi, SgkBakiye, SgkDevirOzeti } from "@bordro/db/tipler";
-import { parametre, type IcraDosyasi } from "@bordro/motor";
+import { D, parametre, r2, type BordroSonuc, type IcraDosyasi } from "@bordro/motor";
 import { denetimYaz } from "../denetim.js";
 import { odemeKilitKontrol } from "./odeme.js";
 import { HttpHatasi } from "../kimlik.js";
@@ -274,7 +274,7 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
       // Hesap tek iş parçacığında koşar: her 25 satırda olay döngüsüne nefes aldırılır ki ağır bir bordro okuması
       // sırasında hafif istekler (giriş, özet, liste) saniyelerce beklemesin (ölçüm: docs/arsiv/faz-notlari.md)
       if (++islenen % 25 === 0) await new Promise<void>((coz) => setImmediate(coz));
-      const ayniKisiFarkliKayit = p.kisi_id != null && onceki?.kisiId === p.kisi_id && onceki.id !== p.id && onceki.subeId === p.sube_id;
+      const ayniKisiFarkliKayit: boolean = p.kisi_id != null && onceki?.kisiId === p.kisi_id && onceki.id !== p.id && onceki.subeId === p.sube_id;
       const ayIci = (p.ay_ici_onceki && onceki?.id === p.id) || ayniKisiFarkliKayit ? onceki!.ayIci : null;
       const k = kayitli.get(satirAnahtari(p.id, p.istihdam_id));
       if (p.ay_ici_onceki && !ayIci) {
@@ -463,8 +463,8 @@ export async function puantajYaz(q: Sorgulayici, kullanici: string, ip: string |
   for (const p of ps) {
     if (!kisiler.has(p.id)) continue;
     const anahtar = satirAnahtari(p.id, p.istihdam_id);
-    const ayniKisiFarkliKayit = p.kisi_id != null && onceki?.kisiId === p.kisi_id && onceki.id !== p.id && onceki.subeId === p.sube_id;
-    const ayIci = (p.ay_ici_onceki && onceki?.id === p.id) || ayniKisiFarkliKayit ? onceki!.ayIci : null;
+    const ayniKisiFarkliKayit: boolean = p.kisi_id != null && onceki?.kisiId === p.kisi_id && onceki.id !== p.id && onceki.subeId === p.sube_id;
+    const ayIci: AyIciOnceki | null = (p.ay_ici_onceki && onceki?.id === p.id) || ayniKisiFarkliKayit ? onceki!.ayIci : null;
     const yeni = girilen.get(anahtar);
     const eski = kayitli.get(anahtar);
     let beklenen: number | null = null;
@@ -543,4 +543,258 @@ export async function bordroGecmis(q: Sorgulayici, personelId: number, adet = 6)
        FROM bordro_satiri b JOIN bordro_donemi d ON d.id = b.donem_id WHERE b.personel_id = $1 AND d.puantaj_no = 1
       ORDER BY d.yil DESC, d.ay DESC, (b.istihdam_id IS NOT NULL), b.istihdam_id DESC LIMIT $2`, [personelId, adet]);
   return r.rows.map(({ girdi, ...s }) => ({ ...s, istihdamId: s.istihdamId ?? null, primGunu: (girdi as KayitliGirdi).puantaj?.primGunu ?? null }));
+}
+
+/* ---------- Salt okunur ek ödeme (ikramiye / teşvik primi) işveren maliyeti simülasyonu ---------- */
+
+export interface EkOdemeMaliyetFarki {
+  personelId: number;
+  netKurus: number;
+  brutFarkKurus: number;
+  isverenSgkFarkKurus: number;
+  isverenIssizlikFarkKurus: number;
+  isverenIstisnaFarkKurus: number;
+  gelirVergisiFarkKurus: number;
+  damgaFarkKurus: number;
+  isverenMaliyetFarkKurus: number;
+  sgkTavanAsti: boolean;
+  sgkDevirArtisKurus: number;
+  gvDilimOnce: number;
+  gvDilimSonra: number;
+}
+
+interface HazirPersonelMaliyet {
+  p: PersonelSatiri;
+  bazPuantaj: PuantajGirdi;
+  kayitli: boolean;
+  ayIci: AyIciOnceki | null;
+  bazSonuc: BordroSonuc;
+}
+
+export interface BordroMaliyetBaglami {
+  yil: number;
+  ay: number;
+  baglam: Baglam;
+  kisiler: Map<number, HazirPersonelMaliyet>;
+  uyarilar: string[];
+}
+
+function parametreGuvenli(yil: number, ay: number) {
+  try {
+    return parametre(yil, ay);
+  } catch (e) {
+    if (e instanceof RangeError) {
+      throw new HttpHatasi(422, "parametre-yok", `${yil}-${iki(ay)} dönemi için yasal bordro parametreleri tanımlı değil.`);
+    }
+    throw e;
+  }
+}
+
+function gvDilimYuzde(devirMatrah: ReturnType<typeof D>, yil: number, ay: number, grup: string): number {
+  const p = parametreGuvenli(yil, ay);
+  const gOran = p.gruplar[grup] ?? p.gruplar.NORMAL;
+  if (gOran?.gvVar === false) return 0;
+  for (const [ust, oran] of p.gvDilimleri) {
+    if (devirMatrah.lte(ust)) return Math.round(oran.times(100).toNumber());
+  }
+  const son = p.gvDilimleri.at(-1);
+  return son ? Math.round(son[1].times(100).toNumber()) : 0;
+}
+
+const puantajKopya = (p: PuantajGirdi): PuantajGirdi => ({
+  ...p,
+  odemeler: { ...p.odemeler },
+  kesintiler: { ...p.kesintiler },
+  ...(p.elleTekrar ? { elleTekrar: [...p.elleTekrar] } : {}),
+});
+
+const kurusFark = (ek: ReturnType<typeof D>, baz: ReturnType<typeof D>): number =>
+  kurusa(ek.minus(baz).toFixed(2));
+
+/**
+ * Bir firma-ay için seçili personelin baz bordrosunu (verilen `kalem` çıkarılmış hâliyle) tek seferde belleğe hazırlar.
+ * Veritabanına HİÇBİR ŞEY yazmaz. Bütçe çözücü ikili aramada tekrar DB sorgulamadan bu bağlamı yeniden kullanır.
+ */
+export async function bordroMaliyetBaglamiHazirla(
+  q: Sorgulayici,
+  firmaId: number,
+  yil: number,
+  ay: number,
+  personelIdler: readonly number[],
+  kalem: string,
+): Promise<BordroMaliyetBaglami> {
+  const uyariSet = new Set<string>();
+  const pSet = parametreGuvenli(yil, ay);
+  if (Number(pSet.baslangic.slice(0, 4)) < yil) {
+    uyariSet.add(`${yil} yılı bordro parametreleri henüz tanımlı değil; en son geçerli parametre seti (${pSet.baslangic}) ile hesaplandı.`);
+  }
+  if (!personelIdler.length) {
+    return {
+      yil,
+      ay,
+      baglam: await baglamKur(q, firmaId, yil, ay),
+      kisiler: new Map(),
+      uyarilar: [...uyariSet],
+    };
+  }
+  const b = await baglamKur(q, firmaId, yil, ay);
+  const dl = await donemler(q, firmaId, yil, ay);
+  if (dl.some((d) => d.durum === "KİLİTLİ")) {
+    uyariSet.add("Bu bordro dönemi kilitli; maliyet farkı kayıtlı puantaj üzerinde salt okunur simülasyonla hesaplandı.");
+  }
+  if (b.odemeTanimlari.get(kalem)?.net_mi === 0) {
+    uyariSet.add(`"${kalem}" ödeme tanımı BRÜT olarak ayarlı; maliyet farkı tutar brüt kabul edilerek hesaplandı.`);
+  }
+  const hedef = new Set(personelIdler);
+  const kayitli = await kayitliSatirlar(q, firmaId, yil, ay);
+  const ps = await personeller(q, firmaId, yil, ay, [...hedef]);
+  // Ay içi devir doğru hesaplansın diye aynı Kişi Kartı'na bağlı kayıtlar da sıraya alınır
+  const ilgiliKisiIdler = new Set<number>();
+  for (const p of ps) if (hedef.has(p.id) && p.kisi_id != null) ilgiliKisiIdler.add(p.kisi_id);
+  const suzulu = ps.filter((p) => hedef.has(p.id) || (p.kisi_id != null && ilgiliKisiIdler.has(p.kisi_id)));
+
+  const kisiler = new Map<number, HazirPersonelMaliyet>();
+  type OncekiDurum = { id: number; kisiId: number | null; subeId: number; ayIci: AyIciOnceki | null };
+  let onceki: OncekiDurum | null = null as OncekiDurum | null;
+  let islenen = 0;
+  for (const p of suzulu) {
+    if (++islenen % 25 === 0) await new Promise<void>((coz) => setImmediate(coz));
+    const prev: OncekiDurum | null = onceki;
+    const ayniKisiFarkliKayit: boolean = p.kisi_id != null && prev?.kisiId === p.kisi_id && prev.id !== p.id && prev.subeId === p.sube_id;
+    const ayIci: AyIciOnceki | null = (p.ay_ici_onceki && prev?.id === p.id) || ayniKisiFarkliKayit ? prev!.ayIci : null;
+    const k = kayitli.get(satirAnahtari(p.id, p.istihdam_id));
+    const hamPuantaj = kayitliPuantaj(p, k, yil, ay);
+    const bazPuantaj = puantajKopya(hamPuantaj);
+    // Aynı ayda daha önce girilmiş ikramiye varsa bazdan çıkarılır ki fark net olarak bu çalışmayı göstersin
+    delete bazPuantaj.odemeler[kalem];
+    const { satir, sonuc } = satirHesapla(b, p, puantajKopya(bazPuantaj), !!k, ayIci);
+    onceki = { id: p.id, kisiId: p.kisi_id ?? null, subeId: p.sube_id, ayIci: ayIciOnceki(sonuc, satir, yil, ay, ayIci) };
+    if (hedef.has(p.id) && p.istihdam_id === null && sonuc) {
+      kisiler.set(p.id, { p, bazPuantaj, kayitli: !!k, ayIci, bazSonuc: sonuc });
+    }
+  }
+  for (const u of b.uyarilar) uyariSet.add(u);
+  return {
+    yil,
+    ay,
+    baglam: b,
+    kisiler,
+    uyarilar: [...uyariSet],
+  };
+}
+
+/**
+ * Hazırlanmış baz bordro bağlamına göre `kalem` için verilen NET tutarların gerçek bordro motoru farkını hesaplar.
+ * Saf ve bellek içidir; veritabanına yazmaz.
+ */
+export function bordroEkOdemeMaliyetiHesapla(
+  hazir: BordroMaliyetBaglami,
+  kalem: string,
+  tutarlar: ReadonlyMap<number, number>,
+): { satirlar: EkOdemeMaliyetFarki[]; uyarilar: string[] } {
+  const pSet = parametreGuvenli(hazir.yil, hazir.ay);
+  const satirlar: EkOdemeMaliyetFarki[] = [];
+  const uyariSet = new Set<string>(hazir.uyarilar);
+  const eksik: number[] = [];
+
+  for (const [personelId, ekNetKurus] of tutarlar) {
+    if (ekNetKurus <= 0) continue;
+    const h = hazir.kisiler.get(personelId);
+    if (!h) { eksik.push(personelId); continue; }
+    const ekPuantaj = puantajKopya(h.bazPuantaj);
+    ekPuantaj.odemeler[kalem] = ekNetKurus;
+    const { sonuc: ekSonuc } = satirHesapla(hazir.baglam, h.p, ekPuantaj, h.kayitli, h.ayIci);
+    if (!ekSonuc) { eksik.push(personelId); continue; }
+    const baz = h.bazSonuc;
+    const brutFark = kurusFark(ekSonuc.brutToplam, baz.brutToplam);
+    const isverenSgkFark = kurusFark(ekSonuc.isverenSgk, baz.isverenSgk);
+    const isverenIssizlikFark = kurusFark(ekSonuc.isverenIssizlik, baz.isverenIssizlik);
+    const isverenIstisnaFark = kurusFark(ekSonuc.isverenIstisna, baz.isverenIstisna);
+    const gelirVergisiFark = kurusFark(ekSonuc.odenecekGv, baz.odenecekGv);
+    const damgaFark = kurusFark(ekSonuc.damga, baz.damga);
+    const maliyetFark = kurusFark(ekSonuc.toplamMaliyet, baz.toplamMaliyet);
+    const sgkDevirArtis = kurusFark(ekSonuc.sgkDevirYeni, baz.sgkDevirYeni);
+    const gOran = pSet.gruplar[h.p.grup] ?? pSet.gruplar.NORMAL;
+    const kisiTavan = r2(pSet.sgkTavan.times(h.bazPuantaj.primGunu).div(30));
+    const sgkTavanAsti = gOran?.sabitMatrahOrani != null
+      ? false
+      : ekSonuc.sgkDevirYeni.gt(baz.sgkDevirYeni) || (kisiTavan.gt(0) && ekSonuc.sgkMatrahi.gte(kisiTavan) && baz.sgkMatrahi.lt(kisiTavan));
+    satirlar.push({
+      personelId,
+      netKurus: ekNetKurus,
+      brutFarkKurus: brutFark,
+      isverenSgkFarkKurus: isverenSgkFark,
+      isverenIssizlikFarkKurus: isverenIssizlikFark,
+      isverenIstisnaFarkKurus: isverenIstisnaFark,
+      gelirVergisiFarkKurus: gelirVergisiFark,
+      damgaFarkKurus: damgaFark,
+      isverenMaliyetFarkKurus: maliyetFark,
+      sgkTavanAsti,
+      sgkDevirArtisKurus: Math.max(0, sgkDevirArtis),
+      gvDilimOnce: gvDilimYuzde(baz.devirMatrahSonra, hazir.yil, hazir.ay, h.p.grup),
+      gvDilimSonra: gvDilimYuzde(ekSonuc.devirMatrahSonra, hazir.yil, hazir.ay, h.p.grup),
+    });
+  }
+  for (const u of hazir.baglam.uyarilar) uyariSet.add(u);
+  if (eksik.length) {
+    uyariSet.add(`${eksik.length} personel bu bordro döneminde bulunamadı veya hesaplanamadı; maliyet toplamına dahil edilmedi.`);
+  }
+  return { satirlar, uyarilar: [...uyariSet] };
+}
+
+/** Tek çağrıda firma-ay bazında ek ödeme işveren maliyeti farkını hesaplar (salt okunur). */
+export async function bordroEkOdemeMaliyeti(
+  q: Sorgulayici,
+  firmaId: number,
+  yil: number,
+  ay: number,
+  kalem: string,
+  tutarlar: ReadonlyMap<number, number>,
+): Promise<{ satirlar: EkOdemeMaliyetFarki[]; uyarilar: string[] }> {
+  const hazir = await bordroMaliyetBaglamiHazirla(q, firmaId, yil, ay, [...tutarlar.keys()], kalem);
+  return bordroEkOdemeMaliyetiHesapla(hazir, kalem, tutarlar);
+}
+
+/**
+ * BRÜT veya GÜNLÜK ücretli personel için tam aylık (30 gün, ek ödemesiz/kesintisiz/tekrarsız/SGK devirsiz)
+ * baz NET ücreti gerçek bordro motoruyla hesaplar. Veritabanına yazmaz.
+ */
+export async function bordroBazNetUcretleri(
+  q: Sorgulayici,
+  firmaId: number,
+  yil: number,
+  ay: number,
+  personelIdler: readonly number[],
+): Promise<Map<number, number>> {
+  const sonucMap = new Map<number, number>();
+  if (!personelIdler.length) return sonucMap;
+  parametreGuvenli(yil, ay);
+  const b = await baglamKur(q, firmaId, yil, ay);
+  const bBaz: Baglam = { ...b, sgkAcilis: new Map(), avanslar: new Map(), icra: new Map(), cikislar: new Map() };
+  const tumTekrarlar = tekrarAnahtarlari(b.odemeTanimlari, b.kesintiTanimlari);
+  const hedef = new Set(personelIdler);
+  const ps = (await personeller(q, firmaId, yil, ay, [...hedef])).filter((p) => hedef.has(p.id) && p.istihdam_id === null);
+  let islenen = 0;
+  for (const p of ps) {
+    if (++islenen % 25 === 0) await new Promise<void>((coz) => setImmediate(coz));
+    if (p.ucret_kurus <= 0) continue;
+    // Tam aylık (30 gün) ek ödemesiz, kesintisiz baz net ücret; çift bordroda önceki satır beklenmez
+    const pTam: PersonelSatiri = { ...p, isten_cikis: null, bes_uygula: 0, ay_ici_onceki: false };
+    const bazGirdi: PuantajGirdi = {
+      ...bosPuantaj(30),
+      primGunuElle: true,
+      avansElle: true,
+      besElle: true,
+      icraElle: true,
+      cikisElle: true,
+      elleTekrar: tumTekrarlar,
+      ucretSekli: p.ucret_sekli,
+      ucretKurus: p.ucret_kurus,
+    };
+    const { sonuc } = satirHesapla(bBaz, pTam, bazGirdi, false, null);
+    if (sonuc && sonuc.netOdenecek.gt(0)) {
+      sonucMap.set(p.id, kurusa(sonuc.netOdenecek.toFixed(2)));
+    }
+  }
+  return sonucMap;
 }

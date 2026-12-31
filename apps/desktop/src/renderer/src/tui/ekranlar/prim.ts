@@ -416,12 +416,14 @@ const calismaKisileri = (id: number, ad: string): Ekran => ({ baslik: ad, sekmel
 })] });
 const calismaSekmesi = (ad: string, tur: PrimCalismaTuru) => sekme<PrimCalismaOzeti>({
   ad, anahtar: (r) => String(r.id), bos: "Çalışma yok. Yeni çalışma klasik görünümde açılır.", yukle: async () => ({ satirlar: await api()["prim:calismaListe"](tur) }),
-  kolonlar: [{ b: "Çalışma", d: (r) => r.ad }, { b: "Ay", d: (r) => `${AY_ADI[r.ay - 1]} ${r.yil}` }, { b: "Yöntem", d: (r) => PRIM_CALISMA_YONTEMI[r.yontem] }, { b: "Kişi", d: (r) => r.kisiSayisi, t: "sayi" }, { b: "Toplam net", d: (r) => r.toplamKurus, t: "kurus" }, { b: "Durum", d: (r) => (r.durum === "TASLAK" ? "taslak" : "gönderildi"), renk: (r) => (r.durum === "TASLAK" ? "uyari" : "iyi") }, { b: "Onay bekleyen", d: (r) => r.oneri.bekleyen, t: "sayi" }, { b: "Bordroda", d: (r) => r.oneri.onayli, t: "sayi" }],
+  kolonlar: [{ b: "Çalışma", d: (r) => r.ad }, { b: "Ay", d: (r) => `${AY_ADI[r.ay - 1]} ${r.yil}` }, { b: "Yöntem", d: (r) => PRIM_CALISMA_YONTEMI[r.yontem] }, { b: "Kişi", d: (r) => r.kisiSayisi, t: "sayi" }, { b: "Toplam net", d: (r) => r.toplamKurus, t: "kurus" }, { b: "Durum", d: (r) => (r.senaryo ? "senaryo" : r.durum === "TASLAK" ? "taslak" : "gönderildi"), renk: (r) => (r.senaryo ? "soluk" : r.durum === "TASLAK" ? "uyari" : "iyi") }, { b: "Onay bekleyen", d: (r) => r.oneri.bekleyen, t: "sayi" }, { b: "Bordroda", d: (r) => r.oneri.onayli, t: "sayi" }],
   ac: (r, b) => b.arac.ac(calismaKisileri(r.id, r.ad)),
-  islemler: (r, _s, b) => (r && islemIzni("prim.gonder") ? [
-    ...(r.yontem === "MAAS" ? [{ ad: "Ücretleri yenile", yazma: true, calis: async () => { const n = await api()["prim:calismaUcretYenile"](r.id); b.arac.ileti(n ? `${n} kişinin ücreti yenilendi.` : "Ücretler güncel."); } } satisfies Islem] : []),
-    ...(r.durum === "TASLAK" || r.oneri.reddedilen ? [{ ad: "Bordroya öner", yazma: true, calis: () => onayla(b, `"${r.ad}" bordroya önerilsin mi?`, () => api()["prim:calismaGonder"](r.id), (s: { onerilen: number }) => `${s.onerilen} kişi önerildi. Aylık Bordro'da onaylanır.`, { aciklama: `${r.kisiSayisi} kişi, net ${para(r.toplamKurus)} TL.` }) }] : []),
-    ...(r.oneri.bekleyen ? [{ ad: "Bekleyen öneriyi geri çek", yazma: true, calis: () => onayla(b, "Onaylanmamış öneriler geri çekilsin mi?", () => api()["prim:calismaGeriCek"](r.id), (n: number) => `${n} öneri geri çekildi.`, { tehlike: true }) }] : []),
+  islemler: (r, _s, b) => (r ? [
+    ...(yazar() ? [{ ad: "Verileri yenile", yazma: true, calis: async () => { const n = await api()["prim:calismaUcretYenile"](r.id); b.arac.ileti(n ? `${n} kişinin verisi yenilendi.` : "Veriler güncel."); } } satisfies Islem] : []),
+    ...(islemIzni("prim.gonder") ? [
+      ...(!r.senaryo && (r.durum === "TASLAK" || r.oneri.reddedilen) ? [{ ad: "Bordroya öner", yazma: true, calis: () => onayla(b, `"${r.ad}" bordroya önerilsin mi?`, () => api()["prim:calismaGonder"](r.id), (s: { onerilen: number }) => `${s.onerilen} kişi önerildi. Aylık Bordro'da onaylanır.`, { aciklama: `${r.kisiSayisi} kişi, net ${para(r.toplamKurus)} TL.` }) }] : []),
+      ...(r.oneri.bekleyen ? [{ ad: "Bekleyen öneriyi geri çek", yazma: true, calis: () => onayla(b, "Onaylanmamış öneriler geri çekilsin mi?", () => api()["prim:calismaGeriCek"](r.id), (n: number) => `${n} öneri geri çekildi.`, { tehlike: true }) }] : []),
+    ] : []),
   ] : []),
 });
 
