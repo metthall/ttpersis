@@ -1,13 +1,16 @@
-/** Yardım ve Kılavuz: şimdilik yalnız "Terminal" bölümü dolu; diğer başlıklar sonra doldurulacak. */
+/** Yardım ve Kılavuz: "Otomasyon" ve "Terminal" bölümleri dolu; diğer başlıklar sonra doldurulacak. */
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { KOMUTLAR, PLANLI } from "@/lib/terminal";
+import OtomasyonYardim from "./yardim/OtomasyonYardim";
 
 const BASLIKLAR = [
   "Başlangıç", "Firmalar ve şubeler", "Personel ve özlük", "Puantaj ve mesai", "Aylık bordro", "İzin ve avans",
   "İşten çıkış", "Beyannameler", "Raporlar", "Belgeler", "Excel ve Zirve aktarımı", "Finans ve hukuk", "Muhasebe ve maliyet",
-  "Maaş Çalışmaları", "Database", "Terminal", "Ayarlar ve yedekleme", "Sık sorulanlar",
+  "Maaş Çalışmaları", "Otomasyon", "Database", "Terminal", "Ayarlar ve yedekleme", "Sık sorulanlar",
 ] as const;
+
+const HAZIR_BASLIKLAR = new Set<(typeof BASLIKLAR)[number]>(["Otomasyon", "Terminal"]);
 
 const Kod = ({ children }: { children: string }) => <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[12px]">{children}</code>;
 const Blok = ({ children }: { children: string }) => <pre className="overflow-auto rounded-md border bg-card p-3 font-mono text-[12px] leading-relaxed">{children}</pre>;
@@ -110,19 +113,25 @@ SELECT * FROM v_bordro WHERE donem = '2026-12' LIMIT 20;`}</Blok>
 export default function Yardim() {
   const [aktif, setAktif] = useState<(typeof BASLIKLAR)[number]>("Terminal");
   return (
-    <div className="flex h-full min-h-0">
-      <nav className="w-60 shrink-0 overflow-auto border-r p-3">
-        <div className="mb-2 px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Yardım ve Kılavuz</div>
+    <div className="flex h-full min-h-0 flex-col md:flex-row">
+      <nav aria-label="Yardım konuları" className="flex w-full shrink-0 gap-1 overflow-x-auto border-b p-2 md:block md:w-60 md:overflow-y-auto md:border-r md:border-b-0 md:p-3">
+        <div className="mb-2 hidden px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:block">Yardım ve Kılavuz</div>
         {BASLIKLAR.map((b) => (
-          <button key={b} type="button" onClick={() => setAktif(b)} className={cn("flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm", aktif === b ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60")}>
-            {b}{b !== "Terminal" && <span className="text-[10px] opacity-60">yakında</span>}
+          <button key={b} type="button" aria-current={aktif === b ? "page" : undefined} onClick={() => setAktif(b)} className={cn("flex shrink-0 items-center justify-between gap-1.5 rounded-md px-2.5 py-1.5 text-left text-sm whitespace-nowrap md:w-full md:whitespace-normal", aktif === b ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60")}>
+            {b}{!HAZIR_BASLIKLAR.has(b) && <span className="hidden text-[10px] opacity-60 md:inline">yakında</span>}
           </button>
         ))}
       </nav>
       <div className="min-w-0 flex-1 overflow-auto p-6">
-        <div className="mx-auto max-w-4xl">
+        <div className={cn("mx-auto", aktif === "Otomasyon" ? "max-w-5xl" : "max-w-4xl")}>
           <h2 className="mb-4 text-xl font-semibold">{aktif}</h2>
-          {aktif === "Terminal" ? <TerminalBolumu /> : <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Bu bölüm daha sonra doldurulacak.</div>}
+          {aktif === "Otomasyon" ? (
+            <OtomasyonYardim />
+          ) : aktif === "Terminal" ? (
+            <TerminalBolumu />
+          ) : (
+            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Bu bölüm daha sonra doldurulacak.</div>
+          )}
         </div>
       </div>
     </div>
