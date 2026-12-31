@@ -7,6 +7,7 @@
 import { veriSuz } from "@bordro/ai";
 import { z } from "zod";
 import { aiCiktiKaydet, ucretIcerirMi } from "../cikti.js";
+import { pythonSablonYuku, sablonAnaRengi, sablonCozumle, TABLO_TIPLERI } from "../sablon.js";
 import { arac, type Arac, type Gorsel } from "../arac-ortak.js";
 import { HttpHatasi } from "../../kimlik.js";
 import { PythonHatasi } from "../../cikti/isci.js";
@@ -49,14 +50,21 @@ const guiSema = z.object({
   aciklama: z.string().max(300).optional(),
   html: z.string().min(10).max(120_000).describe("Kendi içinde çalışan temiz HTML+CSS+JS içeriği (dış CDN veya fetch kullanma; TC/IBAN koyma)."),
   yukseklik: z.number().int().min(220).max(900).optional(),
+  sablon: z.string().max(80).optional().describe("İsteğe bağlı şablon kodu veya adı"),
+  firmaId: z.number().int().positive().nullable().optional(),
 });
 
 const guiArac = (ad: string, etiket: string, aciklama: string): [string, Arac] => [
   ad,
   arac({
     modul: MODUL, etiket, sayfa: null, girdi: guiSema, aciklama,
-    async yurut(_c, g) {
-      return { gosterildi: true, baslik: g.baslik, aciklama: g.aciklama, html: String(veriSuz(g.html)), yukseklik: g.yukseklik ?? 420 };
+    async yurut(c, g) {
+      const sb = await sablonCozumle(c, "ui", g.sablon ?? null, g.firmaId ?? null);
+      const anaRenk = sablonAnaRengi(sb);
+      const stil = `<style>:root{--primary:${anaRenk};--accent:${anaRenk};}</style>`;
+      const hamHtml = String(veriSuz(g.html));
+      const html = sb.marka || sb.kod ? `${stil}${hamHtml}` : hamHtml;
+      return { gosterildi: true, baslik: g.baslik, aciklama: g.aciklama, html, yukseklik: g.yukseklik ?? 420 };
     },
     gorsel(_g, sonuc) {
       const s = sonuc as { baslik?: string; aciklama?: string; html?: string; yukseklik?: number } | undefined;
@@ -66,12 +74,17 @@ const guiArac = (ad: string, etiket: string, aciklama: string): [string, Arac] =
   }),
 ];
 
+const sablonParam = z.string().max(80).optional().describe("İsteğe bağlı şablon kodu veya adı (verilmezse varsayılan kullanılır)");
+const tabloTipiParam = z.enum(TABLO_TIPLERI).optional().describe("İsteğe bağlı tablo düzeni: duz, kpi, gruplu, karsilastirma, pivot, karne, ikikat, coksekme");
+
 const sekmeSema = z.object({
   ad: z.string().min(1).max(31),
   baslik: z.string().max(160).optional(),
   kolonlar: z.array(z.string()).min(1).max(60),
   satirlar: z.array(z.union([z.array(z.unknown()), z.record(z.string(), z.unknown())])).max(10_000),
   toplamSatiri: z.boolean().optional(),
+  ustBasliklar: z.array(z.object({ ad: z.string(), span: z.number().int().min(1) })).optional(),
+  kpiler: z.array(z.object({ etiket: z.string(), deger: z.union([z.string(), z.number()]) })).max(4).optional(),
 });
 
 const bolumSema = z.object({
@@ -90,17 +103,21 @@ const grafikArac = (ad: string, etiket: string, tur: string, aciklama: string): 
       tema: z.enum(["acik_baski", "koyu_neon"]).default("acik_baski"),
       veri: z.record(z.string(), z.unknown()),
       firmaId: z.number().int().positive().nullable().optional(),
+      sablon: sablonParam,
       ucretIcerir: z.boolean().optional(),
     }),
     aciklama,
     async yurut(c, g) {
       const temiz = veriSuz(g.veri) as Record<string, unknown>;
-      const r = await ofisCagir(c, "analiz.grafik", { tur, baslik: g.baslik, veri: temiz, tema: g.tema });
+      const sb = await sablonCozumle(c, "grafik", g.sablon ?? null, g.firmaId ?? null);
+      const markaRenk = sb.tema === "marka" || sb.tema === "ozel" ? sablonAnaRengi(sb) : null;
+      const altBilgi = sb.ayar.altBilgi ?? sb.marka?.altBilgi ?? null;
+      const r = await ofisCagir(c, "analiz.grafik", { tur, baslik: g.baslik, veri: temiz, tema: g.tema, markaRenk, altBilgi });
       return aiCiktiKaydet(c, {
         baslik: g.baslik,
         bicim: "png",
         icerik: Buffer.from(r.icerikBase64, "base64"),
-        ozet: `${etiket} (${g.tema})`,
+        ozet: `${etiket} (${g.tema}${sb.ad ? ` · ${sb.ad}` : ""})`,
         firmaId: g.firmaId ?? null,
         ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik + " " + JSON.stringify(temiz).slice(0, 500)),
       });
@@ -125,14 +142,15 @@ export const URETIM_ARACLARI: Record<string, Arac> = {
   // ── 10 Ofis & Dosya Üretim Aracı ──
   excel_uret: arac({
     modul: MODUL, etiket: "Excel (.xlsx) dosyası üret", sayfa: "rapor",
-    girdi: z.object({ baslik: z.string().min(1).max(160), sekmeler: z.array(sekmeSema).min(1).max(20), firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
-    aciklama: "Çok sekmeli, başlıklı, otomatik sütun genişlikli ve opsiyonel SUM formüllü indirilebilir Excel (.xlsx) dosyası üretir.",
+    girdi: z.object({ baslik: z.string().min(1).max(160), sekmeler: z.array(sekmeSema).min(1).max(20), sablon: sablonParam, tabloTipi: tabloTipiParam, firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
+    aciklama: "Çok sekmeli, şablon ve Marka Kiti destekli, 8 tablo tipli, otomatik sütun genişlikli ve opsiyonel SUM formüllü indirilebilir Excel (.xlsx) dosyası üretir.",
     async yurut(c, g) {
       const temiz = veriSuz(g.sekmeler) as Array<Record<string, unknown>>;
-      const r = await ofisCagir(c, "ofis.excel_uret", { baslik: g.baslik, sekmeler: temiz });
+      const sb = await sablonCozumle(c, "xlsx", g.sablon ?? null, g.firmaId ?? null);
+      const r = await ofisCagir(c, "ofis.excel_uret", { baslik: g.baslik, sekmeler: temiz, sablon: pythonSablonYuku(sb, g.tabloTipi), marka: sb.marka });
       return aiCiktiKaydet(c, {
         baslik: g.baslik, bicim: "xlsx", icerik: Buffer.from(r.icerikBase64, "base64"),
-        ozet: `${g.sekmeler.length} sekme`, firmaId: g.firmaId ?? null,
+        ozet: `${g.sekmeler.length} sekme${sb.ad ? ` · ${sb.ad}` : ""}`, firmaId: g.firmaId ?? null,
         ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik + " " + JSON.stringify(g.sekmeler.map((s) => s.kolonlar))),
       });
     },
@@ -140,65 +158,71 @@ export const URETIM_ARACLARI: Record<string, Arac> = {
   }),
   excel_bordro_ozet_uret: arac({
     modul: MODUL, etiket: "Bordro özet Excel'i üret", sayfa: "bordro",
-    girdi: z.object({ baslik: z.string().default("Bordro Özeti"), kolonlar: z.array(z.string()).min(1), satirlar: z.array(z.record(z.string(), z.unknown())), firmaId: z.number().int().positive().nullable().optional() }),
-    aciklama: "Bordro ve maliyet özetini toplam formüllü hazır Excel çalışma kitabı olarak üretir.",
+    girdi: z.object({ baslik: z.string().default("Bordro Özeti"), kolonlar: z.array(z.string()).min(1), satirlar: z.array(z.record(z.string(), z.unknown())), sablon: sablonParam, tabloTipi: tabloTipiParam, firmaId: z.number().int().positive().nullable().optional() }),
+    aciklama: "Bordro ve maliyet özetini şablonlu ve toplam formüllü hazır Excel çalışma kitabı olarak üretir.",
     async yurut(c, g) {
       const temiz = veriSuz(g.satirlar) as Array<Record<string, unknown>>;
-      const r = await ofisCagir(c, "ofis.excel_uret", { baslik: g.baslik, sekmeler: [{ ad: "Bordro Ozeti", kolonlar: g.kolonlar, satirlar: temiz, toplamSatiri: true }] });
-      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "xlsx", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `${temiz.length} satır (toplam formüllü)`, firmaId: g.firmaId ?? null, ucretIcerir: true });
+      const sb = await sablonCozumle(c, "xlsx", g.sablon ?? null, g.firmaId ?? null);
+      const r = await ofisCagir(c, "ofis.excel_uret", { baslik: g.baslik, sekmeler: [{ ad: "Bordro Ozeti", kolonlar: g.kolonlar, satirlar: temiz, toplamSatiri: true }], sablon: pythonSablonYuku(sb, g.tabloTipi), marka: sb.marka });
+      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "xlsx", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `${temiz.length} satır (toplam formüllü${sb.ad ? ` · ${sb.ad}` : ""})`, firmaId: g.firmaId ?? null, ucretIcerir: true });
     },
     gorsel: (g, s) => dosyaGorsel(g, s),
   }),
   excel_karsilastirma_uret: arac({
     modul: MODUL, etiket: "Karşılaştırma Excel'i üret", sayfa: "karsilastirma",
-    girdi: z.object({ baslik: z.string().default("Karşılaştırma Raporu"), sekmeler: z.array(sekmeSema).min(1).max(10), firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
-    aciklama: "İki dönem veya iki firma karşılaştırmasını çok sekmeli indirilebilir Excel olarak üretir.",
+    girdi: z.object({ baslik: z.string().default("Karşılaştırma Raporu"), sekmeler: z.array(sekmeSema).min(1).max(10), sablon: sablonParam, tabloTipi: tabloTipiParam, firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
+    aciklama: "İki dönem veya iki firma karşılaştırmasını şablonlu çok sekmeli indirilebilir Excel olarak üretir.",
     async yurut(c, g) {
       const temiz = veriSuz(g.sekmeler) as Array<Record<string, unknown>>;
-      const r = await ofisCagir(c, "ofis.excel_uret", { baslik: g.baslik, sekmeler: temiz });
-      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "xlsx", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `Karşılaştırma (${g.sekmeler.length} sekme)`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik) });
+      const sb = await sablonCozumle(c, "xlsx", g.sablon ?? null, g.firmaId ?? null);
+      const r = await ofisCagir(c, "ofis.excel_uret", { baslik: g.baslik, sekmeler: temiz, sablon: pythonSablonYuku(sb, g.tabloTipi ?? "karsilastirma"), marka: sb.marka });
+      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "xlsx", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `Karşılaştırma (${g.sekmeler.length} sekme${sb.ad ? ` · ${sb.ad}` : ""})`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik) });
     },
     gorsel: (g, s) => dosyaGorsel(g, s),
   }),
   pdf_rapor_uret: arac({
     modul: MODUL, etiket: "Antetli PDF raporu üret", sayfa: "rapor",
-    girdi: z.object({ baslik: z.string().min(1).max(160), altBaslik: z.string().max(240).optional(), kpiler: z.array(z.object({ etiket: z.string(), deger: z.string() })).max(4).optional(), bolumler: z.array(bolumSema).max(30), firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
-    aciklama: "Türkçe karakter destekli, KPI kutulu ve tablolu indirilebilir PDF raporu üretir.",
+    girdi: z.object({ baslik: z.string().min(1).max(160), altBaslik: z.string().max(240).optional(), kpiler: z.array(z.object({ etiket: z.string(), deger: z.string() })).max(4).optional(), bolumler: z.array(bolumSema).max(30), sablon: sablonParam, firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
+    aciklama: "Türkçe karakterli, Marka Kiti logolu/renkli, KPI kutulu ve tablolu indirilebilir PDF raporu üretir.",
     async yurut(c, g) {
       const temiz = veriSuz(g.bolumler) as Array<Record<string, unknown>>;
-      const r = await ofisCagir(c, "ofis.pdf_uret", { baslik: g.baslik, altBaslik: g.altBaslik ?? "", kpiler: veriSuz(g.kpiler ?? []), bolumler: temiz });
-      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "pdf", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `${g.bolumler.length} bölüm`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik + " " + (g.altBaslik ?? "")) });
+      const sb = await sablonCozumle(c, "pdf", g.sablon ?? null, g.firmaId ?? null);
+      const r = await ofisCagir(c, "ofis.pdf_uret", { baslik: g.baslik, altBaslik: g.altBaslik ?? "", kpiler: veriSuz(g.kpiler ?? []), bolumler: temiz, sablon: pythonSablonYuku(sb), marka: sb.marka });
+      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "pdf", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `${g.bolumler.length} bölüm${sb.ad ? ` · ${sb.ad}` : ""}`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik + " " + (g.altBaslik ?? "")) });
     },
     gorsel: (g, s) => dosyaGorsel(g, s),
   }),
   pdf_yonetici_brifing_uret: arac({
     modul: MODUL, etiket: "Yönetici brifing PDF'i üret", sayfa: "rapor",
-    girdi: z.object({ baslik: z.string().min(1).max(160), donem: z.string().max(60), kpiler: z.array(z.object({ etiket: z.string(), deger: z.string() })).max(4), ozetMaddeleri: z.array(z.string()).max(20), tablolar: z.array(bolumSema).max(10).optional(), firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
-    aciklama: "Üst yönetim için tek/birkaç sayfalık KPI odaklı brifing PDF'i üretir.",
+    girdi: z.object({ baslik: z.string().min(1).max(160), donem: z.string().max(60), kpiler: z.array(z.object({ etiket: z.string(), deger: z.string() })).max(4), ozetMaddeleri: z.array(z.string()).max(20), tablolar: z.array(bolumSema).max(10).optional(), sablon: sablonParam, firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
+    aciklama: "Üst yönetim için Marka Kiti destekli, KPI odaklı brifing PDF'i üretir.",
     async yurut(c, g) {
       const bolumler = [{ baslik: "Yönetici Özeti", metin: g.ozetMaddeleri.map((m) => `• ${m}`).join("\n") }, ...(g.tablolar ?? [])];
-      const r = await ofisCagir(c, "ofis.pdf_uret", { baslik: g.baslik, altBaslik: `Dönem: ${g.donem}`, kpiler: veriSuz(g.kpiler), bolumler: veriSuz(bolumler) });
-      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "pdf", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `Yönetici brifingi (${g.donem})`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik + " " + g.ozetMaddeleri.join(" ")) });
+      const sb = await sablonCozumle(c, "pdf", g.sablon ?? null, g.firmaId ?? null);
+      const r = await ofisCagir(c, "ofis.pdf_uret", { baslik: g.baslik, altBaslik: `Dönem: ${g.donem}`, kpiler: veriSuz(g.kpiler), bolumler: veriSuz(bolumler), sablon: pythonSablonYuku(sb), marka: sb.marka });
+      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "pdf", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `Yönetici brifingi (${g.donem}${sb.ad ? ` · ${sb.ad}` : ""})`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik + " " + g.ozetMaddeleri.join(" ")) });
     },
     gorsel: (g, s) => dosyaGorsel(g, s),
   }),
   docx_rapor_uret: arac({
     modul: MODUL, etiket: "Word (.docx) belgesi üret", sayfa: "belgeStudyosu",
-    girdi: z.object({ baslik: z.string().min(1).max(160), altBaslik: z.string().max(240).optional(), bolumler: z.array(bolumSema).max(30), firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
-    aciklama: "Düzenlenebilir Word (.docx) raporu, politika veya prosedür taslağı üretir.",
+    girdi: z.object({ baslik: z.string().min(1).max(160), altBaslik: z.string().max(240).optional(), bolumler: z.array(bolumSema).max(30), sablon: sablonParam, firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
+    aciklama: "Düzenlenebilir, Marka Kiti ve opsiyonel iskelet şablon destekli Word (.docx) raporu üretir.",
     async yurut(c, g) {
-      const r = await ofisCagir(c, "ofis.docx_uret", { baslik: g.baslik, altBaslik: g.altBaslik ?? "", bolumler: veriSuz(g.bolumler) });
-      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "docx", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `${g.bolumler.length} bölüm`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik) });
+      const sb = await sablonCozumle(c, "docx", g.sablon ?? null, g.firmaId ?? null);
+      const r = await ofisCagir(c, "ofis.docx_uret", { baslik: g.baslik, altBaslik: g.altBaslik ?? "", bolumler: veriSuz(g.bolumler), sablon: pythonSablonYuku(sb), marka: sb.marka });
+      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "docx", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `${g.bolumler.length} bölüm${sb.ad ? ` · ${sb.ad}` : ""}`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik) });
     },
     gorsel: (g, s) => dosyaGorsel(g, s),
   }),
   pptx_sunum_uret: arac({
     modul: MODUL, etiket: "PowerPoint (.pptx) sunumu üret", sayfa: "rapor",
-    girdi: z.object({ baslik: z.string().min(1).max(160), slaytlar: z.array(z.object({ baslik: z.string().min(1).max(140), maddeler: z.array(z.string()).max(10).optional(), metin: z.string().max(3000).optional() })).min(1).max(30), firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
-    aciklama: "Çok slaytlı, indirilebilir PowerPoint (.pptx) yönetim sunumu üretir.",
+    girdi: z.object({ baslik: z.string().min(1).max(160), slaytlar: z.array(z.object({ baslik: z.string().min(1).max(140), maddeler: z.array(z.string()).max(10).optional(), metin: z.string().max(3000).optional() })).min(1).max(30), sablon: sablonParam, firmaId: z.number().int().positive().nullable().optional(), ucretIcerir: z.boolean().optional() }),
+    aciklama: "Çok slaytlı, Marka Kiti renkli ve altbilgili indirilebilir PowerPoint (.pptx) yönetim sunumu üretir.",
     async yurut(c, g) {
-      const r = await ofisCagir(c, "ofis.pptx_uret", { baslik: g.baslik, slaytlar: veriSuz(g.slaytlar) });
-      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "pptx", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `${g.slaytlar.length} slayt`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik) });
+      const sb = await sablonCozumle(c, "pptx", g.sablon ?? null, g.firmaId ?? null);
+      const r = await ofisCagir(c, "ofis.pptx_uret", { baslik: g.baslik, slaytlar: veriSuz(g.slaytlar), sablon: pythonSablonYuku(sb), marka: sb.marka });
+      return aiCiktiKaydet(c, { baslik: g.baslik, bicim: "pptx", icerik: Buffer.from(r.icerikBase64, "base64"), ozet: `${g.slaytlar.length} slayt${sb.ad ? ` · ${sb.ad}` : ""}`, firmaId: g.firmaId ?? null, ucretIcerir: Boolean(g.ucretIcerir) || ucretIcerirMi(g.baslik) });
     },
     gorsel: (g, s) => dosyaGorsel(g, s),
   }),

@@ -67,7 +67,7 @@ const taslakHedefBul = (kisayollar: readonly SeciliKisayol[]): TaslakHedef | und
 const SEMBOL_REHBERI: ReadonlyArray<{ mod: Exclude<PaletModu, "+">; etiket: string; renk: string }> = [
   { mod: "/", etiket: "Skill & komut", renk: "text-purple-700 dark:text-purple-300" },
   { mod: "@", etiket: "Agent & 344 araç", renk: "text-sky-700 dark:text-sky-300" },
-  { mod: "#", etiket: "Firma & dönem", renk: "text-emerald-700 dark:text-emerald-300" },
+  { mod: "#", etiket: "Firma, dönem & şablon", renk: "text-emerald-700 dark:text-emerald-300" },
   { mod: "?", etiket: "Mevzuat & kural", renk: "text-amber-800 dark:text-amber-300" },
   { mod: "!", etiket: "Artefact & taslak", renk: "text-rose-700 dark:text-rose-300" },
 ];

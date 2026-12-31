@@ -15,7 +15,7 @@ export const DB_DISLANAN: readonly string[] = [
   "veri_kaynagi_baglanti", "veri_kaynagi_veri", "belge_gelen",
   "google_baglanti", "google_oauth_durum", "google_takvim_eslesme", "google_islem_gunlugu",
   "baglanti", "baglanti_gunlugu", "baglanti_olayi",
-  "ai_sohbet", "ai_mesaj", "ai_baglanti", "ai_agent", "ai_calisma", "ai_surum", "ai_gorsel_rapor", "ai_cikti",
+  "ai_sohbet", "ai_mesaj", "ai_baglanti", "ai_agent", "ai_calisma", "ai_surum", "ai_gorsel_rapor", "ai_cikti", "ai_sablon",
   "otomasyon_calismasi", "otomasyon_adimi",
   "performans_notu", "halef_adayi",   // kariyer.oku izni ister, Database ekranı o izni aramaz
 ];

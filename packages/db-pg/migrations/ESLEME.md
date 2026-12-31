@@ -237,3 +237,9 @@ Yalnız PG. Belge Stüdyosu Pro (Faz 1-3): `belge_sablonu` tablosuna `tur_kodu` 
 
 ## 0097 belge_studyo_envanter
 Yalnız PG. Belge Stüdyosu Pro (Faz 4-5): `belge_sablonu.tur_kodu` kısıtı 22 kurumsal türe genişletildi; Kurumsal Belge Envanteri (`studyo_belge`), firma + yıl bazlı atomik evrak sayacı (`evrak_sayac`), Resmî Evrak Kayıt Defteri (`evrak_kayit`) ve Belge Mimarisi Whiteboard (`studyo_sema`) tabloları eklendi. Kullanan: `apps/server/src/rpc/belge-studyo.ts`, `apps/server/src/rpc/belge.ts`.
+
+## 0098 ai_cikti
+Yalnız PG. Persis AI üretim dosyaları (`xlsx`, `pdf`, `docx`, `pptx`, `csv`, `json`, `html`, `png`): `ai_cikti` tablosu (sahip, firma, ücret işareti, 90 gün saklama, `bicim ↔ mime` kısıtları, salt okunur SQL rolüne kapalı). Kullanan: `apps/server/src/ai/cikti.ts`, `apps/server/src/rotalar/ai.ts`.
+
+## 0099 ai_sablon
+Yalnız PG. Persis AI merkezi şablon kütüphanesi: `ai_sablon` tablosu (6 biçim, 8 tablo tipi, 6 tema, öğrenilen stil DNA'sı, birebir iskelet dosya `BYTEA ≤ 10 MB`, `firma_marka` otomatik mirası, biçim başına tekil `varsayilan` indeksi, salt okunur SQL rolüne kapalı). Kullanan: `apps/server/src/ai/sablon.ts`, `apps/server/src/rotalar/ai-sablon.ts`.

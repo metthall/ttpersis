@@ -149,3 +149,89 @@ class TestOfisUretimVeOkuma:
         oku = ofis_uret.dosya_oku(u["icerikBase64"], ".xlsx")
         assert ["'=1+1"] in oku["satirlar"]
         assert ["'+SUM(A1:A2)"] in oku["satirlar"]
+
+    def test_sablon_cozumle_xlsx_ve_docx(self) -> None:
+        u = ofis_uret.excel_uret(
+            "Stil Ornek",
+            [{"ad": "Ozet", "kolonlar": ["Birim", "Tutar"], "satirlar": [["M1", 100], ["M2", 200]]}],
+            sablon={"tema": "yesil", "tabloTipi": "kpi", "ayar": {"zebra": True, "kenarlik": True, "yataySayfa": True}},
+        )
+        dna_x = ofis_uret.sablon_cozumle(u["icerikBase64"], ".xlsx")
+        assert dna_x["bicim"] == "xlsx"
+        assert dna_x["baslikRenk"] == "#1E5631"
+        assert dna_x["kenarlik"] is True
+        assert dna_x["yataySayfa"] is True
+
+        d = ofis_uret.docx_uret("Word Ornek", "Alt", [{"baslik": "Giris", "metin": "Deneme metin"}])
+        dna_d = ofis_uret.sablon_cozumle(d["icerikBase64"], ".docx")
+        assert dna_d["bicim"] == "docx"
+        assert dna_d["paragrafSayisi"] >= 1
+
+    def test_excel_tablo_tipleri_ve_iskelet_formul_koruma(self) -> None:
+        from io import BytesIO
+        from openpyxl import Workbook, load_workbook
+
+        for tip in ("kpi", "gruplu", "karsilastirma", "ikikat"):
+            sekme: dict = {
+                "ad": tip,
+                "kolonlar": ["Birim", "Deger", "Fark"],
+                "satirlar": [["Grup A", 100, 10], ["Grup A", 200, -5], ["Grup B", 300, 15]],
+                "toplamSatiri": True,
+            }
+            if tip == "kpi":
+                sekme["kpiler"] = [{"etiket": "Toplam", "deger": 600}]
+            if tip == "ikikat":
+                sekme["ustBasliklar"] = [{"ad": "Bilgi", "span": 1}, {"ad": "Özet", "span": 2}]
+            u = ofis_uret.excel_uret(f"Tip {tip}", [sekme], sablon={"tabloTipi": tip, "tema": "lacivert"})
+            assert base64.b64decode(u["icerikBase64"]).startswith(b"PK")
+
+        # İskelet doldurma mevcut =1+2 formülünü korumalı
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Veri"
+        ws["A1"] = "Mevcut Baslik"
+        ws["D1"] = "=1+2"
+        buf = BytesIO()
+        wb.save(buf)
+        iskelet_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+        dolu = ofis_uret.excel_uret(
+            "Iskelet Test",
+            [{"ad": "Veri", "kolonlar": ["Ad", "Tutar"], "satirlar": [["M1", 500], ["M2", 750]]}],
+            sablon={"yontem": "iskelet", "iskeletBase64": iskelet_b64, "ayar": {"sekmeAdi": "Veri", "baslangicHucresi": "A4"}},
+        )
+        assert dolu["mod"] == "iskelet"
+        wb2 = load_workbook(BytesIO(base64.b64decode(dolu["icerikBase64"])), data_only=False)
+        ws2 = wb2["Veri"]
+        assert ws2["D1"].value == "=1+2"
+        assert ws2["A4"].value == "M1"
+        assert ws2["B5"].value == 750
+
+    def test_marka_renk_ve_alt_bilgi(self) -> None:
+        marka = {"renk": "#1E5631", "altBilgi": "Ornek Gizli Rapor"}
+        pdf = ofis_uret.pdf_uret(
+            "Markali PDF",
+            "Alt",
+            [{"etiket": "Kisi", "deger": "10"}],
+            [{"baslik": "Ozet", "metin": "Icerik"}],
+            sablon={"tema": "marka"},
+            marka=marka,
+        )
+        assert base64.b64decode(pdf["icerikBase64"]).startswith(b"%PDF")
+
+        pptx = ofis_uret.pptx_uret(
+            "Markali Sunum",
+            [{"baslik": "Slayt", "maddeler": ["A", "B"]}],
+            sablon={"tema": "marka"},
+            marka=marka,
+        )
+        assert base64.b64decode(pptx["icerikBase64"]).startswith(b"PK")
+
+        gr = analiz.grafik(
+            "pareto",
+            "Markali Pareto",
+            {"etiketler": ["A", "B", "C"], "degerler": [60, 25, 15]},
+            markaRenk="#1E5631",
+            altBilgi="Ornek Gizli Rapor",
+        )
+        assert base64.b64decode(gr["icerikBase64"]).startswith(b"\x89PNG")

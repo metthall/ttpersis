@@ -17,6 +17,7 @@ import { EN_COK_GORUNTU, GORUNTU_SINIRI, goruntuAl, goruntuBeklet, goruntuBirak,
 import { HAFIF_ADIM, hafifGecmis, hafifKume, hafifSigar, hafifYonerge } from "../ai/hafif.js";
 import { agentBul, agentKullanir, agentlar, asistan, hedefSkilleri, skillHavuzu, type SkillKaydi } from "../ai/hedef.js";
 import { EN_COK_KISAYOL, kisayolAracOzeti, kisayolFirmaId, kisayolMetni, kisayolSema, kisayolSkillKomutu, sonDonemler } from "../ai/kisayol.js";
+import { sablonKisayolOzeti } from "../ai/sablon.js";
 import { kisininModelleri } from "../ai/modeller.js";
 import { yonerge } from "../ai/yonerge.js";
 import { denetimYaz } from "../denetim.js";
@@ -245,7 +246,8 @@ export const aiRotalari: Rota[] = [
         "SELECT id::int AS id, kod, unvan FROM firma WHERE aktif AND ($1::bigint[] IS NULL OR id = ANY($1::bigint[])) ORDER BY kod, id",
         [izinli],
       )).rows;
-      jsonYanit(c.yanit, 200, { araclar, firmalar, donemler: sonDonemler(istanbulGunu()) });
+      const sablonlar = await sablonKisayolOzeti(c.db);
+      jsonYanit(c.yanit, 200, { araclar, firmalar, donemler: sonDonemler(istanbulGunu()), sablonlar });
     },
   },
   {

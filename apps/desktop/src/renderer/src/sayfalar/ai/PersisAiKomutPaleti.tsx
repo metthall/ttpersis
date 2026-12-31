@@ -16,6 +16,7 @@ import {
   Hash,
   Image as ImageIcon,
   LayoutDashboard,
+  LayoutTemplate,
   Paperclip,
   Plus,
   Presentation,
@@ -30,7 +31,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type KisayolTuru = "skill" | "arac" | "modul" | "firma" | "donem" | "birim" | "mevzuat" | "artefact" | "taslak";
+export type KisayolTuru = "skill" | "arac" | "modul" | "firma" | "donem" | "birim" | "mevzuat" | "artefact" | "taslak" | "sablon";
 
 export interface SeciliKisayol {
   tur: KisayolTuru;
@@ -51,6 +52,7 @@ export interface KisayolVerisi {
   araclar: KisayolAracOzeti[];
   firmalar: Array<{ id: number; kod: string; unvan: string }>;
   donemler: Array<{ kod: string; etiket: string }>;
+  sablonlar?: Array<{ id: number; kod: string; ad: string; bicim: string; tabloTipi: string; varsayilan: boolean }>;
 }
 
 export type PaletModu = "+" | "/" | "@" | "#" | "?" | "!";
@@ -85,6 +87,7 @@ export const KISAYOL_SEMBOL: Record<KisayolTuru, string> = {
   mevzuat: "?",
   artefact: "!",
   taslak: "!",
+  sablon: "#",
 };
 
 export const KISAYOL_RENK: Record<KisayolTuru, string> = {
@@ -97,6 +100,7 @@ export const KISAYOL_RENK: Record<KisayolTuru, string> = {
   mevzuat: "border-amber-500/35 bg-amber-500/12 text-amber-800 dark:text-amber-300",
   artefact: "border-rose-500/35 bg-rose-500/12 text-rose-700 dark:text-rose-300",
   taslak: "border-rose-500/35 bg-rose-500/12 text-rose-700 dark:text-rose-300",
+  sablon: "border-teal-500/35 bg-teal-500/12 text-teal-700 dark:text-teal-300",
 };
 
 const trKucuk = (s: string) => s.toLocaleLowerCase("tr-TR");
@@ -163,9 +167,35 @@ export interface PaletKaynaklari {
   veri: KisayolVerisi | null;
 }
 
+const ARTEFACT_ARAC_ADI: Record<string, string> = {
+  "art-xlsx": "excel_uret",
+  "art-pdf": "pdf_rapor_uret",
+  "art-docx": "docx_rapor_uret",
+  "art-pptx": "pptx_sunum_uret",
+  "art-ui": "etkilesimli_ekran",
+  "art-grafik": "grafik_pareto",
+};
+
+const artefactOgeleriHazirla = (veri: KisayolVerisi | null): PaletOgesi[] => {
+  if (!veri) return ARTEFACT_OGELERI;
+  const acik = new Set(veri.araclar.map((a) => a.ad));
+  return ARTEFACT_OGELERI.map((o) => {
+    const hedef = ARTEFACT_ARAC_ADI[o.id];
+    if (hedef && !acik.has(hedef)) {
+      return {
+        ...o,
+        kisayolTusu: "Kapalı",
+        aciklama: `${o.aciklama} (Persis AI > Araçlar'dan açın)`,
+      };
+    }
+    return o;
+  });
+};
+
 export function paletOgeleriniOlustur(k: PaletKaynaklari): { ogeler: PaletOgesi[]; toplamEslesme: number } {
   const q = trKucuk(k.sorgu.trim());
   const eslesir = (o: PaletOgesi) => !q || trKucuk(`${o.baslik} ${o.aciklama} ${o.grup}`).includes(q);
+  const artefactOgeleri = artefactOgeleriHazirla(k.veri);
   let ham: PaletOgesi[] = [];
 
   if (k.mod === "+") {
@@ -176,7 +206,7 @@ export function paletOgeleriniOlustur(k: PaletKaynaklari): { ogeler: PaletOgesi[
         ? [{ id: "p-derin", grup: "Dosya & Bağlam", ikon: Telescope, baslik: k.uzunIsAcik ? "Derin analizi kapat" : "Derin analiz (Uzun iş)", aciklama: "Çok adımlı raporlama ve çapraz denetim modu", kisayolTusu: k.uzunIsAcik ? "Açık" : "Kapalı", eylem: { tur: "uzunIsToggle" as const } }]
         : []),
       { id: "p-py", grup: "Dosya & Bağlam", ikon: Terminal, baslik: "Python veri analizi", aciklama: "İzole Python sandbox'ta pandas/numpy analizi başlat", eylem: { tur: "rozet", kisayol: { tur: "arac", kod: "python_analiz", etiket: "python_analiz" } } },
-      ...ARTEFACT_OGELERI,
+      ...artefactOgeleri,
       ...TASLAK_OGELERI,
     ];
   } else if (k.mod === "/") {
@@ -275,6 +305,15 @@ export function paletOgeleriniOlustur(k: PaletKaynaklari): { ogeler: PaletOgesi[
         aciklama: b.aciklama,
         eylem: { tur: "rozet" as const, kisayol: { tur: "birim" as const, kod: b.kod, etiket: b.etiket } },
       })),
+      ...(k.veri?.sablonlar ?? []).map((s) => ({
+        id: `sb-${s.id}`,
+        grup: "Şablonlar",
+        ikon: LayoutTemplate,
+        baslik: s.ad,
+        aciklama: `${s.bicim.toUpperCase()} · ${s.tabloTipi} · ${s.kod}`,
+        ...(s.varsayilan ? { kisayolTusu: "Varsayılan" } : {}),
+        eylem: { tur: "rozet" as const, kisayol: { tur: "sablon" as const, kod: s.kod, etiket: s.ad } },
+      })),
       ...k.ekDosyalar.map((d) => ({
         id: `ek-${d.id}`,
         grup: "Eklenen Dosyalar",
@@ -294,7 +333,7 @@ export function paletOgeleriniOlustur(k: PaletKaynaklari): { ogeler: PaletOgesi[
       eylem: { tur: "rozet", kisayol: { tur: "mevzuat", kod: m.kod, etiket: m.etiket } },
     }));
   } else {
-    ham = [...ARTEFACT_OGELERI, ...TASLAK_OGELERI];
+    ham = [...artefactOgeleri, ...TASLAK_OGELERI];
   }
 
   const suzulen = ham.filter(eslesir);

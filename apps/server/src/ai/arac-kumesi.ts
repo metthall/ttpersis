@@ -208,17 +208,28 @@ export function kumeYap(araclar: KumeAraci[], skiller: readonly Skill[]): AracKu
     const q = (g.sorgu ?? "").toLocaleLowerCase("tr").trim();
     const parcalar = q.split(/\s+/).filter(Boolean);
     const mod = (g.modul ?? "").toLocaleLowerCase("tr").trim();
-    const adaylar = araclar.filter((a) => a.ad !== "arac_ara" && a.ad !== "arac_calistir" && (!mod || a.modul.toLocaleLowerCase("tr").includes(mod)));
-    const puanli = adaylar.map((a) => {
-      const metin = `${a.ad} ${a.etiket} ${a.modul} ${a.aciklama}`.toLocaleLowerCase("tr");
-      const puan = parcalar.length ? parcalar.reduce((t, p) => t + (a.ad.toLowerCase().includes(p) ? 4 : a.etiket.toLocaleLowerCase("tr").includes(p) ? 3 : metin.includes(p) ? 1 : 0), 0) : 1;
-      return { a, puan };
-    }).filter((x) => !parcalar.length || x.puan > 0).sort((x, y) => y.puan - x.puan);
+    const ara = (modulFiltre: string) => {
+      const adaylar = araclar.filter((a) => a.ad !== "arac_ara" && a.ad !== "arac_calistir" && (!modulFiltre || a.modul.toLocaleLowerCase("tr").includes(modulFiltre)));
+      const puanli = adaylar.map((a) => {
+        const metin = `${a.ad} ${a.etiket} ${a.modul} ${a.aciklama}`.toLocaleLowerCase("tr");
+        const puan = parcalar.length ? parcalar.reduce((t, p) => t + (a.ad.toLowerCase().includes(p) ? 4 : a.etiket.toLocaleLowerCase("tr").includes(p) ? 3 : metin.includes(p) ? 1 : 0), 0) : 1;
+        return { a, puan };
+      }).filter((x) => !parcalar.length || x.puan > 0).sort((x, y) => y.puan - x.puan);
+      return { adaylar, puanli };
+    };
+    let { adaylar, puanli } = ara(mod);
+    let modulDusuruldu = false;
+    // Yanlış modül adı verilirse 0 sonuç dönmek yerine tüm modüllerde otomatik yeniden ara.
+    if (mod && parcalar.length > 0 && puanli.length === 0) {
+      ({ adaylar, puanli } = ara(""));
+      modulDusuruldu = true;
+    }
     const sinir = Math.min(30, Math.max(1, g.limit ?? 12));
     const moduller = [...new Set(araclar.map((a) => a.modul))].sort((a, b) => a.localeCompare(b, "tr"));
     return {
       toplamKatalog: adaylar.length,
       eslesenSayisi: puanli.length,
+      ...(modulDusuruldu ? { not: `"${g.modul}" modülünde eşleşme bulunamadığı için tüm modüllerde arandı.` } : {}),
       moduller,
       sonuclar: puanli.slice(0, sinir).map(({ a }) => ({
         ad: a.ad,

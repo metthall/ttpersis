@@ -824,8 +824,15 @@ def hazir(islem: str, veri: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 @yontem("analiz.grafik")
-def grafik(tur: str, baslik: str, veri: dict[str, Any] | None = None, tema: str = "acik_baski") -> dict[str, Any]:
-    """İleri Python grafik üretici (PNG base64)."""
+def grafik(
+    tur: str,
+    baslik: str,
+    veri: dict[str, Any] | None = None,
+    tema: str = "acik_baski",
+    markaRenk: str | None = None,
+    altBilgi: str | None = None,
+) -> dict[str, Any]:
+    """İleri Python grafik üretici (PNG base64); Firma Marka Kiti rengi ve altbilgi destekler."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -837,6 +844,8 @@ def grafik(tur: str, baslik: str, veri: dict[str, Any] | None = None, tema: str 
     bg = "#161514" if koyu else "#fbf9f5"
     fg = "#f0ede8" if koyu else "#1b1917"
     palet = ["#f47d5c", "#4fc3f7", "#81c784", "#ffd54f", "#ba68c8", "#ff8a65"] if koyu else ["#a8381f", "#355f80", "#42663a", "#7d5510", "#5d4e6d", "#8a5a44"]
+    if isinstance(markaRenk, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", markaRenk.strip()):
+        palet = [markaRenk.strip(), *palet[1:]]
 
     fig, ax = plt.subplots(figsize=(8.6, 4.8), facecolor=bg)
     ax.set_facecolor(bg)
@@ -916,6 +925,8 @@ def grafik(tur: str, baslik: str, veri: dict[str, Any] | None = None, tema: str 
 
     ax.set_title(baslik, color=fg, fontsize=12, fontweight="bold", pad=12)
     ax.grid(alpha=0.18, color=fg)
+    if altBilgi and str(altBilgi).strip():
+        fig.text(0.01, -0.02, str(altBilgi).strip()[:160], color="#888888", fontsize=7.5)
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=140, bbox_inches="tight", facecolor=bg)
     plt.close(fig)

@@ -90,7 +90,8 @@ describe("Persis AI 340+ araç kataloğu", () => {
     expect(mevz.hata).toBe(false);
     expect(JSON.parse(mevz.metin).sonuclar.length).toBeGreaterThan(0);
 
-    const ui = await kume.yurut({} as never, {
+    const bosCtx = { db: { query: async () => ({ rows: [] }) }, log: () => {} } as never;
+    const ui = await kume.yurut(bosCtx, {
       ad: "arac_calistir",
       girdi: { ad: "etkilesimli_ekran", girdi: { baslik: "Örnek", html: "<div>TC 10000000146 kontrol</div>" } },
     });

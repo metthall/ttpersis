@@ -6,7 +6,7 @@ import { metinSuz } from "@bordro/ai";
 import { z } from "zod";
 
 export const kisayolSema = z.object({
-  tur: z.enum(["skill", "arac", "modul", "firma", "donem", "birim", "mevzuat", "artefact", "taslak"]),
+  tur: z.enum(["skill", "arac", "modul", "firma", "donem", "birim", "mevzuat", "artefact", "taslak", "sablon"]),
   kod: z.string().trim().min(1).max(80),
   etiket: z.string().trim().min(1).max(120),
   deger: z.string().max(200).optional(),
@@ -90,6 +90,9 @@ export function kisayolMetni(kisayollar: readonly SeciliKisayol[]): string | nul
       }
       case "skill":
         satirlar.push(`- Seçilen skill komutu: /${k.kod.replace(/^\/+/, "")} (${k.etiket}).`);
+        break;
+      case "sablon":
+        satirlar.push(`- Şablon seçimi: ${k.etiket} (kod: ${k.kod}) — üretim araçlarında sablon="${k.kod}" parametresini kullan.`);
         break;
     }
   }
