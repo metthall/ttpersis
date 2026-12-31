@@ -1004,7 +1004,8 @@
     grid-auto-rows: 136px;
     grid-auto-flow: row;
   }
-  .ana-bento-card {
+  /* Orta ekranın data-md-w/data-h kurallarını geçersiz kıl; serbest koordinatları koru. */
+  .ana-bento-grid > .ana-bento-card {
     grid-column: var(--gx, auto) / span var(--gw, 4);
     grid-row: var(--gy, auto) / span var(--gh, 2);
   }

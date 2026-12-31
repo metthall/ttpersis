@@ -23,7 +23,7 @@ Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
 ## Durum özeti
 | Modül | Durum | Not |
 |---|---|---|
-| Ana Sayfa (Widget Bento Sistemi) | TAMAM | 12 sütunlu tam genişlik yoğun Bento ızgara, 7 kategoride 40 interaktif widget, 6 rol profili (Vitrin 40 dahil), sürükle-bırak, izinli boyut presetleri, `⚙️` karta özel ayarlar, PostgreSQL kullanıcı bazlı kayıt (`kullanici_ana_duzen`), tembel ve izin duyarlı `ozet:widgetVeri` RPC |
+| Ana Sayfa (Widget Bento Sistemi) | TAMAM | 12 sütunlu tam genişlik yoğun Bento ızgara, 7 kategoride 40 interaktif widget, 6 rol profili (Vitrin 40 dahil), sürükle-bırak (1200 px ve üzerinde serbest konum; orta ekran boyut kuralları masaüstü koordinatlarını ezmez), izinli boyut presetleri, `⚙️` karta özel ayarlar, PostgreSQL kullanıcı bazlı kayıt (`kullanici_ana_duzen`), tembel ve izin duyarlı `ozet:widgetVeri` RPC |
 | Aylık bordro, çift bordro, çıktılar, ikinci ödeme | TAMAM | Net→brüt motor, dönem kilidi, PDF/Excel çıktı |
 | Personel, Kişi Kartı, istihdam geçmişi | TAMAM | TC ile tekil Kişi Kartı; aynı kişi farklı SGK işyerinde eşzamanlı olabilir |
 | İzin, avans, BES, işten çıkış | TAMAM | Kıdem/ihbar varsayılanları AÇIK |
