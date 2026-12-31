@@ -100,10 +100,26 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
   }),
   norm_kadro: arac({
     modul: "Norm Kadro", etiket: "Norm kadro", sayfa: "normKadro", girdi: z.object({ yil, ay, metin: daralt.metin, kisiler: z.boolean().optional().describe("true: mağazalardaki kişilerin adları da gelir") }),
-    aciklama: "Lokasyon başına norm kadro, fiilî kişi sayısı ve fark (eksi: eksik kadro). Kadro yeri olmayan ve sayılmayan kişiler de gelir. metin mağaza adını ya da firma kodunu süzer.",
+    aciklama: "Lokasyon başına norm kadro, fiilî ve etkin FTE sayısı, doluluk, fark (eksi: eksik kadro), gizli pozisyon açığı ve açık işe alım talebi. Kadro yeri olmayan ve sayılmayan kişiler de gelir. metin mağaza adını ya da firma kodunu süzer.",
     async yurut(c, g) {
       const v = await kanal<NormKadroOzeti>(c, "puantaj:normKadro", g.yil, g.ay), ad = (k: NormKadroOzeti["kadrosuz"][number]) => `${k.ad} ${k.soyad}${k.gorev ? ` (${k.gorev})` : ""}`;
-      return { toplamNorm: v.toplamNorm, toplamFiili: v.toplamFiili, lokasyonlar: liste(v.lokasyonlar.map((l) => ({ ...l, kisiler: g.kisiler ? l.kisiler.map(ad).join("; ") : null })), g), kadrosuz: v.kadrosuz.slice(0, 200).map(ad), sayilmayan: v.sayilmayan.slice(0, 200).map(ad) };
+      return {
+        toplamNorm: v.toplamNorm,
+        toplamFiili: v.toplamFiili,
+        toplamEtkinFiili: v.toplamEtkinFiili ?? v.toplamFiili,
+        dolulukOrani: v.dolulukOrani ?? null,
+        acikTalepSayisi: v.acikTalepSayisi ?? 0,
+        gizliAcikLokasyonSayisi: v.gizliAcikLokasyonSayisi ?? 0,
+        lokasyonlar: liste(v.lokasyonlar.map((l) => ({
+          id: l.id, firmaKod: l.firmaKod, kod: l.kod, ad: l.ad, birim: l.birim, bolge: l.bolge ?? null,
+          norm: l.norm, fiili: l.fiili, etkinFiili: l.etkinFiili ?? l.fiili, fark: l.fark,
+          dolulukOrani: l.dolulukOrani ?? null, gizliAcik: l.gizliAcik ?? false,
+          netDestekGun: l.netDestekGun ?? 0, acikTalepSayisi: l.acikTalepSayisi ?? 0,
+          kisiler: g.kisiler ? l.kisiler.map(ad).join("; ") : null,
+        })), g),
+        kadrosuz: v.kadrosuz.slice(0, 200).map(ad),
+        sayilmayan: v.sayilmayan.slice(0, 200).map(ad),
+      };
     },
   }),
   mesai_ayi: arac({

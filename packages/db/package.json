@@ -36,6 +36,7 @@
     "./taseron-hesap": "./src/taseron-hesap.ts",
     "./ucret-zam": "./src/ucret-zam.ts",
     "./prim-calisma": "./src/prim-calisma.ts",
+    "./norm-kadro-saf": "./src/norm-kadro-saf.ts",
     "./yan-hak-kayit": "./src/yan-hak-kayit.ts",
     "./ucret-bant": "./src/ucret-bant.ts",
     "./kariyer": "./src/kariyer.ts",

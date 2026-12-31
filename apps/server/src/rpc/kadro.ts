@@ -5,10 +5,12 @@
  * Kadro önerisi ONAY'ında rotasyon tarihi: önerinin ilk puantaj günü ya da o ayki aylık kadro aktarımının tarihi (hangisi sonraysa) — masaüstüyle aynı.
  */
 import { islem, type Havuz, type Istemci, type Sorgulayici } from "@bordro/db-pg";
-import type { EksikGunler, EksikTuru, KadroOneriKarari, MutabakatDurumu, MutabakatOzeti, MutabakatSatiri, NormKadroKisi, NormKadroOzeti, PdksKadroOnerisi } from "@bordro/db/tipler";
+import type { EksikGunler, EksikTuru, KadroOneriKarari, MutabakatDurumu, MutabakatOzeti, MutabakatSatiri, NormKadroOzeti, PdksKadroOnerisi } from "@bordro/db/tipler";
 import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi, firmaErisimi, firmaSuzgeci, type Kimlik } from "../kimlik.js";
+import { normExcelOnizle, normExcelSablon, normExcelUygula, normRaporCikti } from "../kadro/norm-cikti.js";
+import { normDonemKopyala, normGorevKaydet, normGorevSil, normHedefKaydet, normKadroDetay, normKararGecmisi, normTalepKaydet, normTalepListe, normTalepSil, normTrend } from "../kadro/norm-servis.js";
 import type { Ctx } from "../sunucu.js";
 import { puantajKanallari } from "./puantaj.js";
 import { gecmisYaz } from "./personel-gecmis.js";
@@ -114,58 +116,6 @@ async function personelFirma(q: Sorgulayici, k: Kimlik, personelId: number): Pro
   if (!p) throw new HttpHatasi(404, "bulunamadi", "Personel bulunamadı");
   firmaKapisi(k, Number(p.firma_id));
   return Number(p.firma_id);
-}
-
-/* ---------------- Norm kadro ---------------- */
-
-async function normKadro(c: Ctx, yil: number, ay: number): Promise<NormKadroOzeti> {
-  const { bas, son } = ayAraligi(yil, ay);
-  const f = kapsam(c.kimlik!);
-  const q = c.db;
-  const kisiler = (await q.query<{ personel_id: number; firma_id: number; firma_kod: string; ad: string; soyad: string; sicil: string | null; kart_lok: number | null; sube_kod: string; gorev: string | null; disi: boolean }>(
-    `SELECT p.id AS personel_id, p.firma_id, f.kod AS firma_kod, p.ad, p.soyad, p.sicil_no AS sicil, p.lokasyon_id AS kart_lok, s.kod AS sube_kod, p.gorev, p.norm_kadro_disi AS disi
-       FROM personel p JOIN firma f ON f.id = p.firma_id JOIN sube s ON s.id = p.sube_id
-      WHERE p.ise_giris <= $2::date AND (p.isten_cikis IS NULL OR p.isten_cikis >= $1::date) AND ($3::bigint[] IS NULL OR p.firma_id = ANY($3::bigint[]))
-      ORDER BY p.ad COLLATE "tr-TR-x-icu", p.soyad COLLATE "tr-TR-x-icu"`, [bas, son, f])).rows;
-  const lokasyonlar = (await q.query<{ id: number; firma_kod: string; kod: string; ad: string; norm: number | null; birim: string | null }>(
-    `SELECT l.id, f.kod AS firma_kod, l.kod, l.ad, l.norm_kadro AS norm, l.birim FROM lokasyon l JOIN firma f ON f.id = l.firma_id
-      WHERE l.aktif AND ($1::bigint[] IS NULL OR l.firma_id = ANY($1::bigint[])) ORDER BY l.kod`, [f])).rows
-    .map((l) => ({ id: Number(l.id), firmaKod: l.firma_kod, kod: l.kod, ad: l.ad, norm: l.norm === null ? null : Number(l.norm), birim: l.birim }));
-  const lokKod = new Map(lokasyonlar.map((l) => [l.id, l.kod]));
-  const gunler = (await q.query<{ personel_id: number; lokasyon_id: number; gun: string }>(
-    `SELECT k.personel_id, b.lokasyon_id, COUNT(*) AS gun FROM pdks_basim b JOIN pdks_kisi k ON k.id = b.kisi_id
-      WHERE b.id IN (SELECT MAX(id) FROM pdks_basim WHERE tarih BETWEEN $1::date AND $2::date GROUP BY kisi_id, tarih)
-        AND k.personel_id IS NOT NULL AND b.lokasyon_id IS NOT NULL AND (b.giris IS NOT NULL OR b.kod IS NULL)
-        AND ($3::bigint[] IS NULL OR k.firma_id = ANY($3::bigint[]))
-      GROUP BY k.personel_id, b.lokasyon_id`, [bas, son, f])).rows;
-  const dagilim = new Map<number, Array<{ lokasyonId: number; gun: number }>>();
-  for (const g of gunler) {
-    const l = dagilim.get(Number(g.personel_id)) ?? [];
-    l.push({ lokasyonId: Number(g.lokasyon_id), gun: Number(g.gun) });
-    dagilim.set(Number(g.personel_id), l);
-  }
-  const elle = new Map((await q.query<{ personel_id: number; lokasyon_id: number }>("SELECT personel_id, lokasyon_id FROM norm_kadro_donem WHERE yil = $1 AND ay = $2", [yil, ay])).rows
-    .map((r) => [Number(r.personel_id), Number(r.lokasyon_id)]));
-  const sonuc: NormKadroKisi[] = kisiler.map((r) => {
-    const pid = Number(r.personel_id);
-    const kart = r.kart_lok === null ? null : Number(r.kart_lok);
-    const k = { personelId: pid, firmaId: Number(r.firma_id), firmaKod: r.firma_kod, ad: r.ad, soyad: r.soyad, sicil: r.sicil, subeKod: r.sube_kod, gorev: r.gorev, disi: r.disi ? 1 : 0 };
-    const d = (dagilim.get(pid) ?? []).sort((x, y) => y.gun - x.gun || x.lokasyonId - y.lokasyonId);
-    const metin = d.map((x) => `${lokKod.get(x.lokasyonId) ?? x.lokasyonId} ${x.gun} gün`).join(", ");
-    const el = elle.get(pid);
-    if (el) return { ...k, lokasyonId: el, kaynak: "ELLE" as const, dagilim: metin };
-    if (d.length) return { ...k, lokasyonId: d[0]!.lokasyonId, kaynak: "PUANTAJ" as const, dagilim: metin };
-    return { ...k, lokasyonId: kart, kaynak: kart ? "KART" as const : "YOK" as const, dagilim: "" };
-  });
-  const sayilan = sonuc.filter((x) => !x.disi);
-  const satirlar = lokasyonlar.map((l) => {
-    const bu = sayilan.filter((x) => x.lokasyonId === l.id);
-    return { ...l, fiili: bu.length, fark: bu.length - (l.norm ?? 0), kisiler: bu };
-  });
-  return {
-    yil, ay, lokasyonlar: satirlar, kadrosuz: sayilan.filter((x) => x.lokasyonId === null), sayilmayan: sonuc.filter((x) => x.disi),
-    toplamNorm: lokasyonlar.reduce((t, l) => t + (l.norm ?? 0), 0), toplamFiili: satirlar.reduce((t, l) => t + l.fiili, 0),
-  };
 }
 
 /* ---------------- Kadro önerileri ---------------- */
@@ -285,8 +235,22 @@ export const kadroKanallari = {
 
   async normKadro(c: Ctx, a: unknown[]): Promise<NormKadroOzeti> {
     const [yil, ay] = dogrula(z.tuple([yilT, ayT]), a);
-    return normKadro(c, yil, ay);
+    return normKadroDetay(c, yil, ay);
   },
+
+  normHedefKaydet,
+  normDonemKopyala,
+  normGorevKaydet,
+  normGorevSil,
+  normTrend,
+  normTalepListe,
+  normTalepKaydet,
+  normTalepSil,
+  normKararGecmisi,
+  normExcelSablon,
+  normExcelOnizle,
+  normExcelUygula,
+  normRaporCikti,
 
   /** Seçilen kişilerin o ayki fiili yerini elle belirler; lokasyonId null ise elle atamayı kaldırır (puantaja döner). */
   async normKadroAta(c: Ctx, a: unknown[]): Promise<number> {

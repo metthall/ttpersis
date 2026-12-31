@@ -42,6 +42,7 @@ export const AMACLAR: Record<string, Amac> = {
   belgeOku: { izinler: ["belgeoku.yaz", "alan.tc", "alan.ucret"], uzantilar: ["xlsx", "xlsm", "xls", "csv", "tsv", "txt", "pdf", "png", "jpg", "jpeg"], firmaGerekli: false },   // Belge Okuyucu (hedef ekranın yazma izni onayda ayrıca aranır)
   org: { izinler: ["org.yaz"], uzantilar: ["xlsx"], firmaGerekli: false },                 // Organizasyon Excel içe aktarma (grup geneli ya da firma bazlı)
   isa: { izinler: ["isa.yaz"], uzantilar: ["xlsx"], firmaGerekli: false },                 // İş analizi Excel içe aktarma (grup geneli ya da firma bazlı)
+  "norm-kadro": { izinler: ["puantaj.yaz", "lokasyon.oku"], uzantilar: ["xlsx"], firmaGerekli: false }, // Norm Kadro hedef aktarımı (firma erişimi satırdan denetlenir)
   icraGecmis: { izinler: ["hukuk.yaz", "alan.ucret"], uzantilar: ["xlsx", "xls"], firmaGerekli: false, sinir: 64 * 1024 * 1024 },   // haciz takip Excel'i (ay ay kesinti geçmişi)
   icraKapama: { izinler: ["hukuk.yaz"], uzantilar: ["pdf", "png", "jpg", "jpeg", "docx"], firmaGerekli: false },   // icra kapama yazısı
   logo: { izinler: ["parametre.yaz"], uzantilar: ["png", "jpg", "jpeg"], firmaGerekli: true },         // firma marka kiti

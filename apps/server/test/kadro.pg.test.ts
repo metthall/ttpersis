@@ -131,4 +131,144 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Eksik gün, Norm Kadro, kadro öne
     expect((await rpc(admin, "puantaj:kadroOnerileri")).json.sonuc.find((x: any) => x.personelId === pA)).toBeUndefined();   // artık aynı yerde
     expect((await rpc(admin, "puantaj:kadroKarar", [{ personelId: pA, donem: "2026-10", karar: "RET" }])).json.sonuc).toEqual({ onaylanan: 0, reddedilen: 0 });   // bekleyen yok → yok sayılır
   });
+
+  it("GELİŞMİŞ NORM KADRO: dönem/kalıcı hedef, görev açığı, FTE/uzun izin, destek matrisi, dengeleme, trend, yetki, talep, Excel ve rapor", async () => {
+    const lM1 = (await sql("SELECT id FROM lokasyon WHERE kod = 'M01'"))[0].id;
+    const lM2 = (await sql("SELECT id FROM lokasyon WHERE kod = 'M02'"))[0].id;
+    await sql("UPDATE lokasyon SET bolge = 'Marmara', il = 'İstanbul', m2 = 200 WHERE id IN ($1,$2)", [lM1, lM2]);
+    const subeA = (await sql("SELECT id FROM sube WHERE firma_id = $1 LIMIT 1", [fA]))[0].id;
+    const lB1 = (await sql("INSERT INTO lokasyon (firma_id, kod, ad, norm_kadro) VALUES ($1,'MB1','Gizli B1',1) RETURNING id", [fB]))[0].id;
+
+    // Görevler ve kısmi süreli / uzun izinli personel
+    await sql("UPDATE personel SET gorev = 'Satış Danışmanı', sozlesme_turu = 'KISMİ SÜRELİ' WHERE id = $1", [pB]);
+    const pC = (await sql("INSERT INTO personel (firma_id, sube_id, lokasyon_id, ad, soyad, ise_giris, ucret_kurus, gorev, sozlesme_turu) VALUES ($1,$2,$3,'Uzun','İzinli','2025-01-05',3303000,'Satış Danışmanı','BELİRSİZ') RETURNING id", [fA, subeA, lM1]))[0].id;
+    // Çakışan 2 rapor: 2026-10-01..2026-10-12 ve 2026-10-10..2026-10-20 → tekil 20 gün (>=15 => etkin FTE 0)
+    await sql("INSERT INTO personel_izni (personel_id, tur, baslangic, bitis, gun) VALUES ($1,'RAPOR','2026-10-01','2026-10-12',12)", [pC]);
+    await sql("INSERT INTO personel_izni (personel_id, tur, baslangic, bitis, gun) VALUES ($1,'RAPOR','2026-10-10','2026-10-20',11)", [pC]);
+    await sql("UPDATE personel SET gorev = 'Satış Danışmanı' WHERE id = $1", [pA]);
+
+    // pA'ya M02'de 4 gün geçici destek basımı ekle
+    const ak = await aktarim(), k1 = await kisiId("S1");
+    for (const gun of ["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29"]) {
+      await sql("INSERT INTO pdks_basim (kisi_id, tarih, giris, cikis, lokasyon_id, aktarim_id) VALUES ($1,$2,'09:00','18:00',$3,$4)", [k1, gun, lM2, ak]);
+    }
+
+    // Bordro satırı (eski kilitli ay uyumu: isverenIssizlik ve isverenIstisna dahil toplanır -> 40000+6000+800-2000 = 44800)
+    const bd = (await sql("INSERT INTO bordro_donemi (sube_id, yil, ay, puantaj_no, durum) VALUES ($1,2026,10,1,'KİLİTLİ') RETURNING id", [subeA]))[0].id;
+    await sql("INSERT INTO bordro_satiri (donem_id, personel_id, girdi, sonuc, brut_toplam_kurus, net_odenecek_kurus, gv_matrahi_kurus, devir_sonra_kurus, au_devir_sonra_kurus) VALUES ($1,$2,$3,$4,4000000,3300000,3000000,0,0)", [
+      bd, pA, JSON.stringify({ puantaj: { fm1Saat: "6.5", fm2Saat: "1.5" } }),
+      JSON.stringify({ brutToplam: "40000.00", isverenSgk: "6000.00", isverenIssizlik: "800.00", isverenIstisna: "2000.00", toplamMaliyet: "50000.00" }),
+    ]);
+
+    // Dönemlik hedef (M01 = 2) + Görev hedefleri (M01: 1 Mağaza Müdürü, 1 Satış Danışmanı → fiili=2 ama müdür=0 => gizli açık)
+    expect((await rpc(admin, "norm:hedefKaydet", { lokasyonId: lM1, yil: 2026, ay: 10, norm: 2, kalici: false, notMetni: "Sonbahar" })).durum).toBe(200);
+    expect((await rpc(admin, "norm:gorevKaydet", { lokasyonId: lM1, yil: 2026, ay: 10, kalici: true, gorevAd: "Mağaza Müdürü", norm: 1 })).durum).toBe(200);
+    expect((await rpc(admin, "norm:gorevKaydet", { lokasyonId: lM1, yil: 2026, ay: 10, kalici: true, gorevAd: "Satış Danışmanı", norm: 1 })).durum).toBe(200);
+
+    // lokasyon.yaz olmadan kalıcı norm & kalıcı görev güncellemesi reddedilir (puantaj.yaz + lokasyon.oku sahibi kullanıcıyla!)
+    const kYaz = await kullanici("pnt.normyaz", "HAZIR_BORDRO_GIRISI", [fA]);
+    const kaliciRed = await rpc(kYaz, "norm:hedefKaydet", { lokasyonId: lM1, yil: 2026, ay: 10, norm: 5, kalici: true });
+    expect(kaliciRed.durum).toBe(403);
+    expect(kaliciRed.json.hata).toBe("izin-yok");
+    const kaliciGorevRed = await rpc(kYaz, "norm:gorevKaydet", { lokasyonId: lM1, yil: 2026, ay: 10, kalici: true, gorevAd: "Kasiyer", norm: 1 });
+    expect(kaliciGorevRed.durum).toBe(403);
+    expect(kaliciGorevRed.json.hata).toBe("izin-yok");
+    // Ayrıca firma B lokasyonuna admin dışı kullanıcı erişemez
+    expect((await rpc(kYaz, "norm:hedefKaydet", { lokasyonId: lB1, yil: 2026, ay: 10, norm: 3, kalici: false })).durum).toBe(403);
+
+    // Detay sorgu kontrolleri (admin)
+    const d = (await rpc(admin, "puantaj:normKadro", 2026, 10)).json.sonuc;
+    const m1 = d.lokasyonlar.find((x: any) => x.kod === "M01");
+    expect(m1).toMatchObject({ norm: 2, hedefKaynak: "DONEM", hedefNot: "Sonbahar", fiili: 2, fark: 0, gizliAcik: true, uzunIzinliSayisi: 1, fmSaat: 8 });
+    expect(m1.etkinFiili).toBe(1); // pA = 1, pC uzun izinli = 0
+    expect(m1.kisiler.find((x: any) => x.personelId === pC).izinGun).toBe(20);
+    expect(m1.maliyetKurus).toBe(4480000);
+    expect(d.destekHareketleri.some((h: any) => h.kaynakKod === "M01" && h.hedefKod === "M02" && h.toplamGun === 4)).toBe(true);
+    const m2 = d.lokasyonlar.find((x: any) => x.kod === "M02");
+    expect(m2.toplamFte).toBe(0.5); // pB kısmi süreli
+
+    // Ücret/bordro izni olmayan kullanıcıda maliyet alanları null döner (KVKK)
+    const sadeTok = await kullanici("sade.norm", "HAZIR_YALNIZ_GORUNTULE_GIZLI", [fA]);
+    const sd = (await rpc(sadeTok, "puantaj:normKadro", 2026, 10)).json.sonuc;
+    expect(sd.ucretGorunur).toBe(false);
+    expect(sd.toplamMaliyetKurus).toBeNull();
+    expect(sd.lokasyonlar.find((x: any) => x.kod === "M01").maliyetKurus).toBeNull();
+
+    // Dönem kopyalama (aynı dönem 422; 2026-10 -> 2026-11)
+    expect((await rpc(admin, "norm:donemKopyala", { kaynakYil: 2026, kaynakAy: 10, hedefYil: 2026, hedefAy: 10 })).durum).toBe(422);
+    const kp = (await rpc(admin, "norm:donemKopyala", { kaynakYil: 2026, kaynakAy: 10, hedefYil: 2026, hedefAy: 11, uzerineYaz: true, gorevleriKopyala: true })).json.sonuc;
+    expect(kp.kopyalananLokasyon).toBeGreaterThanOrEqual(2);
+    expect(kp.kopyalananGorev).toBeGreaterThanOrEqual(2);
+    expect((await sql("SELECT norm FROM norm_kadro_hedef WHERE lokasyon_id = $1 AND yil = 2026 AND ay = 11", [lM1]))[0].norm).toBe(2);
+
+    // Trend (6 ay + yıl geçişi + geçersiz sınır) — sade kullanıcıda maliyet null
+    expect((await rpc(admin, "norm:trend", { bitisYil: 2026, bitisAy: 10, aySayisi: 2 })).durum).toBe(422);
+    const trAdmin = (await rpc(admin, "norm:trend", { bitisYil: 2026, bitisAy: 10, aySayisi: 6 })).json.sonuc;
+    expect(trAdmin.noktalar).toHaveLength(6);
+    expect(trAdmin.noktalar[5]).toMatchObject({ donem: "2026-10", fmSaat: 8, maliyetKurus: 4480000 });
+    const trSade = (await rpc(sadeTok, "norm:trend", { bitisYil: 2026, bitisAy: 10, aySayisi: 6 })).json.sonuc;
+    expect(trSade.ucretGorunur).toBe(false);
+    expect(trSade.noktalar.every((x: any) => x.maliyetKurus === null)).toBe(true);
+
+    // Talep CRUD + firma izolasyonu
+    const tId = (await rpc(admin, "norm:talepKaydet", { lokasyonId: lM1, gorevAd: "Mağaza Müdürü", adet: 1, oncelik: "ACİL", durum: "TALEP", aciklama: "Gizli açık" })).json.sonuc.id;
+    expect(tId).toBeGreaterThan(0);
+    expect((await rpc(admin, "norm:talepListe")).json.sonuc.some((x: any) => x.id === tId)).toBe(true);
+    const tB = (await rpc(admin, "norm:talepKaydet", { lokasyonId: lB1, gorevAd: "Satış Danışmanı", adet: 2, oncelik: "NORMAL", durum: "İLANDA" })).json.sonuc.id;
+    expect((await rpc(sadeTok, "norm:talepListe")).json.sonuc.some((x: any) => x.id === tB)).toBe(false);
+    expect((await rpc(admin, "norm:talepKaydet", { id: tId, lokasyonId: lM1, gorevAd: "Mağaza Müdürü", adet: 1, oncelik: "ACİL", durum: "İLANDA" })).durum).toBe(200);
+    expect((await rpc(admin, "norm:talepSil", tId)).durum).toBe(200);
+    expect((await rpc(admin, "norm:talepSil", tB)).durum).toBe(200);
+
+    // Karar geçmişi
+    const kg = (await rpc(admin, "norm:kararGecmisi", 50)).json.sonuc;
+    expect(kg.some((x: any) => x.personelId === pA && x.tur === "ROTASYON")).toBe(true);
+
+    // Excel şablon + yükle + önizle + uygula (kYaz ile: MB1 adı sızmaz, çift satır 21000 vermez, idempotent)
+    const sablon = (await rpc(admin, "norm:excelSablon", 2026, 10)).json.sonuc;
+    expect(sablon.dosyaAdi).toContain(".xlsx");
+    expect(sablon.veri.length).toBeGreaterThan(100);
+
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Lokasyon Norm");
+    ws.addRow(["Lokasyon Kodu", "Yeni Norm", "Not"]);
+    ws.addRow(["M01", 5, "Excel testi"]);
+    ws.addRow(["M01", 9, "Yinelenen satır"]);
+    ws.addRow(["MB1", 9, "Yetkisiz olmalı"]);
+    const wsG = wb.addWorksheet("Görev Norm");
+    wsG.addRow(["Lokasyon Kodu", "Görev Adı", "Yeni Norm"]);
+    wsG.addRow(["M01", "Kasiyer", 2]);
+    wsG.addRow(["M01", "KASİYER", 4]);
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const yuk = await fetch(`${taban}/api/yukle?amac=norm-kadro&ad=norm.xlsx`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${kYaz}`, "content-type": "application/octet-stream", "content-length": String(buf.length) },
+      body: buf,
+    });
+    expect(yuk.status).toBe(201);
+    const yJson = await yuk.json();
+    const oniz = (await rpc(kYaz, "norm:excelOnizle", `yukleme:${yJson.id}`, 2026, 10, false)).json.sonuc;
+    expect(JSON.stringify(oniz)).not.toContain("Gizli B1");
+    expect(oniz.ozet).toMatchObject({ yeni: 1, guncellenecek: 1, hatali: 3 });
+    const uyg = (await rpc(kYaz, "norm:excelUygula", `yukleme:${yJson.id}`, 2026, 10, false)).json.sonuc;
+    expect(uyg).toMatchObject({ uygulananLokasyon: 1, uygulananGorev: 1, hatali: 3 });
+    expect((await sql("SELECT norm FROM norm_kadro_hedef WHERE lokasyon_id = $1 AND yil = 2026 AND ay = 10", [lM1]))[0].norm).toBe(5);
+    expect((await sql("SELECT norm_kadro FROM lokasyon WHERE id = $1", [lB1]))[0].norm_kadro).toBe(1);
+    const onizTekrar = (await rpc(kYaz, "norm:excelOnizle", `yukleme:${yJson.id}`, 2026, 10, false)).json.sonuc;
+    expect(onizTekrar.ozet).toMatchObject({ yeni: 0, guncellenecek: 0, ayni: 2, hatali: 3 });
+
+    // Rapor çıktı (xlsx + pdf) — sade kullanıcıda maliyet sütunu yok; sahte isci çağrısı doğrulanır
+    const rx = (await rpc(admin, "norm:raporCikti", { yil: 2026, ay: 10, bicim: "xlsx" })).json.sonuc;
+    expect(rx.dosyaAdi).toBe("norm-kadro-2026-10.xlsx");
+    const rp = (await rpc(sadeTok, "norm:raporCikti", { yil: 2026, ay: 10, bicim: "pdf", bolge: "Marmara" })).json.sonuc;
+    expect(rp.dosyaAdi).toBe("norm-kadro-2026-10.pdf");
+    const sonCagri = cagrilar[cagrilar.length - 1]!;
+    expect(sonCagri.yontem).toBe("cikti.pdf");
+    expect(JSON.stringify(sonCagri.arg.belge)).not.toContain("Maliyet (TL)");
+
+    // Görev silme
+    const ghId = (await sql("SELECT id FROM norm_kadro_gorev_hedef WHERE lokasyon_id = $1 LIMIT 1", [lM1]))[0].id;
+    expect((await rpc(admin, "norm:gorevSil", ghId)).durum).toBe(200);
+  });
 });

@@ -201,6 +201,7 @@ function yuklemeAmaci(kanal: string): string {
   if (onek === "taseron") return "taseron";
   if (onek === "org") return "org";
   if (onek === "isa") return "isa";
+  if (onek === "norm") return "norm-kadro";
   if (onek === "pdf") return "pdf";
   if (onek === "python") return "tablo";
   if (onek === "ozluk" || kanal === "kisi:ozlukEkle") return "belge";
@@ -216,7 +217,7 @@ async function dosyaYukle(belirtec: string, amac: string, firmaId?: number, bagl
   if (onceki) return `yukleme:${onceki}`;
   const f = seciliDosyalar.get(belirtec);
   if (!f) throw new Error("Dosya artık bellekte değil; lütfen yeniden seçin.");
-  const firma = firmaId ?? (amac === "prim" || amac === "yanhak" || amac === "belgeOku" || amac === "org" || amac === "isa" ? null : calisilanFirma());   // prim, organizasyon ve iş analizi tüm firmaları kapsar
+  const firma = firmaId ?? (amac === "prim" || amac === "yanhak" || amac === "belgeOku" || amac === "org" || amac === "isa" || amac === "norm-kadro" ? null : calisilanFirma());   // prim, organizasyon, norm kadro ve iş analizi tüm firmaları kapsar
   const sorgu = new URLSearchParams({ amac, ad: f.name });
   if (firma) sorgu.set("firmaId", String(firma));
   const signal = baglam?.signal;
@@ -403,7 +404,7 @@ async function dosyaKanali(kanal: string, a: unknown[]): Promise<{ var: boolean;
     case "sablon:disaAktar": return { var: true, deger: await belgeIndir(`/api/belge/sablon/${a[0]}`) };
     case "ozluk:ac": await belgeIndir(`/api/belge/ozluk/${a[0]}`); return { var: true, deger: undefined };
     case "ozluk:disaAktar": return { var: true, deger: await belgeIndir(`/api/belge/ozluk/${a[0]}`) };
-    case "yemek:yuklemeExcel": case "yemek:ekExcel": case "rapor:excel": case "rapor:pdf": case "ice:sablonBos": case "ice:kayitliListe": case "org:sablon": case "isa:sablon": case "yanhak:sablon": case "pdks:sablonBos": case "prim:sablon": case "prim:calismaSablon": case "prim:calismaCikti": case "lokasyon:eslesmeSablon": case "muhasebe:aylikExcel": case "muhasebe:yillikExcel": {
+    case "yemek:yuklemeExcel": case "yemek:ekExcel": case "rapor:excel": case "rapor:pdf": case "ice:sablonBos": case "ice:kayitliListe": case "org:sablon": case "isa:sablon": case "yanhak:sablon": case "pdks:sablonBos": case "prim:sablon": case "prim:calismaSablon": case "prim:calismaCikti": case "norm:excelSablon": case "norm:raporCikti": case "lokasyon:eslesmeSablon": case "muhasebe:aylikExcel": case "muhasebe:yillikExcel": {
       const s = await rpcCagir(kanal, a) as { dosyaAdi: string; mime: string; veri: string };
       tarayicidaIndir(new Blob([Uint8Array.from(atob(s.veri), (c) => c.charCodeAt(0))], { type: s.mime }), s.dosyaAdi);
       return { var: true, deger: `İndirilenler/${s.dosyaAdi}` };

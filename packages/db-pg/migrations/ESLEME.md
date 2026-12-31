@@ -225,3 +225,6 @@ Yalnız PG. `ai_gorsel_rapor` tablosu (AI `gorsel_rapor` aracı ve otomasyon `gr
 
 ## 0093 prim_ozel_calisma_gelismis
 Yalnız PG. `prim_ozel_calisma` tablosuna `senaryo` (BOOLEAN, varsayılan false; bordroya önerilemez) ve `kurallar` (JSONB, varsayılan `{}`) eklendi; `prim_ozel_kisi` tablosuna kişi anlık görüntü sütunları (`kidem_ay`, `calisilan_gun`, `donem_gun`, `dusulen_izin_gun`, `kademe_kod`, `performans_harf`, `brut_ucret_mi`) ve `ix_prim_ozel_calisma_tur_donem` indeksi eklendi. Kullanan: `apps/server/src/rpc/prim-calisma.ts`, `apps/server/src/prim/calisma-analiz.ts`, `apps/server/src/prim/calisma-cikti.ts`.
+
+## 0094 norm_kadro_gelismis
+Yalnız PG. Norm Kadro gelişmiş tabloları: `norm_kadro_hedef` (lokasyon ve ay bazlı dönemlik/sezonluk norm hedefi), `norm_kadro_gorev_hedef` (lokasyon × görev kalıcı `(0,0)` veya dönemlik norm hedefi), `norm_kadro_talep` (açık pozisyon / işe alım talepleri). Kullanan: `apps/server/src/kadro/norm-servis.ts`, `apps/server/src/kadro/norm-cikti.ts`, `apps/server/src/rpc/kadro.ts`, `apps/server/src/rpc/gorev-anahtar.ts`.

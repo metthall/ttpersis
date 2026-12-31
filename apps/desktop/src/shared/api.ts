@@ -5,7 +5,7 @@
 import type { BordroGirdi, PrimParametre } from "@bordro/motor";
 import type { KayitliSorgu, KayitliSorguGirdi, ModelSonucu, ModelSorgusu, OlcuTanimi, OlcuTanimiGirdi, Pano, PanoGirdi } from "@bordro/db/veri-modeli";
 import type {
-  AktarimOnizleme, AktarimPersonel, GecisBilgisi, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, RaporSablonu, RaporTablosu, OzlukBelgesi, OzlukTakibi, SablonBilgisi, CikisGirdi, MuhsgkVerisi, CikisHesabi, SemaBilgisi, SorguSonucu, YillikIzinDurumu, PersonelBaglami, AktarimSonucu, AktarimSube, BordroDonemi, BordroSatiri, PuantajGirdi, PuantajKaydi, PersonelBordroOzeti, AnaOzet, AnaOzetAyrinti, IceDenetim, IceSablon, IceSecim, IceSonuc, IceTur, MarkaAyari, PdksAktarim, PdksAlanEslesme, PdksBicim, PdksEslesme, PdksEslesmeyenLokasyon, PdksExcelDosyaOzeti, PdksGunGrubu, PdksKadroOnerisi, PdksKadroTasimaGirdi, PdksOkumaSecenegi, PdksOnizleme, PdksSablon, PdksSonuc, PuantajAyi, PuantajDuzeltme, PuantajKisiGun, MutabakatOzeti, NormKadroOzeti, KadroOneriKarari, PuantajIzinOnerisi, PuantajIzinSecimi, PuantajIzinSonucu,
+  AktarimOnizleme, AktarimPersonel, GecisBilgisi, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, RaporSablonu, RaporTablosu, OzlukBelgesi, OzlukTakibi, SablonBilgisi, CikisGirdi, MuhsgkVerisi, CikisHesabi, SemaBilgisi, SorguSonucu, YillikIzinDurumu, PersonelBaglami, AktarimSonucu, AktarimSube, BordroDonemi, BordroSatiri, PuantajGirdi, PuantajKaydi, PersonelBordroOzeti, AnaOzet, AnaOzetAyrinti, IceDenetim, IceSablon, IceSecim, IceSonuc, IceTur, MarkaAyari, PdksAktarim, PdksAlanEslesme, PdksBicim, PdksEslesme, PdksEslesmeyenLokasyon, PdksExcelDosyaOzeti, PdksGunGrubu, PdksKadroOnerisi, PdksKadroTasimaGirdi, PdksOkumaSecenegi, PdksOnizleme, PdksSablon, PdksSonuc, PuantajAyi, PuantajDuzeltme, PuantajKisiGun, MutabakatOzeti, NormKadroOzeti, NormTalep, NormTalepDurum, NormTalepOncelik, NormTrendNoktasi, NormKararKaydi, NormExcelOnizleme, NormCiktiSonuc, KadroOneriKarari, PuantajIzinOnerisi, PuantajIzinSecimi, PuantajIzinSonucu,
   ZirveEslesme, ZirveExcelDosyaOzeti, ZirveOkumaSecenegi, ZirveSablon,
   TaseronDonemHesabi, TaseronFaturaDosyasi, TaseronFaturaGirdisi, TaseronFaturaSatiri, TaseronOzeti, TaseronParametreleri,
   TaseronPuantajOnizleme, TaseronSgkMutabakati, TaseronYerEslesmesi,
@@ -496,6 +496,19 @@ export interface Api {
   "puantaj:kadroOnerileri": () => PdksKadroOnerisi[];
   "puantaj:kadroKarar": (kararlar: KadroOneriKarari[]) => { onaylanan: number; reddedilen: number };
   "puantaj:normKadroAta": (yil: number, ay: number, personelIdler: number[], lokasyonId: number | null) => number;
+  "norm:hedefKaydet": (girdi: { lokasyonId: number; yil: number; ay: number; norm: number | null; kalici?: boolean; notMetni?: string | null; cokluAylar?: number[] }) => { guncellenen: number };
+  "norm:donemKopyala": (girdi: { kaynakYil: number; kaynakAy: number; hedefYil: number; hedefAy: number; uzerineYaz?: boolean; gorevleriKopyala?: boolean }) => { kopyalananLokasyon: number; kopyalananGorev: number };
+  "norm:gorevKaydet": (girdi: { lokasyonId: number; yil: number; ay: number; kalici?: boolean; gorevAd: string; norm: number }) => { id: number };
+  "norm:gorevSil": (id: number) => void;
+  "norm:trend": (girdi: { bitisYil: number; bitisAy: number; aySayisi?: number; lokasyonId?: number | null; firmaId?: number | null; bolge?: string | null; birim?: string | null }) => { ucretGorunur: boolean; noktalar: NormTrendNoktasi[] };
+  "norm:talepListe": (filtre?: { durum?: NormTalepDurum | null; lokasyonId?: number | null }) => NormTalep[];
+  "norm:talepKaydet": (girdi: { id?: number | null; lokasyonId: number; gorevAd: string; adet?: number; oncelik?: NormTalepOncelik; durum?: NormTalepDurum; hedefTarih?: string | null; aciklama?: string | null }) => { id: number };
+  "norm:talepSil": (id: number) => void;
+  "norm:kararGecmisi": (limit?: number) => NormKararKaydi[];
+  "norm:excelSablon": (yil: number, ay: number) => NormCiktiSonuc;
+  "norm:excelOnizle": (yol: string, yil: number, ay: number, kalici?: boolean) => NormExcelOnizleme;
+  "norm:excelUygula": (yol: string, yil: number, ay: number, kalici?: boolean) => { uygulananLokasyon: number; uygulananGorev: number; yetkisiz: number; hatali: number };
+  "norm:raporCikti": (girdi: { yil: number; ay: number; bicim: "xlsx" | "pdf"; bolge?: string | null; birim?: string | null; firmaKod?: string | null; yalnizSapma?: boolean }) => NormCiktiSonuc;
   "eksikGun:onayla": (firmaId: number, personelId: number, yil: number, ay: number, belgeIslendi: boolean, not: string | null) => void;
   "eksikGun:geriAl": (personelId: number, yil: number, ay: number) => void;
   "python:ping": () => PythonPing;
@@ -1111,6 +1124,7 @@ export const KANALLAR: readonly Kanal[] = [
   "lokasyon:katalog", "lokasyon:tipListe", "lokasyon:tipKaydet", "lokasyon:tipSil", "lokasyon:grupListe", "lokasyon:grupKaydet", "lokasyon:grupSil", "lokasyon:grupUyeleri",
   "lokasyon:kaynakListe", "lokasyon:kaynakKaydet", "lokasyon:kaynakSil", "lokasyon:eslesmeTablo", "lokasyon:eslesmeHucreKaydet", "lokasyon:eslesmeSablon", "lokasyon:eslesmeExcelOku", "lokasyon:eslesmeTopluKaydet",
   "puantaj:ay", "puantaj:donemler", "puantaj:kurallarKaydet", "puantaj:duzelt", "puantaj:duzeltmeSil", "puantaj:kirpmaKarar", "eksikGun:ay", "puantaj:normKadro", "puantaj:normKadroAta", "puantaj:izinOnerileri", "puantaj:izinKarar", "puantaj:kadroOnerileri", "puantaj:kadroKarar", "eksikGun:onayla", "eksikGun:geriAl",
+  "norm:hedefKaydet", "norm:donemKopyala", "norm:gorevKaydet", "norm:gorevSil", "norm:trend", "norm:talepListe", "norm:talepKaydet", "norm:talepSil", "norm:kararGecmisi", "norm:excelSablon", "norm:excelOnizle", "norm:excelUygula", "norm:raporCikti",
   "mesai:ay", "mesai:donemler", "mesai:kurallarKaydet", "mesai:depoyaYaz", "mesai:mahsup", "mesai:ozelKuralKaydet", "mesai:ozelKuralSil", "mesai:kapat", "mesai:ac",
   "mesai:excelOku", "mesai:excelOnizle", "mesai:excelKaydet", "mesai:excelSil", "mesai:onayla", "mesai:onayGeriAl",
   "yemek:tarife", "yemek:donemler", "yemek:yukleme", "yemek:mahsup", "yemek:onayla", "yemek:onayGeriAl", "yemek:maliyeteAktar", "yemek:defter",
@@ -1165,6 +1179,7 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "ice:uygula", "ice:eslesmeKaydet", "ice:eslesmeSil",
   "marka:kaydet", "marka:logoSec", "marka:logoSil",
   "pdks:uygula", "pdks:aktarimSil", "pdks:eslestir", "pdks:eslesmeKaydet", "pdks:eslesmeSil", "pdks:kadroTasi", "puantaj:normKadroAta", "puantaj:kadroKarar", "puantaj:izinKarar",
+  "norm:hedefKaydet", "norm:donemKopyala", "norm:gorevKaydet", "norm:gorevSil", "norm:talepKaydet", "norm:talepSil", "norm:excelUygula",
   "lokasyon:tipKaydet", "lokasyon:tipSil", "lokasyon:grupKaydet", "lokasyon:grupSil", "lokasyon:grupUyeleri",
   "lokasyon:kaynakKaydet", "lokasyon:kaynakSil", "lokasyon:eslesmeHucreKaydet", "lokasyon:eslesmeTopluKaydet",
   "puantaj:kurallarKaydet",

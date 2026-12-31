@@ -42,7 +42,7 @@ export const notSql = (takma: string, kosul: string): string => `LEFT JOIN LATER
  * Eski adı başka görev ya da çalışan hâlâ kullanıyorsa eski bağ da kalır; yeni adın kendi bağı varsa o korunur.
  * Kritik görev firmaya aittir: o firmada eski adı kullanan kalmadıysa taşınır.
  */
-export async function gorevAdiTasi(q: Sorgulayici, eskiAd: string, yeniAd: string, firmaId: number | null): Promise<{ kademe: number; basamak: number; kritikGorev: number } | null> {
+export async function gorevAdiTasi(q: Sorgulayici, eskiAd: string, yeniAd: string, firmaId: number | null): Promise<{ kademe: number; basamak: number; kritikGorev: number; normGorev: number } | null> {
   const a = (await q.query<{ eski: string | null; yeni: string | null }>(`SELECT ${anahtarSql("$1::text")} AS eski, ${anahtarSql("$2::text")} AS yeni`, [eskiAd, yeniAd])).rows[0]!;
   if (!a.eski || !a.yeni || a.eski === a.yeni) return null;
   const calisan = `SELECT 1 FROM personel p LEFT JOIN org_gorev g ON g.id = p.org_gorev_id WHERE (p.isten_cikis IS NULL OR p.isten_cikis >= $2::date) AND ${GOREV_ANAHTARI} = $1`;
@@ -57,9 +57,18 @@ export async function gorevAdiTasi(q: Sorgulayici, eskiAd: string, yeniAd: strin
         AND NOT EXISTS (${calisan} AND p.firma_id = kg.firma_id)
         AND NOT EXISTS (SELECT 1 FROM org_gorev o WHERE ${anahtarSql("o.ad")} = $1 AND (o.firma_id IS NULL OR o.firma_id = kg.firma_id))
         AND NOT EXISTS (SELECT 1 FROM kritik_gorev z WHERE z.firma_id = kg.firma_id AND COALESCE(z.lokasyon_id, 0) = COALESCE(kg.lokasyon_id, 0) AND z.gorev_anahtar = $3)`, [a.eski, bugun(), a.yeni, yeniAd, firmaId])).rowCount ?? 0;
+  const normGorev = (await q.query(
+    `UPDATE norm_kadro_gorev_hedef gh SET gorev_anahtar = $3, gorev_ad = left(btrim($4), 120)
+      WHERE gh.gorev_anahtar = $1
+        AND ($5::bigint IS NULL OR EXISTS (SELECT 1 FROM lokasyon l WHERE l.id = gh.lokasyon_id AND l.firma_id = $5))
+        AND NOT EXISTS (${calisan} AND p.firma_id = (SELECT l2.firma_id FROM lokasyon l2 WHERE l2.id = gh.lokasyon_id))
+        AND NOT EXISTS (SELECT 1 FROM org_gorev o WHERE ${anahtarSql("o.ad")} = $1 AND (o.firma_id IS NULL OR o.firma_id = (SELECT l3.firma_id FROM lokasyon l3 WHERE l3.id = gh.lokasyon_id)))
+        AND NOT EXISTS (SELECT 1 FROM norm_kadro_gorev_hedef z WHERE z.lokasyon_id = gh.lokasyon_id AND z.yil = gh.yil AND z.ay = gh.ay AND z.gorev_anahtar = $3)`,
+    [a.eski, bugun(), a.yeni, yeniAd, firmaId],
+  )).rowCount ?? 0;
   if (!(await q.query(`SELECT 1 FROM org_gorev o WHERE ${anahtarSql("o.ad")} = $1 UNION ALL ${calisan} LIMIT 1`, [a.eski, bugun()])).rowCount) {
     await q.query("DELETE FROM gorev_kademesi WHERE gorev_anahtar = $1", [a.eski]);
     await q.query("DELETE FROM kariyer_adimi WHERE $1 IN (kaynak_anahtar, hedef_anahtar)", [a.eski]);
   }
-  return kademe || basamak || kritikGorev ? { kademe, basamak, kritikGorev } : null;
+  return kademe || basamak || kritikGorev || normGorev ? { kademe, basamak, kritikGorev, normGorev } : null;
 }

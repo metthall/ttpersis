@@ -2382,24 +2382,130 @@ export interface NormKadroKisi {
   soyad: string;
   sicil: string | null;
   lokasyonId: number | null;
+  kartLokasyonId?: number | null;
   subeKod: string;
+  departman?: string | null;
   gorev: string | null;
+  gorevAnahtar?: string | null;
+  sozlesmeTuru?: string | null;
+  fte?: number;
+  etkinFte?: number;
+  izinGun?: number;
+  uzunIzinli?: boolean;
   disi: number;
   /** Yer nereden geldi: ELLE (kullanıcı), PUANTAJ (o ayın en çok günü), KART (kartın kadro lokasyonu), YOK. */
   kaynak: "ELLE" | "PUANTAJ" | "KART" | "YOK";
   /** Puantaj gün dağılımı metni, örn. "M01 18 gün, M02 4 gün". */
   dagilim: string;
+  /** PDKS lokasyon bazlı gün dağılımı (destek matrisi için). */
+  calisilanGunler?: Array<{ lokasyonId: number; gun: number }>;
+  /** Bu ay bordro/puantajdaki fazla mesai saati. */
+  fmSaat?: number;
+  /** Yalnız `alan.ucret` + `bordro.oku` izni varsa dolu; aksi halde null. */
+  maliyetKurus?: number | null;
+}
+
+export interface NormGorevHedefGirdi {
+  id: number;
+  gorevAnahtar: string;
+  gorevAd: string;
+  norm: number;
+  kaynak: "DONEM" | "KALICI";
+}
+
+export interface NormGorevSatiri {
+  gorevAnahtar: string;
+  gorevAd: string;
+  hedefId: number | null;
+  norm: number | null;
+  kaynak: "DONEM" | "KALICI" | "YOK";
+  fiili: number;
+  etkinFiili: number;
+  uzunIzinliSayisi: number;
+  fark: number | null;
+}
+
+export interface NormDestekHareketi {
+  kaynakId: number;
+  kaynakKod: string;
+  kaynakAd: string;
+  kaynakFirmaKod: string;
+  hedefId: number;
+  hedefKod: string;
+  hedefAd: string;
+  hedefFirmaKod: string;
+  kisiSayisi: number;
+  toplamGun: number;
+  kisiler: Array<{ personelId: number; ad: string; gun: number }>;
+}
+
+export interface NormDengelemeOnerisi {
+  kaynakId: number;
+  kaynakKod: string;
+  kaynakAd: string;
+  kaynakFirmaKod: string;
+  kaynakFark: number;
+  hedefId: number;
+  hedefKod: string;
+  hedefAd: string;
+  hedefFirmaKod: string;
+  hedefFark: number;
+  onerilenKisi: number;
+  eslesme: "BOLGE" | "IL" | "BIRIM";
+  gorevAd: string | null;
+  gerekce: string;
+}
+
+export interface NormKirilimSatiri {
+  etiket: string;
+  lokasyonSayisi: number;
+  norm: number;
+  fiili: number;
+  etkinFiili: number;
+  fark: number;
+  dolulukOrani: number | null;
+  m2: number | null;
+  m2BasiKisi: number | null;
+  fmSaat: number;
+  maliyetKurus: number | null;
+  farkMaliyetiKurus: number | null;
+  acikTalepSayisi: number;
 }
 
 export interface NormKadroSatiri {
   id: number;
+  firmaId?: number;
   firmaKod: string;
   kod: string;
   ad: string;
   birim: string | null;
+  konsept?: string | null;
+  kategori?: string | null;
+  bolge?: string | null;
+  derece?: string | null;
+  il?: string | null;
+  m2?: number | null;
+  durum?: string | null;
   norm: number | null;
+  sabitNorm?: number | null;
+  hedefKaynak?: "DONEM" | "SABIT" | "YOK";
+  hedefNot?: string | null;
   fiili: number;
+  etkinFiili?: number;
+  toplamFte?: number;
+  kismiSureliSayisi?: number;
+  uzunIzinliSayisi?: number;
   fark: number;
+  dolulukOrani?: number | null;
+  gorevKirilimi?: NormGorevSatiri[];
+  gizliAcik?: boolean;
+  destekAlinanGun?: number;
+  destekVerilenGun?: number;
+  netDestekGun?: number;
+  fmSaat?: number;
+  maliyetKurus?: number | null;
+  farkMaliyetiKurus?: number | null;
+  acikTalepSayisi?: number;
   kisiler: NormKadroKisi[];
 }
 
@@ -2411,6 +2517,105 @@ export interface NormKadroOzeti {
   sayilmayan: NormKadroKisi[];
   toplamNorm: number;
   toplamFiili: number;
+  toplamEtkinFiili?: number;
+  toplamFte?: number;
+  toplamUzunIzinli?: number;
+  dolulukOrani?: number | null;
+  eksikLokasyonSayisi?: number;
+  fazlaLokasyonSayisi?: number;
+  eksikKisiToplam?: number;
+  fazlaKisiToplam?: number;
+  gizliAcikLokasyonSayisi?: number;
+  toplamFmSaat?: number;
+  toplamMaliyetKurus?: number | null;
+  toplamFarkMaliyetiKurus?: number | null;
+  genelKisiBasiMaliyetKurus?: number | null;
+  acikTalepSayisi?: number;
+  ucretGorunur?: boolean;
+  kaliciNormYazabilir?: boolean;
+  destekHareketleri?: NormDestekHareketi[];
+  dengelemeOnerileri?: NormDengelemeOnerisi[];
+  gorevSecenekleri?: Array<{ anahtar: string; ad: string; kisi: number }>;
+}
+
+export type NormTalepOncelik = "DÜŞÜK" | "NORMAL" | "YÜKSEK" | "ACİL";
+export type NormTalepDurum = "TALEP" | "İLANDA" | "GÖRÜŞME" | "TEKLİF" | "KAPANDI" | "İPTAL";
+
+export interface NormTalep {
+  id: number;
+  lokasyonId: number;
+  lokasyonKod: string;
+  lokasyonAd: string;
+  firmaKod: string;
+  bolge: string | null;
+  gorevAnahtar: string | null;
+  gorevAd: string;
+  adet: number;
+  oncelik: NormTalepOncelik;
+  durum: NormTalepDurum;
+  hedefTarih: string | null;
+  aciklama: string | null;
+  acanKullanici: string;
+  guncelleyen: string;
+  olusturma: string;
+  guncelleme: string;
+}
+
+export interface NormTrendNoktasi {
+  donem: string;
+  yil: number;
+  ay: number;
+  toplamNorm: number;
+  toplamFiili: number;
+  toplamEtkinFiili: number;
+  dolulukOrani: number | null;
+  fmSaat: number;
+  maliyetKurus: number | null;
+}
+
+export interface NormKararKaydi {
+  tur: "KARAR" | "ROTASYON";
+  id: number;
+  personelId: number;
+  personelAd: string;
+  sicil: string | null;
+  firmaKod: string;
+  donem: string | null;
+  tarih: string;
+  eskiLokasyon: string | null;
+  yeniLokasyon: string | null;
+  karar: string;
+  kaynak: string;
+  aciklama: string | null;
+  kullanici: string;
+}
+
+export interface NormExcelOnizlemeSatiri {
+  sayfa: "LOKASYON" | "GOREV";
+  satirNo: number;
+  kod: string;
+  lokasyonAd: string | null;
+  gorevAd: string | null;
+  mevcutNorm: number | null;
+  yeniNorm: number | null;
+  notMetni: string | null;
+  durum: "YENİ" | "GÜNCELLENECEK" | "AYNI" | "HATA" | "YETKİSİZ";
+  mesaj: string | null;
+}
+
+export interface NormExcelOnizleme {
+  dosyaAdi: string;
+  yil: number;
+  ay: number;
+  kalici: boolean;
+  ozet: { yeni: number; guncellenecek: number; ayni: number; hatali: number; yetkisiz: number };
+  satirlar: NormExcelOnizlemeSatiri[];
+}
+
+export interface NormCiktiSonuc {
+  dosyaAdi: string;
+  mime: string;
+  veri: string;
 }
 
 export interface KadroOneriKarari {
