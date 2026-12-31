@@ -1,6 +1,6 @@
 /** Sunucunun disklerinden ya da ağdaki paylaşımdan dosya/klasör seçme penceresi. */
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, FileSpreadsheet, FolderOpen, HardDrive, Loader2, Network } from "lucide-react";
+import { ArrowUp, FileSpreadsheet, FileText, FolderOpen, HardDrive, Loader2, Network } from "lucide-react";
 import type { VeriKaynagiGirdi, VeriKaynagiOge, VeriKaynagiSurucu } from "../../../../shared/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -63,9 +63,9 @@ export function DosyaSecici({ girdi, id, gizliVar, suruculer, degistir, sec, kla
           {yukleniyor && <p className="flex items-center gap-2 p-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Açılıyor</p>}
           {hata && <p role="alert" className="p-2 text-sm text-destructive">{hata}</p>}
           {!yol && suruculer.map((s) => <button key={s.harf} type="button" className={satir} onClick={() => void git(s.yol)}><Network className="size-4 text-muted-foreground" />{s.harf}<span className="truncate text-xs text-muted-foreground">{s.yol}</span></button>)}
-          {ogeler.filter((o) => o.klasor || !klasorMu).map((o) => { const I = !o.klasor ? FileSpreadsheet : yol ? FolderOpen : HardDrive; return (
+          {ogeler.filter((o) => o.klasor || !klasorMu).map((o) => { const I = !o.klasor ? (/\.(xlsx|xlsm|xlsb|xls|ods|csv|tsv)$/i.test(o.ad) ? FileSpreadsheet : FileText) : yol ? FolderOpen : HardDrive; return (
             <button key={o.yol} type="button" className={satir} onClick={() => (o.klasor ? void git(o.yol) : sec(o.yol))}><I className="size-4 shrink-0 text-muted-foreground" />{o.ad}</button>); })}
-          {!yukleniyor && !hata && !ogeler.some((o) => o.klasor || !klasorMu) && (yol || !suruculer.length) && <p className="p-2 text-sm text-muted-foreground">{klasorMu ? "İçinde başka klasör yok." : "Burada Excel ya da tablo dosyası yok."}</p>}
+          {!yukleniyor && !hata && !ogeler.some((o) => o.klasor || !klasorMu) && (yol || !suruculer.length) && <p className="p-2 text-sm text-muted-foreground">{klasorMu ? "İçinde başka klasör yok." : girdi.hedef === null || sgk ? "Burada uygun dosya yok." : "Burada Excel ya da tablo dosyası yok."}</p>}
         </div>
         <div className="flex justify-end gap-2">
           <Button type="button" size="sm" variant="ghost" onClick={kapat}>Vazgeç</Button>

@@ -105,10 +105,10 @@ export async function belgeTemizle(db: Havuz): Promise<void> {
   });
 }
 
-/** `okundu` boş dosyaları okur. Klasörün dosya listesi önceden `tara` ile güncellenmiş olmalıdır. Kaynağın son durum yazısını döndürür. */
-export async function klasorBelgeleriOku(db: Havuz, isci: Isci, kaynakId: number, klasorAdi: string): Promise<string> {
+/** `okundu` boş dosyaları okur. Klasörün dosya listesi önceden `tara` / `nasTara` ile güncellenmiş olmalıdır. Kaynağın son durum yazısını döndürür. */
+export async function klasorBelgeleriOku(db: Havuz, isci: Isci, kaynakId: number, klasorAdi: string, dosyaOku?: (ad: string) => Promise<Buffer>): Promise<string> {
   await belgeTemizle(db);
-  const klasor = await gercekKlasor(klasorAdi);
+  const klasor = dosyaOku ? null : await gercekKlasor(klasorAdi);
   const firmaId = (await db.query("SELECT firma_id FROM veri_kaynagi WHERE id = $1", [kaynakId])).rows[0]?.firma_id ?? null;
   const bekleyen = (await db.query(
     "SELECT id, ad, boyut, degisim_ms FROM veri_kaynagi_dosya WHERE kaynak_id = $1 AND mevcut AND okundu IS NULL ORDER BY degisim_ms, id LIMIT $2", [kaynakId, TUR_AZAMI])).rows;
@@ -116,10 +116,17 @@ export async function klasorBelgeleriOku(db: Havuz, isci: Isci, kaynakId: number
   for (const d of bekleyen) {
     let not: string | null = null, sayi = 0;
     try {
-      const yol = join(klasor, d.ad as string), s = await stat(yol);
-      if (!s.isFile() || s.size !== Number(d.boyut) || Math.trunc(s.mtimeMs) !== Number(d.degisim_ms)) continue;   // okunurken değişti: sonraki turda yeni sürümüyle görünür
-      if (s.size > BELGE_AZAMI) throw new Error("Dosya 25 MB'tan büyük");
-      const r = await gelenEkle(db, isci, { dosyaAdi: d.ad as string, icerik: await readFile(yol), kaynakId, firmaId: firmaId === null ? null : Number(firmaId), yukleyenId: null });
+      let icerik: Buffer;
+      if (dosyaOku) {
+        if (Number(d.boyut) > BELGE_AZAMI) throw new Error("Dosya 25 MB'tan büyük");
+        icerik = await dosyaOku(d.ad as string);
+      } else {
+        const yol = join(klasor!, d.ad as string), s = await stat(yol);
+        if (!s.isFile() || s.size !== Number(d.boyut) || Math.trunc(s.mtimeMs) !== Number(d.degisim_ms)) continue;   // okunurken değişti: sonraki turda yeni sürümüyle görünür
+        if (s.size > BELGE_AZAMI) throw new Error("Dosya 25 MB'tan büyük");
+        icerik = await readFile(yol);
+      }
+      const r = await gelenEkle(db, isci, { dosyaAdi: d.ad as string, icerik, kaynakId, firmaId: firmaId === null ? null : Number(firmaId), yukleyenId: null });
       if (!r) tekrar++;
       else { sayi = 1; if (r.durum === "HAZIR") hazir++; else if (r.durum === "ELLE_BAK") elle++; else { sorunlu++; not = "OKUNAMADI"; } }
     } catch (e) { not = `OKUNAMADI: ${hataMetni(e, null)}`; sorunlu++; }   // bozuk dosya her turda yeniden denenmez

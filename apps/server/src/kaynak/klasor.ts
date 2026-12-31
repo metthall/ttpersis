@@ -12,7 +12,9 @@ export type Hedef = "excel" | "pdks" | "zirve" | "sgk_rapor" | "belge";
 export const okunanHedef = (h: Hedef | null | undefined): h is "sgk_rapor" | "belge" => h === "sgk_rapor" || h === "belge";
 const ENCOK_DOSYA = 500;
 /** Kopyalanması süren dosya yarım okunmasın: son değişikliğin üstünden bu kadar geçmiş olmalı. */
-const DURULMA_MS = 3000;
+export const DURULMA_MS = 3000;
+/** Az önce değişmiş dosya kopyalanıyor olabilir; saati ileride olan dosya bu yüzden gizli kalmaz. */
+export const duruldu = (ms: number): boolean => { const gecen = Date.now() - ms; return gecen < 0 || gecen >= DURULMA_MS; };
 const ENCOK_CSV_SATIR = 100_000;
 
 export const hata422 = (m: string) => new HttpHatasi(422, "gecersiz-girdi", m);
@@ -31,7 +33,7 @@ export const RAPOR_DOSYASI = /\.(pdf|png|jpe?g|tiff?)$/i;
 export const BELGE_DOSYASI = /\.(xlsx|xlsm|xlsb|xls|ods|csv|tsv|txt|pdf|png|jpe?g|tiff?)$/i;
 /** Aktarım ekranlarına "veri kaynağından al" ile verilebilen dosyalar. */
 export const SECILEBILIR_DOSYA = /\.(xlsx|xlsm|xlsb|xls|ods|csv|tsv|txt|pdf|png|jpe?g|tiff?|docx|xml|md)$/i;
-export const dosyaKalibi = (hedef: Hedef | null): RegExp => (hedef === "sgk_rapor" ? RAPOR_DOSYASI : hedef === "belge" ? BELGE_DOSYASI : TABLO_DOSYASI);
+export const dosyaKalibi = (hedef: Hedef | null): RegExp => (hedef === "sgk_rapor" ? RAPOR_DOSYASI : hedef === "belge" ? BELGE_DOSYASI : hedef === null ? SECILEBILIR_DOSYA : TABLO_DOSYASI);
 const WIN = process.platform === "win32";
 const AG_ZAMAN_ASIMI_MS = 15_000;
 
@@ -123,6 +125,18 @@ export const klasorHatasi = (e: unknown, klasor: string | null = null): string =
   return kod ? `Klasör okunamadı (${kod})` : (e as Error).message;
 };
 
+/** Bulunan dosyaları sıralar, 500 sınırını uygular ve `veri_kaynagi_dosya` tablosunu günceller. Varsa uyarı notu döner. */
+export async function dosyalariKaydet(db: Havuz, kaynakId: number, bulunan: Array<{ ad: string; boyut: number; ms: number }>): Promise<string | null> {
+  const liste = [...bulunan].sort((a, b) => b.ms - a.ms);
+  let not: string | null = null;
+  if (liste.length > ENCOK_DOSYA) { not = `Klasörde ${liste.length} dosya var; yalnız en yeni ${ENCOK_DOSYA} dosya gösteriliyor`; liste.length = ENCOK_DOSYA; }
+  const p = [kaynakId, liste.map((b) => b.ad), liste.map((b) => b.boyut), liste.map((b) => b.ms)];
+  await db.query(`INSERT INTO veri_kaynagi_dosya (kaynak_id, ad, boyut, degisim_ms) SELECT $1, * FROM unnest($2::text[], $3::bigint[], $4::bigint[])
+      ON CONFLICT (kaynak_id, ad, boyut, degisim_ms) DO NOTHING`, p);
+  await db.query(`UPDATE veri_kaynagi_dosya d SET mevcut = EXISTS (SELECT 1 FROM unnest($2::text[], $3::bigint[], $4::bigint[]) AS b(ad, boyut, ms) WHERE b.ad = d.ad AND b.boyut = d.boyut AND b.ms = d.degisim_ms) WHERE d.kaynak_id = $1`, p);
+  return not;
+}
+
 /** Klasörü okuyup dosya listesini günceller. Dosyalara dokunmaz (taşımaz, silmez). */
 export async function tara(db: Havuz, x: { id: number; hedef: Hedef | null; klasor: string; desen: string; secilen?: string[] | null }): Promise<void> {
   let hata: string | null = null;
@@ -136,12 +150,7 @@ export async function tara(db: Havuz, x: { id: number; hedef: Hedef | null; klas
       const s = await stat(join(klasor, ad)).catch(() => null);
       if (s?.isFile() && Date.now() - s.mtimeMs >= DURULMA_MS) bulunan.push({ ad, boyut: s.size, ms: Math.trunc(s.mtimeMs) });
     }
-    bulunan.sort((a, b) => b.ms - a.ms);
-    if (bulunan.length > ENCOK_DOSYA) { hata = `Klasörde ${bulunan.length} dosya var; yalnız en yeni ${ENCOK_DOSYA} dosya gösteriliyor`; bulunan.length = ENCOK_DOSYA; }
-    const p = [x.id, bulunan.map((b) => b.ad), bulunan.map((b) => b.boyut), bulunan.map((b) => b.ms)];
-    await db.query(`INSERT INTO veri_kaynagi_dosya (kaynak_id, ad, boyut, degisim_ms) SELECT $1, * FROM unnest($2::text[], $3::bigint[], $4::bigint[])
-      ON CONFLICT (kaynak_id, ad, boyut, degisim_ms) DO NOTHING`, p);
-    await db.query(`UPDATE veri_kaynagi_dosya d SET mevcut = EXISTS (SELECT 1 FROM unnest($2::text[], $3::bigint[], $4::bigint[]) AS b(ad, boyut, ms) WHERE b.ad = d.ad AND b.boyut = d.boyut AND b.ms = d.degisim_ms) WHERE d.kaynak_id = $1`, p);
+    hata = await dosyalariKaydet(db, x.id, bulunan);
   } catch (e) { hata = klasorHatasi(e, x.klasor); }
   await db.query("UPDATE veri_kaynagi SET son_tarama = now(), son_hata = $2 WHERE id = $1", [x.id, hata]);
 }

@@ -22,7 +22,7 @@ export function KaynakDetay({ k, acabilir, mesgul, kapat, dosyaAc, dosyaDurum }:
 }) {
   const [d, setD] = useState<VeriKaynagiDetay | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const dosyali = k.tur === "KLASOR" || k.tur === "EXCEL_DOSYA";
+  const dosyali = k.tur === "KLASOR" || k.tur === "EXCEL_DOSYA" || k.tur === "SYNOLOGY_DSM";
   useEffect(() => {   // açıkken yeni veri gelirse yenilenir
     if (!k.gorebilir) return;
     let iptal = false;
@@ -38,7 +38,7 @@ export function KaynakDetay({ k, acabilir, mesgul, kapat, dosyaAc, dosyaDurum }:
           <DialogDescription>{TUR[k.tur].ad}{k.sonBasari ? ` · son bağlantı ${zaman(k.sonBasari)}` : ""}{k.aciklama ? ` · ${k.aciklama}` : ""}</DialogDescription>
         </DialogHeader>
         {(k.hata || k.sonHata) && <p role="alert" className="text-xs text-destructive">{k.hata ?? k.sonHata}</p>}
-        <Tabs defaultValue={k.gorebilir ? "veri" : "dosya"} className="min-h-0 flex-1">
+        <Tabs defaultValue={k.gorebilir && !(dosyali && !k.sonDegisim && k.dosyalar.length) ? "veri" : "dosya"} className="min-h-0 flex-1">
           <TabsList>{k.gorebilir && <TabsTrigger value="veri">Çekilen veri</TabsTrigger>}{dosyali && <TabsTrigger value="dosya">Dosyalar ({k.dosyalar.length})</TabsTrigger>}{k.gorebilir && <TabsTrigger value="gecmis">Geçmiş</TabsTrigger>}</TabsList>
           {!k.gorebilir && !dosyali && <p className="p-3 text-xs text-muted-foreground">Çekilen veriyi görmek için izniniz yok.</p>}
           <TabsContent value="veri" className="min-h-0">

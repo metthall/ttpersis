@@ -3,8 +3,10 @@
  * Python işçisi (`sgkrapor.oku`) metin katmanını okur, taranmış dosyada OCR dener. Sonuç `sgk_rapor` tablosuna yazılır; izin, puantaj ve bordroya YAZILMAZ.
  * Aynı rapor (takip no + sıra no) ikinci kez gelirse çift satır olmaz. Gerçek rapor içeriği günlüğe ve denetime yazılmaz.
  */
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { extname, join } from "node:path";
 import type { Havuz } from "@bordro/db-pg";
 import type { Isci } from "../cikti/isci.js";
 import { hataMetni } from "./baglayici.js";
@@ -20,17 +22,26 @@ interface Okuma { durum: "METIN" | "OCR" | "OCR_YOK" | "TANINMADI"; raporlar: Ra
 
 export interface SgkRaporSonuc { dosya: number; yeni: number; tekrar: number; sorunlu: number; bilgi: string }
 
-/** `okundu` boş dosyaları okur. Klasörün dosya listesi önceden `tara` ile güncellenmiş olmalıdır. */
-export async function sgkRaporlariOku(db: Havuz, isci: Isci, kaynakId: number, klasorAdi: string): Promise<SgkRaporSonuc> {
-  const klasor = await gercekKlasor(klasorAdi);
+/** `okundu` boş dosyaları okur. Klasörün dosya listesi önceden `tara` / `nasTara` ile güncellenmiş olmalıdır. */
+export async function sgkRaporlariOku(db: Havuz, isci: Isci, kaynakId: number, klasorAdi: string, dosyaIndir?: (ad: string) => Promise<Buffer>): Promise<SgkRaporSonuc> {
+  const klasor = dosyaIndir ? null : await gercekKlasor(klasorAdi);
   const bekleyen = (await db.query(
     "SELECT id, ad, boyut, degisim_ms FROM veri_kaynagi_dosya WHERE kaynak_id = $1 AND mevcut AND okundu IS NULL ORDER BY degisim_ms, id LIMIT $2", [kaynakId, TUR_AZAMI])).rows;
   let yeni = 0, tekrar = 0, sorunlu = 0;
   for (const d of bekleyen) {
-    let not: string | null = null, sayi = 0;
+    let not: string | null = null, sayi = 0, gecici: string | null = null;
     try {
-      const yol = join(klasor, d.ad as string), s = await stat(yol);
-      if (!s.isFile() || s.size !== Number(d.boyut) || Math.trunc(s.mtimeMs) !== Number(d.degisim_ms)) continue;   // okunurken değişti: sonraki turda yeni sürümüyle görünür
+      let yol: string;
+      if (dosyaIndir) {
+        const icerik = await dosyaIndir(d.ad as string);
+        gecici = await mkdtemp(join(tmpdir(), "hr-sgk-"));
+        yol = join(gecici, `${randomUUID()}${extname(d.ad as string).toLowerCase()}`);
+        await writeFile(yol, icerik, { mode: 0o600 });
+      } else {
+        yol = join(klasor!, d.ad as string);
+        const s = await stat(yol);
+        if (!s.isFile() || s.size !== Number(d.boyut) || Math.trunc(s.mtimeMs) !== Number(d.degisim_ms)) continue;   // okunurken değişti: sonraki turda yeni sürümüyle görünür
+      }
       const o = await isci.cagir<Okuma>("sgkrapor.oku", { yol }, TUR_DOSYA_BASINA_ZAMAN_ASIMI_MS);
       if (o.durum === "OCR_YOK" || o.durum === "TANINMADI") { not = o.durum === "OCR_YOK" ? "OCR_YOK: " + (o.mesaj ?? "") : "TANINMADI: " + (o.mesaj ?? ""); sorunlu++; }
       for (const r of o.raporlar) {
@@ -43,6 +54,7 @@ export async function sgkRaporlariOku(db: Havuz, isci: Isci, kaynakId: number, k
         if (e.rowCount) { yeni++; sayi++; } else tekrar++;
       }
     } catch (e) { not = `OKUNAMADI: ${hataMetni(e, null)}`; sorunlu++; }   // bozuk dosya her turda yeniden denenmez; "yeniden oku" ile sıfırlanır
+    finally { if (gecici) await rm(gecici, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }).catch(() => undefined); }
     await db.query("UPDATE veri_kaynagi_dosya SET okundu = now(), okuma_notu = $2, rapor_sayisi = $3 WHERE id = $1", [d.id, not, sayi]);
   }
   if (yeni) await db.query("UPDATE veri_kaynagi SET son_degisim = now(), son_satir = (SELECT count(*) FROM sgk_rapor WHERE kaynak_id = $1) WHERE id = $1", [kaynakId]);

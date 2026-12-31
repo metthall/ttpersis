@@ -8,7 +8,7 @@ import { basename, join, sep } from "node:path";
 import { z } from "zod";
 import { IptalEdildi, PythonHatasi, type Isci } from "../cikti/isci.js";
 import { YUKLEME_BOYUT_SINIRI } from "../rotalar/yukleme.js";
-import { agPaylasimi, csvCoz, desenUyar, dosyaKalibi, gercekKlasor, hata422, klasorCoz, klasorHatasi, klasorTemizle, METIN_DOSYASI, okunanHedef, RAPOR_DOSYASI, TABLO_DOSYASI, tamYol, veriKoku, type Hedef } from "./klasor.js";
+import { agPaylasimi, csvCoz, desenUyar, dosyaKalibi, gercekKlasor, hata422, klasorCoz, klasorHatasi, klasorTemizle, METIN_DOSYASI, okunanHedef, SECILEBILIR_DOSYA, TABLO_DOSYASI, tamYol, veriKoku, type Hedef } from "./klasor.js";
 
 export const TURLER = ["KLASOR", "EXCEL_DOSYA", "HARICI_SQL", "GOOGLE_SHEETS", "REST_API", "EPOSTA_IMAP", "SYNOLOGY_DSM"] as const;
 export type KaynakTuru = (typeof TURLER)[number];
@@ -138,6 +138,23 @@ async function klasorDosyalari(t: Tanim, gizli: string | null, isci: Isci, signa
   await agOturumu(t, gizli, isci, signal);
   try { return await uygunDosyalar(await gercekKlasor(t.klasor!), t.desen, t.hedef); } catch (e) { throw new Error(klasorHatasi(e, t.klasor)); }
 }
+/** NAS kaynağı tek dosyaya da bağlanabilir (PDF dahil): o zaman klasörü ve yalnız o dosya. */
+export function nasYeri(yol: string): { klasor: string; tek: string | null } {
+  const y = `/${yol.split("/").filter(Boolean).join("/")}`, i = y.lastIndexOf("/");
+  return SECILEBILIR_DOSYA.test(y) ? { klasor: y.slice(0, i), tek: y.slice(i + 1) } : { klasor: y === "/" ? "" : y, tek: null };
+}
+
+/** Synology NAS klasöründeki hedefe ve desene uyan dosyalar, en yenisi önce. */
+export async function nasDosyalari(t: Tanim, gizli: string | null, isci: Isci, signal: AbortSignal): Promise<{ klasor: string; tek: string | null; dosyalar: Bulunan[] }> {
+  const a = t.ayar as Ayar<"SYNOLOGY_DSM">, { klasor, tek } = nasYeri(String(a.yol));
+  const l = await isci.cagir<Array<Oge & { boyut: number; mtime: number }>>("synology.klasorler", { ...nasParametre(a, gizli), yol: klasor || null, ayrinti: true }, ZAMAN_ASIMI_MS + 5000, { signal });
+  const dosyalar = l
+    .filter((o) => !o.klasor && !/^(~\$|\.)/.test(o.ad) && (tek ? o.ad === tek : dosyaKalibi(t.hedef).test(o.ad) && desenUyar(String(a.desen || "*"), o.ad)))
+    .map((o) => ({ ad: o.ad, yol: o.yol, boyut: o.boyut, ms: Math.trunc(o.mtime * 1000) }))
+    .sort((x, y) => y.ms - x.ms);
+  return { klasor, tek, dosyalar };
+}
+
 async function klasordenOku(t: Tanim, gizli: string | null, isci: Isci, sonOzet: string | null, signal: AbortSignal): Promise<CekimSonucu> {
   const a = t.ayar as Ayar<"KLASOR">, hepsi = await klasorDosyalari(t, gizli, isci, signal);
   const secilen = a.dosyalar ? hepsi.filter((d) => a.dosyalar!.includes(d.ad)).sort((x, y) => x.ad.localeCompare(y.ad, "tr")) : hepsi.slice(0, 1);
@@ -146,6 +163,13 @@ async function klasordenOku(t: Tanim, gizli: string | null, isci: Isci, sonOzet:
     if (t.tur === "EXCEL_DOSYA") throw new Error(`Dosya bulunamadı: ${altYol(t.klasor!, t.desen)}`);
     if (eksik.length) throw new Error(`Seçilen dosya klasörde yok: ${eksik.slice(0, 3).join(", ")}`);
     return { bos: "Klasör izleniyor, henüz uygun dosya yok" };
+  }
+  const diger = secilen.filter((d) => !TABLO_DOSYASI.test(d.ad));
+  if (diger.length) {
+    const mesaj = a.dosyalar
+      ? `${secilen.length} dosya izleniyor (${secilen.slice(0, 2).map((d) => d.ad).join(", ")}${secilen.length > 2 ? "…" : ""})`
+      : `${hepsi.length} dosya izleniyor (${secilen[0]!.ad}${hepsi.length > 1 ? ` ve ${hepsi.length - 1} diğer` : ""})`;
+    return { bos: mesaj };
   }
   const ozet = `dosya:${secilen.map((d) => `${d.ad}|${d.boyut}|${d.ms}`).join("/")}`;
   if (ozet === sonOzet) return { ayni: true };
@@ -161,10 +185,11 @@ export interface KaynakYapisi { dosyalar: Array<{ ad: string; boyut: number; deg
 export async function kaynakYapisi(t: Tanim, gizli: string | null, isci: Isci): Promise<KaynakYapisi> {
   const signal = AbortSignal.timeout(ZAMAN_ASIMI_MS), a = t.ayar as Ayar<"KLASOR">, hepsi = await klasorDosyalari(t, gizli, isci, signal);
   if (t.tur === "EXCEL_DOSYA" && !hepsi.length) throw new Error(`Dosya bulunamadı: ${altYol(t.klasor!, t.desen)}`);
-  // SGK rapor kaynağı PDF/resim izler: sayfa ve sütun yoktur, dosyalar Excel gibi açılmaya çalışılmaz
+  // SGK rapor/belge kaynağı PDF/resim izler: sayfa ve sütun yoktur, dosyalar Excel gibi açılmaya çalışılmaz
   if (okunanHedef(t.hedef)) return { dosyalar: hepsi.slice(0, 500).map((d) => ({ ad: d.ad, boyut: d.boyut, degisim: new Date(d.ms).toISOString() })), sayfalar: [], sayfa: null, sutunlar: [] };
   const sayfalar = new Set<string>(), sutunlar = new Set<string>(); let sayfa: string | null = null;
   for (const d of a.dosyalar ? hepsi.filter((x) => a.dosyalar!.includes(x.ad)) : hepsi.slice(0, 1)) {
+    if (!TABLO_DOSYASI.test(d.ad)) continue;   // PDF ve diğer tablo dışı dosyalar Excel gibi açılmaz
     const k = await dosyaTablosu(d, a, isci, signal, false);
     k.sayfalar.forEach((x) => sayfalar.add(x)); k.sutunlar.forEach((x) => sutunlar.add(x)); sayfa ??= k.sayfa;
   }
@@ -269,7 +294,26 @@ export async function cek(t: Tanim, gizli: string | null, isci: Isci, sonOzet: s
     case "EPOSTA_IMAP":
       try { return await py("eposta.ek_oku", epostaParametre(t.ayar as Ayar<"EPOSTA_IMAP">, gizli)); }
       catch (e) { if (e instanceof PythonHatasi && e.tur === "FileNotFoundError") return { bos: "Posta kutusuna bağlı, henüz uygun ekli e-posta yok" }; throw e; }
-    case "SYNOLOGY_DSM": { const a = t.ayar as Ayar<"SYNOLOGY_DSM">; return py("synology.oku", { ...nasParametre(a, gizli), yol: a.yol, dosya_deseni: a.desen || null, sayfa: a.sayfa || null, baslik_satiri: a.baslikSatiri }); }
+    case "SYNOLOGY_DSM": {
+      const a = t.ayar as Ayar<"SYNOLOGY_DSM">;
+      if (okunanHedef(t.hedef)) {
+        const { dosyalar } = await nasDosyalari(t, gizli, isci, signal);
+        return { bos: `Synology klasörüne bağlandı, ${dosyalar.length} ${t.hedef === "sgk_rapor" ? "PDF/resim dosyası" : "belge"} görünüyor (okuma motor tarafından yapılır)` };
+      }
+      if (t.hedef === null) {
+        const { tek, dosyalar } = await nasDosyalari(t, gizli, isci, signal);
+        if (tek && !dosyalar.length) throw new Error(`Dosya NAS'ta bulunamadı: ${a.yol}`);
+        if (!dosyalar.length) return { bos: "Synology klasörüne bağlandı, henüz uygun dosya yok" };
+        if (!TABLO_DOSYASI.test(dosyalar[0]!.ad)) return { bos: `Synology klasörüne bağlandı, ${dosyalar.length} dosya görünüyor (${dosyalar[0]!.ad})` };
+      }
+      try { return await py("synology.oku", { ...nasParametre(a, gizli), yol: a.yol, dosya_deseni: a.desen || null, sayfa: a.sayfa || null, baslik_satiri: a.baslikSatiri }); }
+      catch (e) {
+        if (e instanceof PythonHatasi && e.tur === "FileNotFoundError" && !nasYeri(a.yol).tek) {
+          return { bos: "Synology klasörüne bağlandı, henüz uygun Excel/CSV dosyası yok (PDF için 'Açılacağı ekran'ı Genel, Belge Okuyucu veya SGK Raporlu Günler seçin)" };
+        }
+        throw e;
+      }
+    }
   }
 }
 
@@ -296,6 +340,6 @@ export async function kokteGozat(yol: string): Promise<Oge[]> {
   try { return await klasorIci(await gercekKlasor(k), k); } catch (e) { throw hata422(klasorHatasi(e, k)); }
 }
 async function klasorIci(gercek: string, k: string): Promise<Oge[]> {
-  return (await readdir(gercek, { withFileTypes: true })).filter((x) => (x.isDirectory() || (x.isFile() && (TABLO_DOSYASI.test(x.name) || RAPOR_DOSYASI.test(x.name) || /\.(db|sqlite|mdf)$/i.test(x.name)))) && !/^[.~$]/.test(x.name))
+  return (await readdir(gercek, { withFileTypes: true })).filter((x) => (x.isDirectory() || (x.isFile() && (SECILEBILIR_DOSYA.test(x.name) || /\.(db|sqlite|mdf)$/i.test(x.name)))) && !/^[.~$]/.test(x.name))
     .map((x) => ({ ad: x.name, yol: k ? altYol(k, x.name) : x.name, klasor: x.isDirectory() })).sort((a, b) => Number(b.klasor) - Number(a.klasor) || a.ad.localeCompare(b.ad, "tr")).slice(0, 500);
 }

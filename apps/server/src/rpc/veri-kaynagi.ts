@@ -8,12 +8,14 @@
  * Firmaya bağlı kaynak yalnız o firmaya yetkiliye görünür; firmasız kaynağın İÇERİĞİNİ yalnız tüm firmalara yetkili kullanıcı açar.
  * Parola/anahtar hiçbir yanıtta, denetimde ve günlükte dönmez.
  */
-import { mkdir, readFile, realpath, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { extname, join } from "node:path";
 import { islem, type Havuz } from "@bordro/db-pg";
 import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
-import { AYAR_SEMALARI, agOturumu, cek, dosyaTablosu, dosyaTuru, gozat, hataMetni, kaynakYapisi, kokteGozat, parolaAdresi, sutunGizle, TURLER, ZAMAN_ASIMI_MS, type KaynakTuru, type KaynakYapisi, type Oge, type Tanim } from "../kaynak/baglayici.js";
+import { AYAR_SEMALARI, agOturumu, cek, dosyaTablosu, dosyaTuru, gozat, hataMetni, kaynakYapisi, kokteGozat, nasParametre, nasYeri, parolaAdresi, sutunGizle, TURLER, ZAMAN_ASIMI_MS, type Ayar, type KaynakTuru, type KaynakYapisi, type Oge, type Tanim } from "../kaynak/baglayici.js";
 import { gizliCoz, gizliSifrele } from "../kaynak/gizli.js";
 import { sheetOkuYetkili } from "../google/sheets.js";
 import { agPaylasimi, csvdenXlsx, gercekKlasor, hata422, klasorCoz, klasorHatasi, METIN_DOSYASI, dosyaKalibi, okunanHedef, TABLO_DOSYASI, tabloXlsx, tamYol, tara, veriKoku, type Hedef } from "../kaynak/klasor.js";
@@ -82,7 +84,7 @@ async function tanimCoz(db: Havuz, k: Kimlik, ham0: unknown, idHam: unknown, lis
   if (!a.success) throw hata422(semaMesaji(a.error));
   const eski = idHam === undefined || idHam === null ? null : await kaynakGetir(db, k, dogrula(kimlik, idHam));
   if (/[\\/]/.test(g.desen)) throw hata422("Dosya deseni klasör içeremez (ör. *.xlsx ya da puantaj*.xlsx)");
-  if (g.tur === "EXCEL_DOSYA" && (/[*?]/.test(g.desen) || !dosyaKalibi(g.hedef).test(g.desen))) throw hata422(g.hedef === "belge" ? "Dosyanın tam adını yazın (ör. rapor.pdf); Excel, CSV, PDF ve resim okunur" : g.hedef === "sgk_rapor" ? "Dosyanın tam adını yazın (ör. rapor.pdf); PDF ve resim (png, jpg, tif) okunur" : "Dosyanın tam adını yazın (ör. puantaj.xlsx); Excel, LibreOffice (.ods) ve CSV okunur");
+  if (g.tur === "EXCEL_DOSYA" && (/[*?]/.test(g.desen) || !dosyaKalibi(g.hedef).test(g.desen))) throw hata422(g.hedef === "belge" ? "Dosyanın tam adını yazın (ör. rapor.pdf); Excel, CSV, PDF ve resim okunur" : g.hedef === "sgk_rapor" ? "Dosyanın tam adını yazın (ör. rapor.pdf); PDF ve resim (png, jpg, tif) okunur" : g.hedef === null ? "Dosyanın tam adını yazın (ör. rapor.pdf ya da puantaj.xlsx)" : "Dosyanın tam adını yazın (ör. puantaj.xlsx); Excel, LibreOffice (.ods) ve CSV okunur");
   const klasor = dosyaTuru(g.tur) ? klasorCoz(g.klasor ?? "") : null, ayar = a.data as Record<string, unknown>;
   const firmaId = g.firmaId ?? null;
   if (firmaId !== null && !(k.tumFirmalar || firmaErisimi(k, firmaId))) throw new HttpHatasi(404, "bulunamadi", "Firma bulunamadı");
@@ -305,26 +307,48 @@ export const veriKaynagiRotalari: Rota[] = [{
     const x = await icerikIcinGetir(c.db, k, Number(d.kaynak_id), true);
     const degisti = () => new HttpHatasi(409, "dosya-degisti", "Dosya değişmiş ya da kaldırılmış; listeyi yenileyip tekrar deneyin");
     if (Number(d.boyut) > YUKLEME_BOYUT_SINIRI) throw new HttpHatasi(413, "dosya-cok-buyuk", `En çok ${YUKLEME_BOYUT_SINIRI / 1024 / 1024} MB dosya açılabilir`);
-    let icerik: Buffer;
+    const { ayar, gizliMetin } = await baglantiOku(c.db, x.id), gizliSutunlar = ayar.gizliSutunlar as string[] | undefined;
+    const nas = x.tur === "SYNOLOGY_DSM";
+    let icerik: Buffer, ad = d.ad as string, gizli: string | null = null, gecici: string | null = null;
     try {
-      const klasor = await gercekKlasor(x.klasor!), yol = await realpath(join(klasor, d.ad));
-      if (yol !== join(klasor, d.ad)) throw degisti();
-      const s = await stat(yol);
-      if (!s.isFile() || s.size !== Number(d.boyut) || Math.trunc(s.mtimeMs) !== Number(d.degisim_ms)) throw degisti();
-      icerik = await readFile(yol);
-    } catch (e) { throw e instanceof HttpHatasi ? e : (e as NodeJS.ErrnoException).code === "ENOENT" ? degisti() : new HttpHatasi(409, "dosya-okunamadi", "Dosya okunamadı; Excel'de açıksa kapatıp tekrar deneyin"); }
-    let ad = d.ad as string;
-    const { ayar } = await baglantiOku(c.db, x.id), gizliSutunlar = ayar.gizliSutunlar as string[] | undefined;
-    if (gizliSutunlar?.length || (ayar.sayfa && x.hedef === "excel")) {   // yalnız seçilen sayfa ve sütunlar; seçim yoksa dosyanın kendisi (PDKS/Zirve bütün düzeni okur)
-      try {
-        const t = sutunGizle(await dosyaTablosu({ ad, yol: join(await gercekKlasor(x.klasor!), ad), boyut: icerik.length }, ayar, kaynakIscisi(), AbortSignal.timeout(ZAMAN_ASIMI_MS)), gizliSutunlar);
+      let dosyaYolu: string;
+      if (nas) {
+        try { gizli = gizliMetin ? gizliCoz(gizliMetin, x.id) : null; } catch (e) { throw hata422((e as Error).message); }
+        const r = await kaynakIscisi().cagir<{ dosyaB64: string }>("synology.indir", { ...nasParametre(ayar as Ayar<"SYNOLOGY_DSM">, gizli), yol: `${nasYeri(String(ayar.yol)).klasor}/${ad}`, azami_bayt: YUKLEME_BOYUT_SINIRI }, ZAMAN_ASIMI_MS * 2);
+        icerik = Buffer.from(r.dosyaB64, "base64");
+        if (icerik.length > YUKLEME_BOYUT_SINIRI) throw new HttpHatasi(413, "dosya-cok-buyuk", `En çok ${YUKLEME_BOYUT_SINIRI / 1024 / 1024} MB dosya açılabilir`);
+        dosyaYolu = "";
+      } else {
+        const klasor = await gercekKlasor(x.klasor!), yol = await realpath(join(klasor, d.ad));
+        if (yol !== join(klasor, d.ad)) throw degisti();
+        const s = await stat(yol);
+        if (!s.isFile() || s.size !== Number(d.boyut) || Math.trunc(s.mtimeMs) !== Number(d.degisim_ms)) throw degisti();
+        icerik = await readFile(yol);
+        dosyaYolu = yol;
+      }
+      const cevrilecek = TABLO_DOSYASI.test(ad) && (!!gizliSutunlar?.length || (!!ayar.sayfa && x.hedef === "excel") || !/\.xlsx$/i.test(ad));
+      if (cevrilecek && nas && !METIN_DOSYASI.test(ad)) {
+        gecici = await mkdtemp(join(tmpdir(), "tt-vk-"));
+        dosyaYolu = join(gecici, `${randomUUID()}${extname(ad).toLowerCase()}`);
+        await writeFile(dosyaYolu, icerik, { mode: 0o600 });
+      }
+      if (gizliSutunlar?.length || (ayar.sayfa && x.hedef === "excel")) {   // yalnız seçilen sayfa ve sütunlar; seçim yoksa dosyanın kendisi (PDKS/Zirve bütün düzeni okur)
+        const t = sutunGizle(await dosyaTablosu({ ad, yol: dosyaYolu, boyut: icerik.length }, ayar, kaynakIscisi(), AbortSignal.timeout(ZAMAN_ASIMI_MS)), gizliSutunlar);
         if (t.satirlar.length < t.toplam) throw new Error(`Dosyada ${t.toplam} satır var, en çok ${t.satirlar.length} satır aktarılabilir`);
         icerik = await tabloXlsx(t.sutunlar, t.satirlar);
-      } catch (e) { throw hata422(hataMetni(e, null)); }
-      ad = ad.replace(/\.[^.]+$/, ".xlsx");
-    } else if (!/\.xlsx$/i.test(ad)) {   // aktarım ekranları yalnız .xlsx okur
-      icerik = METIN_DOSYASI.test(ad) ? await csvdenXlsx(icerik) : await baskaTablodanXlsx(x, ad);
-      ad = ad.replace(/\.[^.]+$/, ".xlsx");
+        ad = ad.replace(/\.[^.]+$/, ".xlsx");
+      } else if (TABLO_DOSYASI.test(ad) && !/\.xlsx$/i.test(ad)) {   // aktarım ekranları yalnız .xlsx okur
+        icerik = METIN_DOSYASI.test(ad) ? await csvdenXlsx(icerik) : nas
+          ? Buffer.from((await kaynakIscisi().cagir<{ dosyaB64: string }>("excel.cevir", { yol: dosyaYolu }, 60_000)).dosyaB64, "base64")
+          : await baskaTablodanXlsx(x, ad);
+        ad = ad.replace(/\.[^.]+$/, ".xlsx");
+      }
+    } catch (e) {
+      if (e instanceof HttpHatasi) throw e;
+      if (nas) throw hata422(hataMetni(e, gizli));
+      throw (e as NodeJS.ErrnoException).code === "ENOENT" ? degisti() : new HttpHatasi(409, "dosya-okunamadi", "Dosya okunamadı; Excel'de açıksa kapatıp tekrar deneyin");
+    } finally {
+      if (gecici) await rm(gecici, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }).catch(() => undefined);
     }
     await c.db.query("UPDATE veri_kaynagi_dosya SET durum = 'ACILDI', durum_kullanici = $2, durum_zaman = now() WHERE id = $1 AND durum = 'YENI'", [id, k.kullaniciAdi]);
     await denetimYaz(c.db, { kullanici: k.kullaniciAdi, tablo: "veri_kaynagi_dosya", kayitId: id, olay: "DOSYA_ACILDI", yeni: { kaynak: x.id, hedef: x.hedef, boyut: icerik.length }, ip: c.ip });

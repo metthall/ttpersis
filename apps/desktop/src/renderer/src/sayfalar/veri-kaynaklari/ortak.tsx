@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 export const TUR: Record<VeriKaynagiTuru, { ad: string; aciklama: string; ikon: LucideIcon }> = {
   HARICI_SQL: { ad: "Veritabanı", aciklama: "SQL Server, PostgreSQL, MySQL, SQLite, ODBC", ikon: Database },
   EXCEL_DOSYA: { ad: "Excel ya da tablo dosyası", aciklama: "Bu sunucuda ya da ağdaki bir bilgisayarda tek dosya", ikon: FileSpreadsheet },
-  KLASOR: { ad: "Klasör", aciklama: "Bu sunucuda ya da ağda; en yeni dosya okunur", ikon: FolderInput },
+  KLASOR: { ad: "Klasör", aciklama: "Bu sunucuda ya da ağda (PDF, Excel, CSV…)", ikon: FolderInput },
   GOOGLE_SHEETS: { ad: "Google Sheets", aciklama: "Paylaşılan tablo", ikon: Sheet },
   EPOSTA_IMAP: { ad: "E-posta", aciklama: "Gelen postadaki Excel eki", ikon: Mail },
-  SYNOLOGY_DSM: { ad: "Synology NAS", aciklama: "NAS'taki dosya ya da klasör", ikon: HardDrive },
+  SYNOLOGY_DSM: { ad: "Synology NAS", aciklama: "NAS'taki dosya ya da klasör (QuickConnect dahil; PDF, Excel…)", ikon: HardDrive },
   REST_API: { ad: "REST API", aciklama: "Başka bir programın servisi", ikon: Cloud },
 };
 export const HEDEF: Record<VeriKaynagiHedefi, { ad: string; modul: string; aciklama: string }> = {

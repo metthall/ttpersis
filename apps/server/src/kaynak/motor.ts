@@ -3,15 +3,15 @@
  * son veri `veri_kaynagi_veri`ye yazılır. İş tablolarına (personel, puantaj, bordro) YAZMAZ. TT_KAYNAK_ZAMANLAYICI=0 ile kapatılır.
  */
 import type { Havuz } from "@bordro/db-pg";
-import { belgeTemizle } from "../belge-oku/gelen.js";
+import { BELGE_AZAMI, belgeTemizle, klasorBelgeleriOku } from "../belge-oku/gelen.js";
 import { PythonIsci, type Isci } from "../cikti/isci.js";
 import type { Log } from "../log.js";
+import { YUKLEME_BOYUT_SINIRI } from "../rotalar/yukleme.js";
 import type { Zamanlayici } from "../yedek-zamanlayici.js";
-import { agOturumu, cek, dosyaTuru, hataMetni, type CekimSonucu, type KaynakTuru, type Tanim } from "./baglayici.js";
+import { agOturumu, cek, dosyaTuru, hataMetni, nasDosyalari, nasParametre, nasYeri, ZAMAN_ASIMI_MS, type Ayar, type CekimSonucu, type KaynakTuru, type Tanim } from "./baglayici.js";
 import { sheetOkuYetkili } from "../google/sheets.js";
 import { gizliCoz } from "./gizli.js";
-import { okunanHedef, tara, type Hedef } from "./klasor.js";
-import { klasorBelgeleriOku } from "../belge-oku/gelen.js";
+import { dosyalariKaydet, duruldu, okunanHedef, tara, type Hedef } from "./klasor.js";
 import { sgkRaporlariOku } from "./sgk-rapor.js";
 
 const GECMIS = 200;
@@ -36,6 +36,20 @@ export function kaynakCek(db: Havuz, id: number): Promise<void> {
   return p;
 }
 
+async function nasTara(db: Havuz, id: number, t: Tanim, gizli: string | null, py: Isci, hataFirlat: boolean): Promise<void> {
+  let hata: string | null = null;
+  try {
+    const { dosyalar } = await nasDosyalari(t, gizli, py, AbortSignal.timeout(ZAMAN_ASIMI_MS));
+    hata = await dosyalariKaydet(db, id, dosyalar.filter((d) => duruldu(d.ms)).map(({ ad, boyut, ms }) => ({ ad, boyut, ms })));
+  } catch (e) {
+    hata = hataMetni(e, gizli);
+    await db.query("UPDATE veri_kaynagi SET son_tarama = now(), son_hata = $2 WHERE id = $1", [id, hata]);
+    if (hataFirlat) throw e;
+    return;
+  }
+  await db.query("UPDATE veri_kaynagi SET son_tarama = now(), son_hata = $2 WHERE id = $1", [id, hata]);
+}
+
 async function calistir(db: Havuz, id: number): Promise<void> {
   const k = (await db.query("SELECT tur, hedef, klasor, desen, ayar_surum, durum, baglanti_hatasi FROM veri_kaynagi WHERE id = $1 AND aktif", [id])).rows[0];
   if (!k) return;
@@ -45,11 +59,19 @@ async function calistir(db: Havuz, id: number): Promise<void> {
     const b = await baglantiOku(db, id);
     if (b.gizliMetin) gizli = gizliCoz(b.gizliMetin, id);
     const t: Tanim = { tur: k.tur as KaynakTuru, hedef: k.hedef as Hedef | null, klasor: k.klasor, desen: k.desen, ayar: b.ayar };
-    const okunan = dosyaTuru(t.tur) && okunanHedef(t.hedef);
-    if (okunan) await agOturumu(t, gizli, kaynakIscisi());
+    const nas = t.tur === "SYNOLOGY_DSM", okunan = (dosyaTuru(t.tur) || nas) && okunanHedef(t.hedef);
+    if (dosyaTuru(t.tur) && okunan) await agOturumu(t, gizli, kaynakIscisi());
     if (dosyaTuru(t.tur)) await tara(db, { id, hedef: t.hedef, klasor: t.klasor!, desen: t.desen, secilen: t.ayar.dosyalar as string[] | null | undefined });
-    if (okunan) sonuc = { bos: t.hedef === "belge" ? await klasorBelgeleriOku(db, kaynakIscisi(), id, t.klasor!) : (await sgkRaporlariOku(db, kaynakIscisi(), id, t.klasor!)).bilgi };   // tablo okunmaz: dosyalar kendi tablolarına artımlı yazılır
-    else {
+    else if (nas) await nasTara(db, id, t, gizli, kaynakIscisi(), okunan);
+    if (okunan) {
+      const nasIndir = nas
+        ? async (ad: string, azami: number): Promise<Buffer> => Buffer.from((await kaynakIscisi().cagir<{ dosyaB64: string }>("synology.indir", { ...nasParametre(t.ayar as Ayar<"SYNOLOGY_DSM">, gizli), yol: `${nasYeri(String(t.ayar.yol)).klasor}/${ad}`, azami_bayt: azami }, ZAMAN_ASIMI_MS * 2)).dosyaB64, "base64")
+        : null;
+      const yer = nas ? String(t.ayar.yol) : t.klasor!;
+      sonuc = { bos: t.hedef === "belge"
+        ? await klasorBelgeleriOku(db, kaynakIscisi(), id, yer, nasIndir ? (ad) => nasIndir(ad, BELGE_AZAMI) : undefined)
+        : (await sgkRaporlariOku(db, kaynakIscisi(), id, yer, nasIndir ? (ad) => nasIndir(ad, YUKLEME_BOYUT_SINIRI) : undefined)).bilgi };   // tablo okunmaz: dosyalar kendi tablolarına artımlı yazılır
+    } else {
       const son = (await db.query("SELECT ozet FROM veri_kaynagi_veri WHERE kaynak_id = $1", [id])).rows[0]?.ozet as string | undefined;
       sonuc = await cek(t, gizli, kaynakIscisi(), son ?? null, {
         googleSheetsOku: (url, sayfaAdi) => sheetOkuYetkili(db, url, sayfaAdi, false),

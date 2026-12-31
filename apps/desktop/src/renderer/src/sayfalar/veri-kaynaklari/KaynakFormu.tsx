@@ -1,7 +1,7 @@
 /** Veri kaynağı ekleme/düzenleme: tür seç, bağlantıyı gir, dene, kaydet. */
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, FileSpreadsheet, FolderOpen, Loader2, Table2, XCircle } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, FileText, FolderOpen, Loader2, Table2, XCircle } from "lucide-react";
 import type { VeriKaynagi, VeriKaynagiAyar, VeriKaynagiGirdi, VeriKaynagiHedefi, VeriKaynagiOge, VeriKaynagiSurucu, VeriKaynagiTest, VeriKaynagiTuru } from "../../../../shared/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,11 +14,11 @@ import { useCalisma } from "../../calisma";
 import { useSaltOkunur } from "../../uygulama";
 import { DosyaIcerigi } from "./DosyaIcerigi";
 import { DosyaSecici } from "./DosyaSecici";
-import { agYolu, gercekYol, HEDEF, secimSinifi, siklik, TUR, yolBirlestir, yolBol } from "./ortak";
+import { agYolu, gercekYol, HEDEF, okunanHedef, secimSinifi, siklik, TUR, yolBirlestir, yolBol } from "./ortak";
 
 const TABLO: VeriKaynagiAyar = { sayfa: null, baslikSatiri: 1 };
 const BOS_AYAR: Record<VeriKaynagiTuru, VeriKaynagiAyar> = {
-  KLASOR: { ...TABLO, gizliSutunlar: [], dosyalar: [] }, EXCEL_DOSYA: { ...TABLO, gizliSutunlar: [] },
+  KLASOR: { ...TABLO, gizliSutunlar: [], dosyalar: null }, EXCEL_DOSYA: { ...TABLO, gizliSutunlar: [] },
   HARICI_SQL: { motor: "MSSQL", sunucu: "", port: null, veritabani: "", kullanici: "", windowsYetki: false, ssl: false, sorgu: "" },
   GOOGLE_SHEETS: { url: "", sayfaAdi: null },
   REST_API: { url: "", yetki: "YOK", baslikAdi: null, kullanici: null, yontem: "GET", jsonYolu: null },
@@ -27,7 +27,7 @@ const BOS_AYAR: Record<VeriKaynagiTuru, VeriKaynagiAyar> = {
 };
 const MOTOR: Array<[string, string]> = [["MSSQL", "SQL Server"], ["POSTGRESQL", "PostgreSQL"], ["MYSQL", "MySQL / MariaDB"], ["SQLITE", "SQLite dosyası"], ["MSSQL_MDF", "SQL Server dosyası (.mdf)"], ["ODBC", "Windows ODBC bağlantısı"]];
 const SIKLIK = [1, 5, 15, 30, 60, 240, 1440, 0];
-const bos = (tur: VeriKaynagiTuru): VeriKaynagiGirdi => ({ ad: "", tur, hedef: "excel", klasor: "", desen: "*", firmaId: null, aciklama: null, aktif: true, siklikDk: tur === "KLASOR" || tur === "EXCEL_DOSYA" ? 1 : 5, ayar: { ...BOS_AYAR[tur] } });
+const bos = (tur: VeriKaynagiTuru): VeriKaynagiGirdi => ({ ad: "", tur, hedef: tur === "KLASOR" || tur === "SYNOLOGY_DSM" ? null : "excel", klasor: "", desen: "*", firmaId: null, aciklama: null, aktif: true, siklikDk: tur === "KLASOR" || tur === "EXCEL_DOSYA" ? 1 : 5, ayar: { ...BOS_AYAR[tur] } });
 
 function Alan({ ad, not, genis, children }: { ad: string; not?: ReactNode; genis?: boolean; children: ReactNode }) {
   return <label className={cn("block space-y-1 text-xs", genis && "sm:col-span-2")}><span>{ad}</span>{children}{not && <span className="block text-muted-foreground">{not}</span>}</label>;
@@ -81,7 +81,7 @@ export function KaynakFormu({ duzenlenen, kok, kapat, kaydedildi }: { duzenlenen
   const kutu = (k: string, ad: string) => <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!g!.ayar[k]} onChange={(e) => ayar({ [k]: e.target.checked })} /> {ad}</label>;
   const parola = (ad: string, not?: string) => <Alan ad={ad} not={not}><Input type="password" autoComplete="new-password" value={g!.gizli ?? ""} placeholder={gizliVar ? "Kayıtlı, değiştirmek için yazın" : ""} onChange={(e) => deg({ gizli: e.target.value })} /></Alan>;
   const secButonu = (ad: string, yol = "") => <Button type="button" size="sm" variant="outline" disabled={!!mesgul} onClick={() => void listele(yol)}>{mesgul === "liste" ? <Loader2 className="animate-spin" /> : <FolderOpen />} {ad}</Button>;
-  const sayfaAlanlari = () => <><Alan ad="Sayfa adı" not="Boşsa ilk sayfa">{metin("sayfa")}</Alan><Alan ad="Başlık satırı">{sayiAlani("baslikSatiri", "1")}</Alan></>;
+  const sayfaAlanlari = (not = "Boşsa ilk sayfa") => <><Alan ad="Sayfa adı" not={not}>{metin("sayfa")}</Alan><Alan ad="Başlık satırı">{sayiAlani("baslikSatiri", "1")}</Alan></>;
 
   const yolYaz = (y: string) => {   // başka dosyanın sayfa ve sütun seçimi yeni dosyaya taşınmaz
     const [klasor, ad] = g!.tur === "KLASOR" ? [y, g!.desen] : yolBol(y);
@@ -108,6 +108,7 @@ export function KaynakFormu({ duzenlenen, kok, kapat, kaydedildi }: { duzenlenen
         )) : (
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void kaydet(); }}>
             <Alan ad="Ad" genis><Input required autoFocus minLength={2} value={g.ad} placeholder="Aylık PDKS" onChange={(e) => deg({ ad: e.target.value })} /></Alan>
+            <Alan ad="Açılacağı ekran" genis><select className={secimSinifi} value={g.hedef ?? ""} onChange={(e) => deg({ hedef: (e.target.value || null) as VeriKaynagiHedefi | null })}><option value="">Genel (tüm ekranlarda seçilir — PDF, Excel, CSV…)</option>{Object.entries(HEDEF).map(([k, h]) => <option key={k} value={k}>{h.ad} ({h.aciklama})</option>)}</select></Alan>
 
             {(g.tur === "KLASOR" || g.tur === "EXCEL_DOSYA") && <>
               <Alan genis ad={g.tur === "KLASOR" ? "Klasör" : "Dosya"} not={<>Sunucu PC'deyse tam yolu yazın ya da Seç ile bulun. Başka bir bilgisayardaysa klasör orada paylaşılmış olmalı; adresi şöyle yazılır: <span className="font-mono">\\bilgisayar\paylasim</span></>}>
@@ -121,7 +122,7 @@ export function KaynakFormu({ duzenlenen, kok, kapat, kaydedildi }: { duzenlenen
                 <Alan ad="O bilgisayarın ya da NAS'ın kullanıcı adı" not="Örnek: OFIS-PC\ayse. Paylaşım herkese açıksa boş bırakın.">{metin("kullanici")}</Alan>
                 {!!g.ayar.kullanici && parola("Ağ parolası", "Şifreli saklanır, ekranda bir daha görünmez")}
               </>}
-              {g.tur === "KLASOR" && !Array.isArray(g.ayar.dosyalar) && <Alan genis ad="Dosya deseni" not="* hepsi demektir. Örnek: puantaj*.xlsx. Excel (xlsx, xlsm, xlsb, xls), LibreOffice (ods) ve CSV okunur; SGK Raporlu Günler hedefinde PDF ve resim (pdf, png, jpg, tif) okunur."><Input required value={g.desen} onChange={(e) => deg({ desen: e.target.value })} /></Alan>}
+              {g.tur === "KLASOR" && !Array.isArray(g.ayar.dosyalar) && <Alan genis ad="Dosya deseni" not="* hepsi demektir (ör. *.pdf ya da puantaj*.xlsx). Genel kaynakta PDF, resim, Excel, CSV, XML vb.; SGK Raporlu Günler'de PDF ve resim; Belge Okuyucu'da belge ve tablolar; Excel/PDKS/Zirve hedeflerinde yalnız tablo dosyaları okunur."><Input required value={g.desen} onChange={(e) => deg({ desen: e.target.value })} /></Alan>}
               <DosyaIcerigi girdi={g} id={id} tetik={tetik} ayar={ayar} />
             </>}
 
@@ -178,8 +179,10 @@ export function KaynakFormu({ duzenlenen, kok, kapat, kaydedildi }: { duzenlenen
               <Alan ad="Kullanıcı adı" not="İki adımlı girişi olmayan, yalnız okuma yetkili bir kullanıcı açın">{metin("kullanici", { zorunlu: true })}</Alan>
               {parola("Parola")}
               <Alan ad="Klasör ya da dosya"><div className="flex gap-1">{metin("yol", { yer: "/ortak/raporlar", zorunlu: true })}{secButonu("Seç")}</div></Alan>
-              <Alan ad="Dosya deseni">{metin("desen", { yer: "*.xlsx" })}</Alan>
-              {sayfaAlanlari()}
+              <Alan ad="Dosya deseni">{metin("desen", { yer: "* (ör. *.pdf ya da *.xlsx)" })}</Alan>
+              {okunanHedef(g.hedef)
+                ? <p className="text-xs text-muted-foreground sm:col-span-2">Klasördeki yeni {g.hedef === "belge" ? "belgeler" : "PDF/resimler"} sunucu tarafından artımlı okunur.</p>
+                : sayfaAlanlari(g.hedef === null ? "Yalnız Excel/CSV için; PDF'te boş bırakın" : "Boşsa ilk sayfa")}
               <div className="sm:col-span-2">{kutu("sslYoksay", "NAS'ın kendi sertifikasını kabul et (yalnız şirket içi ağda)")}</div>
             </>}
 
@@ -193,9 +196,16 @@ export function KaynakFormu({ duzenlenen, kok, kapat, kaydedildi }: { duzenlenen
             {liste && (
               <div className="rounded border sm:col-span-2">
                 <div className="flex items-center justify-between border-b px-2 py-1 text-xs text-muted-foreground"><span className="font-mono">{liste.yol || (g.tur === "HARICI_SQL" ? "Tablolar" : "/")}</span>
-                  <span>{liste.yol && <Button type="button" size="sm" variant="ghost" onClick={() => void listele(liste.yol.split("/").slice(0, -1).join("/"))}>Üst klasör</Button>}<Button type="button" size="sm" variant="ghost" onClick={() => setListe(null)}>Kapat</Button></span></div>
+                  <span>
+                    {g.tur === "SYNOLOGY_DSM" && liste.yol && <Button type="button" size="sm" variant="outline" onClick={() => { ayar({ yol: liste.yol }); setListe(null); }}>Bu klasörü seç</Button>}
+                    {liste.yol && <Button type="button" size="sm" variant="ghost" onClick={() => void listele(liste.yol.split("/").slice(0, -1).join("/"))}>Üst klasör</Button>}
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setListe(null)}>Kapat</Button>
+                  </span></div>
                 <div className="max-h-44 overflow-auto p-1">
-                  {liste.ogeler.map((o) => { const I = o.klasor ? FolderOpen : g.tur === "HARICI_SQL" ? Table2 : FileSpreadsheet; return <button key={o.yol} type="button" onClick={() => sec(o)} className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted"><I className="size-4 text-muted-foreground" />{o.ad}</button>; })}
+                  {liste.ogeler.map((o) => {
+                    const I = o.klasor ? FolderOpen : g.tur === "HARICI_SQL" ? Table2 : /\.(xlsx|xlsm|xlsb|xls|ods|csv|tsv)$/i.test(o.ad) ? FileSpreadsheet : FileText;
+                    return <button key={o.yol} type="button" onClick={() => sec(o)} className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted"><I className="size-4 text-muted-foreground" />{o.ad}</button>;
+                  })}
                   {!liste.ogeler.length && <p className="p-2 text-xs text-muted-foreground">Burada bir şey yok.</p>}
                 </div>
               </div>
@@ -203,9 +213,8 @@ export function KaynakFormu({ duzenlenen, kok, kapat, kaydedildi }: { duzenlenen
 
             <hr className="sm:col-span-2" />
             <Alan ad="Veri ne sıklıkla çekilsin"><select className={secimSinifi} value={g.siklikDk} onChange={(e) => deg({ siklikDk: Number(e.target.value) })}>{[...new Set([...SIKLIK, g.siklikDk])].map((d) => <option key={d} value={d}>{siklik(d)}</option>)}</select></Alan>
-            <Alan ad="Açılacağı ekran"><select className={secimSinifi} value={g.hedef ?? ""} onChange={(e) => deg({ hedef: (e.target.value || null) as VeriKaynagiHedefi | null })}><option value="">Yok, yalnız burada izlensin</option>{Object.entries(HEDEF).map(([k, h]) => <option key={k} value={k}>{h.ad} ({h.aciklama})</option>)}</select></Alan>
             <Alan ad="Firma"><select className={secimSinifi} value={g.firmaId ?? ""} onChange={(e) => deg({ firmaId: e.target.value ? Number(e.target.value) : null })}><option value="">Üst çubukta seçili olan</option>{firmalar.map((f) => <option key={f.id} value={f.id}>{f.unvan}</option>)}</select></Alan>
-            <Alan ad="Açıklama"><Input value={g.aciklama ?? ""} onChange={(e) => deg({ aciklama: e.target.value || null })} /></Alan>
+            <Alan genis ad="Açıklama"><Input value={g.aciklama ?? ""} onChange={(e) => deg({ aciklama: e.target.value || null })} /></Alan>
             <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={g.aktif} onChange={(e) => deg({ aktif: e.target.checked })} /> Bağlantı açık olsun</label>
 
             {test && (

@@ -9,16 +9,13 @@ import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import type { Isci } from "../cikti/isci.js";
 import { YUKLEME_BOYUT_SINIRI } from "../rotalar/yukleme.js";
-import { agOturumu, altYol, dosyaTablosu, nasParametre, sutunGizle, ZAMAN_ASIMI_MS, type Ayar, type Oge, type Tanim } from "./baglayici.js";
-import { csvdenXlsx, desenUyar, gercekKlasor, klasorHatasi, METIN_DOSYASI, SECILEBILIR_DOSYA, TABLO_DOSYASI, tabloXlsx } from "./klasor.js";
+import { agOturumu, altYol, dosyaTablosu, nasParametre, nasYeri, sutunGizle, ZAMAN_ASIMI_MS, type Ayar, type Oge, type Tanim } from "./baglayici.js";
+import { csvdenXlsx, desenUyar, duruldu, gercekKlasor, klasorHatasi, METIN_DOSYASI, SECILEBILIR_DOSYA, TABLO_DOSYASI, tabloXlsx } from "./klasor.js";
 
 export interface SecimKaynagi { tanim: Tanim; gizli: string | null; altKlasor: boolean }
 export interface SecimListesi { klasorler: string[]; dosyalar: Array<{ ad: string; boyut: number; degisim: string }>; kisaltildi: boolean }
 
 const ENCOK = 500;
-const DURULMA_MS = 3000;
-/** Az önce değişmiş dosya kopyalanıyor olabilir; saati ileride olan dosya bu yüzden gizli kalmaz. */
-const duruldu = (ms: number): boolean => { const gecen = Date.now() - ms; return gecen < 0 || gecen >= DURULMA_MS; };
 const uzanti = (ad: string): string => extname(ad).slice(1).toLowerCase();
 /** Boş liste: ekran her dosyayı kabul ediyor. */
 const kabul = (ad: string, uzantilar: string[]): boolean =>
@@ -26,18 +23,13 @@ const kabul = (ad: string, uzantilar: string[]): boolean =>
 
 const nasMi = (t: Tanim): boolean => t.tur === "SYNOLOGY_DSM";
 const isaretli = (t: Tanim): string[] | null => (t.ayar.dosyalar as string[] | null | undefined) ?? null;
-/** NAS kaynağı tek dosyaya da bağlanabilir: o zaman klasörü ve yalnız o dosya. */
-function nasYeri(t: Tanim): { klasor: string; tek: string | null } {
-  const y = `/${String(t.ayar.yol).split("/").filter(Boolean).join("/")}`, i = y.lastIndexOf("/");
-  return TABLO_DOSYASI.test(y) ? { klasor: y.slice(0, i), tek: y.slice(i + 1) } : { klasor: y === "/" ? "" : y, tek: null };
-}
-const altKlasorlu = (s: SecimKaynagi): boolean => s.altKlasor && s.tanim.tur !== "EXCEL_DOSYA" && !isaretli(s.tanim) && !(nasMi(s.tanim) && nasYeri(s.tanim).tek);
+const altKlasorlu = (s: SecimKaynagi): boolean => s.altKlasor && s.tanim.tur !== "EXCEL_DOSYA" && !isaretli(s.tanim) && !(nasMi(s.tanim) && nasYeri(String(s.tanim.ayar.yol)).tek);
 
 const gizliSutunlu = (t: Tanim): boolean => !!(t.ayar.gizliSutunlar as string[] | undefined)?.length;
 
 function dosyaUygun(t: Tanim, ad: string): boolean {
   if (/^[.~]/.test(ad) || (gizliSutunlu(t) && !TABLO_DOSYASI.test(ad))) return false;   // gizli sütun yalnız tablodan ayıklanabilir: PDF, metin ve resim verilmez
-  if (nasMi(t)) { const { tek } = nasYeri(t); return tek ? ad === tek : desenUyar(String(t.ayar.desen || "*"), ad); }
+  if (nasMi(t)) { const { tek } = nasYeri(String(t.ayar.yol)); return tek ? ad === tek : desenUyar(String(t.ayar.desen || "*"), ad); }
   return desenUyar(t.desen, ad) && (isaretli(t)?.includes(ad) ?? true);
 }
 function altDenetle(s: SecimKaynagi, alt: string[]): void {
@@ -62,7 +54,7 @@ export async function secimListesi(s: SecimKaynagi, alt: string[], uzantilar: st
   const t = s.tanim, uygun = (ad: string) => dosyaUygun(t, ad) && kabul(ad, uzantilar);
   let klasorler: string[], dosyalar: Array<{ ad: string; boyut: number; ms: number }>;
   if (nasMi(t)) {
-    const yol = [nasYeri(t).klasor, ...alt].join("/");
+    const yol = [nasYeri(String(t.ayar.yol)).klasor, ...alt].join("/");
     const l = await isci.cagir<Array<Oge & { boyut: number; mtime: number }>>("synology.klasorler", { ...nasParametre(t.ayar as Ayar<"SYNOLOGY_DSM">, s.gizli), yol: yol || null, ayrinti: true }, ZAMAN_ASIMI_MS);
     klasorler = l.filter((o) => o.klasor).map((o) => o.ad);
     dosyalar = l.filter((o) => !o.klasor && uygun(o.ad) && duruldu(o.mtime * 1000)).map((o) => ({ ad: o.ad, boyut: o.boyut, ms: o.mtime * 1000 }));
@@ -90,7 +82,7 @@ export async function secimDosyasi(s: SecimKaynagi, yol: string[], uzantilar: st
   const buyuk = () => new Error(`${ad} çok büyük (en çok ${YUKLEME_BOYUT_SINIRI / 1024 / 1024} MB); dosyayı bilgisayardan seçin`);
   let icerik: Buffer;
   if (nasMi(t)) {
-    const r = await isci.cagir<{ dosyaB64: string }>("synology.indir", { ...nasParametre(t.ayar as Ayar<"SYNOLOGY_DSM">, s.gizli), yol: [nasYeri(t).klasor, ...yol].join("/"), azami_bayt: YUKLEME_BOYUT_SINIRI }, ZAMAN_ASIMI_MS * 2);
+    const r = await isci.cagir<{ dosyaB64: string }>("synology.indir", { ...nasParametre(t.ayar as Ayar<"SYNOLOGY_DSM">, s.gizli), yol: [nasYeri(String(t.ayar.yol)).klasor, ...yol].join("/"), azami_bayt: YUKLEME_BOYUT_SINIRI }, ZAMAN_ASIMI_MS * 2);
     icerik = Buffer.from(r.dosyaB64, "base64");
   } else {
     const tam = join(await yerelKlasor(s, alt, isci), ad);
