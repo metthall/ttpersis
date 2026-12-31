@@ -775,6 +775,300 @@ def _ciz_agac(ax: plt.Axes, veri: dict[str, Any], tema: dict[str, Any], renk_idx
             ax.text(mx, my, ad, ha="center", va="center", fontsize=6.5 if d <= 2 else 5.8, color=tema["baslik"], fontweight="bold", zorder=4)
 
 
+def _ciz_halka(ax: plt.Axes, veri: dict[str, Any], tema: dict[str, Any], renk_idx: int) -> None:
+    """Donut / pay dağılımı: solda halka + merkez özet, sağda renkli yüzdeli liste."""
+    degerler = _dizi(veri, "degerler")
+    ham_etiketler = veri.get("etiketler") or []
+    if len(ham_etiketler) != len(degerler):
+        raise ValueError("halka: etiketler ve degerler uzunluğu eşit olmalı")
+    _nokta_kontrol(len(degerler), "halka")
+    etiketler = [_kisalt(e, 16) for e in ham_etiketler]
+    if np.any(degerler < 0):
+        raise ValueError("halka: negatif değer desteklenmez")
+    toplam = float(np.sum(degerler))
+    if not math.isfinite(toplam) or toplam <= 0:
+        raise ValueError("halka: toplam sıfırdan büyük ve sonlu olmalı")
+
+    birim = _kisalt(veri.get("birim", ""), 16)
+    # En çok 8 dilim; fazlası "Diğer" olarak toplanır
+    ciftler = sorted(zip(etiketler, degerler.tolist()), key=lambda x: x[1], reverse=True)
+    if len(ciftler) > 8:
+        diger = sum(v for _, v in ciftler[7:])
+        ciftler = ciftler[:7] + [("Diğer", diger)]
+    ciftler = [(e, v) for e, v in ciftler if v > 0]
+    v_son = [v for _, v in ciftler]
+    renkler = [_renk(tema, renk_idx + i) for i in range(len(v_son))]
+
+    ax.set_facecolor(tema["kart_ic"])
+    ax.axis("off")
+
+    # Dilimleri çiz
+    ax.pie(
+        v_son,
+        colors=renkler,
+        startangle=90,
+        counterclock=False,
+        radius=0.84,
+        center=(-0.28, 0.0),
+        wedgeprops={"width": 0.28, "edgecolor": tema["kart_ic"], "linewidth": 2.0},
+    )
+    # ax.pie eksen sınırlarını sıfırladığı için xlim/ylim çağrısını pie sonrası yap
+    ax.set_xlim(-1.22, 2.48)
+    ax.set_ylim(-1.02, 1.02)
+    ax.set_aspect("equal")
+
+    ham_merkez = veri.get("merkezMetin")
+    merkez_metin = _kisalt(_sayi_yaz(toplam, birim) if (ham_merkez is None or str(ham_merkez) == "") else ham_merkez, 14)
+    ham_alt = veri.get("merkezAlt")
+    merkez_alt = _kisalt("toplam" if (ham_alt is None or str(ham_alt) == "") else ham_alt, 14)
+    ax.text(-0.28, 0.06, merkez_metin, ha="center", va="center", fontsize=11.0, fontweight="bold", color=tema["baslik"], zorder=4)
+    ax.text(-0.28, -0.14, merkez_alt, ha="center", va="center", fontsize=6.6, color=tema["soluk"], zorder=4)
+
+    # Sağda çakışmasız liste
+    n = len(v_son)
+    y_ust = 0.68 if n <= 6 else 0.78
+    y_alt = -0.68 if n <= 6 else -0.78
+    adim = 0.0 if n == 1 else (y_ust - y_alt) / (n - 1)
+    for i, (ad, val) in enumerate(ciftler):
+        yy = 0.0 if n == 1 else y_ust - i * adim
+        yuzde = (val / toplam) * 100.0
+        yuzde_yazi = "<%1" if 0 < yuzde < 0.5 else f"%{yuzde:.0f}"
+        ax.scatter([0.82], [yy], s=32, color=renkler[i], edgecolor="none", zorder=4)
+        ax.text(0.92, yy, _kisalt(ad, 15), ha="left", va="center", fontsize=6.8, color=tema["metin"], zorder=4)
+        ax.text(2.40, yy, yuzde_yazi, ha="right", va="center", fontsize=6.8, fontweight="bold", color=renkler[i], zorder=4)
+
+
+def _ciz_selale(ax: plt.Axes, veri: dict[str, Any], tema: dict[str, Any], renk_idx: int) -> None:
+    """Şelale / maliyet köprüsü: toplamlar 0'dan, ara adımlar önceki toplamdan çizilir."""
+    degerler = _dizi(veri, "degerler")
+    ham_etiketler = veri.get("etiketler") or []
+    if len(ham_etiketler) != len(degerler):
+        raise ValueError("selale: etiketler ve degerler uzunluğu eşit olmalı")
+    _nokta_kontrol(len(degerler), "selale")
+    etiketler = [_kisalt(e, 11) for e in ham_etiketler]
+
+    ham_toplamlar = veri.get("toplamlar")
+    if ham_toplamlar is None:
+        toplamlar: set[int] = set()
+    elif isinstance(ham_toplamlar, list):
+        toplamlar = {int(i) for i in ham_toplamlar if not isinstance(i, bool) and 0 <= int(i) < len(degerler)}
+    else:
+        raise ValueError("selale: 'toplamlar' indeks listesi olmalı")
+    birim = _kisalt(veri.get("birim", ""), 16)
+    renk_toplam = _renk(tema, renk_idx + 1)
+    renk_artis = _renk(tema, 0)
+    renk_azalis = tema["uyari"]
+
+    baslangic: list[float] = []
+    yukseklik: list[float] = []
+    renkler: list[str] = []
+    seviye = 0.0
+    bitis_noktalari: list[float] = []
+
+    for i, v in enumerate(degerler.tolist()):
+        if i in toplamlar:
+            baslangic.append(0.0)
+            yukseklik.append(v)
+            renkler.append(renk_toplam)
+            seviye = v
+        else:
+            baslangic.append(seviye)
+            yukseklik.append(v)
+            renkler.append(renk_artis if v >= 0 else renk_azalis)
+            seviye += v
+        bitis_noktalari.append(seviye)
+
+    _eksen_sadele(ax, tema, y_izgara=True, x_izgara=False)
+    pos = np.arange(len(degerler))
+    ax.bar(pos, yukseklik, bottom=baslangic, width=0.58, color=renkler, alpha=0.92, edgecolor="none", zorder=3)
+
+    # Çubuklar arası ince kesikli köprü çizgileri
+    for i in range(len(degerler) - 1):
+        ax.plot([pos[i] + 0.29, pos[i + 1] - 0.29], [bitis_noktalari[i], bitis_noktalari[i]], color=tema["soluk"], linestyle=":", linewidth=0.9, zorder=2.5)
+
+    tum_uclar = [0.0] + baslangic + [b + h for b, h in zip(baslangic, yukseklik)]
+    ymin, ymax = min(tum_uclar), max(tum_uclar)
+    span = max(ymax - ymin, 1.0)
+    ax.set_ylim(ymin - (span * 0.18 if ymin < 0 else 0.0), ymax + span * 0.24)
+    if ymin < 0:
+        ax.axhline(0, color=tema["kart_kenar"], linewidth=0.9, zorder=2.5)
+
+    for i, (b, h, v) in enumerate(zip(baslangic, yukseklik, degerler.tolist())):
+        if i in toplamlar:
+            etiket = _sayi_yaz(v, birim)
+            yy = (v + span * 0.03) if v >= 0 else (v - span * 0.03)
+            va = "bottom" if v >= 0 else "top"
+        else:
+            on = "+" if v > 0 else ""
+            etiket = f"{on}{_sayi_yaz(v, birim)}"
+            ust = max(b, b + h)
+            alt = min(b, b + h)
+            yy = (ust + span * 0.03) if v >= 0 else (alt - span * 0.03)
+            va = "bottom" if v >= 0 else "top"
+        ax.text(pos[i], yy, etiket, ha="center", va=va, fontsize=6.4, fontweight="bold", color=tema["metin"])
+
+    ax.set_xticks(pos)
+    rot = 20 if max((len(e) for e in etiketler), default=0) > 7 or len(etiketler) > 6 else 0
+    ax.set_xticklabels(etiketler, color=tema["metin"], fontsize=6.7, rotation=rot, ha="right" if rot else "center")
+    ax.yaxis.set_major_locator(plt.MaxNLocator(4))
+
+
+def _ciz_hedef_halka(ax: plt.Axes, veri: dict[str, Any], tema: dict[str, Any], renk_idx: int) -> None:
+    """Eşyükselti hedef halkaları üzerinde yakınsama izi (Adam / SGD estetiği)."""
+    x = _dizi(veri, "x")
+    y = _dizi(veri, "y")
+    if x.size != y.size:
+        raise ValueError("hedef_halka: x ve y uzunluğu eşit olmalı")
+    _nokta_kontrol(x.size, "hedef_halka")
+
+    ham_hx = veri.get("hedefX")
+    ham_hy = veri.get("hedefY")
+    if isinstance(ham_hx, bool) or isinstance(ham_hy, bool):
+        raise ValueError("hedef_halka: hedef koordinatları sayı olmalı")
+    hx = float(x[-1]) if ham_hx is None else float(ham_hx)
+    hy = float(y[-1]) if ham_hy is None else float(ham_hy)
+    if not (math.isfinite(hx) and math.isfinite(hy)):
+        raise ValueError("hedef_halka: hedef koordinatları geçersiz")
+
+    etiketler = veri.get("etiketler") or []
+    iz_renk = _renk(tema, renk_idx + 1)
+    halka_renk = _renk(tema, renk_idx + 4)
+    hedef_renk = _renk(tema, 0)
+
+    _eksen_sadele(ax, tema, y_izgara=True, x_izgara=True)
+    x_span = float(np.max(np.abs(x - hx)))
+    y_span = float(np.max(np.abs(y - hy)))
+    xr = max(x_span, float(np.std(x)) * 0.5, 1e-6)
+    yr = max(y_span, float(np.std(y)) * 0.5, 1e-6)
+
+    for k in (0.28, 0.52, 0.78, 1.04, 1.32):
+        el = Ellipse(
+            xy=(hx, hy),
+            width=xr * 2.0 * k,
+            height=yr * 2.0 * k,
+            facecolor="none",
+            edgecolor=to_rgba(halka_renk, 0.34 - k * 0.16),
+            linewidth=0.9,
+            zorder=1.5,
+        )
+        ax.add_patch(el)
+
+    _cizgi_glow(ax, x, y, iz_renk, tema, lw=2.0, zorder=3)
+    ax.scatter(x, y, s=18, color=iz_renk, edgecolor=tema["kart_ic"], linewidth=0.5, zorder=3.5)
+    # Başlangıç ve bitiş
+    ax.scatter([x[0]], [y[0]], s=46, color=_renk(tema, renk_idx + 2), edgecolor=tema["kart_ic"], linewidth=0.9, zorder=4.2)
+    ax.scatter([x[-1]], [y[-1]], s=62, color=hedef_renk, edgecolor=tema["kart_ic"], linewidth=1.0, zorder=4.5)
+    # Hedef noktası çift halka
+    ax.scatter([hx], [hy], s=140, facecolors="none", edgecolors=hedef_renk, linewidths=1.3, zorder=4.0)
+    ax.scatter([hx], [hy], s=26, color=hedef_renk, zorder=4.4)
+
+    if len(etiketler) == x.size and x.size >= 2:
+        ax.annotate(_kisalt(etiketler[0], 8), (x[0], y[0]), xytext=(5, 5), textcoords="offset points", fontsize=6.3, color=_renk(tema, renk_idx + 2), fontweight="bold")
+        ax.annotate(_kisalt(etiketler[-1], 8), (x[-1], y[-1]), xytext=(5, -10), textcoords="offset points", fontsize=6.3, color=hedef_renk, fontweight="bold")
+
+    ax.margins(x=0.18, y=0.20)
+    x_ad = _metin_suz(veri.get("xAd", ""))
+    y_ad = _metin_suz(veri.get("yAd", ""))
+    if x_ad:
+        ax.set_xlabel(x_ad, color=tema["soluk"], fontsize=6.9, labelpad=3)
+    if y_ad:
+        ax.set_ylabel(y_ad, color=tema["soluk"], fontsize=6.9, labelpad=3)
+    ax.xaxis.set_major_locator(plt.MaxNLocator(4))
+    ax.yaxis.set_major_locator(plt.MaxNLocator(4))
+
+
+def _ciz_akis_agi(ax: plt.Axes, veri: dict[str, Any], tema: dict[str, Any], renk_idx: int) -> None:
+    """Katmanlı akış ağı (Backprop / DQN / Viterbi estetiği)."""
+    katmanlar = veri.get("katmanlar") or []
+    baglar = veri.get("baglar") or []
+    if not isinstance(katmanlar, list) or len(katmanlar) < 2 or len(katmanlar) > 4:
+        raise ValueError("akis_agi: 2..4 katman gerekli")
+    if not isinstance(baglar, list) or len(baglar) == 0:
+        raise ValueError("akis_agi: 'baglar' boş olamaz")
+    if len(baglar) > 200:
+        raise ValueError(f"akis_agi: en çok 200 bağ desteklenir (gelen: {len(baglar)})")
+
+    ax.set_facecolor(tema["kart_ic"])
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    konum: dict[str, tuple[float, float, int]] = {}
+    dugum_bilgi: list[tuple[float, float, int, str, str | None]] = []
+    n_kat = len(katmanlar)
+    xs = [0.14 + i * (0.72 / (n_kat - 1)) for i in range(n_kat)]
+
+    for ki, kat in enumerate(katmanlar):
+        if not isinstance(kat, list) or len(kat) == 0 or len(kat) > 6:
+            raise ValueError(f"akis_agi: katman #{ki + 1} 1..6 düğüm içermeli")
+        m = len(kat)
+        ys = [0.5] if m == 1 else [0.82 - j * (0.64 / (m - 1)) for j in range(m)]
+        for j, d in enumerate(kat):
+            if not isinstance(d, dict):
+                raise ValueError("akis_agi: her düğüm nesne (dict) olmalı")
+            did = str(d.get("id") or "")
+            if not did:
+                raise ValueError("akis_agi: her düğümde 'id' alanı gerekli")
+            if did in konum:
+                raise ValueError(f"akis_agi: tekrarlanan düğüm id '{did}'")
+            konum[did] = (xs[ki], ys[j], ki)
+            dugum_bilgi.append((xs[ki], ys[j], ki, _kisalt(d.get("ad") or did, 13), _kisalt(d.get("deger"), 9) if d.get("deger") is not None else None))
+
+    gecerli_baglar: list[tuple[str, str, float]] = []
+    for b in baglar:
+        if not isinstance(b, dict):
+            continue
+        k_id = str(b.get("kaynak") if b.get("kaynak") is not None else "")
+        h_id = str(b.get("hedef") if b.get("hedef") is not None else "")
+        if k_id not in konum or h_id not in konum:
+            continue
+        ham_val = b.get("deger", 1.0)
+        if ham_val is None or isinstance(ham_val, bool):
+            raise ValueError("akis_agi: bağ 'deger' alanı sayı olmalı")
+        val = float(ham_val)
+        if not math.isfinite(val) or val < 0:
+            raise ValueError("akis_agi: bağ değerleri sonlu ve negatif olmamalı")
+        gecerli_baglar.append((k_id, h_id, val))
+
+    if not gecerli_baglar:
+        raise ValueError("akis_agi: düğümlerle eşleşen geçerli bağ yok")
+    max_v = max(v for _, _, v in gecerli_baglar) or 1.0
+
+    for k_id, h_id, val in gecerli_baglar:
+        x0, y0, ki = konum[k_id]
+        x1, y1, _ = konum[h_id]
+        lw = 1.0 + 4.2 * (val / max_v)
+        c = _renk(tema, renk_idx + ki)
+        t = np.linspace(0.0, 1.0, 40)
+        s = t * t * (3.0 - 2.0 * t)
+        bx = x0 + (x1 - x0) * t
+        by = y0 + (y1 - y0) * s
+        ax.plot(bx, by, color=c, linewidth=lw * 1.6, alpha=0.14 if tema["koyu"] else 0.12, solid_capstyle="round", zorder=1.2)
+        ax.plot(bx, by, color=c, linewidth=lw, alpha=0.68 if tema["koyu"] else 0.62, solid_capstyle="round", zorder=1.5)
+
+    for mx, my, ki, ad, deg in dugum_bilgi:
+        c = _renk(tema, renk_idx + ki)
+        kw_d = 0.21 if n_kat <= 3 else 0.17
+        kh_d = 0.14
+        ax.add_patch(
+            FancyBboxPatch(
+                (mx - kw_d / 2, my - kh_d / 2),
+                kw_d,
+                kh_d,
+                boxstyle="round,pad=0.008,rounding_size=0.03",
+                facecolor=tema["etiket_zemin"],
+                edgecolor=c,
+                linewidth=1.2,
+                zorder=3,
+            )
+        )
+        if deg:
+            ax.text(mx, my + kh_d * 0.15, ad, ha="center", va="center", fontsize=6.1, color=tema["baslik"], fontweight="bold", zorder=4)
+            ax.text(mx, my - kh_d * 0.22, deg, ha="center", va="center", fontsize=5.6, color=c, fontweight="bold", zorder=4)
+        else:
+            ax.text(mx, my, ad, ha="center", va="center", fontsize=6.2, color=tema["baslik"], fontweight="bold", zorder=4)
+
+
 CIZICILER = {
     "cubuk": _ciz_cubuk,
     "cizgi_bant": _ciz_cizgi_bant,
@@ -785,6 +1079,10 @@ CIZICILER = {
     "esik_egri": _ciz_esik_egri,
     "basamak_yol": _ciz_basamak_yol,
     "agac": _ciz_agac,
+    "halka": _ciz_halka,
+    "selale": _ciz_selale,
+    "hedef_halka": _ciz_hedef_halka,
+    "akis_agi": _ciz_akis_agi,
 }
 
 
@@ -924,7 +1222,7 @@ def uret(spec: dict[str, Any], yol: str, bicim: str = "png") -> dict[str, Any]:
             fig.patches.append(aksan)
 
             # Kart içi çizim alanı (başlık ve alt etiket kartın alt bandında sabitlenir)
-            ic_sol = x0 + (0.46 if kart["tur"] != "agac" else 0.14) / fig_w
+            ic_sol = x0 + (0.14 if kart["tur"] in ("agac", "halka", "akis_agi") else 0.46) / fig_w
             if kart["tur"] == "cubuk" and kart["veri"].get("yatay"):
                 ic_sol = x0 + 0.92 / fig_w
             elif kart["tur"] == "isi_haritasi":
@@ -932,8 +1230,8 @@ def uret(spec: dict[str, Any], yol: str, bicim: str = "png") -> dict[str, Any]:
             elif kart["tur"] == "yogunluk":
                 ic_sol = x0 + 0.26 / fig_w
 
-            ic_sag = x0 + kw - 0.18 / fig_w
-            ic_alt = y0 + (0.86 if kart["tur"] in ("cubuk", "dagilim_bant", "kume_aykiri", "yogunluk", "esik_egri") else 0.76) / fig_h
+            ic_sag = x0 + kw - (0.14 if kart["tur"] in ("agac", "halka", "akis_agi") else 0.18) / fig_w
+            ic_alt = y0 + (0.86 if kart["tur"] in ("cubuk", "dagilim_bant", "kume_aykiri", "yogunluk", "esik_egri", "selale", "hedef_halka") else 0.72) / fig_h
             ic_ust = y0 + kh - (0.42 if kart["tur"] == "kume_aykiri" else 0.32) / fig_h
             ax = fig.add_axes([ic_sol, ic_alt, ic_sag - ic_sol, ic_ust - ic_alt])
             ax.set_zorder(1)

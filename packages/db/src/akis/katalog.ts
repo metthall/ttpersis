@@ -182,7 +182,7 @@ export const DUGUMLER: DugumTanimi[] = [
   { kod: "grafikRapor", ad: "Grafik rapor üret", grup: "donustur", modul: "rapor", aciklama: "Gelen kayıtlardan koyu neon veya açık baskı PNG/PDF görsel rapor üretir; raporId alanı sonraki adımlarda kullanılır", izin: ["rapor.oku"], cikislar: [CIKIS], ayarlar: [
     { ad: "baslik", etiket: "Rapor başlığı", tip: "metin", zorunlu: true, varsayilan: "Görsel Rapor" },
     { ad: "altBaslik", etiket: "Alt başlık", tip: "metin" },
-    { ad: "tur", etiket: "Grafik türü", tip: "secim", varsayilan: "cubuk", secenekler: [s("cubuk", "Çubuk"), s("cizgi_bant", "Çizgi ve bant"), s("dagilim_bant", "Dağılım ve bant"), s("kume_aykiri", "Küme ve aykırı"), s("isi_haritasi", "Isı haritası"), s("yogunluk", "Yoğunluk eğrisi"), s("esik_egri", "Eşik eğrisi"), s("basamak_yol", "Basamak yolu")] },
+    { ad: "tur", etiket: "Grafik türü", tip: "secim", varsayilan: "cubuk", secenekler: [s("cubuk", "Çubuk"), s("halka", "Halka (pay dağılımı)"), s("selale", "Şelale (fark köprüsü)"), s("cizgi_bant", "Çizgi ve bant"), s("hedef_halka", "Hedef halkası"), s("dagilim_bant", "Dağılım ve bant"), s("kume_aykiri", "Küme ve aykırı"), s("isi_haritasi", "Isı haritası"), s("yogunluk", "Yoğunluk eğrisi"), s("esik_egri", "Eşik eğrisi"), s("basamak_yol", "Basamak yolu")] },
     { ad: "etiketAlani", etiket: "Etiket / X alanı", tip: "alan", zorunlu: true },
     { ad: "degerAlani", etiket: "Değer / Y alanı", tip: "alan", alanTipi: ["sayi", "para"], zorunlu: true },
     { ad: "grupAlani", etiket: "Grup / sütun alanı", tip: "alan", ipucu: "Isı haritası, küme, yoğunluk veya çoklu çizgi için" },

@@ -1,6 +1,6 @@
 /** Akışın tek adımını çalıştırır. Gerçek çalışma ile deneme aynı kodu kullanır; denemede hiçbir yere yazılmaz, işlerin yalnız önizlemesi çıkar. */
 import { beklemeSonu, doldur, dugumCikislari, dugumTanimi, safCalistir, varsayilanAyar, type AkisDugum, type Cikanlar, type Oge } from "@bordro/db/akis";
-import { gorselRaporGirdiSema, gorselRaporUret, satirlardanGrafikSpec, ucretTespitEt } from "../ai/gorsel-rapor.js";
+import { gorselRaporGirdiSema, gorselRaporMeta, gorselRaporUret, satirlardanGrafikSpec, ucretTespitEt } from "../ai/gorsel-rapor.js";
 import { PythonHatasi } from "../cikti/isci.js";
 import { HttpHatasi, izinVar } from "../kimlik.js";
 import { hazirla, metinCoz, uygula, type Eylem } from "./eylemler.js";
@@ -144,12 +144,18 @@ export async function adimCalistir(o: Ortam, ham: AkisDugum, ogeler: Oge[], s: A
       else r.oneriler.push({ eylem, oge, atanan, son, bekle: true });
     });
   } else if (t.grup === "eylem") {
-    const sorulur = t.onay === "daima" || (t.onay === "secilir" && a.onay === true);
+    let sorulur = t.onay === "daima" || (t.onay === "secilir" && a.onay === true);
     await herBiri(async (oge) => {
       const eylem = await hazirla(o, d, oge);
+      let buKayitSorulur = sorulur;
+      const tgRaporId = tur === "telegram_gonder" ? String((eylem.girdi as Record<string, unknown> | undefined)?.raporId ?? "").trim() : "";
+      if (tgRaporId && !(s.deneme && tgRaporId === "deneme-onizleme")) {
+        const meta = await gorselRaporMeta(o.c.db, tgRaporId, o.c.kimlik!);
+        if (meta === null || meta.ucretIcerir) buKayitSorulur = true;
+      }
       if (s.deneme) { r.onizleme.push(eylem); return ver("cikis", t.onay === "bilgi" ? oge : { ...oge, sonuc: "Deneme: yapılmadı" }); }
-      if (t.onay === "bilgi" || (sorulur && a.bekleme === true)) { r.oneriler.push({ eylem, oge, atanan, son: null, bekle: false }); return ver("cikis", oge); }
-      if (sorulur) { r.oneriler.push({ eylem, oge, atanan, son: null, bekle: true }); return; }
+      if (t.onay === "bilgi" || (buKayitSorulur && a.bekleme === true)) { r.oneriler.push({ eylem, oge, atanan, son: null, bekle: false }); return ver("cikis", oge); }
+      if (buKayitSorulur) { r.oneriler.push({ eylem, oge, atanan, son: null, bekle: true }); return; }
       const y = { ...oge, sonuc: (await uygula(o.c, eylem, s.akisAdi, 0)).sonuc };
       ver("cikis", y);
       await s.yapildi?.(y);

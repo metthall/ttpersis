@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { skilleriOku } from "@bordro/ai";
 import type { Havuz } from "@bordro/db-pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { gorselRaporOku, satirlardanGrafikSpec, ucretTespitEt } from "../src/ai/gorsel-rapor.js";
+import { gorselRaporMeta, gorselRaporOku, satirlardanGrafikSpec, ucretTespitEt } from "../src/ai/gorsel-rapor.js";
 import { SERVIS_ADRESI, type Baglanti } from "../src/baglanti/depo.js";
 import { klasorIslemleri } from "../src/baglanti/klasor.js";
 import { telegramIslemleri } from "../src/baglanti/telegram.js";
@@ -131,6 +131,31 @@ describe("satirlardanGrafikSpec", () => {
     );
     expect(karma.firmaId).toBeNull();
   });
+
+  it("halka, selale ve hedef_halka türlerini dönüştürür", () => {
+    const h = satirlardanGrafikSpec(
+      [{ tur: "Yemek", sayi: 240 }, { tur: "Yol", sayi: 120 }],
+      { baslik: "Dağılım", tur: "halka", etiketAlani: "tur", degerAlani: "sayi" },
+      "2026-12-31",
+    );
+    expect(h.kartlar[0]?.tur).toBe("halka");
+
+    const s = satirlardanGrafikSpec(
+      [{ adim: "Önceki", fark: 100 }, { adim: "Artış", fark: 25 }],
+      { baslik: "Köprü", tur: "selale", etiketAlani: "adim", degerAlani: "fark" },
+      "2026-12-31",
+    );
+    expect(s.kartlar[0]?.tur).toBe("selale");
+
+    const hh = satirlardanGrafikSpec(
+      [{ x: 12, y: 8 }, { x: 10.5, y: 5 }],
+      { baslik: "Hedef", tur: "hedef_halka", etiketAlani: "x", degerAlani: "y" },
+      "2026-12-31",
+    );
+    expect(hh.kartlar[0]?.tur).toBe("hedef_halka");
+    expect(hh.kartlar[0]?.veri.hedefX).toBe(10.5);
+    expect(hh.kartlar[0]?.veri.hedefY).toBe(5);
+  });
 });
 
 describe("gorselRaporOku yetki matrisi", () => {
@@ -149,6 +174,43 @@ describe("gorselRaporOku yetki matrisi", () => {
     expect(r.id).toBe(SAHTE_UUID);
     expect(r.dosyaAdi).toBe("magaza-ozeti.png");
     expect(r.icerik.equals(PNG_BAYT)).toBe(true);
+  });
+
+  it("çapraz kullanıcı aktif onay kaydıyla erişebilir ama alan.ucret hâlâ zorunludur", async () => {
+    const onayDb = (onayVar: boolean) =>
+      ({
+        query: vi.fn(async (sqlText: string) => {
+          if (sqlText.includes("FROM otomasyon_onerisi")) return { rows: onayVar ? [{ "?column?": 1 }] : [] };
+          return { rows: [kayitSatiri({ kullanici_id: "99", ucret_icerir: true })] };
+        }),
+      }) as unknown as Havuz;
+
+    const onayci = kimlikYap({ kullaniciId: 55, izinler: new Set(["otomasyon.onayla", "alan.ucret"]) });
+    const r = await gorselRaporOku(onayDb(true), onayci, SAHTE_UUID);
+    expect(r.id).toBe(SAHTE_UUID);
+
+    // Aktif onay kaydı yoksa 403
+    await expect(gorselRaporOku(onayDb(false), onayci, SAHTE_UUID)).rejects.toMatchObject({ durum: 403 });
+
+    // Onay kaydı olsa bile alan.ucret yoksa 403
+    const ucretsiOnayci = kimlikYap({ kullaniciId: 55, izinler: new Set(["otomasyon.onayla"]) });
+    await expect(gorselRaporOku(onayDb(true), ucretsiOnayci, SAHTE_UUID)).rejects.toMatchObject({ durum: 403 });
+
+    // Rapor firma_id=null iken tüm firmalara yetkisi olmayan onaylayıcı erişemez
+    const cokFirmaliDb = {
+      query: vi.fn(async (sqlText: string) => {
+        if (sqlText.includes("FROM otomasyon_onerisi")) return { rows: [{ "?column?": 1 }] };
+        return { rows: [kayitSatiri({ kullanici_id: "99", firma_id: null, ucret_icerir: false })] };
+      }),
+    } as unknown as Havuz;
+    const tekFirmaOnayci = kimlikYap({ kullaniciId: 55, tumFirmalar: false, izinler: new Set(["otomasyon.onayla"]) });
+    await expect(gorselRaporOku(cokFirmaliDb, tekFirmaOnayci, SAHTE_UUID)).rejects.toMatchObject({ durum: 403 });
+
+    // gorselRaporMeta yetkisiz kullanıcıya başlığı/dosya adını açmaz
+    const metaGizli = await gorselRaporMeta(sahteDb(kayitSatiri({ kullanici_id: "99", baslik: "Gizli Ücret Raporu", ucret_icerir: true })), SAHTE_UUID, ucretsiOnayci);
+    expect(metaGizli?.erisimVar).toBe(false);
+    expect(metaGizli?.baslik).toBe("Ücret içerikli görsel rapor");
+    expect(metaGizli?.dosyaAdi).toBe("rapor.png");
   });
 });
 

@@ -15,7 +15,10 @@ description: Koyu-neon veya açık baskı temalı, çok kartlı PNG/PDF yönetic
 | Veri sorusu | Uygun `tur` |
 |---|---|
 | Maliyet / yan hak / bölge kırılımı | `cubuk` (çok uzun etiketlerde `yatay: true`) |
+| Toplam içindeki pay dağılımı | `halka` (`merkezMetin`, `birim`) |
+| Geçen aydan bu aya artış/azalış köprüsü | `selale` (`toplamlar` indeksleri) |
 | Aylık trend, hedef veya tahmin bandı | `cizgi_bant` (`alt`, `ust`, `hedef`) |
+| Hedefe aylar içinde yakınsama izi | `hedef_halka` (`hedefX`, `hedefY`) |
 | İki sayısal değişken (ciro vs maliyet) ve sapmalar | `dagilim_bant` |
 | Mağaza segmentleri ve aykırı noktalar | `kume_aykiri` (`gruplar`, `aykiri`) |
 | Mağaza × Ay mesai / devamsızlık yoğunluğu | `isi_haritasi` |
@@ -23,6 +26,7 @@ description: Koyu-neon veya açık baskı temalı, çok kartlı PNG/PDF yönetic
 | Kota–prim eşik geçiş analizi | `esik_egri` (`esikX`, `esikY`) |
 | Kümülatif bütçe veya norm kadro ilerleyişi | `basamak_yol` (`hedef`) |
 | Organizasyon veya yedekleme hiyerarşisi | `agac` (`kok`) |
+| Giriş → Bölge → Durum / maliyet akışı | `akis_agi` (`katmanlar`, `baglar`) |
 
 ## Tema ve biçim
 - Ekran, sohbet, Telegram ve sunum için `tema: "koyu_neon"` (varsayılan), `bicim: "png"`.
@@ -31,7 +35,7 @@ description: Koyu-neon veya açık baskı temalı, çok kartlı PNG/PDF yönetic
 ## Dağıtım (yalnız agent / otomasyonda)
 - `gorsel_rapor` aracı bir `raporId` döndürür.
 - Klasöre kaydetmek için `klasore_yaz` (`.png` veya `.pdf` uzantısıyla `raporId`).
-- Telegram grubuna atmak için `telegram_gonder` (`raporId` ile; PNG fotoğraf, PDF belge olarak gider).
+- Telegram grubuna atmak için `telegram_gonder` (`raporId` ile; PNG fotoğraf, PDF belge olarak gider; **ücret içeren raporlar her zaman Onay kutusu'na düşer**).
 - E-posta ile göndermek için `eposta_hazirla` (`gmail: true`, `raporId` — **her zaman Onay kutusu'na düşer**, kendiliğinden gitmez).
 
 ## Çıktı

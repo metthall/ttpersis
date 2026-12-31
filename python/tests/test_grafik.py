@@ -237,3 +237,72 @@ def test_negatif_ve_sinir_durumlar(tmp_path):
 
     with pytest.raises(ValueError):
         uret({"baslik": "NaN", "kartlar": [{"tur": "cubuk", "veri": {"etiketler": ["A"], "degerler": [float("nan")]}}]}, str(tmp_path / "nan.png"))
+
+
+def test_yeni_dort_tur_ve_sinirlar(tmp_path):
+    yol = tmp_path / "dort_tur.png"
+    spec = {
+        "baslik": "Yeni 4 Grafik Türü",
+        "tema": "koyu_neon",
+        "kartlar": [
+            {
+                "tur": "halka",
+                "baslik": "Yan Hak Payları",
+                "veri": {
+                    "etiketler": ["Yemek", "Yol", "Sağlık", "Araç"],
+                    "degerler": [240, 145, 92, 78],
+                    "merkezMetin": "555B",
+                },
+            },
+            {
+                "tur": "selale",
+                "baslik": "Maliyet Köprüsü",
+                "veri": {
+                    "etiketler": ["Önceki", "Giriş", "Çıkış", "Bu Ay"],
+                    "degerler": [1000, 150, -80, 1070],
+                    "toplamlar": [0, 3],
+                },
+            },
+            {
+                "tur": "hedef_halka",
+                "baslik": "Hedef Yakınsama",
+                "veri": {
+                    "x": [13.5, 12.2, 11.0, 10.6],
+                    "y": [9.0, 7.5, 5.8, 5.1],
+                    "etiketler": ["Eyl", "Eki", "Kas", "Ara"],
+                    "hedefX": 10.5,
+                    "hedefY": 5.0,
+                },
+            },
+            {
+                "tur": "akis_agi",
+                "baslik": "Akış Ağı",
+                "veri": {
+                    "katmanlar": [
+                        [{"id": "a", "ad": "Giriş"}],
+                        [{"id": "b", "ad": "Aktif"}, {"id": "c", "ad": "Ayrıldı"}],
+                    ],
+                    "baglar": [
+                        {"kaynak": "a", "hedef": "b", "deger": 80},
+                        {"kaynak": "a", "hedef": "c", "deger": 20},
+                    ],
+                },
+            },
+        ],
+    }
+    sonuc = uret(spec, str(yol), bicim="png")
+    assert sonuc["kartSayisi"] == 4
+    assert sonuc["boyutBayt"] > 10_000
+
+    pdf_yol = tmp_path / "dort_tur.pdf"
+    assert uret({**spec, "tema": "acik_baski"}, str(pdf_yol), bicim="pdf")["bicim"] == "pdf"
+    assert "Yeni 4 Grafik Türü" in PdfReader(str(pdf_yol)).pages[0].extract_text()
+
+    with pytest.raises(ValueError):
+        uret({"baslik": "Negatif Halka", "kartlar": [{"tur": "halka", "veri": {"etiketler": ["A"], "degerler": [-5]}}]}, str(tmp_path / "nh.png"))
+    with pytest.raises(ValueError):
+        uret({"baslik": "Boş Akış", "kartlar": [{"tur": "akis_agi", "veri": {"katmanlar": [[{"id": "a"}]], "baglar": []}}]}, str(tmp_path / "ba.png"))
+    with pytest.raises(ValueError):
+        uret({"baslik": "Tekrar ID", "kartlar": [{"tur": "akis_agi", "veri": {"katmanlar": [[{"id": "a"}], [{"id": "a"}]], "baglar": [{"kaynak": "a", "hedef": "a", "deger": 1}]}}]}, str(tmp_path / "ti.png"))
+    with pytest.raises(ValueError):
+        uret({"baslik": "Çok Bağ", "kartlar": [{"tur": "akis_agi", "veri": {"katmanlar": [[{"id": "a"}], [{"id": "b"}]], "baglar": [{"kaynak": "a", "hedef": "b", "deger": 1}] * 201}}]}, str(tmp_path / "cb.png"))

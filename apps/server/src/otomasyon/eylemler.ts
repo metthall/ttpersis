@@ -5,6 +5,7 @@
  */
 import { ayarDegeri, baglantiIslemi, doldur, gunEkle, metindekiAlanlar, sayiOku, tlYaz, type AkisDugum, type Oge } from "@bordro/db/akis";
 import { islem } from "@bordro/db-pg";
+import { gorselRaporMeta } from "../ai/gorsel-rapor.js";
 import { baglantiEylemi, baglantiyaYaz } from "../baglanti/otomasyon.js";
 import { denetimYaz } from "../denetim.js";
 import { oner } from "../bordro/modul-onerisi.js";
@@ -65,6 +66,11 @@ export async function hazirla(o: Ortam, d: AkisDugum, oge: Oge): Promise<Eylem> 
         throw hata422("Görsel rapor numarası geçersiz.");
       }
       const raporId = hamRaporId;
+      let ekOzeti = raporId ? `Görsel rapor (${raporId})` : null;
+      if (raporId && raporId !== "deneme-onizleme") {
+        const meta = await gorselRaporMeta(o.c.db, raporId, o.c.kimlik!);
+        if (meta) ekOzeti = meta.erisimVar ? `${meta.dosyaAdi} (${meta.baslik}${meta.ucretIcerir ? " · ücret içerir" : ""})` : meta.baslik;
+      }
       return {
         tur: "eposta",
         metin,
@@ -76,7 +82,7 @@ export async function hazirla(o: Ortam, d: AkisDugum, oge: Oge): Promise<Eylem> 
         ozet: [
           ["Kime", adres ?? `${String(oge.adSoyad ?? "Personel")} (karttaki adres)`],
           ["Gönderim", yol === "gmail" ? "Bağlı Gmail hesabı" : "Posta programında taslak"],
-          ...(raporId ? [["Ek", `Görsel rapor (${raporId})`] as [string, string]] : []),
+          ...(ekOzeti ? [["Ek", ekOzeti] as [string, string]] : []),
         ],
       };
     }

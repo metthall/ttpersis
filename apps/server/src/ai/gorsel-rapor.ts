@@ -27,13 +27,17 @@ export const GRAFIK_TURLERI = [
   "esik_egri",
   "basamak_yol",
   "agac",
+  "halka",
+  "selale",
+  "hedef_halka",
+  "akis_agi",
 ] as const;
 export type GrafikTuru = (typeof GRAFIK_TURLERI)[number];
 export type GrafikTemasi = "koyu_neon" | "acik_baski";
 export type GrafikBicimi = "png" | "pdf";
 
 const kartSema = z.object({
-  tur: z.enum(GRAFIK_TURLERI).describe("cubuk | cizgi_bant | dagilim_bant | kume_aykiri | isi_haritasi | yogunluk | esik_egri | basamak_yol | agac"),
+  tur: z.enum(GRAFIK_TURLERI).describe("cubuk | cizgi_bant | dagilim_bant | kume_aykiri | isi_haritasi | yogunluk | esik_egri | basamak_yol | agac | halka | selale | hedef_halka | akis_agi"),
   baslik: z.string().trim().min(1).max(80).describe("Kartın altında gösterilecek kısa başlık"),
   altEtiket: z.string().trim().max(100).optional().describe("Başlığın altındaki renkli açıklama satırı"),
   kpi: z.string().trim().max(30).optional().describe("Sağ üst rozette gösterilecek kısa KPI değeri (ör. '4,3M TL', '+8,4%')"),
@@ -234,6 +238,69 @@ export async function gorselRaporUret(c: Ctx, hamGirdi: GorselRaporGirdi): Promi
   };
 }
 
+/** BYTEA çekmeden görsel raporun özet meta bilgisini okur; geçersiz UUID veya kayıt yoksa null. */
+export async function gorselRaporMeta(
+  db: Pick<Havuz, "query">,
+  raporId: string,
+  kimlik?: Kimlik,
+): Promise<{ baslik: string; dosyaAdi: string; ucretIcerir: boolean; bicim: GrafikBicimi; erisimVar: boolean } | null> {
+  if (!z.uuid().safeParse(raporId).success) return null;
+  const r = (
+    await db.query<{
+      kullanici_id: string;
+      firma_id: string | null;
+      baslik: string;
+      dosya_adi: string;
+      ucret_icerir: boolean;
+      bicim: GrafikBicimi;
+    }>(
+      "SELECT kullanici_id, firma_id, baslik, dosya_adi, ucret_icerir, bicim FROM ai_gorsel_rapor WHERE id = $1",
+      [raporId],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const firmaId = r.firma_id === null ? null : Number(r.firma_id);
+  const sahipMi = kimlik ? Number(r.kullanici_id) === kimlik.kullaniciId : false;
+  const firmaTamam = kimlik ? (firmaId === null ? kimlik.tumFirmalar : firmaErisimi(kimlik, firmaId)) : false;
+  const ucretTamam = kimlik ? (!r.ucret_icerir || izinVar(kimlik, "alan.ucret")) : false;
+  const erisimVar = Boolean(kimlik && sahipMi && firmaTamam && ucretTamam);
+  return {
+    baslik: erisimVar ? r.baslik : r.ucret_icerir ? "Ücret içerikli görsel rapor" : "Görsel rapor",
+    dosyaAdi: erisimVar ? r.dosya_adi : `rapor.${r.bicim}`,
+    ucretIcerir: Boolean(r.ucret_icerir),
+    bicim: r.bicim,
+    erisimVar,
+  };
+}
+
+/**
+ * Onay kutusunda bekleyen/uygulanan ve RAPOR SAHİBİNİN akış/önerisine bağlı bir işte
+ * onay yetkili kullanıcının erişim kontrolü. Raporun firma_id'si null ise tumFirmalar zorlanır.
+ */
+async function onayErisimiVar(
+  db: Pick<Havuz, "query">,
+  kimlik: Kimlik,
+  raporId: string,
+  sahipId: number,
+  raporFirmaId: number | null,
+): Promise<boolean> {
+  if (!izinVar(kimlik, "otomasyon.onayla")) return false;
+  if (raporFirmaId === null && !kimlik.tumFirmalar) return false;
+  const r = await db.query(
+    `SELECT 1
+     FROM otomasyon_onerisi o
+     LEFT JOIN otomasyon_akisi a ON a.id = o.akis_id
+     WHERE o.durum IN ('BEKLİYOR', 'UYGULANIYOR')
+       AND (lower(o.eylem->>'raporId') = lower($1) OR lower(o.eylem->'girdi'->>'raporId') = lower($1))
+       AND (a.sahip_id = $3 OR o.atanan_id = $3)
+       AND (o.atanan_id = $2 OR a.sahip_id = $2 OR o.atanan_id IS NULL)
+       AND ($4::boolean OR (o.firma_id IS NOT NULL AND o.firma_id = ANY($5::bigint[])))
+     LIMIT 1`,
+    [raporId, kimlik.kullaniciId, sahipId, kimlik.tumFirmalar, [...kimlik.firmalar]],
+  );
+  return r.rows.length > 0;
+}
+
 export async function gorselRaporOku(db: Pick<Havuz, "query">, kimlik: Kimlik, raporId: string): Promise<GorselRaporKaydi> {
   if (!z.uuid().safeParse(raporId).success) {
     throw new HttpHatasi(422, "gecersiz-girdi", "Görsel rapor numarası geçersiz.");
@@ -260,10 +327,11 @@ export async function gorselRaporOku(db: Pick<Havuz, "query">, kimlik: Kimlik, r
     )
   ).rows[0];
   if (!r) throw new HttpHatasi(404, "bulunamadi", "Görsel rapor bulunamadı.");
-  if (Number(r.kullanici_id) !== kimlik.kullaniciId) {
+  const sahipId = Number(r.kullanici_id);
+  const firmaId = r.firma_id === null ? null : Number(r.firma_id);
+  if (sahipId !== kimlik.kullaniciId && !(await onayErisimiVar(db, kimlik, raporId, sahipId, firmaId))) {
     throw new HttpHatasi(403, "izin-yok", "Bu görsel rapora erişim izniniz yok.");
   }
-  const firmaId = r.firma_id === null ? null : Number(r.firma_id);
   if (firmaId !== null && !firmaErisimi(kimlik, firmaId)) {
     throw new HttpHatasi(403, "firma-izni-yok", "Bu raporun firmasına erişim izniniz yok.", { firmaId });
   }
@@ -272,7 +340,7 @@ export async function gorselRaporOku(db: Pick<Havuz, "query">, kimlik: Kimlik, r
   }
   return {
     id: r.id,
-    kullaniciId: Number(r.kullanici_id),
+    kullaniciId: sahipId,
     firmaId,
     baslik: r.baslik,
     tema: r.tema,
@@ -295,6 +363,11 @@ export async function gorselRaporIndir(
   if (!z.uuid().safeParse(raporId).success) {
     throw new HttpHatasi(422, "gecersiz-girdi", "Görsel rapor numarası geçersiz.");
   }
+  const k = c.kimlik!;
+  if (!istenenBicim) {
+    const kayit = await gorselRaporOku(c.db, k, raporId);
+    return { dosyaAdi: kayit.dosyaAdi, mime: kayit.mime, icerik: kayit.icerik };
+  }
   const meta = (
     await c.db.query<{
       id: string;
@@ -313,20 +386,21 @@ export async function gorselRaporIndir(
     )
   ).rows[0];
   if (!meta) throw new HttpHatasi(404, "bulunamadi", "Görsel rapor bulunamadı.");
-  const k = c.kimlik!;
-  if (Number(meta.kullanici_id) !== k.kullaniciId) {
+  const sahipId = Number(meta.kullanici_id);
+  const firmaId = meta.firma_id === null ? null : Number(meta.firma_id);
+  if (sahipId !== k.kullaniciId && !(await onayErisimiVar(c.db, k, raporId, sahipId, firmaId))) {
     throw new HttpHatasi(403, "izin-yok", "Bu görsel rapora erişim izniniz yok.");
   }
-  const firmaId = meta.firma_id === null ? null : Number(meta.firma_id);
   if (firmaId !== null && !firmaErisimi(k, firmaId)) {
     throw new HttpHatasi(403, "firma-izni-yok", "Bu raporun firmasına erişim izniniz yok.", { firmaId });
   }
   if (meta.ucret_icerir && !izinVar(k, "alan.ucret")) {
     throw new HttpHatasi(403, "izin-yok", "Bu rapor ücret bilgisi içerdiği için alan.ucret izni gerekir.");
   }
-  if (!istenenBicim || istenenBicim === meta.bicim) {
-    const kayit = await gorselRaporOku(c.db, k, raporId);
-    return { dosyaAdi: kayit.dosyaAdi, mime: kayit.mime, icerik: kayit.icerik };
+  if (istenenBicim === meta.bicim) {
+    const row = (await c.db.query<{ icerik: Buffer }>("SELECT icerik FROM ai_gorsel_rapor WHERE id = $1", [raporId])).rows[0];
+    if (!row) throw new HttpHatasi(404, "bulunamadi", "Görsel rapor bulunamadı.");
+    return { dosyaAdi: meta.dosya_adi, mime: meta.mime, icerik: row.icerik };
   }
   // Farklı biçim dönüşümünde mevcut `icerik` BYTEA TOAST'tan okunmadan spec'ten üretilir.
   const { icerik } = await pythonGrafikCagir(c, meta.spec, istenenBicim);
@@ -438,6 +512,22 @@ export function satirlardanGrafikSpec(
     }
   } else if (tur === "basamak_yol") {
     veri = { etiketler: etiketler.slice(0, 24), degerler: degerler.slice(0, 24) };
+  } else if (tur === "halka") {
+    veri = { etiketler: etiketler.slice(0, 20), degerler: degerler.slice(0, 20) };
+  } else if (tur === "selale") {
+    veri = { etiketler: etiketler.slice(0, 16), degerler: degerler.slice(0, 16) };
+  } else if (tur === "hedef_halka") {
+    const xKes = xDeger.slice(0, 48);
+    const yKes = degerler.slice(0, 48);
+    veri = {
+      x: xKes,
+      y: yKes,
+      etiketler: etiketler.slice(0, 48),
+      hedefX: xKes.at(-1) ?? 0,
+      hedefY: yKes.at(-1) ?? 0,
+      xAd: etiketAlani,
+      yAd: degerAlani,
+    };
   } else {
     veri = { etiketler: etiketler.slice(0, 20), degerler: degerler.slice(0, 20) };
   }
@@ -463,7 +553,7 @@ export function satirlardanGrafikSpec(
     ucretIcerir,
     kartlar: [
       {
-        tur: tur === "agac" ? "cubuk" : tur,
+        tur: tur === "agac" || tur === "akis_agi" ? "cubuk" : tur,
         baslik: kartBaslik,
         altEtiket,
         veri,

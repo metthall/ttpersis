@@ -1,6 +1,7 @@
 /** Bağlantı işlerinin otomasyon adımına bağlanması: ayarları kaydın değerleriyle doldurur. Yalnız çağrı anında kullanılır (eylemler.ts ile döngüsel içe aktarma). */
 import { metinSuz } from "@bordro/ai";
 import { ayarDegeri, BAGLANTI_TURLERI, type AkisDugum, type BaglantiIslemi, type Oge } from "@bordro/db/akis";
+import { gorselRaporMeta } from "../ai/gorsel-rapor.js";
 import { metinCoz, type Eylem } from "../otomasyon/eylemler.js";
 import type { Ortam } from "../otomasyon/ortak.js";
 import { hata422 } from "./depo.js";
@@ -46,8 +47,19 @@ const goster = (v: unknown): string => (Array.isArray(v) ? v.join("\n") : v !== 
 export async function eylemKur(c: Ortam["c"], is: BaglantiIslemi, baglantiId: unknown, girdi: Ayar): Promise<Eylem> {
   for (const x of is.ayarlar) if (x.zorunlu && !goster(girdi[x.ad]).trim()) throw hata422(`${x.etiket} boş`);
   const b = is.tur === "google" ? null : await baglantiSec(c, is, baglantiId);
-  return { tur: is.kod, metin: kisalt(goster(girdi.baslik ?? girdi.metin ?? girdi.dosyaAdi ?? girdi.arac ?? girdi.yol ?? "") || is.ad, 200), baglantiId: b?.id ?? null, girdi,
-    ozet: [["Nereye", b ? `${BAGLANTI_TURLERI[b.tur].ad}: ${b.ad}` : "Google Workspace"], ...is.ayarlar.filter((x) => x.ad !== "baglantiId" && goster(girdi[x.ad]).trim()).map((x): [string, string] => [x.etiket, kisalt(goster(girdi[x.ad]), 600)])] };
+  const ozet: Array<[string, string]> = [["Nereye", b ? `${BAGLANTI_TURLERI[b.tur].ad}: ${b.ad}` : "Google Workspace"]];
+  for (const x of is.ayarlar) {
+    if (x.ad === "baglantiId") continue;
+    const gStr = goster(girdi[x.ad]).trim();
+    if (!gStr) continue;
+    if (x.ad === "raporId" && gStr !== "deneme-onizleme") {
+      const meta = await gorselRaporMeta(c.db, gStr, c.kimlik!);
+      ozet.push([x.etiket, meta ? (meta.erisimVar ? `${meta.dosyaAdi} (${meta.baslik}${meta.ucretIcerir ? " · ücret içerir" : ""})` : meta.baslik) : kisalt(gStr, 600)]);
+    } else {
+      ozet.push([x.etiket, kisalt(gStr, 600)]);
+    }
+  }
+  return { tur: is.kod, metin: kisalt(goster(girdi.baslik ?? girdi.metin ?? girdi.dosyaAdi ?? girdi.arac ?? girdi.yol ?? "") || is.ad, 200), baglantiId: b?.id ?? null, girdi, ozet };
 }
 export const baglantiEylemi = async (o: Ortam, is: BaglantiIslemi, d: AkisDugum, oge: Oge): Promise<Eylem> => eylemKur(o.c, is, d.data.ayar.baglantiId, await girdiCoz(o, is, d.data.ayar, oge));
 export async function baglantiyaYaz(c: Ortam["c"], is: BaglantiIslemi, e: Eylem): Promise<{ sonuc: string }> {
