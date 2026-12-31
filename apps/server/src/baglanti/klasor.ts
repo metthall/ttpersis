@@ -3,6 +3,7 @@ import { readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import ExcelJS from "exceljs";
 import type { Oge } from "@bordro/db/akis";
+import { gorselRaporOku } from "../ai/gorsel-rapor.js";
 import { csvCoz, desenUyar, gercekKlasor, klasorHatasi } from "../kaynak/klasor.js";
 import { HttpHatasi } from "../kimlik.js";
 import { hata422, servisHatasi, type Baglanti } from "./depo.js";
@@ -69,8 +70,18 @@ export const klasorIslemleri: Record<string, Islem> = {
       return [{ dosyaAdi: ad, icerik: kisalt(m) }];
     } catch (e) { throw (e as NodeJS.ErrnoException).code === "ENOENT" ? hata422(`Klasörde ${ad} yok`) : cevir(b, e); }
   },
-  async klasore_yaz({ b, g }) {
-    const ad = dosyaAdi(metinAl(g, "dosyaAdi", true)), k = await kok(b);
+  async klasore_yaz({ db, kimlik, b, g }) {
+    const ad = dosyaAdi(metinAl(g, "dosyaAdi", true)), k = await kok(b), raporId = metinAl(g, "raporId");
+    if (raporId) {
+      const gr = await gorselRaporOku(db, kimlik, raporId);
+      const beklenen = `.${gr.bicim}`;
+      if (!ad.toLowerCase().endsWith(beklenen)) throw hata422(`Görsel rapor ${gr.bicim.toUpperCase()} biçiminde; dosya adı ${beklenen} ile bitmelidir`);
+      try {
+        await writeFile(join(k, ad), gr.icerik, { flag: "wx" });
+        const s = await stat(join(k, ad)); KENDI_YAZDIGI.add(dosyaIzi(b, { ad, ms: Math.trunc(s.mtimeMs), boyut: s.size }));
+      } catch (e) { throw (e as NodeJS.ErrnoException).code === "EEXIST" ? hata422(`Klasörde ${ad} zaten var; üstüne yazılmaz`) : cevir(b, e); }
+      return [{ dosyaAdi: ad }];
+    }
     if (!/\.(txt|csv|tsv|md|json)$/i.test(ad)) throw hata422("Klasöre .txt, .csv, .md ya da .json dosyası yazılabilir");
     // Excel, CSV'yi Türkçe karakterlerle açabilsin diye BOM
     try {

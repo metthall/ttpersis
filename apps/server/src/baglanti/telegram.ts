@@ -1,6 +1,7 @@
 /** Telegram bot: yalnız izin verilen sohbetlere yazar, yalnız onlardan gelen iletiyi olay yapar. */
 import type { TelegramSohbeti } from "@bordro/db/akis";
-import { hata422, servisIstek, SERVIS_ADRESI, type Sir } from "./depo.js";
+import { gorselRaporOku } from "../ai/gorsel-rapor.js";
+import { hata422, servisFormIstek, servisIstek, SERVIS_ADRESI, type Sir } from "./depo.js";
 import { metinAl, type Islem } from "./tipler.js";
 
 export interface TelegramIletisi { update_id: number; message?: { message_id: number; date: number; text?: string; caption?: string; chat: { id: number; type: string; title?: string; first_name?: string; last_name?: string; username?: string }; from?: { first_name?: string; last_name?: string; username?: string } } }
@@ -8,6 +9,10 @@ export const kisiAdi = (x: { title?: string; first_name?: string; last_name?: st
 export const telegramIstek = async <T>(s: Sir, yontem: string, govde: unknown = {}): Promise<T> => {
   if (!/^\d+:[\w-]{20,}$/.test(s.anahtar ?? "")) throw hata422("Telegram bot anahtarı “123456:ABC…” biçiminde olmalı");
   return (await servisIstek<{ result: T }>(`${SERVIS_ADRESI.telegram}/bot${s.anahtar}/${yontem}`, { ad: "Telegram", yontem: "POST", govde, sirlar: [s.anahtar!], hataMetni: (j) => (j as { description?: string } | null)?.description })).result;
+};
+export const telegramFormIstek = async <T>(s: Sir, yontem: string, form: FormData): Promise<T> => {
+  if (!/^\d+:[\w-]{20,}$/.test(s.anahtar ?? "")) throw hata422("Telegram bot anahtarı “123456:ABC…” biçiminde olmalı");
+  return (await servisFormIstek<{ result: T }>(`${SERVIS_ADRESI.telegram}/bot${s.anahtar}/${yontem}`, form, { ad: "Telegram", sirlar: [s.anahtar!], hataMetni: (j) => (j as { description?: string } | null)?.description })).result;
 };
 /** 4096 sınırı; mümkünse satır sonundan böler */
 export function iletiBol(m: string, n = 4000): string[] {
@@ -22,9 +27,25 @@ export function sohbetSec(sohbetler: TelegramSohbeti[], istenen: string): Telegr
   return x;
 }
 export const telegramIslemleri: Record<string, Islem> = {
-  async telegram_gonder({ b, s, g }) {
+  async telegram_gonder({ db, kimlik, b, s, g }) {
     const x = sohbetSec(b.ayar.sohbetler ?? [], metinAl(g, "sohbet"));
-    for (const text of iletiBol(metinAl(g, "metin", true))) await telegramIstek(s, "sendMessage", { chat_id: x.id, text });
+    const raporId = metinAl(g, "raporId");
+    const metin = metinAl(g, "metin", true);
+    if (raporId) {
+      const gr = await gorselRaporOku(db, kimlik, raporId);
+      const form = new FormData();
+      form.append("chat_id", x.id);
+      form.append("caption", metin.slice(0, 1024));
+      const alan = gr.bicim === "png" ? "photo" : "document";
+      const yontem = gr.bicim === "png" ? "sendPhoto" : "sendDocument";
+      form.append(alan, new Blob([new Uint8Array(gr.icerik)], { type: gr.mime }), gr.dosyaAdi);
+      await telegramFormIstek(s, yontem, form);
+      if (metin.length > 1024) {
+        for (const text of iletiBol(metin.slice(1024))) await telegramIstek(s, "sendMessage", { chat_id: x.id, text });
+      }
+      return [{ sohbetAdi: x.ad, dosyaAdi: gr.dosyaAdi }];
+    }
+    for (const text of iletiBol(metin)) await telegramIstek(s, "sendMessage", { chat_id: x.id, text });
     return [{ sohbetAdi: x.ad }];
   },
 };

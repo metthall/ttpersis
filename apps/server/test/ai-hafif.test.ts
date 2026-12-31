@@ -24,6 +24,7 @@ describe("kısa düzen", () => {
     for (const s of ["maaş", "Kasım puantaj izin mesai prim satış maliyet rapor", "merhaba"]) expect(sec(s).length).toBeLessThanOrEqual(6);
     expect(sec("Personel A'nın maaşı")).toContain("personel_ara");
     expect(sec("rapor sql sorgu grafik kayıtları göster")).not.toContain("sql_sorgula");
+    expect(sec("grafik rapor poster koyu neon ısı haritası")).not.toContain("gorsel_rapor");
     expect(sec("peki ekimde?", { onceki: ["prim_ayi"] })).toContain("prim_ayi");
     expect(sec("buradakileri özetle", { sayfa: "ofisTakvim" })).toContain("takvim");
   });

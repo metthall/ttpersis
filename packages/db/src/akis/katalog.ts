@@ -179,6 +179,16 @@ export const DUGUMLER: DugumTanimi[] = [
   { kod: "tekille", ad: "Tekrarları at", grup: "donustur", aciklama: "Aynı değeri taşıyan kayıtlardan ilki kalır", cikislar: [CIKIS], ayarlar: [{ ad: "alanlar", etiket: "Karşılaştırılan alanlar", tip: "alanListe", zorunlu: true, varsayilan: [] }] },
   { kod: "liste", ad: "Listeye çevir", grup: "donustur", aciklama: "Bütün kayıtları tek metinde alt alta yazar (ileti, not, e-posta için)", cikislar: [CIKIS], ayarlar: [
     { ad: "satir", etiket: "Her kayıt için satır", tip: "metin", zorunlu: true, varsayilan: "• {adSoyad}" }, { ad: "enCok", etiket: "En çok satır", tip: "sayi", varsayilan: 100 }], alanlar: [a("liste", "Liste", "metin", "• Personel A"), a("kayitSayisi", "Kayıt sayısı", "sayi", "12")] },
+  { kod: "grafikRapor", ad: "Grafik rapor üret", grup: "donustur", modul: "rapor", aciklama: "Gelen kayıtlardan koyu neon veya açık baskı PNG/PDF görsel rapor üretir; raporId alanı sonraki adımlarda kullanılır", izin: ["rapor.oku"], cikislar: [CIKIS], ayarlar: [
+    { ad: "baslik", etiket: "Rapor başlığı", tip: "metin", zorunlu: true, varsayilan: "Görsel Rapor" },
+    { ad: "altBaslik", etiket: "Alt başlık", tip: "metin" },
+    { ad: "tur", etiket: "Grafik türü", tip: "secim", varsayilan: "cubuk", secenekler: [s("cubuk", "Çubuk"), s("cizgi_bant", "Çizgi ve bant"), s("dagilim_bant", "Dağılım ve bant"), s("kume_aykiri", "Küme ve aykırı"), s("isi_haritasi", "Isı haritası"), s("yogunluk", "Yoğunluk eğrisi"), s("esik_egri", "Eşik eğrisi"), s("basamak_yol", "Basamak yolu")] },
+    { ad: "etiketAlani", etiket: "Etiket / X alanı", tip: "alan", zorunlu: true },
+    { ad: "degerAlani", etiket: "Değer / Y alanı", tip: "alan", alanTipi: ["sayi", "para"], zorunlu: true },
+    { ad: "grupAlani", etiket: "Grup / sütun alanı", tip: "alan", ipucu: "Isı haritası, küme, yoğunluk veya çoklu çizgi için" },
+    { ad: "tema", etiket: "Tema", tip: "secim", varsayilan: "koyu_neon", secenekler: [s("koyu_neon", "Koyu neon"), s("acik_baski", "Açık baskı")] },
+    { ad: "bicim", etiket: "Biçim", tip: "secim", varsayilan: "png", secenekler: [s("png", "PNG"), s("pdf", "PDF")] },
+  ], alanlar: [a("raporId", "Rapor no", "metin", "00000000-0000-0000-0000-000000000000"), a("dosyaAdi", "Dosya adı", "metin", "rapor.png"), a("bicim", "Biçim", "metin", "png"), a("tema", "Tema", "metin", "koyu_neon"), a("baslik", "Başlık", "metin", "Görsel Rapor"), a("kayitSayisi", "Kayıt sayısı", "sayi", "12")] },
   // ---- Veri ----
   veri("personeller", "Personel listesi", "personel", "Çalışan ya da ayrılan personel", ["personel.oku"], [FIRMA_AYARI, { ad: "durum", etiket: "Kimler", tip: "secim", varsayilan: "calisan", secenekler: [s("calisan", "Çalışanlar"), s("ayrilan", "Ayrılanlar"), s("hepsi", "Hepsi")] }], PERSONEL_ALANLARI),
   { ...veri("personelKarti", "Personel kartı", "personel", "Kayıttaki personelin güncel kart bilgileri", ["personel.oku"], [], PERSONEL_ALANLARI), kisi: true },
@@ -248,7 +258,8 @@ export const DUGUMLER: DugumTanimi[] = [
   eylem("eposta", "E-posta", "sistem", "Onaylanınca bağlı Gmail hesabından gönderilir ya da taslak açılır", "daima", [], [
     { ad: "kime", etiket: "Kime", tip: "secim", varsayilan: "personel", secenekler: [s("personel", "Kayıttaki personel"), s("adres", "Belirli adres")] }, { ad: "adres", etiket: "Adres", tip: "metin", goster: { ad: "kime", esit: ["adres"] } },
     { ad: "metin", etiket: "Konu", tip: "metin", zorunlu: true }, { ad: "aciklama", etiket: "İleti", tip: "uzun", zorunlu: true },
-    { ad: "yol", etiket: "Nasıl", tip: "secim", varsayilan: "taslak", secenekler: [s("taslak", "Posta programında taslak aç"), s("gmail", "Bağlı Gmail'den gönder")] }]),
+    { ad: "yol", etiket: "Nasıl", tip: "secim", varsayilan: "taslak", secenekler: [s("taslak", "Posta programında taslak aç"), s("gmail", "Bağlı Gmail'den gönder")] },
+    { ad: "raporId", etiket: "Görsel rapor eki", tip: "metin", ipucu: "Önceki grafik adımından gelen {raporId}", goster: { ad: "yol", esit: ["gmail"] } }]),
   eylem("odeme", "Ödeme planına ekle", "finans", "Finans > Ödeme Planı'na 'Diğer' türünde kayıt yazar", "daima", [], [
     { ad: "metin", etiket: "Ödeme başlığı", tip: "metin", zorunlu: true }, { ad: "aciklama", etiket: "Açıklama", tip: "uzun" }, { ad: "tutar", etiket: "Tutar alanı", tip: "alan", alanTipi: ["para", "sayi"], zorunlu: true }, { ad: "gun", etiket: "Vade: kaç gün sonra", tip: "sayi", varsayilan: 0 }]),
   eylem("izinKaydi", "İzin kaydı öner", "izin", "Onaylanınca İzin & Avans'a izin yazar", "daima", [], [

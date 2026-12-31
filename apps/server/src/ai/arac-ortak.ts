@@ -18,12 +18,14 @@ export interface Arac {
   aciklama: string;
   girdi: z.ZodObject;
   yurut(c: Ctx, g: never, skiller: readonly Skill[]): Promise<unknown>;
-  /** Araç başarılı olunca ekranda gösterilecek şey. Yalnız TARİF gider; ekran veriyi kullanıcının kendi yetkisiyle yeniden okur. */
-  gorsel?(g: never): Gorsel;
+  /** Araç başarılı olunca ekranda gösterilecek şey. */
+  gorsel?(g: never, sonuc?: unknown): Gorsel | null;
 }
-/** grafik: sohbette çizilir · ekran: Veri Modeli bu sorguyla açılır (hiçbir şey kaydedilmez) */
-export interface Gorsel { tur: "grafik" | "ekran"; baslik: string; gorunum: string; firmaId: number | null; sorgu: ModelSorgusu }
-export const arac = <S extends z.ZodObject>(a: { modul: string; etiket: string; sayfa: string | null; aciklama: string; girdi: S; yurut(c: Ctx, g: z.infer<S>, skiller: readonly Skill[]): Promise<unknown>; gorsel?(g: z.infer<S>): Gorsel }): Arac => a as unknown as Arac;
+/** grafik: sohbette çizilir · ekran: Veri Modeli bu sorguyla açılır · gorselRapor: Python'un ürettiği PNG/PDF kart raporu */
+export type Gorsel =
+  | { tur: "grafik" | "ekran"; baslik: string; gorunum: string; firmaId: number | null; sorgu: ModelSorgusu }
+  | { tur: "gorselRapor"; raporId: string; baslik: string; tema: string; bicim: "png" | "pdf"; dosyaAdi: string; kartSayisi: number };
+export const arac = <S extends z.ZodObject>(a: { modul: string; etiket: string; sayfa: string | null; aciklama: string; girdi: S; yurut(c: Ctx, g: z.infer<S>, skiller: readonly Skill[]): Promise<unknown>; gorsel?(g: z.infer<S>, sonuc?: unknown): Gorsel | null }): Arac => a as unknown as Arac;
 
 /** Kanalı `rpcRotasi` ile aynı izin kapısından geçirerek çağırır. */
 export async function kanal<T>(c: Ctx, ad: string, ...a: unknown[]): Promise<T> {

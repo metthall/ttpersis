@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SaglayiciHatasi, type Ajan, type AjanIstegi, type Blok, type Durma, type ModelIstegi, type Saglayici } from "@bordro/ai";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
-import type { Isci } from "../src/cikti/isci.js";
+import { PythonIsci, type Isci } from "../src/cikti/isci.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
 import { ARAC_KATALOGU } from "../src/ai/araclar.js";
 import { sessizLog } from "../src/log.js";
@@ -49,7 +49,14 @@ const arac = (ad: string, girdi: object): Blok => ({ type: "tool_use", id: `a${+
 
 describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
   const model = new SahteModel(), sema = `t_ai_${Date.now().toString(36)}`;
-  const isci = { cagir: async () => { throw new Error("işçi yok"); }, durdur() {} } as unknown as Isci;
+  const pyIsci = new PythonIsci();
+  const isci = {
+    cagir: async (yontem: string, parametre?: Record<string, unknown>, zamanAsimi?: number) => {
+      if (yontem === "grafik.uret") return pyIsci.cagir(yontem, parametre, zamanAsimi);
+      throw new Error("işçi yok");
+    },
+    durdur() { pyIsci.durdur(); },
+  } as unknown as Isci;
   let yonetim: Havuz, havuz: Havuz, durdur: () => Promise<void>, taban = "", admin = "", fX = 0, fY = 0, pX = 0, pY = 0;
   const sql = async (q: string, p: unknown[] = []) => (await havuz.query(q, p)).rows;
   async function http(yontem: string, yol: string, b?: string, govde?: unknown): Promise<{ durum: number; json: any }> {
@@ -97,7 +104,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     expect((await sor(y, { metin: "merhaba" })).durum).toBe(403);
     const d = await http("GET", "/api/ai/durum", admin);
     expect(d.json).toMatchObject({ hazir: true, model: "sahte-model" });
-    expect(d.json.komutlar.map((k: any) => k.komut).sort()).toEqual(["acikla", "denetle", "izin", "net", "rapor", "soru"]);
+    expect(d.json.komutlar.map((k: any) => k.komut).sort()).toEqual(["acikla", "denetle", "gorsel", "izin", "nabiz", "net", "rapor", "soru"]);
   });
 
   it("her araç gerçek kanallarla çalışır ve hiçbir sonuçta TC ya da IBAN geçmez", async () => {
@@ -202,7 +209,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     await sor(admin, { metin: "sql" });
     expect(sonuclar().map((x) => x.slice(0, 24))).toEqual(["Database ekranı kapalı: ", "Database ekranı kapalı: ", "TC, IBAN, SGK sicil ve k", "Bu bölüm için iliskiId g"]);
     // Her araç bu iki sınamadan birinde gerçekten çağrıldı; ekranlarda gösterilecek adı ve modülü var.
-    const cagrilan = new Set([...cagrilar.map(([ad]) => ad), "veritabani_semasi", "sql_sorgula", "firmalar", "personel_ara", "personel_karti", "ay_ozeti", "bordro_ayi", "rapor", "izin_durumu", "izin_kayitlari", "avans_kayitlari", "hizli_hesap", "yasal_parametreler", "cikis_onizle", "veri_modeli", "veri_sorgula", "veri_kontrol", "skill_oku", "grafik_goster", "veri_modeli_hazirla"]);
+    const cagrilan = new Set([...cagrilar.map(([ad]) => ad), "veritabani_semasi", "sql_sorgula", "firmalar", "personel_ara", "personel_karti", "ay_ozeti", "bordro_ayi", "rapor", "izin_durumu", "izin_kayitlari", "avans_kayitlari", "hizli_hesap", "yasal_parametreler", "cikis_onizle", "veri_modeli", "veri_sorgula", "veri_kontrol", "skill_oku", "grafik_goster", "gorsel_rapor", "veri_modeli_hazirla"]);
     expect(ARAC_KATALOGU.filter((a) => !cagrilan.has(a.ad)).map((a) => a.ad)).toEqual([]);
     expect(ARAC_KATALOGU.every((a) => a.modul && a.etiket && a.aciklama)).toBe(true);
   }, 60_000);
@@ -390,4 +397,65 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     expect(await sql("SELECT 1 FROM ai_mesaj WHERE sohbet_id = $1", [id])).toEqual([]);
     expect((await sql("SELECT islem, eski, yeni FROM denetim_izi WHERE tablo = 'ai_sohbet' AND kayit_id = $1", [id]))).toEqual([{ islem: "SİL", eski: null, yeni: null }]);
   });
+
+  it("gorsel_rapor PNG/PDF üretir, sohbette saklanır ve yalnız sahibine açılır", async () => {
+    model.adimlar = [
+      [
+        "arac",
+        arac("gorsel_rapor", {
+          baslik: `Mağaza Özeti ${TC}`,
+          tema: "koyu_neon",
+          bicim: "png",
+          firmaId: fX,
+          ucretIcerir: false,
+          kartlar: [
+            {
+              tur: "cubuk",
+              baslik: "Mağaza Ücret Dağılımı",
+              altEtiket: "bin TL",
+              veri: { etiketler: ["Mağaza 01", "Mağaza 02"], degerler: [120, 180] },
+            },
+          ],
+        }),
+      ],
+      ["bitti", metin("Görsel hazır.")],
+    ];
+    const r = await sor(admin, { metin: "görsel rapor çıkar" });
+    expect(r.durum).toBe(200);
+    const sohbetId = r.json[0].id;
+    const gorselOlay = r.json.find((o: any) => o.t === "gorsel")?.gorsel;
+    expect(gorselOlay).toMatchObject({ tur: "gorselRapor", tema: "koyu_neon", bicim: "png", kartSayisi: 1 });
+    expect(gorselOlay.baslik).not.toContain(TC);
+    expect(gorselOlay.dosyaAdi).not.toContain(TC);
+
+    const raporId = gorselOlay.raporId;
+    const dbRow = (await sql("SELECT ucret_icerir, baslik, dosya_adi FROM ai_gorsel_rapor WHERE id = $1", [raporId]))[0];
+    expect(dbRow.ucret_icerir).toBe(true); // ucretIcerir: false atlatma kapatıldı
+    expect(dbRow.baslik).not.toContain(TC);
+    expect(dbRow.dosya_adi).not.toContain(TC);
+
+    const png = await fetch(`${taban}/api/ai/gorsel-rapor/${raporId}`, { headers: { authorization: `Bearer ${admin}` } });
+    expect(png.status).toBe(200);
+    expect(png.headers.get("content-type")).toBe("image/png");
+    expect(png.headers.get("cache-control")).toBe("private, no-store");
+    const pngBayt = Buffer.from(await png.arrayBuffer());
+    expect(pngBayt.subarray(0, 4).toString("hex")).toBe("89504e47");
+
+    const pdf = await fetch(`${taban}/api/ai/gorsel-rapor/${raporId}?bicim=pdf`, { headers: { authorization: `Bearer ${admin}` } });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+    const pdfBayt = Buffer.from(await pdf.arrayBuffer());
+    expect(pdfBayt.subarray(0, 4).toString("ascii")).toBe("%PDF");
+
+    const svg = await fetch(`${taban}/api/ai/gorsel-rapor/${raporId}?bicim=svg`, { headers: { authorization: `Bearer ${admin}` } });
+    expect(svg.status).toBe(422);
+
+    const baska = await kullanici("ai.gorsel.baska", "FIRMA_GORUNTULEYICI", [fY], true);
+    const yasak = await fetch(`${taban}/api/ai/gorsel-rapor/${raporId}`, { headers: { authorization: `Bearer ${baska}` } });
+    expect(yasak.status).toBe(403);
+
+    const gecmis = await http("GET", `/api/ai/sohbetler/${sohbetId}`, admin);
+    const kayitliGorsel = gecmis.json.mesajlar.flatMap((m: any) => m.gorseller).find((g: any) => g.tur === "gorselRapor");
+    expect(kayitliGorsel).toMatchObject({ tur: "gorselRapor", raporId, bicim: "png" });
+  }, 60_000);
 });

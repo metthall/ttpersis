@@ -42,11 +42,11 @@ export const EYLEM_ARACLARI: Record<string, EylemAraci> = {
   belge_uret: eylem({ modul: "Belge Stüdyosu", etiket: "Belge üret", sayfa: "belgeStudyosu", girdi: z.object({ sablonId: id, personelId: id }),
     aciklama: "Word şablonundan bir çalışan için belge üretip özlük dosyasına ekler.",
     kur: (g) => ({ tur: "belge", ayar: { sablonId: g.sablonId }, personelId: g.personelId }) }),
-  eposta_hazirla: eylem({ modul: "E-posta", etiket: "E-posta hazırla", sayfa: null, girdi: z.object({ konu: baslik, metin: z.string().min(1).max(20_000), personelId: id.optional().describe("Çalışanın kartındaki adrese"), adres: z.string().max(500).optional().describe("personelId yoksa alıcı adresi"), gmail: z.boolean().optional().describe("true: onaylanınca bağlı Gmail hesabından gönderilir; yoksa posta programında taslak açılır") }),
+  eposta_hazirla: eylem({ modul: "E-posta", etiket: "E-posta hazırla", sayfa: null, girdi: z.object({ konu: baslik, metin: z.string().min(1).max(20_000), personelId: id.optional().describe("Çalışanın kartındaki adrese"), adres: z.string().max(500).optional().describe("personelId yoksa alıcı adresi"), gmail: z.boolean().optional().describe("true: onaylanınca bağlı Gmail hesabından gönderilir; yoksa posta programında taslak açılır"), raporId: z.uuid().optional().describe("gorsel_rapor aracından dönen raporId; yalnız gmail: true ise PNG/PDF eki olarak gönderilir") }),
     aciklama: "E-posta hazırlar. Hiçbir zaman kendiliğinden gitmez; Onay kutusu'nda onaylanınca gönderilir.",
     kur: (g) => {
       if (!g.personelId && !g.adres) throw new HttpHatasi(422, "gecersiz-girdi", "personelId ya da adres verin");
-      return { tur: "eposta", ayar: { kime: g.personelId ? "personel" : "adres", adres: "{e}", metin: "{m}", aciklama: "{a}", yol: g.gmail ? "gmail" : "taslak" }, oge: { m: g.konu, a: g.metin, e: g.adres ?? "" }, personelId: g.personelId };
+      return { tur: "eposta", ayar: { kime: g.personelId ? "personel" : "adres", adres: "{e}", metin: "{m}", aciklama: "{a}", yol: g.gmail ? "gmail" : "taslak", ...(g.raporId ? { raporId: "{r}" } : {}) }, oge: { m: g.konu, a: g.metin, e: g.adres ?? "", ...(g.raporId ? { r: g.raporId } : {}) }, personelId: g.personelId };
     } }),
   odeme_oner: eylem({ modul: "Finans", etiket: "Ödeme öner", sayfa: "finans", girdi: z.object({ baslik, tutar: tl.describe("TL"), firmaId: id, kacGunSonra: gun.optional().describe("Vade bugünden kaç gün sonra; varsayılan 0"), aciklama: uzun.optional(), personelId: id.optional() }),
     aciklama: "Ödeme Planı'na kayıt önerir; onaylanınca yazılır.",

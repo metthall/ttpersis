@@ -13,7 +13,7 @@ export const HAFIF_BAGLAM = 16_384;
 export const HAFIF_ADIM = 5;
 const EN_COK_ARAC = 4, EN_COK_AGENT = 8, EN_COK_YAZAN = 4, EN_UZUN_SONUC = 6_000, TOPLAM_SONUC = 14_000, EN_UZUN_ILETI = 1_500, EN_UZUN_SORU = 8_000;
 /** Tanımı uzun ya da küçük modelin doğru kullanamayacağı kadar serbest olanlar; yalnız kısa listesi olan agentlarda kalır. */
-const AGIR = new Set(["rapor", "veri_modeli", "veri_sorgula", "grafik_goster", "veri_modeli_hazirla", "kayitlar", "veritabani_semasi", "sql_sorgula", "skill_oku"]);
+const AGIR = new Set(["rapor", "veri_modeli", "veri_sorgula", "grafik_goster", "gorsel_rapor", "veri_modeli_hazirla", "kayitlar", "veritabani_semasi", "sql_sorgula", "skill_oku"]);
 const HER_ZAMAN = new Set(["sonuc_ver"]);
 /** Kullanıcının dilindeki karşılıklar; aracın adında ve açıklamasında geçmeyenler. */
 const SOZCUKLER: Record<string, string> = {
@@ -42,6 +42,7 @@ const SOZCUKLER: Record<string, string> = {
   beyanname_ozeti: "muhtasar sgk bildirge vergi",
   tahakkuk_kesinti: "tahakkuk icmal kesinti sigorta",
   degisiklik_kayitlari: "kim değiştirdi sildi geçmiş",
+  gorsel_rapor: "grafik rapor poster koyu neon ısı haritası dağılım görsel pdf png",
 };
 
 const HARF: Record<string, string> = { ı: "i", ş: "s", ğ: "g", ü: "u", ö: "o", ç: "c", â: "a", î: "i", û: "u" };

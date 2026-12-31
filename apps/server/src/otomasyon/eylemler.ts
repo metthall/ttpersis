@@ -56,7 +56,29 @@ export async function hazirla(o: Ortam, d: AkisDugum, oge: Oge): Promise<Eylem> 
     }
     case "eposta": {
       const adres = a.kime === "adres" ? String(ayarDegeri(String(a.adres ?? ""), oge) ?? "") : null, personelId = adres === null ? personelNo(oge) : null;
-      return { tur: "eposta", metin, aciklama, adres, personelId, yol: a.yol === "gmail" ? "gmail" : "taslak", ozet: [["Kime", adres ?? `${String(oge.adSoyad ?? "Personel")} (karttaki adres)`], ["Gönderim", a.yol === "gmail" ? "Bağlı Gmail hesabı" : "Posta programında taslak"]] };
+      const yol = a.yol === "gmail" ? "gmail" : "taslak";
+      const hamRaporId = String(a.raporId ?? "").trim() ? metinCoz(a.raporId, oge, "Görsel rapor eki") : null;
+      if (hamRaporId && yol !== "gmail") {
+        throw hata422("Görsel rapor eki yalnız Gmail ile gönderimde desteklenir (taslak açılamaz).");
+      }
+      if (hamRaporId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(hamRaporId) && hamRaporId !== "deneme-onizleme") {
+        throw hata422("Görsel rapor numarası geçersiz.");
+      }
+      const raporId = hamRaporId;
+      return {
+        tur: "eposta",
+        metin,
+        aciklama,
+        adres,
+        personelId,
+        yol,
+        ...(raporId ? { raporId } : {}),
+        ozet: [
+          ["Kime", adres ?? `${String(oge.adSoyad ?? "Personel")} (karttaki adres)`],
+          ["Gönderim", yol === "gmail" ? "Bağlı Gmail hesabı" : "Posta programında taslak"],
+          ...(raporId ? [["Ek", `Görsel rapor (${raporId})`] as [string, string]] : []),
+        ],
+      };
     }
     case "odeme": {
       const tutar = tutarCoz(a.tutar, oge), vade = gunEkle(taban, gun), firmaId = Number(oge.firmaId) || o.akisFirma;
@@ -148,7 +170,7 @@ export async function uygula(c: Ctx, e: Eylem, akisAdi: string, kaynakId: number
         kime = [p.eposta];
       }
       if (!kime.length) throw hata422("E-posta adresi boş");
-      if (e.yol === "gmail") { await kanal(c, "google:gmailGonder", { kime, konu: kes(e.metin, 200), metin: e.aciklama || e.metin }); return { sonuc: `E-posta gönderildi (${kime.join(", ")})` }; }
+      if (e.yol === "gmail") { await kanal(c, "google:gmailGonder", { kime, konu: kes(e.metin, 200), metin: e.aciklama || e.metin, ...(e.raporId ? { raporId: String(e.raporId) } : {}) }); return { sonuc: `E-posta gönderildi (${kime.join(", ")})` }; }
       return { sonuc: "E-posta taslağı açıldı (gönderme sizde)", baglanti: `mailto:${kime.map(encodeURIComponent).join(",")}?subject=${encodeURIComponent(e.metin)}&body=${encodeURIComponent(e.aciklama ?? "")}` };
     }
     case "odeme": {

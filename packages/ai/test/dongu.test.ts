@@ -80,7 +80,7 @@ describe("asistan döngüsü", () => {
 describe("skill dosyaları", () => {
   const liste = skilleriOku();
   it("hepsi okunur; ad ve komut tekil", () => {
-    expect(liste.map((s) => s.ad)).toEqual(["aylik-rapor", "bordro-aciklama", "bordro-denetimi", "calisan-sorusu", "hizli-hesap", "izin-durumu"]);
+    expect(liste.map((s) => s.ad)).toEqual(["aylik-rapor", "bordro-aciklama", "bordro-denetimi", "calisan-sorusu", "gorsel-rapor", "hizli-hesap", "izin-durumu", "yonetici-gorsel-ozet"]);
     expect(new Set(liste.map((s) => s.komut)).size).toBe(liste.length);
   });
   it("hesap betiği çağırmaz: rakam yalnız programdan gelir", () => { for (const s of liste) expect(s.metin).not.toMatch(/bordro\.py|python/i); });

@@ -35,6 +35,7 @@ Server makinede ekran kartı yok (i5, 16 GB bellek), PostgreSQL ve sunucu da ayn
 - **Sınırlar:** yalnız 127.0.0.1'den erişilir, bulut özellikleri kapalıdır, işlemciyi düşük öncelikle kullanır, aynı anda tek soru yanıtlar, 15 dakika boş kalınca belleği bırakır (kullanırken 4-5 GB).
 - **Kısa düzen** (`apps/server/src/ai/hafif.ts`): bağlantının adresi sunucunun kendisiyse açılır. Bütün araç tanımları tek başına yaklaşık 15 bin parçadır ve bu işlemcide dakikalar sürer; onun yerine soruya uyan birkaç araç (agentta en çok 8 okuyan ve 4 yazan, kimlik veren araçlar ayrıca), kısa yönerge, son iki soru ve kısaltılmış araç sonucu gider. Skill listesi, Veri Modeli, grafik, Rapor Merkezi ve SQL araçları bu düzende yoktur (araç listesi 6 ya da daha az olan agentlarda kalır). Kısaltılan sonuçta toplamlar kalır, modele listeden toplam çıkarmaması söylenir, düşen firma olursa adı yazılır. 8.000 karakterden uzun metin reddedilir; "Yazıyla kur" bu modelle çalışmaz. Yetki ve süzgeç aynıdır.
 - Yeni araç yazınca kullanıcının diliyle geçen sözcükleri `SOZCUKLER` listesine, örnek sorusunu `apps/server/test/ai-hafif.test.ts` içine ekleyin.
+- **Görsel rapor (`gorsel_rapor`):** 9 grafik türüyle (`cubuk`, `cizgi_bant`, `dagilim_bant`, `kume_aykiri`, `isi_haritasi`, `yogunluk`, `esik_egri`, `basamak_yol`, `agac`) koyu-neon veya açık baskı PNG/PDF kart raporu üretir (Python işçisi `grafik.uret`). Üretilen dosyalar `ai_gorsel_rapor` tablosunda 90 gün saklanır ve `/api/ai/gorsel-rapor/:id` ucundan yalnız sahibine (ve ücret/firma yetkisi varsa) verilir. Hazır skill'ler: `gorsel-rapor` (`/gorsel`) ve `yonetici-gorsel-ozet` (`/nabiz`). Küçük yerel modelde (`hafif.ts`) ağır araç listesindedir.
 - Başka bilgisayardaki yerel model (ekran kartlı) tam düzende çalışır.
 - **Denenmedi:** kurulum maddesi gerçek Windows'ta ve model gerçek sorularla henüz denenmedi; hız ve yanıt kalitesi server makinede ölçülecek.
 
@@ -42,8 +43,9 @@ Server makinede ekran kartı yok (i5, 16 GB bellek), PostgreSQL ve sunucu da ayn
 | Yer | İş |
 |---|---|
 | `packages/db/src/ai-gelistirme.ts` | Ekranla sunucunun ortak tipleri, seçim kuralı |
-| `apps/server/src/ai/araclar.ts`, `modul-araclari.ts` | Programla gelen okuma araçları |
-| `apps/server/src/ai/eylem-araclari.ts` | Agentların iş yapan araçları (otomasyonun eylem koduna gider) |
+| `apps/server/src/ai/araclar.ts`, `modul-araclari.ts` | Programla gelen okuma araçları (`gorsel_rapor` dahil) |
+| `apps/server/src/ai/gorsel-rapor.ts` | Koyu-neon / açık baskı PNG/PDF görsel rapor üretimi, saklama (`ai_gorsel_rapor`), yetki denetimi ve otomasyon dönüştürücüsü |
+| `apps/server/src/ai/eylem-araclari.ts` | Agentların iş yapan araçları (otomasyonun eylem koduna gider; `eposta_hazirla` görsel rapor ekini destekler) |
 | `apps/server/src/ai/baglanti-araclari.ts` | Dış bağlantıların araçları |
 | `apps/server/src/ai/arac-kumesi.ts` | Bir yardımcıya verilecek araçlar; kendi araçlarının kurulması ve denenmesi |
 | `apps/server/src/ai/hedef.ts` | Agent, skill ve kapalı kayıtlarını okur |

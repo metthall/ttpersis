@@ -23,7 +23,7 @@ export interface AracKumesi {
   araclar: KumeAraci[]; tanimlar: AracTanimi[]; ajan: AjanAraci[];
   bul(ad: string): KumeAraci | undefined;
   yurut(c: Ctx, cagri: Pick<AracCagrisi, "ad" | "girdi">): Promise<AracSonucu>;
-  gorsel(ad: string, girdi: unknown): Gorsel | null;
+  gorsel(ad: string, girdi: unknown, sonucMetni?: string): Gorsel | null;
 }
 
 const hata422 = (m: string) => new HttpHatasi(422, "gecersiz-girdi", m);
@@ -159,7 +159,7 @@ async function kendiKur(db: Db, k: Pick<KendiAraci, "ad" | "etiket" | "aciklama"
   if (t.tur === "veri") return { arac: { ...ortak, sayfa: null, girdi: z.object(veriSekli(t)), yurut: (c, g) => veriCalistir(c, t, g) } };
   if (t.tur === "hazir") {
     const a = ARACLAR[t.arac]!, tam = (g: unknown) => a.girdi.parse({ ...(g as object), ...t.sabit }) as never;
-    return { arac: { ...ortak, sayfa: a.sayfa, aciklama: `${k.aciklama}\n\nDayandığı araç: ${a.aciklama}`, girdi: z.object(Object.fromEntries(Object.entries(a.girdi.shape as Record<string, z.ZodType>).filter(([ad]) => !Object.hasOwn(t.sabit, ad)))), yurut: (c, g, s) => a.yurut(c, tam(g), s), ...(a.gorsel ? { gorsel: (g: never) => a.gorsel!(tam(g)) } : {}) } };
+    return { arac: { ...ortak, sayfa: a.sayfa, aciklama: `${k.aciklama}\n\nDayandığı araç: ${a.aciklama}`, girdi: z.object(Object.fromEntries(Object.entries(a.girdi.shape as Record<string, z.ZodType>).filter(([ad]) => !Object.hasOwn(t.sabit, ad)))), yurut: (c, g, s) => a.yurut(c, tam(g), s), ...(a.gorsel ? { gorsel: (g: never, sonuc?: unknown) => a.gorsel!(tam(g), sonuc) } : {}) } };
   }
   const b = (await akisBilgisi(db, t.akisId))!, adlar = guvenliAdlar(b.girdiler.map((x) => x.ad));
   return { akis: b, arac: { ...ortak, sayfa: "otomasyon", yazan: b.yazan, girdi: z.object(Object.fromEntries(b.girdiler.map((x) => [adlar.get(x.ad)!, girdiZod(x)]))),
@@ -209,7 +209,13 @@ export function kumeYap(araclar: KumeAraci[], skiller: readonly Skill[]): AracKu
       const a = m.get(cagri.ad);
       return a ? aracCalistir(c, a, skiller, cagri) : { metin: `Bilinmeyen araç: ${cagri.ad}`, hata: true };
     },
-    gorsel(ad, girdi) { const a = m.get(ad), g = a?.gorsel ? a.girdi.safeParse(girdi) : null; return g?.success ? a!.gorsel!(g.data as never) : null; },
+    gorsel(ad, girdi, sonucMetni) {
+      const a = m.get(ad), g = a?.gorsel ? a.girdi.safeParse(girdi) : null;
+      if (!g?.success) return null;
+      let sonuc: unknown = undefined;
+      if (sonucMetni) { try { sonuc = JSON.parse(sonucMetni); } catch { sonuc = undefined; } }
+      return a!.gorsel!(g.data as never, sonuc);
+    },
   };
 }
 

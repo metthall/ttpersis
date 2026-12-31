@@ -17,7 +17,8 @@ import { BicimliMetin } from "./BicimliMetin";
 
 // Grafik kitaplığı büyüktür; ilk grafikte yüklenir.
 const AsistanGrafik = lazy(() => import("./AsistanGrafik"));
-const sorguyaCevir = (g: Gorsel): Promise<HazirSorgu> => import("./AsistanGrafik").then((m) => m.hazirSorgu(g));
+const AsistanGorselRapor = lazy(() => import("./AsistanGorselRapor"));
+const sorguyaCevir = (g: Extract<Gorsel, { tur: "grafik" | "ekran" }>): Promise<HazirSorgu> => import("./AsistanGrafik").then((m) => m.hazirSorgu(g));
 const EN_COK_GORUNTU = 4;
 
 interface Kaynak { etiket: string; sayfa: string | null }
@@ -92,7 +93,7 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
       setHazirlanan((n) => n - 1);
     }
   };
-  const ekranAc = (g: Gorsel) => void sorguyaCevir(g).then(veriModeliAc);
+  const ekranAc = (g: Gorsel) => { if (g.tur !== "gorselRapor") void sorguyaCevir(g).then(veriModeliAc); };
 
   const gonder = async (ham: string) => {
     const soru = ham.trim() || (ekler.length ? "Bu görüntüye bak." : ""), gidenler = ekler, sayfa = aktif;
@@ -176,7 +177,9 @@ export default function AsistanPaneli({ acik, kapat, aktif, git }: { acik: boole
               </div>
             ) : (
               <div key={i} className="space-y-2">
-                {m.gorseller?.map((g, j) => g.tur === "grafik"
+                {m.gorseller?.map((g, j) => g.tur === "gorselRapor"
+                  ? <Suspense key={g.raporId} fallback={<div role="status" className="grid h-[220px] place-items-center rounded-lg border bg-muted/40"><Loader2 className="size-5 animate-spin text-muted-foreground" /><span className="sr-only">Yükleniyor</span></div>}><AsistanGorselRapor gorsel={g} /></Suspense>
+                  : g.tur === "grafik"
                   ? <Suspense key={j} fallback={<div className="h-[300px] rounded-lg border" />}><AsistanGrafik gorsel={g} genis={genis} ac={modulGorunur("veriModeli") ? () => ekranAc(g) : undefined} /></Suspense>
                   : <Button key={j} size="sm" variant="outline" className="max-w-full" onClick={() => ekranAc(g)}><SquareArrowOutUpRight /><span className="truncate">Veri Modeli'nde aç: {g.baslik}</span></Button>)}
                 {m.metin && <BicimliMetin metin={m.metin} />}

@@ -71,6 +71,34 @@ export async function servisIstek<T = Record<string, unknown>>(adres: string, s:
   }
 }
 
+/** Multipart/form-data isteği (ör. Telegram sendPhoto / sendDocument). Yönlendirme izlenmez; 429'da bir kez beklenip yinelenir. */
+export async function servisFormIstek<T = Record<string, unknown>>(adres: string, form: FormData, s: Omit<ServisIstegi, "govde" | "yontem">): Promise<T> {
+  const temiz = (m: string) => sirTemizle(m, s.sirlar);
+  for (let deneme = 0; ; deneme++) {
+    let r: Response, metin: string;
+    try {
+      r = await fetch(adres, { method: "POST", redirect: "error", signal: AbortSignal.timeout(SURE), headers: { accept: "application/json", ...s.basliklar }, body: form });
+      if (Number(r.headers.get("content-length") ?? 0) > EN_COK_YANIT) { await r.body?.cancel(); throw servisHatasi(`${s.ad}: yanıt çok büyük`); }
+      metin = await r.text();
+    } catch (e) {
+      if (e instanceof HttpHatasi) throw e;
+      const x = e as Error & { cause?: { code?: string; message?: string } };
+      throw servisHatasi(x.name === "TimeoutError" ? `${s.ad} 30 saniyede yanıt vermedi` : `${s.ad} servisine ulaşılamadı (${temiz(x.cause?.code ?? x.cause?.message ?? x.message)})`);
+    }
+    if (metin.length > EN_COK_YANIT) throw servisHatasi(`${s.ad}: yanıt çok büyük`);
+    if (r.status === 429 && deneme === 0) {
+      const sn = Number(r.headers.get("retry-after") ?? 2);
+      if (sn <= 15) { await new Promise((c) => setTimeout(c, Math.max(0.2, sn || 2) * 1000)); continue; }
+    }
+    let j: unknown = null;
+    try { j = metin ? JSON.parse(metin) : null; } catch { if (r.ok) j = metin; }
+    if (r.ok) return j as T;
+    const ayrinti = temiz(s.hataMetni?.(j) ?? String((j as { message?: unknown } | null)?.message ?? "")).slice(0, 200);
+    throw servisHatasi(r.status === 401 ? `${s.ad} anahtarı kabul etmedi; AI > Bağlantılar'da yenileyin` : r.status === 429 ? `${s.ad} şu an çok yoğun; biraz sonra yeniden deneyin`
+      : `${s.ad} isteği kabul etmedi (${r.status}${ayrinti ? `: ${ayrinti}` : r.status === 404 ? ": bulunamadı ya da bağlantıya açılmamış" : ""})`);
+  }
+}
+
 /** Dışarı giden değerlerden TC ve IBAN'ı siler (iç içe nesneler dahil). */
 export function disariSuz<T>(v: T): T {
   if (typeof v === "string") return metinSuz(v) as T;

@@ -12,6 +12,7 @@ import { sorguSema } from "../rpc/model.js";
 import { raporIstegi } from "../rpc/rapor.js";
 import type { Ctx } from "../sunucu.js";
 import { arac, ay, id, istanbulGunu, kanal, kucuk, kurusTablosu, tablo, tarih, tl, tutar, varsa, yil, type Arac, type Gorsel, type Kayit } from "./arac-ortak.js";
+import { gorselRaporGirdiSema, gorselRaporUret } from "./gorsel-rapor.js";
 import { MODUL_ARACLARI } from "./modul-araclari.js";
 
 export { istanbulGunu } from "./arac-ortak.js";
@@ -230,6 +231,21 @@ export const ARACLAR: Record<string, Arac> = {
       return { hazirlandi: true, satirSayisi: pivotla(r).satirlar.length, kesildi: r.kesildi };
     },
     gorsel: (g) => ({ tur: "ekran", baslik: g.baslik, gorunum: g.gorunum, firmaId: g.firmaId, sorgu: g.sorgu }),
+  }),
+  gorsel_rapor: arac({
+    modul: "Rapor Merkezi",
+    etiket: "Görsel rapor", sayfa: "rapor",
+    girdi: gorselRaporGirdiSema,
+    aciklama: "Koyu-neon veya açık baskı temalı, 1..16 kartlı PNG/PDF görsel yönetici raporu üretir ve kaydeder. Önce rapor, veri_sorgula, magaza_reel_maliyet gibi okuma araçlarıyla gerçek verileri topla; asla rakam uydurma. Grafik türleri: cubuk (kırılım/paylar), cizgi_bant (trend+hedef/güven bandı), dagilim_bant (iki sayısal değişken+regresyon bandı), kume_aykiri (kümeler+anomali halkası), isi_haritasi (satır×sütun matrisi), yogunluk (1–3 seri KDE çan eğrisi), esik_egri (kota/prim S-eğrisi), basamak_yol (kümülatif bütçe/ilerleme), agac (2–3 seviye hiyerarşi). Dönen raporId sohbette gösterilir; agentlarda klasore_yaz, telegram_gonder veya onaylı eposta_hazirla (gmail: true) araçlarına verilebilir.",
+    async yurut(c, g) {
+      const s = await gorselRaporUret(c, g);
+      return { gosterildi: true, ...s };
+    },
+    gorsel(_g, sonuc): Gorsel | null {
+      const s = sonuc as { raporId?: string; baslik?: string; tema?: string; bicim?: "png" | "pdf"; dosyaAdi?: string; kartSayisi?: number } | undefined;
+      if (!s?.raporId) return null;
+      return { tur: "gorselRapor", raporId: s.raporId, baslik: s.baslik ?? _g.baslik, tema: s.tema ?? _g.tema, bicim: s.bicim ?? _g.bicim, dosyaAdi: s.dosyaAdi ?? `${_g.baslik}.${_g.bicim}`, kartSayisi: s.kartSayisi ?? _g.kartlar.length };
+    },
   }),
   veri_kontrol: arac({
     modul: "Ayarlar",

@@ -10,6 +10,7 @@ import { islem } from "@bordro/db-pg";
 import { z } from "zod";
 import { butunAraclar, hedefKumesi, kumeYap, type AracKumesi } from "../ai/arac-kumesi.js";
 import { istanbulGunu, type Gorsel } from "../ai/araclar.js";
+import { gorselRaporIndir } from "../ai/gorsel-rapor.js";
 import { EN_COK_GORUNTU, GORUNTU_SINIRI, goruntuAl, goruntuBeklet, goruntuBirak, goruntuSuz } from "../ai/goruntu.js";
 import { HAFIF_ADIM, hafifGecmis, hafifKume, hafifSigar, hafifYonerge } from "../ai/hafif.js";
 import { agentBul, agentKullanir, agentlar, asistan, hedefSkilleri, skillHavuzu, type SkillKaydi } from "../ai/hedef.js";
@@ -65,8 +66,9 @@ async function sohbetSahibi(c: Ctx, id: number): Promise<{ id: number; baslik: s
 
 /** Asistanın baktığı kaynaklar; aynı kaynak bir kez. */
 const aracBilgisi = (kume: AracKumesi, bloklar: readonly Blok[]) => bloklar.filter((b) => b.type === "tool_use" && kume.bul(String(b.name))).map((b) => { const a = kume.bul(String(b.name))!; return { etiket: a.etiket, sayfa: a.sayfa }; });
-/** Grafikler ve hazırlanan ekranlar; hata dönen çağrı gösterilmez. */
-const gorselBilgisi = (kume: AracKumesi, bloklar: readonly Blok[], hatali: ReadonlySet<string>): Gorsel[] => bloklar.filter((b) => b.type === "tool_use" && !hatali.has(String(b.id))).map((b) => kume.gorsel(String(b.name), b.input)).filter((g) => g !== null);
+/** Grafikler, görsel raporlar ve hazırlanan ekranlar; hata dönen çağrı gösterilmez. */
+const gorselBilgisi = (kume: AracKumesi, bloklar: readonly Blok[], hatali: ReadonlySet<string>, sonuclar: ReadonlyMap<string, string>): Gorsel[] =>
+  bloklar.filter((b) => b.type === "tool_use" && !hatali.has(String(b.id))).map((b) => kume.gorsel(String(b.name), b.input, sonuclar.get(String(b.id)))).filter((g) => g !== null);
 const goruntuler = (bloklar: readonly Blok[]): Blok[] => bloklar.filter((b) => b.type === "image");
 const gorunenMetin = (bloklar: readonly Blok[]): string => bloklar.filter((b) => b.type === "text").map((b) => String(b.text)).join("");
 
@@ -142,7 +144,7 @@ async function sohbet(c: Ctx): Promise<void> {
       aracYurut: async (cagri: AracCagrisi) => {
         kullanilan.push(cagri.ad);
         for (const a of aracBilgisi(kume, [{ type: "tool_use", name: cagri.ad }])) yaz({ t: "arac", ...a });
-        const s = await kume.yurut(c, cagri), gorsel = s.hata ? null : kume.gorsel(cagri.ad, cagri.girdi);
+        const s = await kume.yurut(c, cagri), gorsel = s.hata ? null : kume.gorsel(cagri.ad, cagri.girdi, s.metin);
         if (gorsel) yaz({ t: "gorsel", gorsel });
         return s;
       },
@@ -221,8 +223,15 @@ export const aiRotalari: Rota[] = [
       const r = await c.db.query<{ rol: string; icerik: Blok[] | null; metin: string | null }>("SELECT rol, icerik, metin FROM ai_mesaj WHERE sohbet_id = $1 ORDER BY id", [s.id]);
       const kume = kumeYap((await butunAraclar(c.db)).map((x) => x.arac), []);
       // Araç sonucu taşıyan ara iletiler ekranda yer almaz.
-      const hatali = new Set(r.rows.flatMap((m) => m.icerik ?? []).filter((b) => b.type === "tool_result" && b.is_error).map((b) => String(b.tool_use_id)));
-      const mesajlar = r.rows.map((m) => ({ rol: m.rol, metin: m.metin ?? "", araclar: aracBilgisi(kume, m.icerik ?? []), gorseller: gorselBilgisi(kume, m.icerik ?? [], hatali), goruntuler: goruntuler(m.icerik ?? []).map((b) => String((b.source as { data: string }).data)) })).filter((m) => m.metin || m.araclar.length);
+      const tumBloklar = r.rows.flatMap((m) => m.icerik ?? []);
+      const hatali = new Set(tumBloklar.filter((b) => b.type === "tool_result" && b.is_error).map((b) => String(b.tool_use_id)));
+      const sonuclar = new Map<string, string>();
+      for (const b of tumBloklar) {
+        if (b.type !== "tool_result" || b.is_error) continue;
+        const m = typeof b.content === "string" ? b.content : Array.isArray(b.content) ? b.content.filter((p) => p?.type === "text").map((p) => String(p.text)).join("") : "";
+        if (m) sonuclar.set(String(b.tool_use_id), m);
+      }
+      const mesajlar = r.rows.map((m) => ({ rol: m.rol, metin: m.metin ?? "", araclar: aracBilgisi(kume, m.icerik ?? []), gorseller: gorselBilgisi(kume, m.icerik ?? [], hatali, sonuclar), goruntuler: goruntuler(m.icerik ?? []).map((b) => String((b.source as { data: string }).data)) })).filter((m) => m.metin || m.araclar.length || m.gorseller.length);
       jsonYanit(c.yanit, 200, { id: s.id, baslik: s.baslik, agentId: s.agentId, mesajlar });
     },
   },
@@ -246,6 +255,29 @@ export const aiRotalari: Rota[] = [
       if (!(await kisininModelleri(c, c.kimlik!.kullaniciAdi)).length) throw new HttpHatasi(503, "ai-kapali", "Asistan bu hesap için açık değil");
       const { jpeg, gizlenen } = await goruntuSuz(await govdeOku(c, GORUNTU_SINIRI));
       jsonYanit(c.yanit, 200, { id: goruntuBeklet(c.kimlik!.kullaniciId, jpeg), veri: jpeg.toString("base64"), gizlenen });
+    },
+  },
+  {
+    // Üretilmiş görsel raporu (PNG/PDF) yalnız sahibine ve yetkisi yetene verir.
+    yontem: "GET", desen: "/api/ai/gorsel-rapor/:id", izin,
+    async yurut(c) {
+      const b = c.sorgu.get("bicim");
+      if (b !== null && b !== "" && b !== "pdf" && b !== "png") {
+        throw new HttpHatasi(422, "gecersiz-girdi", "Desteklenmeyen biçim. Yalnız png veya pdf istenebilir.");
+      }
+      const bicim = b === "pdf" || b === "png" ? b : undefined;
+      const indir = c.sorgu.get("indir") === "1";
+      const r = await gorselRaporIndir(c, String(c.params.id ?? ""), bicim);
+      const guvenliAd = r.dosyaAdi.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+      const utf8Ad = encodeURIComponent(r.dosyaAdi);
+      c.yanit.writeHead(200, {
+        "content-type": r.mime,
+        "content-length": String(r.icerik.length),
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
+        "content-disposition": `${indir ? "attachment" : "inline"}; filename="${guvenliAd}"; filename*=UTF-8''${utf8Ad}`,
+      });
+      c.yanit.end(r.icerik);
     },
   },
 ];

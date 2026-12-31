@@ -18,11 +18,11 @@ Liste ve ayarları tek yerdedir: `packages/db/src/akis/katalog.ts`.
 |---|---|
 | Tetikleyiciler | Belirli zaman, programdaki olay (e-posta, Telegram iletisi, klasöre dosya, webhook dahil), yaklaşan tarih, elle ya da başka akıştan, bir akışın hatası |
 | Mantık | Koşul, çoklu dal, süz, birleştir, bekle, başka akışı çalıştır, hata ver ve dur |
-| Dönüştür | Alan hesapla (formül), grupla ve topla, sırala, ilk kayıtlar, tekrarları at, listeye çevir |
+| Dönüştür | Alan hesapla (formül), grupla ve topla, sırala, ilk kayıtlar, tekrarları at, listeye çevir, grafik rapor üret (`grafikRapor` → PNG/PDF `raporId`) |
 | Veri getir | Personel, izin ve avans, puantaj ve mesai, bordro, hukuk, finans, SGK, gelen belgeler, taşeron, görevler, raporlar, Veri Modeli sorguları, veri kontrolü; açık bağlantılardan Notion, Miro, HTTP, klasör, Google |
 | Yapay zekâ | Agenta yaptır, modele sor, sınıflandır |
 | İnsana sor | Onay iste, seçenekli soru |
-| Yap | Uyarı, görev, takvim, kanal iletisi, not, belge, e-posta, ödeme, izin, avans, bordro kalemi; açık bağlantılara yazma (Notion, Miro, Telegram, HTTP, MCP aracı, klasör, Google). Bağlantıya yazma onaysız çalışır, “Önce bana sor” ile onaya alınır |
+| Yap | Uyarı, görev, takvim, kanal iletisi, not, belge, e-posta (Gmail'de `raporId` PNG/PDF eki destekler), ödeme, izin, avans, bordro kalemi; açık bağlantılara yazma (Notion, Miro, Telegram fotoğraf/PDF, HTTP, MCP aracı, klasöre metin/CSV/PNG/PDF, Google). Bağlantıya yazma onaysız çalışır, “Önce bana sor” ile onaya alınır |
 
 Yapay zekâ adımları akış sahibinin yetkisi ve modeliyle çalışır (`ai.kullan` ister); agentın yapacağı işler kendi serbestlik ayarına uyar (`yapay-zeka.md`).
 

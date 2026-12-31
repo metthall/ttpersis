@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import type { Havuz } from "@bordro/db-pg";
 import { z } from "zod";
+import { gorselRaporOku } from "../ai/gorsel-rapor.js";
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi, firmaErisimi, izinVar, type Kimlik } from "../kimlik.js";
 import { googleIstek, islemGunluguYaz } from "./oauth.js";
@@ -23,6 +24,7 @@ const gmailGirdiT = z.object({
   metin: z.string().min(1, "Mesaj boş olamaz").max(50_000),
   dokumanId: z.number().int().positive().nullish(),
   surumNo: z.number().int().positive().nullish(),
+  raporId: z.uuid().nullish(),
 });
 export type GmailGirdi = z.input<typeof gmailGirdiT>;
 
@@ -119,6 +121,13 @@ export async function epostaGonder(
     ekler.push({ ad: sv.dosya_adi || d.ad, mimeType: MIME_TUR[d.tur] ?? "application/octet-stream", icerik: sv.icerik });
   }
 
+  if (g.raporId) {
+    const gr = await gorselRaporOku(db, kimlik, g.raporId);
+    const toplamEk = ekler.reduce((t, e) => t + e.icerik.length, 0) + gr.icerik.length;
+    if (toplamEk > EK_BOYUT_SINIRI) throw new HttpHatasi(422, "dosya-buyuk", "E-posta eki en çok 15 MB olabilir");
+    ekler.push({ ad: gr.dosyaAdi, mimeType: gr.mime, icerik: gr.icerik });
+  }
+
   const raw = mimeOlustur({ kime: g.kime, cc: g.cc, konu: g.konu, metin: g.metin, ekler });
   try {
     const r = await googleIstek<{ id: string; threadId?: string }>(
@@ -133,14 +142,14 @@ export async function epostaGonder(
       kayitId: 1,
       islem: "EKLE",
       olay: "GOOGLE_GMAIL_GONDERILDI",
-      yeni: { aliciSayisi: g.kime.length, ccSayisi: g.cc.length, konu: g.konu.slice(0, 80), dokumanId: g.dokumanId ?? null },
+      yeni: { aliciSayisi: g.kime.length, ccSayisi: g.cc.length, konu: g.konu.slice(0, 80), dokumanId: g.dokumanId ?? null, raporId: g.raporId ?? null, ekSayisi: ekler.length },
       ip,
     });
     await islemGunluguYaz(db, {
       kullanici: kimlik.kullaniciAdi,
       servis: "GMAIL",
       islem: "GONDER",
-      ozet: `${g.konu.slice(0, 80)} (${g.kime.length} alıcı${ekler.length ? `, ek: ${ekler[0]!.ad}` : ""})`,
+      ozet: `${g.konu.slice(0, 80)} (${g.kime.length} alıcı${ekler.length ? `, ek: ${ekler.map((e) => e.ad).join(", ")}` : ""})`,
       durum: "BASARILI",
       disId: r.id,
     });

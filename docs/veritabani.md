@@ -3,7 +3,7 @@
 Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) eski masaüstü sürümünün katmanıdır; kodu korunur ve SQLite→PostgreSQL taşıma aracı ona dayanır.
 
 ## Göç (migration) kuralları
-- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0089_cikis_ihbar_bordroya_yaz.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v53). Numara atlanmaz, yeniden kullanılmaz.
+- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0092_ai_gorsel_rapor.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v53). Numara atlanmaz, yeniden kullanılmaz.
 - **Yayımlanmış göç değiştirilmez.** Yorum ve boşluk dahil tek karakter bile değişse dosyanın sağlaması (sha256) bozulur ve o göçün uygulandığı her veritabanı "uygulandıktan sonra değiştirilmiş" hatasıyla açılmaz. Toplu "ad değiştir" işlemlerinde `migrations/` hariç tutulur.
 - **Yalnız ekleme:** yeni tablo/sütun/indeks, `IF NOT EXISTS`. Sütun/tablo silme, yeniden adlandırma, veri değiştirme/silme yok; gerekirse önce ekle, sonra ayrı sürümde (Metin onayıyla) temizle.
 - Gerçek veride çalışacak göç, **dolu bir veritabanında** (uydurma veriyle) denenmeden birleşmez; geri dönüş yolu (yedek) PR açıklamasına yazılır. Eski sürüm yeni sütunu yok sayabilmelidir.
@@ -27,6 +27,7 @@ Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) 
 - `kisi`: TC ile tekil kalıcı kart; aynı firmada aynı TC/kişi için en fazla 1 aktif personel kaydı. Aktif tekillik indeksi `sube_id` içerir (eşzamanlı işyeri).
 - `istihdam_gecmisi`: dönemin şube/grup/ücret/işe giriş devri.
 - `satis_ay_kisi`, `satis_ay_urun_grubu`: satış yüklemesinde aynı işlemde yazılan aylık özetler.
+- `ai_gorsel_rapor`: AI `gorsel_rapor` aracı ve otomasyon `grafikRapor` adımının ürettiği PNG/PDF kart raporları (BYTEA ≤ 15 MB, `spec` JSONB ≤ 2 MB). Ücret ve şirket içi analiz içerebileceği için salt okunur SQL rolüne kapalıdır; 90 günü geçen kayıtlar günde bir partili temizlenir.
 - Dosyalar şimdilik veritabanında (BYTEA). Yeni sunucuda dosya depolama ayarı `db` / `disk` iki yönlü geçişlidir (`sunucu/config.md`).
 - `yanhak_*` (göç 0085): araç ve hatlar (`varlik`), zimmet, gider, kişi hakları (yol, sağlık, lojman), sağlık zeyili, hediye/giyim/özel gün destekleri, hak kuralları. Bir varlığın aynı anda tek açık zimmeti olur. Plaka ya da hat başka firmaya geçince eski kayda bitiş verilir, yeni firmada yeni kayıt açılır; geçmiş maliyet eski firmada kalır. `yanhak_bordro` bordroya gönderimin sürüm numarasıdır.
 - `prim_ozel_calisma`, `prim_ozel_kisi` (göç 0086): İkramiye ve Merkez–Depo primi çalışmaları.

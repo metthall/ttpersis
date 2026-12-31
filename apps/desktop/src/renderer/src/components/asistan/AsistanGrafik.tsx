@@ -9,12 +9,14 @@ import { useTema } from "@/lib/tema";
 import type { HazirSorgu } from "../../calisma";
 import { SonucGorunumu } from "../../sayfalar/veri-modeli/SonucGorunumu";
 
-export interface Gorsel extends Omit<HazirSorgu, "gorunum"> { tur: "grafik" | "ekran"; gorunum: string }
+export type Gorsel =
+  | (Omit<HazirSorgu, "gorunum"> & { tur: "grafik" | "ekran"; gorunum: string })
+  | { tur: "gorselRapor"; raporId: string; baslik: string; tema: string; bicim: "png" | "pdf"; dosyaAdi: string; kartSayisi: number };
 
 const EKRAN_KARSILIGI: Record<string, SorguGorunumu> = { cizgi: "line", pasta: "donut", halka: "donut", tablo: "tablo", kpi: "kpi", line: "line", donut: "donut" };
-export const hazirSorgu = (g: Gorsel): HazirSorgu => ({ baslik: g.baslik, firmaId: g.firmaId, sorgu: g.sorgu, gorunum: EKRAN_KARSILIGI[g.gorunum] ?? "bar" });
+export const hazirSorgu = (g: Extract<Gorsel, { tur: "grafik" | "ekran" }>): HazirSorgu => ({ baslik: g.baslik, firmaId: g.firmaId, sorgu: g.sorgu, gorunum: EKRAN_KARSILIGI[g.gorunum] ?? "bar" });
 
-export default function AsistanGrafik({ gorsel, genis, ac }: { gorsel: Gorsel; genis: boolean; ac?: () => void }) {
+export default function AsistanGrafik({ gorsel, genis, ac }: { gorsel: Extract<Gorsel, { tur: "grafik" | "ekran" }>; genis: boolean; ac?: () => void }) {
   const { koyu } = useTema();
   const [sonuc, setSonuc] = useState<ModelSonucu | null>(null);
   const [hata, setHata] = useState<string | null>(null);

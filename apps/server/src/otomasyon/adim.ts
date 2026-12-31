@@ -1,7 +1,8 @@
 /** Akışın tek adımını çalıştırır. Gerçek çalışma ile deneme aynı kodu kullanır; denemede hiçbir yere yazılmaz, işlerin yalnız önizlemesi çıkar. */
 import { beklemeSonu, doldur, dugumCikislari, dugumTanimi, safCalistir, varsayilanAyar, type AkisDugum, type Cikanlar, type Oge } from "@bordro/db/akis";
+import { gorselRaporGirdiSema, gorselRaporUret, satirlardanGrafikSpec, ucretTespitEt } from "../ai/gorsel-rapor.js";
 import { PythonHatasi } from "../cikti/isci.js";
-import { HttpHatasi } from "../kimlik.js";
+import { HttpHatasi, izinVar } from "../kimlik.js";
 import { hazirla, metinCoz, uygula, type Eylem } from "./eylemler.js";
 import { kaynakCalistir, kaynakMi } from "./kaynaklar.js";
 import type { Ortam } from "./ortak.js";
@@ -59,6 +60,48 @@ export async function adimCalistir(o: Ortam, ham: AkisDugum, ogeler: Oge[], s: A
 
   const saf = safCalistir(d, ogeler, o.bugun, (oge, mesaj) => r.hatalar.push({ oge, mesaj }));
   if (saf) { r.cikan = saf; return r; }
+
+  if (tur === "grafikRapor") {
+    try {
+      for (const iz of t.izin ?? []) {
+        if (!izinVar(o.c.kimlik!, iz)) throw new HttpHatasi(403, "izin-yok", `Bu adım için yetkiniz yok (${iz})`);
+      }
+      const spec = satirlardanGrafikSpec(ogeler, a, o.bugun);
+      const dogru = gorselRaporGirdiSema.safeParse(spec);
+      if (!dogru.success) {
+        const ilk = dogru.error.issues[0];
+        throw new HttpHatasi(422, "gecersiz-girdi", `Görsel rapor girdisi geçersiz: ${ilk?.path.join(".") || "girdi"} ${ilk?.message ?? ""}`.trim());
+      }
+      if ((Boolean(dogru.data.ucretIcerir) || ucretTespitEt(dogru.data)) && !izinVar(o.c.kimlik!, "alan.ucret")) {
+        throw new HttpHatasi(403, "izin-yok", "Ücret veya tutar içeren görsel rapor için alan.ucret izni gerekir.");
+      }
+      if (s.deneme) {
+        ver("cikis", {
+          ...ogeler[0],
+          raporId: "deneme-onizleme",
+          dosyaAdi: `onizleme.${dogru.data.bicim}`,
+          bicim: dogru.data.bicim,
+          tema: dogru.data.tema,
+          baslik: dogru.data.baslik,
+          kayitSayisi: ogeler.length,
+        });
+      } else {
+        const uretilen = await gorselRaporUret(o.c, dogru.data);
+        ver("cikis", {
+          ...ogeler[0],
+          raporId: uretilen.raporId,
+          dosyaAdi: uretilen.dosyaAdi,
+          bicim: uretilen.bicim,
+          tema: uretilen.tema,
+          baslik: uretilen.baslik,
+          kayitSayisi: ogeler.length,
+        });
+      }
+    } catch (e) {
+      r.hatalar.push({ oge: ogeler[0] ?? {}, mesaj: hataMetni(e) });
+    }
+    return r;
+  }
 
   if (kaynakMi(tur)) {
     let n = 0;

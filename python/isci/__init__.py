@@ -14,3 +14,4 @@ from . import taseron  # noqa: E402,F401 — taseron.* (puantaj Excel, SGK hizme
 from . import sgk_rapor  # noqa: E402,F401 — sgkrapor.oku (SGK iş göremezlik raporu PDF/resim)
 from . import belge_oku  # noqa: E402,F401 — belgeoku.oku (Belge Okuyucu: tablo, PDF sözcükleri, OCR için sayfa resmi)
 from . import cikti  # noqa: E402,F401 — cikti.xlsx / cikti.pdf / xml.dogrula (sunucu çıktıları)
+from . import grafik  # noqa: E402,F401 — grafik.uret (koyu-neon / açık baskı görsel rapor)

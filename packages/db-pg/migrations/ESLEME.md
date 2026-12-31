@@ -219,3 +219,6 @@ Yalnız PG. `puantaj_izin_ret.tur` denetimi ve `ix_pdks_basim_izin` rapor, ücre
 
 ## 0091 puantaj_evlilik_izni
 Yalnız PG. `ix_pdks_basim_izin` evlilik iznini (Eİ) de kapsar.
+
+## 0092 ai_gorsel_rapor
+Yalnız PG. `ai_gorsel_rapor` tablosu (AI `gorsel_rapor` aracı ve otomasyon `grafikRapor` adımının PNG/PDF görsel raporları; BYTEA ≤ 15 MB, `spec` ≤ 2 MB, `olusturma` indeksiyle günde bir partili 90 günlük temizlik, salt okunur SQL rolüne kapalı). Kullanan: `apps/server/src/ai/gorsel-rapor.ts`, `apps/server/src/rotalar/ai.ts`.
