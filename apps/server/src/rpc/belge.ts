@@ -15,6 +15,7 @@ import { D } from "@bordro/motor";
 import { z } from "zod";
 import { denetimYaz } from "../denetim.js";
 import { markaYukle } from "./marka.js";
+import { evrakNumarasiVer } from "./belge-studyo.js";
 import { HttpHatasi, firmaErisimi, izinVar, type Kimlik } from "../kimlik.js";
 import { geciciDosya } from "../rotalar/yukleme.js";
 import type { Ctx, Rota } from "../sunucu.js";
@@ -45,13 +46,13 @@ const adTemiz = (s: string) => s.replace(/[\\/:*?"<>|\r\n\t]/g, "_").replace(/\s
 
 /* ------------------------------------------------------------------ yardımcılar */
 
-const SABLON_SUTUN = `id, firma_id, ad, tur, dosya_adi, octet_length(icerik)::int AS boyut, aciklama, aktif::int AS aktif, (studyo_kaynak IS NOT NULL) AS studyo,
+const SABLON_SUTUN = `id, firma_id, ad, tur, tur_kodu, surum, dosya_adi, octet_length(icerik)::int AS boyut, aciklama, aktif::int AS aktif, (studyo_kaynak IS NOT NULL) AS studyo,
   to_char(guncelleme AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD"T"HH24:MI:SS') AS guncelleme`;
 const OZLUK_SUTUN = `id, kisi_id, personel_id, ad, tur, to_char(tarih, 'YYYY-MM-DD') AS tarih, dosya_adi, boyut, aciklama,
   to_char(olusturma AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD"T"HH24:MI:SS') AS olusturma`;
 
-async function sablonKaydi(q: Sorgulayici, id: number): Promise<{ id: number; firma_id: number | null; ad: string; tur: string; dosya_adi: string; aciklama: string | null; aktif: boolean }> {
-  const r = (await q.query("SELECT id, firma_id, ad, tur, dosya_adi, aciklama, aktif FROM belge_sablonu WHERE id = $1", [id])).rows[0];
+async function sablonKaydi(q: Sorgulayici, id: number): Promise<{ id: number; firma_id: number | null; ad: string; tur: string; tur_kodu: string; surum: number; dosya_adi: string; aciklama: string | null; aktif: boolean }> {
+  const r = (await q.query("SELECT id, firma_id, ad, tur, tur_kodu, surum, dosya_adi, aciklama, aktif FROM belge_sablonu WHERE id = $1", [id])).rows[0];
   if (!r) throw new HttpHatasi(404, "bulunamadi", "Şablon bulunamadı");
   return r;
 }
@@ -112,6 +113,7 @@ export async function belgeVerisi(
   const ucret = D(Number(p.ucret_kurus ?? 0)).div(100);
   const veri: BelgeVerisi = {
     bugun: tarihTr(istanbulBugun()),
+    belge: { kod: "", revizyon: "00", evrak_no: "" },
     firma: { unvan: m(f.unvan), adres: m(f.adres), vergi_dairesi: m(f.vergi_dairesi), vergi_no: m(f.vergi_no), telefon: m(f.telefon), eposta: m(f.eposta), alt_bilgi: "" },
     sube: { ad: m(s.ad), kod: m(s.kod), sicil: m(s.sgk_sicil_no), il: m(s.il), ilce: m(s.ilce) },
     lokasyon: { ad: m(l?.ad), kod: m(l?.kod), adres: m(l?.adres) },
@@ -221,6 +223,10 @@ const belgeIstegi = z.object({
   sablonId: idT, personelIdler: z.array(idT).min(1).max(50),
   izinId: idT.nullish(), avansId: idT.nullish(), icraId: idT.nullish(), arabuluculukId: idT.nullish(),
   pdf: z.boolean(), ozluk: z.boolean(),
+  evrakKayit: z.boolean().optional(),
+  belgeId: idT.nullish(),
+  muhatap: z.string().trim().max(160).optional(),
+  birim: z.string().trim().max(160).optional(),
 }).strict();
 
 export const belgeKanallari = {
@@ -336,15 +342,28 @@ export const belgeKanallari = {
     const k = c.kimlik!;
     for (const iz of ["personel.oku", "alan.tc", "alan.ucret", "alan.iban"]) yaz(k, iz);
     const istek = dogrula(belgeIstegi, a[0]);
-    if (istek.ozluk) yaz(k, "personel.yaz");
+    if (istek.ozluk || istek.evrakKayit) yaz(k, "personel.yaz");
     const sablon = await sablonKaydi(c.db, istek.sablonId);
     await sablonErisim(k, sablon.firma_id);
     if (!sablon.aktif) throw hata422("Şablon pasif");
+    let belgeKayitBilgi: { id: number; firmaId: number | null; kod: string; ad: string } | null = null;
+    if (istek.belgeId) {
+      const b = (await c.db.query<{ id: number; firma_id: number | null; kod: string; ad: string }>(
+        "SELECT id, firma_id, kod, ad FROM studyo_belge WHERE id = $1",
+        [istek.belgeId],
+      )).rows[0];
+      if (!b) throw new HttpHatasi(404, "bulunamadi", "Envanter belgesi bulunamadı");
+      if (b.firma_id !== null) firmaKapisi(k, Number(b.firma_id));
+      belgeKayitBilgi = { id: Number(b.id), firmaId: b.firma_id === null ? null : Number(b.firma_id), kod: b.kod, ad: b.ad };
+    }
     const ekIstegi = istek.personelIdler.length === 1;
     const kisiler = new Map<number, { ad: string; firma: number }>();
     for (const id of istek.personelIdler) {
       const p = await personelKaydi(c.db, k, id);
       if (sablon.firma_id !== null && Number(sablon.firma_id) !== Number(p.firma_id)) throw hata422("Şablon başka bir firmaya ait");
+      if (belgeKayitBilgi && belgeKayitBilgi.firmaId !== null && belgeKayitBilgi.firmaId !== Number(p.firma_id)) {
+        throw hata422("Envanter belgesi başka bir firmaya ait");
+      }
       const ad = (await c.db.query<{ ad: string; soyad: string }>("SELECT ad, soyad FROM personel WHERE id = $1", [id])).rows[0]!;
       kisiler.set(id, { ad: `${ad.ad} ${ad.soyad}`, firma: Number(p.firma_id) });
     }
@@ -352,20 +371,59 @@ export const belgeKanallari = {
     const dosyalar: string[] = [];
     const yollar: string[] = [];
     const hatalar: string[] = [];
+    const olusanEvrakIdler: number[] = [];
+    const evraklariGeriAl = async (idler: number[]) => {
+      if (!idler.length) return;
+      await islem(c.db, async (q) => {
+        for (const eid of idler) {
+          const sil = (await q.query<{ evrak_no: string }>("DELETE FROM evrak_kayit WHERE id = $1 RETURNING evrak_no", [eid])).rows[0];
+          if (sil) {
+            await denetimYaz(q, { kullanici: k.kullaniciAdi, tablo: "evrak_kayit", kayitId: eid, islem: "SİL", olay: "EVRAK_IPTAL", eski: { evrakNo: sil.evrak_no }, ip: c.ip });
+          }
+        }
+      });
+    };
     try {
       const icerik = (await c.db.query<{ icerik: Buffer }>("SELECT icerik FROM belge_sablonu WHERE id = $1", [istek.sablonId])).rows[0]!.icerik;
+      if (istek.evrakKayit) {
+        const kontrol = await alanlarOku(c, icerik);
+        if (kontrol.hata) throw hata422(`Şablonda yazım hatası: ${kontrol.hata}`);
+      }
       const sablonYolu = join(t.klasor, "sablon.docx");
       await writeFile(sablonYolu, icerik);
       let n = 0;
       for (const id of istek.personelIdler) {
         const kim = kisiler.get(id)!.ad;
+        let buKisiEvrakId: number | null = null;
         try {
           const veri = await belgeVerisi(c.db, id, {
             izinId: ekIstegi ? istek.izinId : null, avansId: ekIstegi ? istek.avansId : null,
             icraId: ekIstegi ? istek.icraId : null, arabuluculukId: ekIstegi ? istek.arabuluculukId : null,
           }, k);
+          const fid = kisiler.get(id)!.firma;
+          const belgeKod = belgeKayitBilgi?.kod ?? `İK-${sablon.tur_kodu || "FRM"}-${String(sablon.id).padStart(5, "0")}`;
+          let evrakNo = "";
+          if (istek.evrakKayit) {
+            const ev = await islem(c.db, (q) => evrakNumarasiVer(q, k, c.ip, {
+              firmaId: fid,
+              belgeId: belgeKayitBilgi?.id ?? null,
+              sablonId: sablon.id,
+              personelId: id,
+              belgeKodu: belgeKod,
+              baslik: belgeKayitBilgi?.ad ?? `${sablon.ad} — ${kim}`,
+              muhatap: istek.muhatap || kim,
+              birim: istek.birim ?? "",
+            }));
+            evrakNo = ev.evrakNo;
+            buKisiEvrakId = ev.id;
+            olusanEvrakIdler.push(ev.id);
+          }
+          veri.belge = {
+            kod: belgeKod,
+            revizyon: `Rev ${String(Math.max(0, Number(sablon.surum ?? 1) - 1)).padStart(2, "0")}`,
+            evrak_no: evrakNo,
+          };
           const firmaV = veri.firma as Record<string, string | number>;
-          const fid = Number((await c.db.query("SELECT firma_id FROM personel WHERE id = $1", [id])).rows[0]?.firma_id);
           const marka = await markaYukle(c.db, fid);
           firmaV.alt_bilgi = marka.altBilgi ?? "";
           firmaV.logo_yolu = "";
@@ -385,17 +443,25 @@ export const belgeKanallari = {
             hatalar.push(`${kim}: PDF'e çevrilemedi, Word (.docx) olarak verildi`);
           }
           const yol = s.pdf ?? s.docx;
-          const ad = `${adTemiz(`${(await sablonKaydi(c.db, istek.sablonId)).ad} - ${kim}`)}${yol.endsWith(".pdf") ? ".pdf" : ".docx"}`;
+          const ad = `${adTemiz(`${sablon.ad} - ${kim}`)}${yol.endsWith(".pdf") ? ".pdf" : ".docx"}`;
           dosyalar.push(ad); yollar.push(yol);
           if (istek.ozluk) {
             const bayt = await readFile(yol);
             await belgeKanallari.ozlukYaz(c, id, { ad: sablon.ad, tur: "ÜRETİLEN BELGE", tarih: istanbulBugun(), dosyaAdi: ad, icerik: bayt });
           }
         } catch (e) {
+          if (buKisiEvrakId !== null) {
+            await evraklariGeriAl([buKisiEvrakId]);
+            const idx = olusanEvrakIdler.indexOf(buKisiEvrakId);
+            if (idx >= 0) olusanEvrakIdler.splice(idx, 1);
+          }
           hatalar.push(`${kim}: ${e instanceof Error ? e.message.replace(/^\w+Error: /, "") : String(e)}`);
         }
       }
-      if (!yollar.length) throw hata422(hatalar.join(" | ") || "Belge üretilemedi");
+      if (!yollar.length) {
+        await evraklariGeriAl(olusanEvrakIdler);
+        throw hata422(hatalar.join(" | ") || "Belge üretilemedi");
+      }
       let ad: string, mime: string, yol: string;
       if (yollar.length === 1) {
         ad = dosyalar[0]!; yol = yollar[0]!;
@@ -406,7 +472,10 @@ export const belgeKanallari = {
         await c.isci.cagir("belge.zip", { yollar, adlar: dosyalar, cikti: yol }, 120_000);
       }
       const bayt = await readFile(yol);
-      if (bayt.length > TOPLU_AZAMI) throw hata422("Üretilen belgeler çok büyük; daha az personel seçin");
+      if (bayt.length > TOPLU_AZAMI) {
+        await evraklariGeriAl(olusanEvrakIdler);
+        throw hata422("Üretilen belgeler çok büyük; daha az personel seçin");
+      }
       await denetimYaz(c.db, { kullanici: k.kullaniciAdi, tablo: "belge_sablonu", kayitId: istek.sablonId, olay: "BELGE_URETILDI", yeni: { adet: yollar.length, hata: hatalar.length, pdf: istek.pdf, ozluk: istek.ozluk }, ip: c.ip });
       return { dosyaAdi: basename(ad), mime, veri: bayt.toString("base64"), dosyalar, hatalar };
     } finally { await t.bitir(); }

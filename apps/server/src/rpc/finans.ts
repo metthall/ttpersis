@@ -71,7 +71,7 @@ const ekleId = async (q: Sorgulayici, sql: string, p: Record<string, unknown>): 
 
 interface OdemeHam {
   id: number; firma_id: number; personel_id: number | null; tur: FinansOdemeTuru; donem: string | null; baslik: string; alici: string | null; alici_iban: string | null;
-  vade_tarihi: string; tutar_kurus: number; odenen_kurus: number; durum: FinansOdemeDurumu; odeme_tarihi: string | null; banka: string | null; dekont_no: string | null;
+  vade_tarihi: string; tutar_kurus: number; odenen_kurus: number; durum: FinansOdemeDurumu; odeme_tarihi: string | null; banka: string | null; dekont_no: string | null; odeme_kodu?: string | null;
   kaynak_turu: FinansKaynakTuru; kaynak_anahtar: string | null; kaynak_id: number | null; aciklama: string | null;
 }
 interface Aday {
@@ -135,19 +135,22 @@ async function firmaSenkronizeEt(c: Ctx, firmaId: number, yil: number, ay: numbe
   const arabDahil = await arabuluculukBordroDahilKisiler(q, firmaId, yil, ay);
 
   if (sonucluSatirlar.length > 0) {
-    const odeme = await odemeAyi(q, firmaId, yil, ay);
-    let maas1Kurus = 0, maas1Adet = 0, maas2Kurus = 0, maas2Adet = 0;
-    for (const s of odeme.satirlar) {
-      if (arabDahil.has(s.personelId)) continue;
-      const b1 = s.birinciKurus ?? s.onerilenBirinciKurus;
-      if (b1 > 0) { maas1Kurus += b1; maas1Adet++; }
-      if (s.ikinciKurus > 0) { maas2Kurus += s.ikinciKurus; maas2Adet++; }
-    }
+    const esnekSutunVar = !!(await tek(q, "SELECT 1 AS v FROM maas_odeme_sutunu WHERE firma_id = :f AND yil = :y AND ay = :a LIMIT 1", { f: firmaId, y: yil, a: ay }));
     const taban = { firmaId, personelId: null, donem, aliciIban: null, kaynakId: null } as const;
-    if (maas1Kurus > 0) await kaynakUpsert(c, { ...taban, tur: "MAAS_1", baslik: `${yil}/${iki(ay)} 1. Maaş Ödemesi (${maas1Adet} kişi)`, alici: "Personel Banka Listesi",
-      vadeTarihi: ayinSonGunu(yil, ay), tutarKurus: maas1Kurus, kaynakTuru: "BORDRO", kaynakAnahtar: `MAAS_1:${donem}`, aciklama: arabDahil.size ? `${arabDahil.size} kişi arabuluculukta hariç` : null }, sonuc);
-    if (maas2Kurus > 0) await kaynakUpsert(c, { ...taban, tur: "MAAS_2", baslik: `${yil}/${iki(ay)} 2. Maaş Ödemesi (${maas2Adet} kişi)`, alici: "Personel Banka Listesi",
-      vadeTarihi: sonrakiAyGunu(yil, ay, 5), tutarKurus: maas2Kurus, kaynakTuru: "BORDRO", kaynakAnahtar: `MAAS_2:${donem}`, aciklama: "Mesai / prim / fark ödemesi" }, sonuc);
+    if (!esnekSutunVar) {
+      const odeme = await odemeAyi(q, firmaId, yil, ay);
+      let maas1Kurus = 0, maas1Adet = 0, maas2Kurus = 0, maas2Adet = 0;
+      for (const s of odeme.satirlar) {
+        if (arabDahil.has(s.personelId)) continue;
+        const b1 = s.birinciKurus ?? s.onerilenBirinciKurus;
+        if (b1 > 0) { maas1Kurus += b1; maas1Adet++; }
+        if (s.ikinciKurus > 0) { maas2Kurus += s.ikinciKurus; maas2Adet++; }
+      }
+      if (maas1Kurus > 0) await kaynakUpsert(c, { ...taban, tur: "MAAS_1", baslik: `${yil}/${iki(ay)} 1. Maaş Ödemesi (${maas1Adet} kişi)`, alici: "Personel Banka Listesi",
+        vadeTarihi: ayinSonGunu(yil, ay), tutarKurus: maas1Kurus, kaynakTuru: "BORDRO", kaynakAnahtar: `MAAS_1:${donem}`, aciklama: arabDahil.size ? `${arabDahil.size} kişi arabuluculukta hariç` : null }, sonuc);
+      if (maas2Kurus > 0) await kaynakUpsert(c, { ...taban, tur: "MAAS_2", baslik: `${yil}/${iki(ay)} 2. Maaş Ödemesi (${maas2Adet} kişi)`, alici: "Personel Banka Listesi",
+        vadeTarihi: sonrakiAyGunu(yil, ay, 5), tutarKurus: maas2Kurus, kaynakTuru: "BORDRO", kaynakAnahtar: `MAAS_2:${donem}`, aciklama: "Mesai / prim / fark ödemesi" }, sonuc);
+    }
 
     let sgkDec = D(0), vergiDec = D(0), besKurus = 0, bordroIcraToplamKurus = 0, tazminatVergisi = false;
     for (const s of sonucluSatirlar) {
@@ -332,7 +335,7 @@ async function ozet(q: Sorgulayici, k: Kimlik, filtre: FinansFiltre): Promise<Fi
     const gecikti = acik && kalanGun < 0;
     satirlar.push({ id: r.id, firmaId: r.firma_id, firmaKod: r.firma_kod, firmaUnvan: r.firma_unvan, personelId: r.personel_id, personelAd: r.personel_ad, tur: r.tur, donem: r.donem, baslik: r.baslik,
       alici: r.alici, aliciIban: r.alici_iban, vadeTarihi: r.vade_tarihi, tutarKurus: r.tutar_kurus, odenenKurus: r.odenen_kurus, kalanKurus, durum: r.durum, odemeTarihi: r.odeme_tarihi, banka: r.banka,
-      dekontNo: r.dekont_no, kaynakTuru: r.kaynak_turu, kaynakAnahtar: r.kaynak_anahtar, kaynakId: r.kaynak_id, aciklama: r.aciklama, kalanGun, gecikti, hareketSayisi: r.hareket_sayisi });
+      dekontNo: r.dekont_no, ...(r.odeme_kodu ? { odemeKodu: r.odeme_kodu } : {}), kaynakTuru: r.kaynak_turu, kaynakAnahtar: r.kaynak_anahtar, kaynakId: r.kaynak_id, aciklama: r.aciklama, kalanGun, gecikti, hareketSayisi: r.hareket_sayisi });
     if (r.durum === "IPTAL") continue;
     toplamPlanlananKurus += r.tutar_kurus; toplamOdenenKurus += r.odenen_kurus; toplamKalanKurus += kalanKurus;
     if (gecikti) { gecikenKurus += kalanKurus; gecikenAdet++; }

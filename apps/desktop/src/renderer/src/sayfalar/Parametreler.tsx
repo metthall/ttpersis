@@ -18,10 +18,18 @@ import { hataMesaji } from "@/lib/bicim";
 import { useCalisma } from "../calisma";
 import { useSaltOkunur } from "../uygulama";
 import { LokasyonParametreleri } from "./parametreler/LokasyonParametreleri";
+import { OdemeKodlari } from "./parametreler/OdemeKodlari";
 import { Onizleme2027 } from "./parametreler/Onizleme2027";
 import { TanimListesi, YasalParametreler } from "./Tanimlar";
 
 export default function ParametrelerSayfasi() {
+  const [sekme] = useState(() => {
+    try {
+      const s = sessionStorage.getItem("parametreler.sekme");
+      if (s) { sessionStorage.removeItem("parametreler.sekme"); return s; }
+    } catch { /* yok */ }
+    return "lokasyon";
+  });
   return (
     <div className="flex h-full flex-col gap-3 p-6">
       <div>
@@ -30,10 +38,11 @@ export default function ParametrelerSayfasi() {
           Ortak lokasyon kataloğu, lokasyon tipleri ve gruplamaları, ödeme/kesinti türleri, SGK ayarları ve puantaj/mesai kuralları.
         </p>
       </div>
-      <Tabs defaultValue="lokasyon" className="flex min-h-0 flex-1 flex-col">
+      <Tabs defaultValue={sekme} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="w-fit">
           <TabsTrigger value="lokasyon">Lokasyon Tanımları</TabsTrigger>
           <TabsTrigger value="odeme">Ödeme & Kesinti Türleri</TabsTrigger>
+          <TabsTrigger value="odemeKodlari">Ödeme Kodları</TabsTrigger>
           <TabsTrigger value="sgk">SGK & Yasal Parametreler</TabsTrigger>
           <TabsTrigger value="puantaj">Puantaj & Mesai Kuralları</TabsTrigger>
         </TabsList>
@@ -53,6 +62,9 @@ export default function ParametrelerSayfasi() {
               <TanimListesi tablo="kesinti_tanimi" />
             </TabsContent>
           </Tabs>
+        </TabsContent>
+        <TabsContent value="odemeKodlari" className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
+          <OdemeKodlari />
         </TabsContent>
         <TabsContent value="sgk" className="min-h-0 flex-1 overflow-auto data-[state=inactive]:hidden">
           <SgkVeYasal />

@@ -221,6 +221,14 @@ export const ZIRVE_AKTARIM_ALANLARI: readonly ZirveAlanTanimi[] = [
     esAdlar: ["banka adi", "banka"],
   },
   {
+    alan: "banka_sube_kodu", ad: "Banka şube kodu", grup: "Kimlik, İletişim ve Banka", varsayilanBaslik: "Şube Kodu",
+    esAdlar: ["sube kodu", "banka sube kodu", "sube"],
+  },
+  {
+    alan: "banka_hesap_no", ad: "Banka hesap no", grup: "Kimlik, İletişim ve Banka", varsayilanBaslik: "Banka Hesap No",
+    esAdlar: ["banka hesap no", "hesap no", "hesap"],
+  },
+  {
     alan: "iban", ad: "IBAN", grup: "Kimlik, İletişim ve Banka", varsayilanBaslik: "IBAN",
     esAdlar: ["iban", "iban no", "hesap no iban"],
   },

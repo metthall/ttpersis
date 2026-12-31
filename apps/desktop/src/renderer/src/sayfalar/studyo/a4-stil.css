@@ -1,0 +1,301 @@
+/* Belge Stüdyosu Pro — A4 sayfa, tasarım ekolleri, cetvel, blok seçimi ve baskı stilleri. */
+/* Dış font yüklemesi yok (CSP uyumlu); uygulama arayüzü TT Persis CSS değişkenlerini kullanır. */
+
+.studyo-kapsayici {
+  --tpl-accent: #1E3A5F;
+}
+
+.studyo-a4-tuval {
+  position: relative;
+  width: 210mm;
+  min-height: 297mm;
+  background: #FFFFFF;
+  color: #111827;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.24);
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4.5mm;
+  transform-origin: top center;
+  transition: border-radius 0.15s ease;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.studyo-a4-tuval > *:not(.a4-watermark) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Kağıt tonları */
+.studyo-a4-tuval.paper-white { background-color: #FFFFFF; color: #111827; }
+.studyo-a4-tuval.paper-cream { background-color: #FAF7F0; color: #1C1917; }
+.studyo-a4-tuval.paper-pastel { background-color: #F4F7FB; color: #0F172A; }
+.studyo-a4-tuval.paper-slate { background-color: #F1F5F9; color: #0F172A; }
+.studyo-a4-tuval.paper-dark { background-color: #161B26; color: #F1F5F9; }
+.studyo-a4-tuval.paper-dark .a4-body,
+.studyo-a4-tuval.paper-dark .a4-corp-name,
+.studyo-a4-tuval.paper-dark .a4-iso-foot strong { color: #F1F5F9; }
+.studyo-a4-tuval.paper-dark .a4-body h3,
+.studyo-a4-tuval.paper-dark .a4-contact-foot,
+.studyo-a4-tuval.paper-dark .a4-iso-foot { color: #CBD5E1; border-color: #334155; }
+.studyo-a4-tuval.paper-dark .a4-body th { background: #1E293B; color: #F8FAFC; }
+.studyo-a4-tuval.paper-dark .a4-body td,
+.studyo-a4-tuval.paper-dark .a4-body th { border-color: #334155; }
+.studyo-a4-tuval.paper-dark .a4-body h2,
+.studyo-a4-tuval.paper-dark .a4-body hr,
+.studyo-a4-tuval.paper-dark .a4-corp-head.minimal { border-color: #334155; }
+.studyo-a4-tuval.paper-dark .a4-page-break { border-color: #475569; color: #94A3B8; }
+.studyo-a4-tuval.paper-dark .a4-iso-foot small { color: #94A3B8; }
+.studyo-a4-tuval.paper-dark .a4-callout { background: #1E293B; color: #E2E8F0; }
+
+/* Kağıt dokuları */
+.studyo-a4-tuval.tex-dots { background-image: radial-gradient(rgba(100, 116, 139, 0.22) 1px, transparent 1px); background-size: 14px 14px; }
+.studyo-a4-tuval.tex-grid {
+  background-image:
+    linear-gradient(to right, rgba(100, 116, 139, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(100, 116, 139, 0.11) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.studyo-a4-tuval.tex-diag {
+  background-image: repeating-linear-gradient(-45deg, rgba(100, 116, 139, 0.07) 0, rgba(100, 116, 139, 0.07) 1px, transparent 1px, transparent 12px);
+}
+
+/* Vurgu şeritleri */
+.studyo-a4-tuval.strip-left { border-left: 7px solid var(--tpl-accent, #1E3A5F); }
+.studyo-a4-tuval.strip-top { border-top: 8px solid var(--tpl-accent, #1E3A5F); }
+.studyo-a4-tuval.strip-frame { outline: 2px solid var(--tpl-accent, #1E3A5F); outline-offset: -8mm; }
+.studyo-a4-tuval.strip-brutal { border: 3px solid #111827; box-shadow: 10px 10px 0 var(--tpl-accent, #111827); }
+.studyo-a4-tuval.strip-corner::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-style: solid;
+  border-width: 0 36px 36px 0;
+  border-color: transparent var(--tpl-accent, #1E3A5F) transparent transparent;
+}
+
+/* Filigran */
+.a4-watermark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.a4-watermark span {
+  font-size: 54pt;
+  font-weight: 800;
+  letter-spacing: 8px;
+  color: rgba(100, 116, 139, 0.11);
+  transform: rotate(-32deg);
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+/* Kurumsal üst antet */
+.a4-corp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 2px solid var(--tpl-accent, #1E3A5F);
+  padding-bottom: 3.5mm;
+}
+.a4-corp-head.centered { flex-direction: column; text-align: center; }
+.a4-corp-head.minimal { border-bottom: 1px solid #9CA3AF; }
+.a4-corp-logo img { max-width: 38mm; max-height: 16mm; object-fit: contain; }
+.a4-corp-name { font-weight: 700; font-size: 11pt; text-transform: uppercase; line-height: 1.3; color: #111827; }
+.a4-top-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 5px;
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--tpl-accent, #1E3A5F);
+  color: #FFFFFF;
+}
+.a4-head-meta { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.a4-corp-head.centered .a4-head-meta { align-items: center; text-align: center; }
+.a4-head-meta small { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 7.5pt; opacity: 0.78; }
+
+/* Gövde & TipTap stilleri */
+.studyo-a4-tuval .a4-body {
+  flex: 1;
+  min-height: 175mm;
+  overflow-wrap: anywhere;
+}
+.studyo-a4-tuval .ProseMirror {
+  outline: none;
+  min-height: 175mm;
+}
+.studyo-a4-tuval .a4-body h1 { font-size: 1.45em; font-weight: 700; text-align: center; margin: 0 0 10px; color: var(--tpl-accent, #111827); }
+.studyo-a4-tuval .a4-body h2 { font-size: 1.15em; font-weight: 700; margin: 12px 0 6px; border-bottom: 1px solid #D1D5DB; padding-bottom: 2px; color: var(--tpl-accent, #111827); }
+.studyo-a4-tuval .a4-body h3 { font-size: 1.02em; font-weight: 700; margin: 9px 0 4px; color: #1F2937; }
+.studyo-a4-tuval .a4-body p { margin: 0 0 0.55em; }
+.studyo-a4-tuval .a4-body ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.6em; }
+.studyo-a4-tuval .a4-body ol { list-style: decimal; padding-left: 1.4em; margin: 0 0 0.6em; }
+.studyo-a4-tuval .a4-body blockquote {
+  border-left: 3px solid var(--tpl-accent, #1E3A5F);
+  padding-left: 10px;
+  margin: 8px 0;
+  font-style: italic;
+  opacity: 0.9;
+}
+.studyo-a4-tuval .a4-body table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.92em; }
+.studyo-a4-tuval .a4-body td,
+.studyo-a4-tuval .a4-body th { border: 1px solid #9CA3AF; padding: 5px 7px; vertical-align: top; min-width: 2em; }
+.studyo-a4-tuval .a4-body th { background: #F3F4F6; font-weight: 700; text-align: left; }
+.studyo-a4-tuval .a4-body hr { border: 0; border-top: 1.5px solid #CBD5E1; margin: 10px 0; }
+
+/* Modüler blok çerçevesi */
+.studyo-a4-tuval .tpl-live-block {
+  position: relative;
+  border: 1.5px dashed transparent;
+  border-radius: 4px;
+  padding: 4px 6px;
+  margin-left: -6px;
+  margin-right: -6px;
+  transition: border-color 0.12s, background-color 0.12s;
+}
+.studyo-a4-tuval .tpl-live-block:hover { border-color: rgba(59, 130, 246, 0.55); background: rgba(59, 130, 246, 0.03); }
+.studyo-a4-tuval .tpl-live-block.aktif-blok {
+  border: 1.5px solid var(--tpl-accent, #2563EB);
+  background: rgba(37, 99, 235, 0.04);
+  margin-top: 10px;
+}
+.studyo-a4-tuval:not(.onizleme) .tpl-live-block.aktif-blok::before {
+  content: attr(data-blok-etiket);
+  position: absolute;
+  top: -17px;
+  left: -1.5px;
+  background: var(--tpl-accent, #2563EB);
+  color: #FFFFFF;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 3px 3px 0 0;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Callout & sayfa sonu */
+.studyo-a4-tuval .a4-callout {
+  background: #F8FAFC;
+  border-left: 3.5px solid var(--tpl-accent, #2563EB);
+  padding: 8px 11px;
+  margin: 8px 0;
+  font-size: 0.93em;
+  border-radius: 3px;
+}
+.studyo-a4-tuval .a4-page-break {
+  border-top: 1.5px dashed #9CA3AF;
+  text-align: center;
+  color: #6B7280;
+  font-size: 8.5pt;
+  margin: 14px 0;
+  padding-top: 3px;
+  page-break-after: always;
+  user-select: none;
+}
+
+/* Alan çipi */
+.studyo-a4-tuval .alan-cip {
+  background: #fde8e0;
+  color: #a8381f;
+  border: 1px solid #f4b8a4;
+  border-radius: 3px;
+  padding: 0 0.28em;
+  font: 600 0.82em "IBM Plex Mono", Consolas, monospace;
+  white-space: nowrap;
+}
+.studyo-a4-tuval .alan-cip.ProseMirror-selectednode { outline: 2px solid #a8381f; }
+.studyo-a4-tuval.onizleme .alan-cip {
+  font-family: inherit;
+  font-weight: inherit;
+  font-size: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.studyo-a4-tuval.onizleme .alan-cip::after {
+  content: attr(data-ornek);
+  font-size: var(--sf, 10.5pt);
+}
+
+/* Güven satırı: QR ve Mühür */
+.a4-trust-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 4mm;
+}
+.a4-qr-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  border-radius: 6px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 7pt;
+  line-height: 1.3;
+}
+.a4-seal-stamp { width: 76px; height: 76px; opacity: 0.86; transform: rotate(-10deg); flex-shrink: 0; }
+
+/* ISO alt kartı ve iletişim altbilgisi */
+.a4-iso-foot {
+  border-top: 1.5px solid #374151;
+  border-bottom: 1px solid #D1D5DB;
+  padding: 2mm 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  font-size: 7.5pt;
+  color: #374151;
+}
+.a4-iso-foot small { display: block; color: #6B7280; font-size: 6.5pt; text-transform: uppercase; }
+.a4-iso-foot strong { font-size: 8pt; color: #111827; }
+.a4-contact-foot { text-align: center; font-size: 8pt; color: #4B5563; line-height: 1.35; }
+
+/* Editör yatay cetveli */
+.ed-ruler {
+  width: 210mm;
+  height: 22px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 16mm;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 9.5px;
+  color: var(--muted-foreground);
+  user-select: none;
+}
+
+.tc-magic-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}

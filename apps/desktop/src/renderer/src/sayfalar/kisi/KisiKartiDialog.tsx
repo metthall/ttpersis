@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { AlertTriangle, Loader2, Save } from "lucide-react";
+import { akbankIbanUret } from "@bordro/db/maas-odeme-saf";
 import type { KisiIstihdamSatiri, KisiOzeti } from "../../../../shared/api";
 import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,8 @@ const sema = z.object({
   cocuk_sayisi: metin.regex(/^\d{0,2}$/, "Sayı girin"),
   cocuk_0_6_sayisi: metin.regex(/^\d{0,2}$/, "Sayı girin"),
   banka_adi: metin,
+  banka_sube_kodu: metin,
+  banka_hesap_no: metin,
   iban: metin.refine((v) => v === "" || ibanGecerli(v), "IBAN geçersiz"),
   kara_liste: z.boolean(),
   kara_liste_nedeni: metin,
@@ -58,7 +61,7 @@ type Form = z.infer<typeof sema>;
 
 const SEKMELER = {
   kimlik: ["tc_kimlik_no", "ad", "soyad", "sgk_sicil_no", "cinsiyet", "dogum_tarihi", "dogum_yeri", "kan_grubu", "baba_adi", "ana_adi", "ogrenim", "telefon", "eposta", "adres"],
-  aile: ["evli", "cocuk_sayisi", "cocuk_0_6_sayisi", "banka_adi", "iban", "notlar"],
+  aile: ["evli", "cocuk_sayisi", "cocuk_0_6_sayisi", "banka_adi", "banka_sube_kodu", "banka_hesap_no", "iban", "notlar"],
   durum: ["kara_liste", "kara_liste_nedeni"],
 } as const satisfies Record<string, readonly (keyof Form)[]>;
 
@@ -84,6 +87,8 @@ function formdan(k: KisiOzeti | null): Form {
     cocuk_sayisi: String(k?.cocuk_sayisi ?? 0),
     cocuk_0_6_sayisi: String(k?.cocuk_0_6_sayisi ?? 0),
     banka_adi: s(k?.banka_adi),
+    banka_sube_kodu: s(k?.banka_sube_kodu),
+    banka_hesap_no: s(k?.banka_hesap_no),
     iban: k?.iban ? ibanBicimle(k.iban) : "",
     kara_liste: k?.durum === "KARA_LİSTE",
     kara_liste_nedeni: s(k?.kara_liste_nedeni),
@@ -143,6 +148,8 @@ export function KisiKartiDialog({ acik, kapat, kisi, baslangicSekme = "kimlik", 
         cocuk_sayisi: Number(f.cocuk_sayisi || 0),
         cocuk_0_6_sayisi: Number(f.cocuk_0_6_sayisi || 0),
         banka_adi: n(f.banka_adi),
+        banka_sube_kodu: n(f.banka_sube_kodu),
+        banka_hesap_no: n(f.banka_hesap_no),
         iban: f.iban ? ibanTemizle(f.iban) : null,
         durum: f.kara_liste ? "KARA_LİSTE" : (kisi && kisi.aktif_personel_sayisi > 0 ? "AKTİF" : "PASİF"),
         kara_liste_nedeni: f.kara_liste ? n(f.kara_liste_nedeni) : null,
@@ -229,7 +236,27 @@ export function KisiKartiDialog({ acik, kapat, kisi, baslangicSekme = "kimlik", 
               {alan("cocuk_sayisi", "Çocuk sayısı", { tabular: true })}
               {alan("cocuk_0_6_sayisi", "0–6 yaş çocuk sayısı", { tabular: true })}
               {alan("banka_adi", "Banka")}
-              {alan("iban", "IBAN", { sinif: "col-span-2" })}
+              {alan("banka_sube_kodu", "Şube kodu", { tabular: true })}
+              {alan("banka_hesap_no", "Hesap no", { tabular: true })}
+              <div className="col-span-3 flex items-end gap-2">
+                <div className="flex-1">{alan("iban", "IBAN (alternatif)")}</div>
+                {!saltOkunur && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 shrink-0"
+                    onClick={() => {
+                      const uretilen = akbankIbanUret(form.getValues("banka_sube_kodu"), form.getValues("banka_hesap_no"));
+                      if (!uretilen) return void toast.error("Geçerli şube kodu (1-4 hane) ve hesap no (1-9 hane) girin");
+                      form.setValue("iban", ibanBicimle(uretilen), { shouldDirty: true, shouldValidate: true });
+                      toast.success("Akbank IBAN üretildi");
+                    }}
+                  >
+                    IBAN Üret (Akbank)
+                  </Button>
+                )}
+              </div>
               <Alan etiket="Notlar" className="col-span-3">
                 <Textarea id="kisi-notlar" rows={4} disabled={saltOkunur} {...register("notlar")} />
               </Alan>

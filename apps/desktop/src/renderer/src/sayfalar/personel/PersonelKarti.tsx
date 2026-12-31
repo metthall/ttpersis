@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { AlertTriangle, Loader2, Save, Search } from "lucide-react";
 import type { GecisBilgisi } from "@bordro/db/tipler";
 import { BES_FIRMA_ESIK, firmaBesKapsamindaMi, type OtomatikBesKapsam } from "@bordro/db/bordro-saf";
+import { akbankIbanUret } from "@bordro/db/maas-odeme-saf";
 import { GRUPLAR, KANUNLAR, SOZLESME_TURLERI, type KisiTcSonucu, type Lokasyon, type OrgAgac, type Personel, type Sube } from "../../../../shared/api";
 import { useCalisma } from "../../calisma";
 import { Secim } from "@/components/Secim";
@@ -98,6 +99,8 @@ const sema = z.object({
   bes_tutar: metin,
 
   banka_adi: metin,
+  banka_sube_kodu: metin,
+  banka_hesap_no: metin,
   iban: metin.refine((v) => v === "" || ibanGecerli(v), "IBAN geçersiz (kontrol basamağı tutmuyor)"),
   notlar: metin,
 }).superRefine((v, ctx) => {
@@ -124,7 +127,7 @@ const SEKMELER = {
   ucret: ["ucret", "mesai_bicimi", "ucret_tipi", "ucret_sekli", "tahakkuk_sekli", "grup", "engelli_derece", "kanun_no", "asgari_istisna_uygula", "evli", "cocuk_sayisi", "cocuk_0_6_sayisi", "ise_giris_devir", "ise_giris_au_devir"],
   kimlik: ["tc_kimlik_no", "sgk_sicil_no", "cinsiyet", "dogum_tarihi", "dogum_yeri", "baba_adi", "ana_adi", "ogrenim", "telefon", "eposta", "adres"],
   bes: ["bes_uygula", "bes_cikis_tarihi", "bes_sekli", "bes_orani", "bes_tutar"],
-  banka: ["banka_adi", "iban", "notlar"],
+  banka: ["banka_adi", "banka_sube_kodu", "banka_hesap_no", "iban", "notlar"],
 } as const satisfies Record<string, readonly (keyof Form)[]>;
 
 const s = (v: string | null | undefined) => v ?? "";
@@ -148,7 +151,7 @@ function formdan(p: Partial<Personel> | null, varsayilanSube: number | null, var
     tc_kimlik_no: s(p?.tc_kimlik_no), sgk_sicil_no: s(p?.sgk_sicil_no), cinsiyet: p?.cinsiyet ?? "",
     dogum_tarihi: s(p?.dogum_tarihi), dogum_yeri: s(p?.dogum_yeri), baba_adi: s(p?.baba_adi), ana_adi: s(p?.ana_adi),
     ogrenim: s(p?.ogrenim), telefon: s(p?.telefon), eposta: s(p?.eposta), adres: s(p?.adres),
-    banka_adi: s(p?.banka_adi), iban: p?.iban ? ibanBicimle(p.iban) : "", notlar: s(p?.notlar),
+    banka_adi: s(p?.banka_adi), banka_sube_kodu: s(p?.banka_sube_kodu), banka_hesap_no: s(p?.banka_hesap_no), iban: p?.iban ? ibanBicimle(p.iban) : "", notlar: s(p?.notlar),
     // Yeni personelde firma otomatik BES kapsamındaysa açık; 45 yaş üstü / emekli / muaf firmada kart uyarı gösterir
     norm_kadro_disi: p ? p.norm_kadro_disi === 1 : false, bes_uygula: p ? p.bes_uygula === 1 : varsayilanBes, bes_cikis_tarihi: s(p?.bes_cikis_tarihi), bes_sekli: p?.bes_sekli ?? "",
     bes_orani: s(p?.bes_orani).replace(".", ","), bes_tutar: p?.bes_tutar_kurus ? kurustanMetin(p.bes_tutar_kurus) : "",
@@ -174,7 +177,7 @@ function kayda(f: Form): Partial<Personel> {
     tc_kimlik_no: n(f.tc_kimlik_no), sgk_sicil_no: n(f.sgk_sicil_no), cinsiyet: f.cinsiyet === "" ? null : f.cinsiyet,
     dogum_tarihi: n(f.dogum_tarihi), dogum_yeri: n(f.dogum_yeri), baba_adi: n(f.baba_adi), ana_adi: n(f.ana_adi),
     ogrenim: n(f.ogrenim), telefon: n(f.telefon), eposta: n(f.eposta), adres: n(f.adres),
-    banka_adi: n(f.banka_adi), iban: f.iban ? ibanTemizle(f.iban) : null, notlar: n(f.notlar),
+    banka_adi: n(f.banka_adi), banka_sube_kodu: n(f.banka_sube_kodu), banka_hesap_no: n(f.banka_hesap_no), iban: f.iban ? ibanTemizle(f.iban) : null, notlar: n(f.notlar),
     norm_kadro_disi: f.norm_kadro_disi ? 1 : 0, bes_uygula: f.bes_uygula ? 1 : 0, bes_cikis_tarihi: n(f.bes_cikis_tarihi), bes_sekli: f.bes_sekli === "" ? null : f.bes_sekli,
     bes_orani: f.bes_sekli === "ORAN" ? f.bes_orani.replace(",", ".") : null,
     bes_tutar_kurus: f.bes_sekli === "TUTAR" ? metindenKurus(f.bes_tutar) : null,
@@ -269,6 +272,8 @@ export function PersonelKarti({ acik, kapat, firmaId, firmaSigortaliSayisi, sube
         setValue("cocuk_sayisi", String(k.cocuk_sayisi ?? 0));
         setValue("cocuk_0_6_sayisi", String(k.cocuk_0_6_sayisi ?? 0));
         setValue("banka_adi", k.banka_adi ?? "");
+        setValue("banka_sube_kodu", k.banka_sube_kodu ?? "");
+        setValue("banka_hesap_no", k.banka_hesap_no ?? "");
         setValue("iban", k.iban ? ibanBicimle(k.iban) : "");
       }
     } catch (e) {
@@ -348,6 +353,8 @@ export function PersonelKarti({ acik, kapat, firmaId, firmaSigortaliSayisi, sube
             cocuk_sayisi: kayit.cocuk_sayisi ?? 0,
             cocuk_0_6_sayisi: kayit.cocuk_0_6_sayisi ?? 0,
             banka_adi: kayit.banka_adi ?? null,
+            banka_sube_kodu: kayit.banka_sube_kodu ?? null,
+            banka_hesap_no: kayit.banka_hesap_no ?? null,
             iban: kayit.iban ?? null,
           },
           personel: kayit as Record<string, string | number | null>,
@@ -680,7 +687,27 @@ export function PersonelKarti({ acik, kapat, firmaId, firmaSigortaliSayisi, sube
 
             <TabsContent value="banka" className="grid grid-cols-3 gap-x-4 gap-y-3 pt-3">
               {alan("banka_adi", "Banka")}
-              {alan("iban", "IBAN", { sinif: "col-span-2", tabular: false })}
+              {alan("banka_sube_kodu", "Şube kodu", { tabular: true, ipucu: "Ana veri (Akbank vb.)" })}
+              {alan("banka_hesap_no", "Hesap no", { tabular: true, ipucu: "Ana veri" })}
+              <div className="col-span-3 flex items-end gap-2">
+                <div className="flex-1">{alan("iban", "IBAN (alternatif)", { tabular: false })}</div>
+                {!salt("iban") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 shrink-0"
+                    onClick={() => {
+                      const uretilen = akbankIbanUret(form.getValues("banka_sube_kodu"), form.getValues("banka_hesap_no"));
+                      if (!uretilen) return void toast.error("Geçerli şube kodu (1-4 hane) ve hesap no (1-9 hane) girin");
+                      setValue("iban", ibanBicimle(uretilen), { shouldDirty: true, shouldValidate: true });
+                      toast.success("Akbank IBAN üretildi");
+                    }}
+                  >
+                    IBAN Üret (Akbank)
+                  </Button>
+                )}
+              </div>
               {!gizli("notlar") && (
 <Alan etiket="Notlar" className="col-span-3">
                 <Textarea id="notlar" rows={5} disabled={salt("notlar")} {...register("notlar")} />

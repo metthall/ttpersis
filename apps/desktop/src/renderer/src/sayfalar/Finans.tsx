@@ -199,7 +199,19 @@ export default function Finans() {
     },
     { headerName: "Kategori", field: "tur", width: 155, ...LISTE_SUZGEC, valueFormatter: (p) => TUR_ADI[p.value as FinansOdemeTuru] ?? String(p.value) },
     { headerName: "Dönem", field: "donem", width: 92, ...ORTA_KOLON, ...LISTE_SUZGEC, cellClass: "tabular" },
-    { headerName: "Başlık", field: "baslik", minWidth: 210, flex: 1 },
+    {
+      headerName: "Başlık", field: "baslik", minWidth: 210, flex: 1,
+      cellRenderer: (p: { data: FinansOdemeSatiri }) => (
+        <div className="flex items-center gap-1.5">
+          {p.data.odemeKodu && (
+            <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
+              {p.data.odemeKodu}
+            </span>
+          )}
+          <span className="truncate">{p.data.baslik}</span>
+        </div>
+      ),
+    },
     { headerName: "Alıcı", field: "alici", width: 165 },
     { headerName: "Planlanan", field: "tutarKurus", width: 122, ...SAYI_KOLONU, valueFormatter: (p) => kurusTl(p.value as number) },
     { headerName: "Ödenen", field: "odenenKurus", width: 114, ...SAYI_KOLONU, cellClass: "text-emerald-700 dark:text-emerald-400", valueFormatter: (p) => kurusTl(p.value as number) },

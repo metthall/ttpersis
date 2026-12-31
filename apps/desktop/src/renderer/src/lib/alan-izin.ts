@@ -5,7 +5,7 @@
  */
 export const KOLON_IZNI: Record<string, string[]> = {
   "alan.ucret": ["ucret", "ucret_kurus", "ise_giris_devir", "ise_giris_devir_kurus", "ise_giris_au_devir", "ise_giris_au_devir_kurus", "aktarim_devir_kurus", "aktarim_au_devir_kurus", "bes_tutar_kurus", "bes_tutar"],
-  "alan.iban": ["iban", "banka_adi"],
+  "alan.iban": ["iban", "banka_adi", "banka_sube_kodu", "banka_hesap_no"],
   "alan.tc": ["tc_kimlik_no", "sgk_sicil_no"],
   "alan.saglik": ["engelli_derece", "kan_grubu"],
   "alan.iletisim": ["telefon", "eposta", "adres"],

@@ -63,12 +63,12 @@ export const TABLOLAR: Record<string, TabloTanimi> = {
   firma: { kapsam: "firma", oku: "firma.oku", yaz: "parametre.yaz" },
   sube: { kapsam: "firmaId", oku: "firma.oku", yaz: "parametre.yaz" },
   lokasyon: { kapsam: "firmaId", oku: "firma.oku", yaz: "parametre.yaz" },
-  kisi: { kapsam: "kisi", oku: "personel.oku", yaz: "personel.yaz", maske: { [TC]: ["tc_kimlik_no", "sgk_sicil_no"], [IBAN]: ["iban", "banka_adi"], ...KISISEL_MASKE } },
+  kisi: { kapsam: "kisi", oku: "personel.oku", yaz: "personel.yaz", maske: { [TC]: ["tc_kimlik_no", "sgk_sicil_no"], [IBAN]: ["iban", "banka_adi", "banka_sube_kodu", "banka_hesap_no"], ...KISISEL_MASKE } },
   personel: {
     kapsam: "firmaId", oku: "personel.oku", yaz: "personel.yaz",
     maske: {
       [UCRET]: ["ucret_kurus", "ise_giris_devir_kurus", "ise_giris_au_devir_kurus", "aktarim_devir_kurus", "aktarim_au_devir_kurus", "bes_tutar_kurus"],
-      [IBAN]: ["iban", "banka_adi"], [TC]: ["tc_kimlik_no", "sgk_sicil_no"], ...KISISEL_MASKE,
+      [IBAN]: ["iban", "banka_adi", "banka_sube_kodu", "banka_hesap_no"], [TC]: ["tc_kimlik_no", "sgk_sicil_no"], ...KISISEL_MASKE,
     },
   },
   personel_gecmis: { kapsam: "personel", oku: "personel.oku", yaz: "personel.yaz", maske: { [UCRET]: ["ucret_kurus"] } },

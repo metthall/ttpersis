@@ -19,7 +19,7 @@ import type { Veritabani } from "./veritabani.js";
 export const KISI_ALANLARI = [
   "tc_kimlik_no", "ad", "soyad", "sicil_no", "sgk_sicil_no", "cinsiyet", "dogum_tarihi", "dogum_yeri",
   "baba_adi", "ana_adi", "ogrenim", "telefon", "eposta", "adres",
-  "evli", "cocuk_sayisi", "cocuk_0_6_sayisi", "banka_adi", "iban",
+  "evli", "cocuk_sayisi", "cocuk_0_6_sayisi", "banka_adi", "banka_sube_kodu", "banka_hesap_no", "iban",
 ] as const;
 
 const TARIH = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;

@@ -144,6 +144,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Aylık Bordro — gerçek PostgreS
     const g = (await rpc(admin, "bordro:getir", fA, 2026, 1)).json.sonuc;
     expect(g.motorSurumu).toBeTruthy();
     expect(g.parametreOzeti).toBe(k[0].parametre_ozeti);
+    expect(g.satirlar[0].brd).toMatch(/^BA-01-0126-/);
   });
 
   it("kilit zinciri: sırasız kilit/açma reddedilir; kilitli aya yazılamaz; sırayla açılır", async () => {
@@ -932,6 +933,12 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Aylık Bordro — gerçek PostgreS
       const g = await rpc(admin, "personel:yenidenGiris", p, giris);
       expect(g.durum, JSON.stringify(g.json)).toBe(200);
       expect(await oku(), ad).toEqual(once);
+      if (giris.startsWith("2026-03")) {
+        const ciftBrd = (await rpc(admin, "bordro:getir", fT, 2026, 3)).json.sonuc.satirlar
+          .filter((x: any) => x.personelId === p)
+          .map((x: any) => x.brd);
+        expect(ciftBrd.some((k: string) => k.endsWith("/2"))).toBe(true);
+      }
     }
   });
 

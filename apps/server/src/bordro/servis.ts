@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { islem, type Havuz, type Sorgulayici } from "@bordro/db-pg";
 import type { IzinSatiri } from "@bordro/db/izin";
 import { aydakiDonemler, ayAraligi, bosPuantaj, firmaBesKapsamindaMi, iki, maliyetiTazele, puantajDogrula, tanimlariBirlestir, tekrarAnahtarlari, type CikisTutarlari, type DonemCikisi, type OtomatikBesKapsam } from "@bordro/db/bordro-saf";
+import { bordroKodu, siraAta } from "@bordro/db/bordro-kodu";
 import { CIKISLAR_PG } from "@bordro/db/tazminat-saf";
 import { sgkAnahtari } from "@bordro/db/sgk-devir";
 import { kurusa, kurustan } from "@bordro/db/para";
@@ -99,7 +100,7 @@ async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: numbe
         WHERE p.firma_id = $1 AND p.ise_giris <= $3::date AND (p.isten_cikis IS NULL OR p.isten_cikis >= $2::date)
           AND o.ise_giris <= $3::date AND (o.isten_cikis IS NULL OR o.isten_cikis >= $2::date)
           AND o.ise_giris <= coalesce(p.isten_cikis, 'infinity'::date) AND p.ise_giris <= coalesce(o.isten_cikis, 'infinity'::date)`, [firmaId, bas, son]),
-    q.query<{ otomatik_bes: OtomatikBesKapsam }>("SELECT otomatik_bes FROM firma WHERE id = $1", [firmaId]),
+    q.query<{ kod: string; kisa_kod: string | null; otomatik_bes: OtomatikBesKapsam }>("SELECT kod, kisa_kod, otomatik_bes FROM firma WHERE id = $1", [firmaId]),
     // 4632 s. K. ek m.2: tüm SGK şubelerinde o ayki tekil sigortalı çalışan sayısı (SGK dışı YÖNETİM hariç)
     q.query<{ n: number }>(
       `SELECT count(DISTINCT COALESCE('k:' || p.kisi_id::text, 'p:' || p.id::text))::int AS n
@@ -140,9 +141,12 @@ async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: numbe
   const izinler = new Map<number, IzinSatiri[]>();
   for (const i of izin.rows) { const k = Number(i.personel_id); izinler.set(k, [...(izinler.get(k) ?? []), { ...i, id: Number(i.id), personel_id: k }]); }
   const ciftKisi = Number(ciftFirma.rows[0]?.n ?? 0);
-  const firmaBesKapsam: OtomatikBesKapsam = firmaBes.rows[0]?.otomatik_bes ?? "OTOMATIK";
+  const firmaRow = firmaBes.rows[0];
+  const firmaKod = firmaRow?.kisa_kod?.trim() || (firmaRow?.kod ?? "").trim().slice(0, 4);
+  const firmaBesKapsam: OtomatikBesKapsam = firmaRow?.otomatik_bes ?? "OTOMATIK";
   const firmaSigortaliSayisi = Number(firmaSigortali.rows[0]?.n ?? 0);
   const b: Baglam = {
+    firmaKod,
     yil, ay, odemeTanimlari: odeme, kesintiTanimlari: kesinti,
     subeler: new Map(subeler.rows.map((s) => [s.id, s])),
     lokasyonlar: new Map(lokasyonlar.rows.map((l) => [l.id, l.ad])),
@@ -290,6 +294,19 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
     if (!b.subeler.size) b.uyarilar.add("Firmanın şubesi yok.");
   }
   satirlar.sort((x, y) => x.ad.localeCompare(y.ad, "tr") || x.soyad.localeCompare(y.soyad, "tr") || x.personelId - y.personelId || x.iseGiris.localeCompare(y.iseGiris));
+  {
+    const sira = siraAta(satirlar);
+    for (const s of satirlar) {
+      s.brd = bordroKodu({
+        firmaKod: b.firmaKod,
+        subeKod: s.subeKodu || b.subeler.get(s.subeId)?.kod || "",
+        yil,
+        ay,
+        sicil: s.sicilNo?.trim() || `P${s.personelId}`,
+        sira: sira.get(s.anahtar) ?? 1,
+      });
+    }
+  }
   const kullanilan = (sec: (p: PuantajGirdi) => Record<string, number>) => [...new Set(satirlar.flatMap((s) => Object.keys(sec(s.puantaj))))];
   return {
     firmaId, yil, ay, durum: kilitli ? "KİLİTLİ" : "TASLAK",

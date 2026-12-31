@@ -5,7 +5,7 @@
 import type { BordroGirdi, PrimParametre } from "@bordro/motor";
 import type { KayitliSorgu, KayitliSorguGirdi, ModelSonucu, ModelSorgusu, OlcuTanimi, OlcuTanimiGirdi, Pano, PanoGirdi } from "@bordro/db/veri-modeli";
 import type {
-  AktarimOnizleme, AktarimPersonel, GecisBilgisi, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, RaporSablonu, RaporTablosu, OzlukBelgesi, OzlukTakibi, SablonBilgisi, CikisGirdi, MuhsgkVerisi, CikisHesabi, SemaBilgisi, SorguSonucu, YillikIzinDurumu, PersonelBaglami, AktarimSonucu, AktarimSube, BordroDonemi, BordroSatiri, PuantajGirdi, PuantajKaydi, PersonelBordroOzeti, AnaOzet, AnaOzetAyrinti, IceDenetim, IceSablon, IceSecim, IceSonuc, IceTur, MarkaAyari, PdksAktarim, PdksAlanEslesme, PdksBicim, PdksEslesme, PdksEslesmeyenLokasyon, PdksExcelDosyaOzeti, PdksGunGrubu, PdksKadroOnerisi, PdksKadroTasimaGirdi, PdksOkumaSecenegi, PdksOnizleme, PdksSablon, PdksSonuc, PuantajAyi, PuantajDuzeltme, PuantajKisiGun, MutabakatOzeti, NormKadroOzeti, NormTalep, NormTalepDurum, NormTalepOncelik, NormTrendNoktasi, NormKararKaydi, NormExcelOnizleme, NormCiktiSonuc, KadroOneriKarari, PuantajIzinOnerisi, PuantajIzinSecimi, PuantajIzinSonucu,
+  AktarimOnizleme, AktarimPersonel, GecisBilgisi, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, RaporSablonu, RaporTablosu, OzlukBelgesi, OzlukTakibi, SablonBilgisi, SablonTasarimi, StudyoTarifi, StudyoBelge, StudyoBelgeDurumu, EvrakKaydi, IcKontrolRaporu, StudyoSemaOzeti, StudyoSema, CikisGirdi, MuhsgkVerisi, CikisHesabi, SemaBilgisi, SorguSonucu, YillikIzinDurumu, PersonelBaglami, AktarimSonucu, AktarimSube, BordroDonemi, BordroSatiri, PuantajGirdi, PuantajKaydi, PersonelBordroOzeti, AnaOzet, AnaOzetAyrinti, IceDenetim, IceSablon, IceSecim, IceSonuc, IceTur, MarkaAyari, PdksAktarim, PdksAlanEslesme, PdksBicim, PdksEslesme, PdksEslesmeyenLokasyon, PdksExcelDosyaOzeti, PdksGunGrubu, PdksKadroOnerisi, PdksKadroTasimaGirdi, PdksOkumaSecenegi, PdksOnizleme, PdksSablon, PdksSonuc, PuantajAyi, PuantajDuzeltme, PuantajKisiGun, MutabakatOzeti, NormKadroOzeti, NormTalep, NormTalepDurum, NormTalepOncelik, NormTrendNoktasi, NormKararKaydi, NormExcelOnizleme, NormCiktiSonuc, KadroOneriKarari, PuantajIzinOnerisi, PuantajIzinSecimi, PuantajIzinSonucu,
   ZirveEslesme, ZirveExcelDosyaOzeti, ZirveOkumaSecenegi, ZirveSablon,
   TaseronDonemHesabi, TaseronFaturaDosyasi, TaseronFaturaGirdisi, TaseronFaturaSatiri, TaseronOzeti, TaseronParametreleri,
   TaseronPuantajOnizleme, TaseronSgkMutabakati, TaseronYerEslesmesi,
@@ -26,7 +26,7 @@ import type { YanHakAyi, YanHakExcelSonucu, YanHakExcelTuru, YanHakTablosu } fro
 import type { AkisCizimi, AkisDetayi, AkisGirdisi, AkisKarari, AkisOnerisi, AkisOzeti, AkisSecenekleri, Alan, CalismaDetayi, CalismaOzeti, DenemeSonucu, Deger, KararSonucu } from "@bordro/db/akis";
 import type { Avans, Izin, KayitTablolari, TabloAdi } from "./tablolar";
 
-export type { AnaOzet, AnaOzetAyrinti, AylikTrendSatiri, FirmaAyOzeti, SubeAyOzeti, AnaOzetHareket, AnaOzetIzinHareketi, IceTur, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, OzlukBelgesi, OzlukTakibi, OzlukTakipSatiri, SablonBilgisi, RaporGrafik, RaporKolonu, RaporKpi, RaporSablonu, RaporTablosu, BordroDonemi, BordroSatiri, PersonelBordroOzeti, CikisGirdi, MuhsgkVerisi, CikisHesabi, DonemDurumu, PuantajGirdi, PuantajKaydi, SemaBilgisi, SemaNesnesi, SorguSonucu, MarkaAyari, ZirveEslesme, ZirveExcelDosyaOzeti, ZirveOkumaSecenegi, ZirveSablon } from "@bordro/db/tipler";
+export type { AnaOzet, AnaOzetAyrinti, AylikTrendSatiri, FirmaAyOzeti, SubeAyOzeti, AnaOzetHareket, AnaOzetIzinHareketi, IceTur, KontrolSonucu, KarsilastirmaSecenekleri, KarsilastirmaSonucu, PuantajAktarimSonucu, AphbVerisi, OzlukBelgesi, OzlukTakibi, OzlukTakipSatiri, SablonBilgisi, SablonTasarimi, StudyoTarifi, StudyoBelge, StudyoBelgeDurumu, StudyoBelgeGecmisOgesi, EvrakKaydi, IcKontrolBulgusu, IcKontrolRaporu, StudyoSemaOzeti, StudyoSema, RaporGrafik, RaporKolonu, RaporKpi, RaporSablonu, RaporTablosu, BordroDonemi, BordroSatiri, PersonelBordroOzeti, CikisGirdi, MuhsgkVerisi, CikisHesabi, DonemDurumu, PuantajGirdi, PuantajKaydi, SemaBilgisi, SemaNesnesi, SorguSonucu, MarkaAyari, ZirveEslesme, ZirveExcelDosyaOzeti, ZirveOkumaSecenegi, ZirveSablon } from "@bordro/db/tipler";
 
 export type {
   ApiAnahtarGirdisi, ApiAnahtarSatiri, ApiGunlukSatiri, ApiGrubu, ApiOzeti, ApiYeniAnahtar, ModulOnerisiSatiri, OneriCakismasi, SatisDosyaOkuma, SatisDosyasi, SatisDosyaTuru, SatisGunUrunu, SatisUrunGrubu, SatisUrunOzeti, SatisKisiAyi, SatisKisisi, SatisMagazasi, SatisPerformansi, PrimAktarimSonucu, PrimAlanMuduru, PrimAyi, PrimBolgeMagazaOzeti, PrimDegisenHucre, PrimDestekMagaza, PrimGecmisAyi, PrimGirisOzeti, PrimKotaDenemesi, PrimListeTuru, PrimEslesmeyen, PrimGorevGirdisi, PrimHucreSonucu, PrimKisiMagazasi, PrimKisiSatiri, PrimMagazaGirdisi, PrimMagazaSatiri, PrimMudursuzMagaza, PrimOdemeDagitimGirdisi, PrimOdemeHedefi, PrimOdemeSatiri, PrimOnizleme, PrimOzelSatisSatiri, PrimParametreDonemi, PrimRotasyonUyarisi, PrimRotasyonYeri, PrimSayimHareketi,
@@ -56,6 +56,8 @@ export type {
   FinansAyAkisi, FinansFiltre, FinansHareketGirdi, FinansHareketSatiri, FinansKategoriOzeti, FinansKaynakTuru,
   FinansOdemeDurumu, FinansOdemeGirdi, FinansOdemeSatiri, FinansOdemeTuru, FinansOzeti, FinansSenkronSonucu,
   MaasListesiDurumu, MaasListesiFinansBag, MaasListesiGrupOzeti, MaasListesiIbanDurumu, MaasListesiSatiri, MaasListesiVerisi,
+  BankaHesapDurumu, MaasOdemeBloke, MaasOdemeDonemVerisi, MaasOdemeEtkinBloke, MaasOdemeGrupOzeti, MaasOdemeHucre,
+  MaasOdemeKaynagi, MaasOdemeSatiri, MaasOdemeSutunu, OdemeKoduGirdi, OdemeKoduSatiri,
 } from "@bordro/db/tipler";
 export type {
   DepartmanAyMaliyet, KesintiSatiri, KonsolideMaliyetVerisi, KonsolideMetrik, LokasyonBirim, LokasyonDurum,
@@ -70,6 +72,7 @@ import type {
   FinansOzeti, FinansSenkronSonucu, HukukOzeti, KonsolideMaliyetVerisi, LokasyonDurum,
   LokasyonEslesmeExcelOnizleme, LokasyonEslesmeExcelSonuc, LokasyonEslesmeTablosu,
   LokasyonGrupDetay, LokasyonGrupGirdi, LokasyonKatalogSatiri, LokasyonKaynak, LokasyonTipi, LokasyonTipiGirdi, MaasListesiVerisi,
+  MaasOdemeBloke, MaasOdemeDonemVerisi, MaasOdemeKaynagi, OdemeKoduGirdi, OdemeKoduSatiri,
   MaliyetTicariGirdi, MaliyetTicariSatiri, MaliyetYanHakGirdi, MaliyetYanHakSatiri, MesaiAyi, MesaiExcelEslesme,
   MesaiExcelOnizleme, MesaiKurallari, MesaiOzelKural, OdemeAyi, OdemeSirasi, ReelMaliyetDagilimi, ReelMaliyetVerisi, TahakkukKesintiVerisi,
   YillikMaliyetVerisi,
@@ -608,10 +611,28 @@ export interface Api {
   "sablon:sil": (id: number) => void;
   "sablon:alanlar": (id: number) => { degiskenler: string[]; hata: string | null };
   "belge:alanlar": () => ReadonlyArray<{ alan: string; aciklama: string }>;
-  /** Belge Stüdyosu (yalnız sunucu): stüdyoda hazırlanmış şablonun kaynağı; Word'de hazırlananlarda `kaynak: null`. */
-  "studyo:ac": (id: number) => { id: number; firmaId: number | null; ad: string; tur: string; aciklama: string | null; kaynak: unknown };
+  /** Belge Stüdyosu (yalnız sunucu): tüm firmalardaki + genel şablonlar, stüdyo kaynak ve tasarım meta verileriyle. */
+  "studyo:liste": (firmaId: number | null) => SablonBilgisi[];
+  /** Stüdyoda hazırlanmış şablonun kaynağı; `wordIcerikOku: true` ise Word şablonu da dönüştürülerek döner. */
+  "studyo:ac": (id: number, secenek?: { wordIcerikOku?: boolean }) => { id: number; firmaId: number | null; ad: string; tur: string; turKodu: string; surum: number; aciklama: string | null; kaynak: unknown; tasarim: Partial<SablonTasarimi> | null; worddenAktarildi?: boolean; jinjaBasitlestirildi?: boolean };
   /** Kaynaktan Word şablonu üretip kaydeder (id yoksa yeni). `bilinmeyen` = sözlükte olmayan üst düzey alan adları (uyarı). */
-  "studyo:kaydet": (girdi: { id?: number; firmaId: number | null; ad: string; tur: string; aciklama?: string | null; kaynak: unknown; sayfa?: { kenarMm?: number; yazi?: string; boyutPt?: number } }) => { id: number; degiskenler: string[]; bilinmeyen: string[] };
+  "studyo:kaydet": (girdi: { id?: number; firmaId: number | null; ad: string; tur: string; turKodu?: string; aciklama?: string | null; kaynak: unknown; sayfa?: { kenarMm?: number; yazi?: string; boyutPt?: number }; tasarim?: Partial<SablonTasarimi>; surumArtir?: boolean }) => { id: number; surum: number; degiskenler: string[]; bilinmeyen: string[] };
+  "studyo:kopyala": (id: number) => number;
+  "studyo:tarifListe": () => StudyoTarifi[];
+  "studyo:tarifKaydet": (girdi: { id?: number; ad: string; tasarim: SablonTasarimi }) => number;
+  "studyo:tarifSil": (id: number) => void;
+  "studyo:veriOnizle": (girdi: { personelId: number; izinId?: number | null; avansId?: number | null; icraId?: number | null; arabuluculukId?: number | null }) => { veri: Record<string, unknown>; marka: { renk: string | null; altBilgi: string | null; logo: string | null } };
+  "studyo:belgeListe": (filtre?: { firmaId?: number | null; surecKodu?: string | null; turKodu?: string | null; durum?: StudyoBelgeDurumu | null; arama?: string | null }) => StudyoBelge[];
+  "studyo:belgeKaydet": (girdi: { id?: number; kod: string; turKodu: string; surecKodu: string; ad: string; durum: StudyoBelgeDurumu; firmaId: number | null; sablonId?: number | null; revizyon?: number; yayinTarihi?: string | null; duzenleyen?: string; onaylayan?: string; not?: string }) => { id: number; kod: string };
+  "studyo:belgeSil": (id: number) => void;
+  "studyo:belgeOnayla": (girdi: { id: number; tur: "YK" | "IC_KONTROL" }) => { id: number; kontrolOzeti: string | null; ykOnayli: boolean };
+  "studyo:icKontrol": (firmaId?: number | null) => IcKontrolRaporu;
+  "studyo:evrakListe": (filtre?: { firmaId?: number | null; yil?: number | null; arama?: string | null; limit?: number }) => { kayitlar: EvrakKaydi[]; sonrakiOnizleme: string };
+  "studyo:evrakKaydet": (girdi: { firmaId: number | null; belgeId?: number | null; sablonId?: number | null; personelId?: number | null; belgeKodu?: string; baslik: string; muhatap?: string; birim?: string; aciklama?: string | null }) => { id: number; evrakNo: string };
+  "studyo:semaListe": (firmaId?: number | null) => StudyoSemaOzeti[];
+  "studyo:semaAc": (id: number) => StudyoSema;
+  "studyo:semaKaydet": (girdi: { id?: number; ad: string; firmaId: number | null; aciklama?: string | null; cizim: { nodes: unknown[]; edges: unknown[] } }) => number;
+  "studyo:semaSil": (id: number) => void;
   /** Otomasyon akışları (yalnız sunucu; apps/server/src/rpc/otomasyon.ts). Akış yayımlayanın, onaylanan iş onaylayanın yetkisiyle yapılır. */
   "otomasyon:akislar": () => AkisOzeti[];
   "otomasyon:akis": (id: number) => AkisDetayi;
@@ -809,6 +830,21 @@ export interface Api {
   "finans:maasListesiExcel": (
     firmaId: number, yil: number, ay: number, odeme: BankaOdemeTuru,
     secenek?: { banka?: string | null; sube?: string | null; sadeceHazir?: boolean; personelIdler?: number[] },
+  ) => string | null;
+  /** Ödeme kodları parametresi & esnek çoklu maaş ödeme listesi (göç 0095). */
+  "odemeKodu:liste": () => OdemeKoduSatiri[];
+  "odemeKodu:kaydet": (girdi: OdemeKoduGirdi) => number;
+  "odemeKodu:sil": (id: number) => void;
+  "maasOdeme:donem": (firmaId: number, yil: number, ay: number) => MaasOdemeDonemVerisi;
+  "maasOdeme:sutunEkle": (girdi: { firmaId: number; yil: number; ay: number; odemeTarihi: string; odemeKodu: string; kaynak: MaasOdemeKaynagi; aciklama?: string | null }) => { sutunId: number; kisiSayisi: number; otomatikBlokeKisi: number };
+  "maasOdeme:sutunSil": (sutunId: number) => void;
+  "maasOdeme:bloke": (girdi: { sutunId: number; personelIdler: number[]; bloke: MaasOdemeBloke; neden?: string | null }) => { guncellenen: number };
+  "maasOdeme:kilitle": (sutunId: number) => { kilitliKisi: number; toplamKurus: number; bankaEksikKisi: number };
+  "maasOdeme:kilidiAc": (sutunId: number) => void;
+  "maasOdeme:finansaGonder": (sutunId: number) => { finansOdemeId: number; tutarKurus: number; kisiSayisi: number };
+  "maasOdeme:excel": (
+    firmaId: number, yil: number, ay: number,
+    secenek?: { sutunId?: number | null; banka?: string | null; sube?: string | null; sadeceHazir?: boolean; personelIdler?: number[] },
   ) => string | null;
   /** Muhasebe & Maliyet (Faz 10d): tahakkuk/kesintiler, konsolide/yıllık/reel maliyet, dış veri ve formüllü Excel. */
   "muhasebe:tahakkuk": (firmaId: number | null, yil: number, ay: number) => TahakkukKesintiVerisi;
@@ -1109,7 +1145,7 @@ export const KANALLAR: readonly Kanal[] = [
   "motor:hesapla", "motor:parametreler", "kayit:liste", "kayit:ekle", "kayit:guncelle", "kayit:sil", "bordro:getir", "bordro:gecmis", "ozet:ana", "ozet:ayrinti", "bordro:puantajKaydet", "bordro:kilitle", "bordro:kilidiAc", "bordro:yilKilidi", "bordro:kisiKilitleri", "bordro:kisiKilidi", "bordro:cikti", "denetim:son", "denetim:kayit",
   "aktarim:dosyaOku", "aktarim:onizle", "aktarim:uygula", "aktarim:eslesmeler", "aktarim:eslesmeKaydet", "aktarim:eslesmeSil",
   "zirve:dosyaOku", "zirve:oku", "zirve:karsilastir", "zirve:puantajAktar", "personel:yenidenGiris",
-  "takvim:ofisKaydet", "takvim:ofisSil", "studyo:kaydet", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:karar", "otomasyon:topluKarar", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaSil", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:kanalKaydet", "alan:mesajGonder", "alan:takvimKaydet", "alan:takvimSil", "alan:tuvalKaydet", "alan:tuvalSil", "alan:ogeKaydet", "alan:ogeSil",
+  "takvim:ofisKaydet", "takvim:ofisSil", "studyo:kaydet", "studyo:kopyala", "studyo:tarifKaydet", "studyo:tarifSil", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:karar", "otomasyon:topluKarar", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaSil", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:kanalKaydet", "alan:mesajGonder", "alan:takvimKaydet", "alan:takvimSil", "alan:tuvalKaydet", "alan:tuvalSil", "alan:ogeKaydet", "alan:ogeSil",
   "kisi:liste", "kisi:tcAra", "kisi:kaydet", "kisi:sil", "kisi:istihdamlar", "kisi:ozlukListe", "kisi:ozlukEkle",
   "personel:iseGiris", "personel:nakil", "personel:gecmis", "personel:gecis", "personel:gecmisEkle", "personel:gecmisSil",
   "uygulama:veriKontrol", "uygulama:gunluk", "uygulama:gunlukGoster", "uygulama:temaModu", "uygulama:geriYukle", "izin:liste", "avans:liste", "izin:yillik", "izin:gunOner", "db:sema", "db:sorgu",
@@ -1152,13 +1188,17 @@ export const KANALLAR: readonly Kanal[] = [
   "taseron:sozlesmeDosyaSec", "taseron:dosyaAc",
   "finans:ozet", "finans:senkronize", "finans:kaydet", "finans:sil", "finans:durum", "finans:hareketEkle", "finans:hareketSil", "finans:topluOde", "finans:excel",
   "finans:maasListesi", "finans:maasListesiExcel",
+  "odemeKodu:liste", "odemeKodu:kaydet", "odemeKodu:sil",
+  "maasOdeme:donem", "maasOdeme:sutunEkle", "maasOdeme:sutunSil", "maasOdeme:bloke",
+  "maasOdeme:kilitle", "maasOdeme:kilidiAc", "maasOdeme:finansaGonder", "maasOdeme:excel",
   "muhasebe:tahakkuk", "muhasebe:konsolide", "muhasebe:yillik", "muhasebe:reel",
   "muhasebe:yanHakListe", "muhasebe:yanHakKaydet", "muhasebe:yanHakSil",
   "muhasebe:ticariListe", "muhasebe:ticariKaydet", "muhasebe:ticariToplu",
   "muhasebe:aylikExcel", "muhasebe:yillikExcel",
   "python:ping", "python:excelOzet", "python:betikCalistir", "python:betikBicimle", "python:tabloOku", "dosya:excelSec", "dosya:excellerSec", "dosya:tabloSec", "dosya:icraSec", "dosya:kapamaSec", "dosya:klasorSec", "maas:oku", "maas:yaz", "maas:modulVeri",
   "dokuman:liste", "dokuman:surumler", "dokuman:yukle", "dokuman:surumYukle", "dokuman:geriAl", "dokuman:guncelle", "dokuman:sil", "dokuman:indir",
-  "takvim:ofis", "takvim:ofisKaydet", "takvim:ofisSil", "studyo:ac", "studyo:kaydet", "otomasyon:akislar", "otomasyon:akis", "otomasyon:akisSurum", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:dene", "otomasyon:alanBul", "otomasyon:calismalar", "otomasyon:calisma", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:listeler", "otomasyon:oneriler", "otomasyon:acikSayisi", "otomasyon:karar", "otomasyon:topluKarar", "alan:liste", "alan:kullanicilar", "alan:ac", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notGetir", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaAl", "alan:dosyaSil", "alan:icerik", "alan:formSonuc", "alan:takvimKaydet", "alan:takvimSil", "alan:kanalListe", "alan:mesajListe", "alan:takvim", "alan:kanalKaydet", "alan:mesajGonder", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:tuvalListe", "alan:tuvalAc", "alan:ogeListe", "alan:ogeKaydet", "alan:ogeSil", "alan:tuvalKaydet", "alan:tuvalSil",
+  "takvim:ofis", "takvim:ofisKaydet", "takvim:ofisSil", "studyo:liste", "studyo:ac", "studyo:kaydet", "studyo:kopyala", "studyo:tarifListe", "studyo:tarifKaydet", "studyo:tarifSil", "studyo:veriOnizle",
+  "studyo:belgeListe", "studyo:belgeKaydet", "studyo:belgeSil", "studyo:belgeOnayla", "studyo:icKontrol", "studyo:evrakListe", "studyo:evrakKaydet", "studyo:semaListe", "studyo:semaAc", "studyo:semaKaydet", "studyo:semaSil", "otomasyon:akislar", "otomasyon:akis", "otomasyon:akisSurum", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:dene", "otomasyon:alanBul", "otomasyon:calismalar", "otomasyon:calisma", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:listeler", "otomasyon:oneriler", "otomasyon:acikSayisi", "otomasyon:karar", "otomasyon:topluKarar", "alan:liste", "alan:kullanicilar", "alan:ac", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notGetir", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaAl", "alan:dosyaSil", "alan:icerik", "alan:formSonuc", "alan:takvimKaydet", "alan:takvimSil", "alan:kanalListe", "alan:mesajListe", "alan:takvim", "alan:kanalKaydet", "alan:mesajGonder", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:tuvalListe", "alan:tuvalAc", "alan:ogeListe", "alan:ogeKaydet", "alan:ogeSil", "alan:tuvalKaydet", "alan:tuvalSil",
   "model:tanim", "model:sorgula", "model:degerler", "model:olculer", "model:olcuKaydet", "model:olcuSil", "model:sorgular", "model:sorguCalistir", "model:sorguKaydet", "model:sorguSil", "model:panolar", "model:panoKaydet", "model:panoSil",
   "google:durum", "google:yonetimOzet", "google:ayarKaydet", "google:baglantiBaslat", "google:baglantiKes", "google:test",
   "google:gmailGonder", "google:driveListe", "google:driveDokumanAktar", "google:takvimListe", "google:takvimEtkinlikler",
@@ -1176,6 +1216,7 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "kisi:kaydet", "kisi:sil", "kisi:ozlukEkle", "personel:iseGiris", "personel:nakil", "personel:gecmisEkle", "personel:gecmisSil",
   "uygulama:geriYukle", "cikis:kaydet", "cikis:sil",
   "sablon:ekle", "sablon:guncelle", "sablon:dosyaDegistir", "sablon:sil", "belge:uret", "ozluk:ekle", "ozluk:guncelle", "ozluk:sil", "ozluk:zorunluKaydet",
+  "studyo:kaydet", "studyo:kopyala", "studyo:tarifKaydet", "studyo:tarifSil", "studyo:belgeKaydet", "studyo:belgeSil", "studyo:belgeOnayla", "studyo:evrakKaydet", "studyo:semaKaydet", "studyo:semaSil",
   "ice:uygula", "ice:eslesmeKaydet", "ice:eslesmeSil",
   "marka:kaydet", "marka:logoSec", "marka:logoSil",
   "pdks:uygula", "pdks:aktarimSil", "pdks:eslestir", "pdks:eslesmeKaydet", "pdks:eslesmeSil", "pdks:kadroTasi", "puantaj:normKadroAta", "puantaj:kadroKarar", "puantaj:izinKarar",
@@ -1205,6 +1246,8 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "isa:surecKaydet", "isa:surecSil", "isa:threadKaydet", "isa:threadSil", "isa:pipelineKaydet", "isa:pipelineSil", "isa:adimKaydet", "org:excelUygula", "isa:excelUygula",
   "taseron:surumKaydet", "taseron:surumSil", "taseron:personelKaydet", "taseron:puantajAktar", "taseron:sgkYukle", "taseron:faturaKaydet", "taseron:faturaSil",
   "finans:senkronize", "finans:kaydet", "finans:sil", "finans:durum", "finans:hareketEkle", "finans:hareketSil", "finans:topluOde",
+  "odemeKodu:kaydet", "odemeKodu:sil",
+  "maasOdeme:sutunEkle", "maasOdeme:sutunSil", "maasOdeme:bloke", "maasOdeme:kilitle", "maasOdeme:kilidiAc", "maasOdeme:finansaGonder",
   "muhasebe:yanHakKaydet", "muhasebe:yanHakSil", "muhasebe:ticariKaydet", "muhasebe:ticariToplu",
   "rapor:sablonKaydet", "rapor:sablonSil",
   "google:ayarKaydet", "google:baglantiBaslat", "google:baglantiKes", "google:test",
@@ -1240,6 +1283,10 @@ export interface BelgeIstegi {
   arabuluculukId?: number | null;
   pdf: boolean;
   ozluk: boolean;
+  evrakKayit?: boolean;
+  belgeId?: number | null;
+  muhatap?: string;
+  birim?: string;
 }
 
 export const BELGE_TURLERI = ["İŞ SÖZLEŞMESİ", "İZİN FORMU", "AVANS MAKBUZU", "İBRANAME", "İŞTEN ÇIKIŞ", "HUKUKİ", "DİĞER"] as const;

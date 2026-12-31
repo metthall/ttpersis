@@ -97,6 +97,8 @@ export interface Kisi extends Zaman {
   cocuk_sayisi: number;
   cocuk_0_6_sayisi: number;
   banka_adi: string | null;
+  banka_sube_kodu?: string | null;
+  banka_hesap_no?: string | null;
   iban: string | null;
   durum: (typeof KISI_DURUMLARI)[number];
   kara_liste_nedeni: string | null;
@@ -161,6 +163,8 @@ export interface Personel extends Zaman {
   adres: string | null;
   ogrenim: string | null;
   banka_adi: string | null;
+  banka_sube_kodu?: string | null;
+  banka_hesap_no?: string | null;
   departman: string | null;
   lokasyon_id: number | null;
   gorev: string | null;

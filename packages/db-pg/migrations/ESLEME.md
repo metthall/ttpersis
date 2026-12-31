@@ -228,3 +228,12 @@ Yalnız PG. `prim_ozel_calisma` tablosuna `senaryo` (BOOLEAN, varsayılan false;
 
 ## 0094 norm_kadro_gelismis
 Yalnız PG. Norm Kadro gelişmiş tabloları: `norm_kadro_hedef` (lokasyon ve ay bazlı dönemlik/sezonluk norm hedefi), `norm_kadro_gorev_hedef` (lokasyon × görev kalıcı `(0,0)` veya dönemlik norm hedefi), `norm_kadro_talep` (açık pozisyon / işe alım talepleri). Kullanan: `apps/server/src/kadro/norm-servis.ts`, `apps/server/src/kadro/norm-cikti.ts`, `apps/server/src/rpc/kadro.ts`, `apps/server/src/rpc/gorev-anahtar.ts`.
+
+## 0095 maas_odeme_esnek
+Yalnız PG. Esnek çoklu maaş ödeme listesi ve banka hesap alanları: `kisi` ve `personel` tablolarına `banka_sube_kodu` ve `banka_hesap_no`; `odeme_kodu` (sayısal veya alfanümerik ödeme tipi parametresi, varsayılan `335`/`196`/`195`/`HUZ`/`PRM`/`IKR`/`MSA`); `maas_odeme_sayac` (ay + ödeme kodu bazında 4 haneli sıra); `maas_odeme_sutunu` (sınırsız ödeme sütunu, kilitleme ve Finans bağlantısı); `maas_odeme_kalemi` (kişi × sütun benzersiz `FNS-<KOD>-<SICIL>-<SIRA4>` işlem kodu, `YOK`/`KISMI`/`TAM` bloke, kilitli tutar); `finans_odeme.odeme_kodu`. Kullanan: `apps/server/src/rpc/maas-odeme.ts`, `apps/server/src/rpc/finans.ts`.
+
+## 0096 belge_studyo_pro
+Yalnız PG. Belge Stüdyosu Pro (Faz 1-3): `belge_sablonu` tablosuna `tur_kodu` (`CHECK` kısıtlı 16 tür kodu), `surum` (`>= 1`) ve `tasarim` (`JSONB` nesne, ≤ 64 KB) sütunları; özel tasarım tarifleri için `studyo_tarif` tablosu. Kullanan: `apps/server/src/rpc/belge-studyo.ts`, `apps/server/src/rpc/belge.ts`.
+
+## 0097 belge_studyo_envanter
+Yalnız PG. Belge Stüdyosu Pro (Faz 4-5): `belge_sablonu.tur_kodu` kısıtı 22 kurumsal türe genişletildi; Kurumsal Belge Envanteri (`studyo_belge`), firma + yıl bazlı atomik evrak sayacı (`evrak_sayac`), Resmî Evrak Kayıt Defteri (`evrak_kayit`) ve Belge Mimarisi Whiteboard (`studyo_sema`) tabloları eklendi. Kullanan: `apps/server/src/rpc/belge-studyo.ts`, `apps/server/src/rpc/belge.ts`.

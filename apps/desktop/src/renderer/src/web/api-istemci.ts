@@ -7,7 +7,7 @@ import { terminalHtml } from "../../../shared/terminal-html";
 import { YAZMA_KANALLARI, type ApiIstemci, type Kanal, type UygulamaBilgisi } from "../../../shared/api";
 import { dosyaSec } from "../lib/dosya-sec";
 import { veriDegisti } from "../lib/tazele";
-import { finansRaporTablosuOzetten, maasListesiRaporTablosuVeriden } from "@bordro/db/finans-rapor";
+import { finansRaporTablosuOzetten, maasListesiRaporTablosuVeriden, maasOdemeRaporTablosuVeriden } from "@bordro/db/finans-rapor";
 import type { BelgeOnaySonucu } from "@bordro/db/belge-okuyucu";
 import { IPTAL_EDILEBILIR, okumaBaslat } from "./okuma-durumu";
 
@@ -455,6 +455,13 @@ async function dosyaKanali(kanal: string, a: unknown[]): Promise<{ var: boolean;
         firmaId = f;
         tablo = maasListesiRaporTablosuVeriden(await rpcCagir("finans:maasListesi", [f, yil, ay, odeme]) as never, yil, ay, odeme, secenek);
       }
+      const s = await rpcCagir("rapor:excel", [firmaId, tablo]) as { dosyaAdi: string; mime: string; veri: string };
+      tarayicidaIndir(new Blob([Uint8Array.from(atob(s.veri), (c) => c.charCodeAt(0))], { type: s.mime }), s.dosyaAdi);
+      return { var: true, deger: `İndirilenler/${s.dosyaAdi}` };
+    }
+    case "maasOdeme:excel": {
+      const [firmaId, yil, ay, secenek] = a as [number, number, number, { sutunId?: number | null; banka?: string | null; sube?: string | null; sadeceHazir?: boolean; personelIdler?: number[] } | undefined];
+      const tablo = maasOdemeRaporTablosuVeriden(await rpcCagir("maasOdeme:donem", [firmaId, yil, ay]) as never, secenek);
       const s = await rpcCagir("rapor:excel", [firmaId, tablo]) as { dosyaAdi: string; mime: string; veri: string };
       tarayicidaIndir(new Blob([Uint8Array.from(atob(s.veri), (c) => c.charCodeAt(0))], { type: s.mime }), s.dosyaAdi);
       return { var: true, deger: `İndirilenler/${s.dosyaAdi}` };

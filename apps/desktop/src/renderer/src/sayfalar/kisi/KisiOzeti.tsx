@@ -137,6 +137,12 @@ export function KisiOzetiPaneli({ kisi, saltOkunur, duzenleAc, silAc, yeniGirisA
           <div className="grid grid-cols-2 gap-2 border-t pt-2 text-[11px]">
             <div><span className="text-muted-foreground">Aile: </span>{kisi.evli ? "Evli" : "Bekâr"}{kisi.cocuk_sayisi ? `, ${kisi.cocuk_sayisi} çocuk` : ""}</div>
             <div className="truncate"><span className="text-muted-foreground">Banka: </span>{kisi.banka_adi || "—"}</div>
+            {(kisi.banka_sube_kodu || kisi.banka_hesap_no) && (
+              <div className="col-span-2 truncate font-mono text-[11px]">
+                <span className="font-sans text-muted-foreground">Şube / Hesap: </span>
+                {kisi.banka_sube_kodu || "—"} / {kisi.banka_hesap_no || "—"}
+              </div>
+            )}
             {kisi.iban && <div className="col-span-2 truncate font-mono text-[11px]">{ibanBicimle(kisi.iban)}</div>}
           </div>
         </div>

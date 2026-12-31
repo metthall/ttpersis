@@ -14,9 +14,9 @@ import { HttpHatasi, firmaSuzgeci, izinVar, type Kimlik } from "../kimlik.js";
 export const KISI_ALANLARI = [
   "tc_kimlik_no", "ad", "soyad", "sicil_no", "sgk_sicil_no", "cinsiyet", "dogum_tarihi", "dogum_yeri",
   "baba_adi", "ana_adi", "ogrenim", "telefon", "eposta", "adres",
-  "evli", "cocuk_sayisi", "cocuk_0_6_sayisi", "banka_adi", "iban",
+  "evli", "cocuk_sayisi", "cocuk_0_6_sayisi", "banka_adi", "banka_sube_kodu", "banka_hesap_no", "iban",
 ] as const;
-const TC_ALANLARI = ["tc_kimlik_no", "sgk_sicil_no"], IBAN_ALANLARI = ["iban", "banka_adi"];
+const TC_ALANLARI = ["tc_kimlik_no", "sgk_sicil_no"], IBAN_ALANLARI = ["iban", "banka_adi", "banka_sube_kodu", "banka_hesap_no"];
 
 /** 11 haneli TC kimlik numarası algoritma kontrolü (packages/db/src/kisi.ts ile aynı). */
 export function tcGecerli(tc: string): boolean {

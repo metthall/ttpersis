@@ -657,9 +657,133 @@ export interface RaporTablosu {
 
 // ---- Belgeler (Faz 9) ----
 
+export interface SablonTasarimi {
+  tarifId?: string;
+  tasarimDili: "modern" | "editorial" | "grid" | "minimal" | "brutalist";
+  kagitTonu: "white" | "pastel" | "cream" | "slate" | "dark";
+  doku: "none" | "dots" | "grid" | "diag";
+  vurguSeridi: "none" | "left" | "top" | "frame" | "corner" | "brutal";
+  koseYaricapi: 0 | 8 | 14 | 22;
+  ustRozet: string;
+  qrGoster: boolean;
+  muhurGoster: boolean;
+  yogunluk: "compact" | "balanced" | "airy";
+  vurguRengi: string;
+  antetDuzeni: "classic" | "centered" | "minimal" | "none";
+  yazi: string;
+  boyutPt: number;
+  satirAraligi: number;
+  kenarMm: number;
+  filigran: string;
+  isoAltbilgi: boolean;
+  iletisimAltbilgi: boolean;
+}
+
+export interface StudyoTarifi {
+  id: number;
+  ad: string;
+  tasarim: SablonTasarimi;
+  olusturan: string;
+  guncelleme: string;
+}
+
+export type StudyoBelgeDurumu = "TASLAK" | "INCELEMEDE" | "ONAY_BEKLIYOR" | "YAYINDA" | "REZERV" | "ARSIV";
+
+export interface StudyoBelgeGecmisOgesi {
+  zaman: string;
+  kullanici: string;
+  mesaj: string;
+}
+
+export interface StudyoBelge {
+  id: number;
+  kod: string;
+  turKodu: string;
+  surecKodu: string;
+  ad: string;
+  durum: StudyoBelgeDurumu;
+  firmaId: number | null;
+  firmaKod: string | null;
+  firmaUnvan: string | null;
+  sablonId: number | null;
+  sablonAd: string | null;
+  sablonSurum: number | null;
+  revizyon: number;
+  yayinTarihi: string | null;
+  duzenleyen: string;
+  onaylayan: string;
+  ykOnayli: boolean;
+  ykOnayTarihi: string | null;
+  ykOnaylayan: string | null;
+  kontrolOzeti: string | null;
+  mevcutOzet: string;
+  kontrolTarihi: string | null;
+  kontrolYapan: string | null;
+  gecmis: StudyoBelgeGecmisOgesi[];
+  olusturma: string;
+  guncelleme: string;
+}
+
+export interface EvrakKaydi {
+  id: number;
+  evrakNo: string;
+  yil: number;
+  sira: number;
+  firmaId: number | null;
+  firmaKod: string | null;
+  firmaUnvan: string | null;
+  belgeId: number | null;
+  sablonId: number | null;
+  personelId: number | null;
+  personelAd: string | null;
+  belgeKodu: string;
+  baslik: string;
+  muhatap: string;
+  birim: string;
+  aciklama: string | null;
+  olusturan: string;
+  olusturma: string;
+}
+
+export interface IcKontrolBulgusu {
+  seviye: "HATA" | "EKSIK" | "KONTROL";
+  belgeId: number;
+  kod: string;
+  ad: string;
+  turKodu: string;
+  sablonId: number | null;
+  mesaj: string;
+  onayTuru: "YK" | "IC_KONTROL" | null;
+  ozet: string | null;
+}
+
+export interface IcKontrolRaporu {
+  ozet: { toplamBelge: number; hata: number; eksik: number; kontrol: number; uyumlu: number };
+  bulgular: IcKontrolBulgusu[];
+}
+
+export interface StudyoSemaOzeti {
+  id: number;
+  ad: string;
+  firmaId: number | null;
+  firmaKod: string | null;
+  aciklama: string | null;
+  dugumSayisi: number;
+  olusturan: string;
+  olusturma: string;
+  guncelleme: string;
+}
+
+export interface StudyoSema extends StudyoSemaOzeti {
+  cizim: { nodes: unknown[]; edges: unknown[] };
+}
+
 export interface SablonBilgisi {
   /** Belge Stüdyosu'nda hazırlanmış (kaynağı var) mı; sunucu sürümüne özgü, masaüstünde yok. */
   studyo?: boolean;
+  tur_kodu?: string;
+  surum?: number;
+  tasarim?: Partial<SablonTasarimi> | null;
   id: number;
   firma_id: number | null;
   ad: string;
@@ -1599,6 +1723,7 @@ export interface FinansOdemeSatiri {
   odemeTarihi: string | null;
   banka: string | null;
   dekontNo: string | null;
+  odemeKodu?: string | null;
   kaynakTuru: FinansKaynakTuru;
   kaynakAnahtar: string | null;
   kaynakId: number | null;
@@ -1752,6 +1877,134 @@ export interface MaasListesiVerisi {
   bankaOzeti: MaasListesiGrupOzeti[];
   subeOzeti: MaasListesiGrupOzeti[];
   satirlar: MaasListesiSatiri[];
+  uyarilar: string[];
+}
+
+// ---- Esnek Çoklu Maaş Ödeme Listesi & Ödeme Kodları (göç 0095) ----
+export interface OdemeKoduSatiri {
+  id: number;
+  kod: string;
+  ad: string;
+  bankaIslemTipi: string | null;
+  varsayilan: boolean;
+  aktif: boolean;
+  sira: number;
+  aciklama: string | null;
+}
+
+export interface OdemeKoduGirdi {
+  id?: number;
+  kod: string;
+  ad: string;
+  bankaIslemTipi?: string | null;
+  varsayilan?: boolean;
+  aktif?: boolean;
+  sira?: number;
+  aciklama?: string | null;
+}
+
+export type MaasOdemeKaynagi = "KOK_MAAS" | "BORDRO_NET";
+export type MaasOdemeBloke = "YOK" | "KISMI" | "TAM";
+export type MaasOdemeEtkinBloke = "YOK" | "KISMI" | "TAM" | "TAM_DEVAM";
+export type BankaHesapDurumu = "HAZIR" | "HAZIR_IBAN" | "EKSIK" | "HATALI";
+
+export interface MaasOdemeSutunu {
+  id: number;
+  firmaId: number;
+  yil: number;
+  ay: number;
+  sira: number;
+  odemeTarihi: string;
+  odemeKodu: string;
+  odemeKoduAd: string;
+  bankaIslemTipi: string | null;
+  kaynak: MaasOdemeKaynagi;
+  baslik: string;
+  kilitli: boolean;
+  kilitZamani: string | null;
+  kilitKullanici: string | null;
+  finansOdemeId: number | null;
+  finansDurum: FinansOdemeDurumu | null;
+  finansOdenenKurus: number;
+  finansZamani: string | null;
+  aciklama: string | null;
+  toplamKurus: number;
+  odenecekKisi: number;
+  kismiBlokeKisi: number;
+  tamBlokeKisi: number;
+  bankaEksikKisi: number;
+}
+
+export interface MaasOdemeHucre {
+  sutunId: number;
+  islemKodu: string | null;
+  bloke: MaasOdemeBloke;
+  etkinBloke: MaasOdemeEtkinBloke;
+  otomatikBloke: boolean;
+  blokeNedeni: string | null;
+  tutarKurus: number;
+}
+
+export interface MaasOdemeSatiri {
+  personelId: number;
+  sicilNo: string;
+  adSoyad: string;
+  ad: string;
+  soyad: string;
+  tcKimlikNo: string | null;
+  subeId: number;
+  subeKodu: string;
+  subeAdi: string;
+  lokasyonAdi: string;
+  departman: string;
+  istenCikis: string | null;
+  cikisNedeni: string | null;
+  nakilMi: boolean;
+  arabuluculuk: boolean;
+  bankaAdi: string | null;
+  bankaSubeKodu: string | null;
+  bankaHesapNo: string | null;
+  iban: string | null;
+  etkinIban: string | null;
+  ibanUretildi: boolean;
+  bankaDurum: BankaHesapDurumu;
+  bankaNotu: string;
+  bordroNetKurus: number;
+  kokMaasNetKurus: number;
+  ekOdemeNetKurus: number;
+  toplamOdemeKurus: number;
+  kalanNetKurus: number;
+  hucreler: Record<number, MaasOdemeHucre>;
+}
+
+export interface MaasOdemeGrupOzeti {
+  ad: string;
+  kisiSayisi: number;
+  hazirSayisi: number;
+  sorunluSayisi: number;
+  bordroNetKurus: number;
+  toplamOdemeKurus: number;
+  kalanNetKurus: number;
+}
+
+export interface MaasOdemeDonemVerisi {
+  firmaId: number;
+  yil: number;
+  ay: number;
+  bordroDurum: DonemDurumu;
+  sutunlar: MaasOdemeSutunu[];
+  satirlar: MaasOdemeSatiri[];
+  subeOzeti: MaasOdemeGrupOzeti[];
+  bankaOzeti: MaasOdemeGrupOzeti[];
+  toplamKisi: number;
+  toplamBordroNetKurus: number;
+  toplamOdemeKurus: number;
+  toplamKalanNetKurus: number;
+  bankaEksikKisi: number;
+  bankaEksikKurus: number;
+  tamBlokeKisi: number;
+  kismiBlokeKisi: number;
+  arabuluculukHaricKisi: number;
   uyarilar: string[];
 }
 
@@ -2155,6 +2408,8 @@ export interface Kisi {
   cocuk_sayisi: number;
   cocuk_0_6_sayisi: number;
   banka_adi: string | null;
+  banka_sube_kodu?: string | null;
+  banka_hesap_no?: string | null;
   iban: string | null;
   durum: KisiDurumu;
   kara_liste_nedeni: string | null;

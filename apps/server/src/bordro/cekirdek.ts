@@ -70,6 +70,7 @@ export interface OncekiSatir { id: number; personel_id: number; ay: number; duru
 export interface KisiBilgisi { kisi_id: number | null; isten_cikis: string | null }
 
 export interface Baglam {
+  firmaKod: string;
   yil: number;
   ay: number;
   odemeTanimlari: Map<string, OdemeTanim>;

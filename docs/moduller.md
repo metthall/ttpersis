@@ -29,6 +29,7 @@ Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
 | Puantaj, PDKS, istisna, kırpma onayı | TAMAM | PDKS Passgage Excel'inden; bordroya yazmaz |
 | Mesai Hesabı | TAMAM | Önerir; bordroya onayla yazar, geri alınır; ay kapatılabilir |
 | Belgeler, özlük dosyası | TAMAM | Şablondan belge, eksik evrak takibi; şablon metinlerinin hukuki kontrolü AÇIK |
+| Belge Stüdyosu Pro | TAMAM | Envanter (`İK-TÜR-SSNNN[.ALT]`), Şablon Stüdyosu, Pro A4 Editör (Word `.docx` içe açma dahil), Whiteboard (`@xyflow/react`), Resmî Evrak Kayıt Defteri (firma bazlı sayaç), İç Kontrol Radarı, Marka Kiti ve `Ctrl+K` komut paleti |
 | Beyannameler | SÜRÜYOR | e-Bildirge V2 XML, MuhSGK_22; kabul edilen beyannameyle karşılaştırma var, gerçek dosyayla denenmedi |
 | Finans, Maaş Listesi, Muhasebe, Hukuk Takibi | TAMAM | Çift sayım korumalı ödeme planı |
 | Prim | SÜRÜYOR | Mağaza primleri (satış, kota, belge ortalaması, simülasyon), İkramiye, Merkez–Depo; sonuç öneridir |

@@ -92,6 +92,8 @@ const personelAlanlari: AlanTanimi[] = [
   { alan: "eposta", ad: "E-posta", tip: "eposta", grup: "İletişim / Banka", esAdlar: ["email", "e mail", "mail"] },
   { alan: "adres", ad: "Adres", tip: "metin", grup: "İletişim / Banka" },
   { alan: "banka_adi", ad: "Banka adı", tip: "metin", grup: "İletişim / Banka", esAdlar: ["banka"] },
+  { alan: "banka_sube_kodu", ad: "Banka şube kodu", tip: "metin", grup: "İletişim / Banka", esAdlar: ["sube kodu", "banka sube kodu"] },
+  { alan: "banka_hesap_no", ad: "Banka hesap no", tip: "metin", grup: "İletişim / Banka", esAdlar: ["hesap no", "banka hesap no"] },
   { alan: "iban", ad: "IBAN", tip: "iban", grup: "İletişim / Banka", esAdlar: ["iban no"] },
   { alan: "notlar", ad: "Notlar", tip: "metin", grup: "İletişim / Banka", esAdlar: ["not", "aciklama"] },
   { alan: "aktarim_donemi", ad: "Devir başlangıç ayı", tip: "donem", grup: "Devirler", aciklama: "Programda hesaplanacak ilk ay" },
@@ -187,6 +189,8 @@ const kisiAlanlari: AlanTanimi[] = [
   { alan: "cocuk_sayisi", ad: "Çocuk sayısı", tip: "tamsayi", grup: "Aile / Banka", esAdlar: ["cocuk"] },
   { alan: "cocuk_0_6_sayisi", ad: "0–6 yaş çocuk sayısı", tip: "tamsayi", grup: "Aile / Banka" },
   { alan: "banka_adi", ad: "Banka adı", tip: "metin", grup: "Aile / Banka", esAdlar: ["banka"] },
+  { alan: "banka_sube_kodu", ad: "Banka şube kodu", tip: "metin", grup: "Aile / Banka", esAdlar: ["sube kodu", "banka sube kodu"] },
+  { alan: "banka_hesap_no", ad: "Banka hesap no", tip: "metin", grup: "Aile / Banka", esAdlar: ["hesap no", "banka hesap no"] },
   { alan: "iban", ad: "IBAN", tip: "iban", grup: "Aile / Banka", esAdlar: ["iban no"] },
   {
     alan: "durum", ad: "Durum", tip: "secim", grup: "Durum", aciklama: "Aktif/Pasif otomatik; yalnız Kara Liste elle seçilir",

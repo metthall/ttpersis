@@ -45,6 +45,7 @@ import { pdksKanallari } from "../rpc/pdks.js";
 import { hukukKanallari } from "../rpc/hukuk.js";
 import { icraGecmisKanallari } from "../rpc/icra-gecmis.js";
 import { finansKanallari } from "../rpc/finans.js";
+import { maasOdemeKanallari } from "../rpc/maas-odeme.js";
 import { muhasebeKanallari } from "../rpc/muhasebe.js";
 import { pdfKanallari } from "../rpc/pdf.js";
 import { sistemKanallari } from "../rpc/sistem.js";
@@ -183,8 +184,25 @@ export const KANALLAR: Record<string, Kanal> = {
   "alan:takvim": (c, a) => takvimKanallari.takvim(c.db, c.kimlik!, a),
   "alan:takvimKaydet": (c, a) => takvimKanallari.takvimKaydet(c.db, c.kimlik!, a),
   "alan:takvimSil": (c, a) => takvimKanallari.takvimSil(c.db, c.kimlik!, a),
+  "studyo:liste": (c, a) => belgeStudyoKanallari.liste(c, a),
   "studyo:ac": (c, a) => belgeStudyoKanallari.ac(c, a),
   "studyo:kaydet": (c, a) => belgeStudyoKanallari.kaydet(c, a),
+  "studyo:kopyala": (c, a) => belgeStudyoKanallari.kopyala(c, a),
+  "studyo:tarifListe": (c) => belgeStudyoKanallari.tarifListe(c),
+  "studyo:tarifKaydet": (c, a) => belgeStudyoKanallari.tarifKaydet(c, a),
+  "studyo:tarifSil": (c, a) => belgeStudyoKanallari.tarifSil(c, a),
+  "studyo:veriOnizle": (c, a) => belgeStudyoKanallari.veriOnizle(c, a),
+  "studyo:belgeListe": (c, a) => belgeStudyoKanallari.belgeListe(c, a),
+  "studyo:belgeKaydet": (c, a) => belgeStudyoKanallari.belgeKaydet(c, a),
+  "studyo:belgeSil": (c, a) => belgeStudyoKanallari.belgeSil(c, a),
+  "studyo:belgeOnayla": (c, a) => belgeStudyoKanallari.belgeOnayla(c, a),
+  "studyo:icKontrol": (c, a) => belgeStudyoKanallari.icKontrol(c, a),
+  "studyo:evrakListe": (c, a) => belgeStudyoKanallari.evrakListe(c, a),
+  "studyo:evrakKaydet": (c, a) => belgeStudyoKanallari.evrakKaydet(c, a),
+  "studyo:semaListe": (c, a) => belgeStudyoKanallari.semaListe(c, a),
+  "studyo:semaAc": (c, a) => belgeStudyoKanallari.semaAc(c, a),
+  "studyo:semaKaydet": (c, a) => belgeStudyoKanallari.semaKaydet(c, a),
+  "studyo:semaSil": (c, a) => belgeStudyoKanallari.semaSil(c, a),
   "otomasyon:akislar": (c) => otomasyonKanallari.akislar(c),
   "otomasyon:akis": (c, a) => otomasyonKanallari.akis(c, a),
   "otomasyon:akisSurum": (c, a) => otomasyonKanallari.akisSurum(c, a),
@@ -352,6 +370,16 @@ export const KANALLAR: Record<string, Kanal> = {
   "finans:hareketSil": (c, a) => finansKanallari.hareketSil(c.db, c.kimlik!, a, c.ip),
   "finans:topluOde": (c, a) => finansKanallari.topluOde(c.db, c.kimlik!, a, c.ip),
   "finans:maasListesi": (c, a) => finansKanallari.maasListesi(c.db, c.kimlik!, a),
+  "odemeKodu:liste": (c) => maasOdemeKanallari.kodListe(c.db),
+  "odemeKodu:kaydet": (c, a) => maasOdemeKanallari.kodKaydet(c.db, c.kimlik!, a, c.ip),
+  "odemeKodu:sil": (c, a) => maasOdemeKanallari.kodSil(c.db, c.kimlik!, a, c.ip),
+  "maasOdeme:donem": (c, a) => maasOdemeKanallari.donem(c.db, c.kimlik!, a),
+  "maasOdeme:sutunEkle": (c, a) => maasOdemeKanallari.sutunEkle(c.db, c.kimlik!, a, c.ip),
+  "maasOdeme:sutunSil": (c, a) => maasOdemeKanallari.sutunSil(c.db, c.kimlik!, a, c.ip),
+  "maasOdeme:bloke": (c, a) => maasOdemeKanallari.bloke(c.db, c.kimlik!, a, c.ip),
+  "maasOdeme:kilitle": (c, a) => maasOdemeKanallari.kilitle(c.db, c.kimlik!, a, c.ip),
+  "maasOdeme:kilidiAc": (c, a) => maasOdemeKanallari.kilidiAc(c.db, c.kimlik!, a, c.ip),
+  "maasOdeme:finansaGonder": (c, a) => maasOdemeKanallari.finansaGonder(c.db, c.kimlik!, a, c.ip),
   "muhasebe:tahakkuk": (c, a) => muhasebeKanallari.tahakkuk(c.db, c.kimlik!, a),
   "muhasebe:yanHakListe": (c, a) => muhasebeKanallari.yanHakListe(c.db, c.kimlik!, a),
   "muhasebe:yanHakKaydet": (c, a) => muhasebeKanallari.yanHakKaydet(c.db, c.kimlik!, a, c.ip),
