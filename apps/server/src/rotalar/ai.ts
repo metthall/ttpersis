@@ -16,11 +16,12 @@ import { gorselRaporIndir } from "../ai/gorsel-rapor.js";
 import { EN_COK_GORUNTU, GORUNTU_SINIRI, goruntuAl, goruntuBeklet, goruntuBirak, goruntuSuz } from "../ai/goruntu.js";
 import { HAFIF_ADIM, hafifGecmis, hafifKume, hafifSigar, hafifYonerge } from "../ai/hafif.js";
 import { agentBul, agentKullanir, agentlar, asistan, hedefSkilleri, skillHavuzu, type SkillKaydi } from "../ai/hedef.js";
+import { EN_COK_KISAYOL, kisayolAracOzeti, kisayolFirmaId, kisayolMetni, kisayolSema, kisayolSkillKomutu, sonDonemler } from "../ai/kisayol.js";
 import { kisininModelleri } from "../ai/modeller.js";
 import { yonerge } from "../ai/yonerge.js";
 import { denetimYaz } from "../denetim.js";
 import { jsonYanit, sayiParam } from "../http.js";
-import { HttpHatasi } from "../kimlik.js";
+import { firmaSuzgeci, HttpHatasi } from "../kimlik.js";
 import { govdeOku } from "./yukleme.js";
 import { sorguSema } from "../rpc/model.js";
 import type { Ctx, Rota } from "../sunucu.js";
@@ -59,6 +60,7 @@ const istekSema = z.object({
   ekran: ekranSema.nullish().catch(null),
   goruntuler: z.array(z.uuid()).max(EN_COK_GORUNTU).default([]),
   dosyalar: z.array(z.uuid()).max(EN_COK_DOSYA).default([]),
+  kisayollar: z.array(kisayolSema).max(EN_COK_KISAYOL).default([]),
 });
 
 async function sohbetSahibi(c: Ctx, id: number): Promise<{ id: number; baslik: string; agentId: number | null }> {
@@ -82,17 +84,23 @@ function komutSkilli(metin: string, skiller: readonly SkillKaydi[]): SkillKaydi 
 
 async function iletiMetni(c: Ctx, g: z.infer<typeof istekSema>, metin: string, skiller: readonly SkillKaydi[]): Promise<Blok[]> {
   const k = c.kimlik!;
+  const kisayolFirma = kisayolFirmaId(g.kisayollar);
+  if (kisayolFirma !== null) c.firmaKontrol(kisayolFirma);
   if (g.firmaId) c.firmaKontrol(g.firmaId);
-  const firma = g.firmaId ? (await c.db.query<{ kod: string; unvan: string }>("SELECT kod, unvan FROM firma WHERE id = $1", [g.firmaId])).rows[0] : null;
+  const etkinFirmaId = kisayolFirma ?? g.firmaId ?? null;
+  const firma = etkinFirmaId ? (await c.db.query<{ kod: string; unvan: string }>("SELECT kod, unvan FROM firma WHERE id = $1", [etkinFirmaId])).rows[0] : null;
   const saat = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const ekDosyalar = g.dosyalar.map((id) => {
     const d = dosyaAl(k.kullaniciId, id);
     return { dosyaId: d.id, ad: d.ad, uzanti: d.uzanti, boyut: d.boyut };
   });
-  const baglam = { bugun: istanbulGunu(), saat, kullanici: k.adSoyad, acikEkran: g.sayfa ?? "bilinmiyor", secilenFirma: firma ? { firmaId: g.firmaId, kod: firma.kod, unvan: firma.unvan } : "Tüm firmalar", ...(g.ekran ? { ekran: ekranOzeti(g.ekran) } : {}), ...(ekDosyalar.length ? { yuklenenDosyalar: ekDosyalar } : {}) };
-  const skill = komutSkilli(metin, skiller);
+  const baglam = { bugun: istanbulGunu(), saat, kullanici: k.adSoyad, acikEkran: g.sayfa ?? "bilinmiyor", secilenFirma: firma ? { firmaId: etkinFirmaId, kod: firma.kod, unvan: firma.unvan } : "Tüm firmalar", ...(g.ekran ? { ekran: ekranOzeti(g.ekran) } : {}), ...(ekDosyalar.length ? { yuklenenDosyalar: ekDosyalar } : {}) };
+  const skillKomut = kisayolSkillKomutu(g.kisayollar);
+  const skill = komutSkilli(metin, skiller) ?? (skillKomut ? skiller.find((s) => s.komut === skillKomut) : undefined);
+  const kisayolBlok = kisayolMetni(g.kisayollar);
   return [
     { type: "text", text: `<program>${metinSuz(JSON.stringify(baglam))}</program>` },
+    ...(kisayolBlok ? [{ type: "text", text: kisayolBlok }] : []),
     ...(skill ? [{ type: "text", text: `<skill ad="${skill.ad}">\n${skill.metin}\n</skill>` }] : []),
     ...g.goruntuler.map((id): Blok => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: goruntuAl(k.kullaniciId, id) } })),
     { type: "text", text: metin },
@@ -215,6 +223,29 @@ export const aiRotalari: Rota[] = [
       const hepsi = ilk ? await agentlar(c.db, k.kullaniciId) : [], asil = hepsi.find((a) => a.asistan);
       jsonYanit(c.yanit, 200, { hazir: ilk !== undefined, ajan: ilk?.ajan ?? false, yalnizAjan: ilk?.yalnizAjan ?? false, uyelikle: ilk?.uyelikle ?? false, model: ilk?.ad ?? null, modeller: l, komutlar: asil ? komutlar(asil) : [],
         agentlar: hepsi.filter((a) => !a.asistan && agentKullanir(k, a)).map((a) => ({ id: a.id, ad: a.ad, aciklama: a.aciklama, komutlar: komutlar(a) })) });
+    },
+  },
+  {
+    yontem: "GET", desen: "/api/ai/kisayollar", izin,
+    async yurut(c) {
+      const k = c.kimlik!;
+      const agentHam = c.sorgu.get("agentId");
+      let hedef;
+      if (agentHam !== null && agentHam !== "") {
+        const agentId = sayiParam(agentHam);
+        hedef = await agentBul(c.db, agentId, k.kullaniciId);
+        if (!agentKullanir(k, hedef)) throw new HttpHatasi(403, "izin-yok", "Bu agent size açık değil");
+      } else {
+        hedef = await asistan(c.db);
+      }
+      const kume = await hedefKumesi(c.db, hedef.araclar, [], null);
+      const araclar = kisayolAracOzeti(kume.araclar);
+      const izinli = firmaSuzgeci(k);
+      const firmalar = (await c.db.query<{ id: number; kod: string; unvan: string }>(
+        "SELECT id::int AS id, kod, unvan FROM firma WHERE aktif AND ($1::bigint[] IS NULL OR id = ANY($1::bigint[])) ORDER BY kod, id",
+        [izinli],
+      )).rows;
+      jsonYanit(c.yanit, 200, { araclar, firmalar, donemler: sonDonemler(istanbulGunu()) });
     },
   },
   {

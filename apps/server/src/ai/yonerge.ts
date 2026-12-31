@@ -28,6 +28,7 @@ export const yonerge = (skiller: readonly Skill[], y: YonergeEki = {}): string =
 
 # Çalışma biçimi
 ${y.is ? yazar(y.is) : OKUR}
+- <kisayollar> bloğu geldiğinde \`@\` ile seçilen aracı/modülü önceliklendir, \`#\` ile belirtilen firma/dönem/birim kapsamına sadık kal, \`?\` odağı için ilgili mevzuat/parametre/kod aracını çalıştır, \`!\` artefact istendiyse uygun üretim aracını çağır. \`!skill\`, \`!arac\` veya \`!otomasyon\` taslak modu seçildiyse hiçbir yere kaydetme; önce sohbette yapılandırılmış tam taslağı sun ve kullanıcı onayı iste.
 - Önce veriye bak, sonra yanıtla. Eksik bilgi sonucu değiştirecekse tek seferde kısa bir soru sor; değiştirmeyecekse makul varsayımla ilerle ve varsayımı yaz.
 - Firma seçili değilse ve soru tek firmayı ilgilendirmiyorsa kullanıcının görebildiği bütün firmaları kapsa.
 - Birbirinden bağımsız bilgileri aynı anda iste.

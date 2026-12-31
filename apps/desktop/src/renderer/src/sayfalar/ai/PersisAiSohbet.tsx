@@ -5,7 +5,7 @@
  *   sağda açılıp kapanabilen Bağlam & Kaynaklar çekmecesi görünür.
  */
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { ArrowUp, Check, Copy, ExternalLink, FileCode2, FileSpreadsheet, FileText, FileType, ImagePlus, Loader2, Paperclip, ShieldCheck, Sparkles, Square, SquareArrowOutUpRight, X } from "lucide-react";
+import { ArrowUp, Check, Copy, ExternalLink, FileCode2, FileSpreadsheet, FileText, FileType, ImagePlus, Loader2, Paperclip, Plus, ShieldCheck, Sparkles, Square, SquareArrowOutUpRight, X } from "lucide-react";
 import { toast } from "sonner";
 import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,16 @@ import { aiModuluMu, modulGorunur } from "../../moduller";
 import { akisIstegi, csrfAl, csrfYenile, istek } from "../../web/api-istemci";
 import type { Gorsel } from "../../components/asistan/AsistanGrafik";
 import { BicimliMetin } from "../../components/asistan/BicimliMetin";
+import {
+  KISAYOL_RENK,
+  KISAYOL_SEMBOL,
+  paletOgeleriniOlustur,
+  PersisAiKomutPaleti,
+  type KisayolVerisi,
+  type PaletModu,
+  type PaletOgesi,
+  type SeciliKisayol,
+} from "./PersisAiKomutPaleti";
 
 const AsistanGrafik = lazy(() => import("../../components/asistan/AsistanGrafik"));
 const AsistanGorselRapor = lazy(() => import("../../components/asistan/AsistanGorselRapor"));
@@ -40,9 +50,31 @@ const dosyaIkonu = (uzanti: string) => {
   return FileText;
 };
 
+type TaslakHedef = "aiSkiller" | "aiAraclar" | "otomasyon";
+const TASLAK_ETIKET: Record<TaslakHedef, string> = {
+  aiSkiller: "Skill'ler ekranında aç",
+  aiAraclar: "Araçlar ekranında aç",
+  otomasyon: "Otomasyon ekranında aç",
+};
+const taslakHedefBul = (kisayollar: readonly SeciliKisayol[]): TaslakHedef | undefined => {
+  const t = kisayollar.find((k) => k.tur === "taslak");
+  if (!t) return undefined;
+  if (t.kod === "skill") return "aiSkiller";
+  if (t.kod === "arac") return "aiAraclar";
+  if (t.kod === "otomasyon") return "otomasyon";
+  return undefined;
+};
+const SEMBOL_REHBERI: ReadonlyArray<{ mod: Exclude<PaletModu, "+">; etiket: string; renk: string }> = [
+  { mod: "/", etiket: "Skill & komut", renk: "text-purple-700 dark:text-purple-300" },
+  { mod: "@", etiket: "Agent & 344 araç", renk: "text-sky-700 dark:text-sky-300" },
+  { mod: "#", etiket: "Firma & dönem", renk: "text-emerald-700 dark:text-emerald-300" },
+  { mod: "?", etiket: "Mevzuat & kural", renk: "text-amber-800 dark:text-amber-300" },
+  { mod: "!", etiket: "Artefact & taslak", renk: "text-rose-700 dark:text-rose-300" },
+];
+
 export interface SohbetOzeti { id: number; baslik: string; son: string; agent: string | null }
 interface Kaynak { etiket: string; sayfa: string | null }
-interface Ileti { rol: "user" | "assistant"; metin: string; araclar: Kaynak[]; altGorevler?: string[]; gorseller?: Gorsel[]; goruntuler?: string[]; hata?: string }
+interface Ileti { rol: "user" | "assistant"; metin: string; araclar: Kaynak[]; altGorevler?: string[]; gorseller?: Gorsel[]; goruntuler?: string[]; kisayollar?: SeciliKisayol[]; taslakHedef?: TaslakHedef; hata?: string }
 interface Model { id: string; ad: string; servis: string; ajan: boolean; yalnizAjan: boolean; uyelikle: boolean; hafif?: boolean }
 interface Komut { komut: string; baslik: string; aciklama: string }
 interface Durum { hazir: boolean; modeller: Model[]; komutlar: Komut[]; agentlar: Array<{ id: number; ad: string; aciklama: string; komutlar: Komut[] }> }
@@ -125,9 +157,17 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
   const [buyuk, setBuyuk] = useState<string | null>(null);
   const [ekHata, setEkHata] = useState<string | null>(null);
   const [kopyalanan, setKopyalanan] = useState<number | null>(null);
+  const [kisayolVeri, setKisayolVeri] = useState<KisayolVerisi | null>(null);
+  const [seciliKisayollar, setSeciliKisayollar] = useState<SeciliKisayol[]>([]);
+  const [paletModu, setPaletModu] = useState<PaletModu | null>(null);
+  const [tetikBaslangic, setTetikBaslangic] = useState(-1);
+  const [paletSorgu, setPaletSorgu] = useState("");
+  const [paletAlt, setPaletAlt] = useState<PaletOgesi | null>(null);
+  const [paletAktif, setPaletAktif] = useState(0);
 
   const dosya = useRef<HTMLInputElement>(null);
   const belgeInput = useRef<HTMLInputElement>(null);
+  const kokRef = useRef<HTMLDivElement>(null);
   const iptal = useRef<AbortController | null>(null);
   const kaydirma = useRef<HTMLDivElement>(null);
   const yazi = useRef<HTMLTextAreaElement>(null);
@@ -143,13 +183,44 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
       .finally(() => setGecmisYukleniyor(false));
   }, []);
 
+  const kisayolYenile = useCallback((aktifAgentId: number | null) => {
+    const q = aktifAgentId !== null ? `?agentId=${encodeURIComponent(String(aktifAgentId))}` : "";
+    istek<KisayolVerisi>("GET", `/api/ai/kisayollar${q}`).then(setKisayolVeri, () => undefined);
+  }, []);
+
   useEffect(() => {
-    const oku = () => { istek<Durum>("GET", "/api/ai/durum").then(setDurum, (e) => setHata(hataMesaji(e))); };
+    const oku = () => {
+      istek<Durum>("GET", "/api/ai/durum").then(setDurum, (e) => setHata(hataMesaji(e)));
+      kisayolYenile(agentId);
+    };
     oku();
     gecmisYenile();
     window.addEventListener("ai-modeller", oku);
     return () => { window.removeEventListener("ai-modeller", oku); iptal.current?.abort(); };
-  }, [gecmisYenile]);
+  }, [gecmisYenile, kisayolYenile, agentId]);
+
+  useEffect(() => {
+    const tiklama = (e: MouseEvent) => {
+      if (paletModu && kokRef.current && !kokRef.current.contains(e.target as Node)) {
+        setPaletModu(null);
+        setPaletAlt(null);
+        setTetikBaslangic(-1);
+        setPaletSorgu("");
+      }
+    };
+    const tus = (e: KeyboardEvent) => {
+      if (!gizli && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "u") {
+        e.preventDefault();
+        belgeInput.current?.click();
+      }
+    };
+    document.addEventListener("mousedown", tiklama);
+    window.addEventListener("keydown", tus);
+    return () => {
+      document.removeEventListener("mousedown", tiklama);
+      window.removeEventListener("keydown", tus);
+    };
+  }, [paletModu, gizli]);
 
   const model = durum?.modeller.find((m) => m.id === modelId) ?? durum?.modeller[0] ?? null;
   const agent = durum?.agentlar.find((a) => a.id === agentId) ?? null;
@@ -270,9 +341,18 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
   };
 
   const gonder = async (ham: string) => {
-    const soru = ham.trim() || (ekler.length ? "Bu görüntüye bak." : ekDosyalar.length ? "Eklediğim dosyayı incele ve özetle." : "");
+    const gidenKisayollar = seciliKisayollar;
+    const varsayilanMetin = ekler.length
+      ? "Bu görüntüye bak."
+      : ekDosyalar.length
+      ? "Eklediğim dosyayı incele ve özetle."
+      : gidenKisayollar.length
+      ? gidenKisayollar.map((k) => k.etiket).join(", ")
+      : "";
+    const soru = ham.trim() || varsayilanMetin;
     const gidenler = ekler;
     const gidenDosyalar = ekDosyalar;
+    const taslakHedef = taslakHedefBul(gidenKisayollar);
     if (!soru || hazirlanan || dosyaYukleniyor || suruyor || !durum?.hazir) return;
     const taze = (await anaDurumTazele(180)) ?? anaBaglam;
     const sayfa = taze?.aktif ?? "ana";
@@ -281,11 +361,18 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
     iptal.current = kontrol;
     altta.current = true;
     if (!aktifMesajVar) setBaslik(soru.length > 52 ? `${soru.slice(0, 52)}…` : soru);
-    setMetin(""); setEkler([]); setEkDosyalar([]); setEkHata(null); setHata(null); setSuruyor(true);
+    setMetin(""); setEkler([]); setEkDosyalar([]); setSeciliKisayollar([]); setEkHata(null); setHata(null); setSuruyor(true);
+    setPaletModu(null); setPaletAlt(null); setTetikBaslangic(-1); setPaletSorgu("");
     setIletiler((l) => [
       ...l,
-      { rol: "user", metin: gidenDosyalar.length ? `${soru}\n[Ek dosya: ${gidenDosyalar.map((d) => d.ad).join(", ")}]` : soru, araclar: [], goruntuler: gidenler.map((g) => g.veri) },
-      { rol: "assistant", metin: "", araclar: [] },
+      {
+        rol: "user",
+        metin: gidenDosyalar.length ? `${soru}\n[Ek dosya: ${gidenDosyalar.map((d) => d.ad).join(", ")}]` : soru,
+        araclar: [],
+        goruntuler: gidenler.map((g) => g.veri),
+        ...(gidenKisayollar.length ? { kisayollar: gidenKisayollar } : {}),
+      },
+      { rol: "assistant", metin: "", araclar: [], ...(taslakHedef ? { taslakHedef } : {}) },
     ]);
     let bitti = false, aracSonrasi = false;
     try {
@@ -302,6 +389,7 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
           ekran,
           goruntuler: gidenler.map((g) => g.id),
           dosyalar: gidenDosyalar.map((d) => d.id),
+          kisayollar: gidenKisayollar,
         },
         (o) => {
           if (o.t === "sohbet") {
@@ -334,8 +422,9 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
       );
       if (!bitti) sonIleti((m) => ({ ...m, hata: "Bağlantı koptu; yanıt yarım kaldı." }));
     } catch (e) {
-      if (!kontrol.signal.aborted && gidenDosyalar.length) {
-        setEkDosyalar((once) => (once.length ? once : gidenDosyalar));
+      if (!kontrol.signal.aborted) {
+        if (gidenDosyalar.length) setEkDosyalar((once) => (once.length ? once : gidenDosyalar));
+        if (gidenKisayollar.length) setSeciliKisayollar((once) => (once.length ? once : gidenKisayollar));
       }
       sonIleti((m) => ({ ...m, hata: kontrol.signal.aborted ? "Durduruldu." : hataMesaji(e) }));
     } finally {
@@ -345,17 +434,27 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
     }
   };
 
+  const paletKapat = useCallback(() => {
+    setPaletModu(null);
+    setPaletAlt(null);
+    setTetikBaslangic(-1);
+    setPaletSorgu("");
+    setPaletAktif(0);
+  }, []);
+
   const yeni = useCallback(() => {
     if (suruyor) return;
     setSohbetId(null);
     setBaslik("Yeni sohbet");
     setEkler([]);
     setEkDosyalar([]);
+    setSeciliKisayollar([]);
+    paletKapat();
     setEkHata(null);
     setIletiler([]);
     setHata(null);
     yazi.current?.focus();
-  }, [suruyor]);
+  }, [suruyor, paletKapat]);
 
   const sohbetAc = useCallback((id: number) => {
     if (suruyor) return;
@@ -369,11 +468,13 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
         setHata(null);
         setEkler([]);
         setEkDosyalar([]);
+        setSeciliKisayollar([]);
+        paletKapat();
         setEkHata(null);
       },
       (e) => setHata(hataMesaji(e)),
     );
-  }, [suruyor, gecmis]);
+  }, [suruyor, gecmis, paletKapat]);
 
   const sohbetSil = useCallback((id: number) => {
     if (suruyor) return;
@@ -403,6 +504,8 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
     }
     setEkler([]);
     setEkDosyalar([]);
+    setSeciliKisayollar([]);
+    paletKapat();
     setEkHata(null);
     yazi.current?.focus();
   };
@@ -417,25 +520,148 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
     }
   };
 
-  const komutlar = /^\/[a-z]*$/.test(metin) ? tumKomutlar.filter((k) => `/${k.komut}`.startsWith(metin)) : [];
-  const komutSec = (k: string) => { setMetin(`/${k} `); yazi.current?.focus(); };
+  const komutSec = (k: string) => {
+    setSeciliKisayollar((l) => (l.some((x) => x.tur === "skill" && x.kod === k) ? l : [...l, { tur: "skill" as const, kod: k, etiket: `/${k}` }].slice(0, 12)));
+    yazi.current?.focus();
+  };
+
+  const tetikKontrol = (deger: string, imlec: number) => {
+    const parca = deger.slice(0, imlec);
+    const m = /(?:^|\s)([/@#?!])([^\s]*)$/.exec(parca);
+    if (m) {
+      const mod = m[1] as Exclude<PaletModu, "+">;
+      const boslukVar = m[0].startsWith(" ") || m[0].startsWith("\n");
+      setPaletModu(mod);
+      setTetikBaslangic(parca.length - m[0].length + (boslukVar ? 1 : 0));
+      setPaletSorgu(m[2] ?? "");
+      setPaletAlt(null);
+      setPaletAktif(0);
+    } else if (paletModu && paletModu !== "+") {
+      paletKapat();
+    }
+  };
+
+  const tetikMetniniTemizle = () => {
+    if (tetikBaslangic >= 0 && paletModu && paletModu !== "+") {
+      const el = yazi.current;
+      const imlec = el?.selectionStart ?? metin.length;
+      const once = metin.slice(0, tetikBaslangic);
+      const sonra = metin.slice(imlec);
+      const yeniMetin = (once + sonra).replace(/[ \t]{2,}/g, " ");
+      setMetin(yeniMetin);
+      requestAnimationFrame(() => {
+        if (el) {
+          const konum = Math.min(once.length, yeniMetin.length);
+          el.focus();
+          el.setSelectionRange(konum, konum);
+        }
+      });
+    }
+  };
+
+  const paletAc = (mod: PaletModu) => {
+    if (mod === "+") {
+      if (paletModu === "+") paletKapat();
+      else { setPaletModu("+"); setPaletAlt(null); setPaletSorgu(""); setTetikBaslangic(-1); setPaletAktif(0); }
+      return;
+    }
+    const ekBosluk = metin.length > 0 && !/\s$/.test(metin) ? " " : "";
+    const yeniMetin = `${metin}${ekBosluk}${mod}`;
+    setMetin(yeniMetin);
+    setPaletModu(mod);
+    setTetikBaslangic(yeniMetin.length - 1);
+    setPaletSorgu("");
+    setPaletAlt(null);
+    setPaletAktif(0);
+    requestAnimationFrame(() => {
+      if (yazi.current) {
+        yazi.current.focus();
+        yazi.current.setSelectionRange(yeniMetin.length, yeniMetin.length);
+      }
+    });
+  };
+
+  const paletSonuc = useMemo(() => {
+    if (!paletModu) return { ogeler: [] as PaletOgesi[], toplamEslesme: 0 };
+    if (paletAlt?.altMenu) {
+      const q = paletSorgu.trim().toLocaleLowerCase("tr-TR");
+      const l = paletAlt.altMenu.filter((o) => !q || `${o.baslik} ${o.aciklama}`.toLocaleLowerCase("tr-TR").includes(q));
+      return { ogeler: l, toplamEslesme: l.length };
+    }
+    return paletOgeleriniOlustur({
+      mod: paletModu,
+      sorgu: paletSorgu,
+      komutlar: tumKomutlar,
+      modeller: durum?.modeller ?? [],
+      agentlar: durum?.agentlar ?? [],
+      seciliModelAjanDestekli: Boolean(model?.ajan && !model.yalnizAjan),
+      uzunIsAcik: uzunIs,
+      ekDosyalar,
+      veri: kisayolVeri,
+    });
+  }, [paletModu, paletAlt, paletSorgu, tumKomutlar, durum?.modeller, durum?.agentlar, model?.ajan, model?.yalnizAjan, uzunIs, ekDosyalar, kisayolVeri]);
+
+  const paletOgesiSec = (o: PaletOgesi) => {
+    if (o.altMenu) {
+      setPaletAlt(o);
+      setPaletAktif(0);
+      return;
+    }
+    const e = o.eylem;
+    if (!e) return;
+    if (e.tur === "belgeEkle") { paletKapat(); belgeInput.current?.click(); return; }
+    if (e.tur === "goruntuEkle") { paletKapat(); dosya.current?.click(); return; }
+    if (e.tur === "uzunIsToggle") { setUzunIs((v) => !v); paletKapat(); return; }
+    if (e.tur === "modelSec") { tetikMetniniTemizle(); modelSec(e.modelId); paletKapat(); yazi.current?.focus(); return; }
+    if (e.tur === "agentSec") { tetikMetniniTemizle(); agentSec(e.agentId === null ? null : String(e.agentId)); return; }
+    if (e.tur === "yeniSohbet") { paletKapat(); yeni(); return; }
+    if (e.tur === "rozet") {
+      tetikMetniniTemizle();
+      setSeciliKisayollar((l) => {
+        if (l.some((x) => x.tur === e.kisayol.tur && x.kod === e.kisayol.kod)) return l;
+        return [...l, e.kisayol].slice(0, 12);
+      });
+      paletKapat();
+      yazi.current?.focus();
+    }
+  };
 
   const girisKutusu = (ortali: boolean) => (
-    <div className={cn("relative w-full", ortali ? "max-w-2xl" : "mx-auto max-w-3xl")}>
-      {komutlar.length > 0 && (
-        <div className="absolute inset-x-0 bottom-full z-20 mb-2 overflow-hidden rounded-xl border bg-popover shadow-md">
-          {komutlar.map((k) => (
-            <button key={k.komut} type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-accent" onClick={() => komutSec(k.komut)}>
-              <span className="font-mono text-xs text-primary">/{k.komut}</span>
-              <span className="truncate font-medium">{k.baslik}</span>
-              <span className="ml-auto hidden truncate text-xs text-muted-foreground sm:inline">{k.aciklama}</span>
-            </button>
-          ))}
-        </div>
+    <div ref={kokRef} className={cn("relative w-full", ortali ? "max-w-2xl" : "mx-auto max-w-3xl")}>
+      {paletModu && (
+        <PersisAiKomutPaleti
+          mod={paletModu}
+          sorgu={paletSorgu}
+          ortali={ortali}
+          ogeler={paletSonuc.ogeler}
+          toplamEslesme={paletSonuc.toplamEslesme}
+          aktifIndeks={Math.min(paletAktif, Math.max(0, paletSonuc.ogeler.length - 1))}
+          altBaslik={paletAlt?.baslik ?? null}
+          onAktifDegis={setPaletAktif}
+          onSec={paletOgesiSec}
+          onGeri={() => { setPaletAlt(null); setPaletAktif(0); }}
+        />
       )}
 
-      {(ekler.length > 0 || hazirlanan > 0 || ekDosyalar.length > 0 || dosyaYukleniyor > 0) && (
-        <div className="mb-2 flex flex-wrap gap-2">
+      {(seciliKisayollar.length > 0 || ekler.length > 0 || hazirlanan > 0 || ekDosyalar.length > 0 || dosyaYukleniyor > 0) && (
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {seciliKisayollar.map((k) => (
+            <span
+              key={`${k.tur}:${k.kod}`}
+              className={cn("inline-flex max-w-60 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium", KISAYOL_RENK[k.tur])}
+            >
+              <span className="font-mono">{KISAYOL_SEMBOL[k.tur]}</span>
+              <span className="truncate">{k.etiket.replace(/^\//, "")}</span>
+              <button
+                type="button"
+                aria-label={`${k.etiket} seçimini kaldır`}
+                className="rounded-full p-0.5 opacity-75 hover:opacity-100"
+                onClick={() => setSeciliKisayollar((l) => l.filter((x) => !(x.tur === k.tur && x.kod === k.kod)))}
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
           {ekDosyalar.map((d) => {
             const DosyaIkon = dosyaIkonu(d.uzanti);
             return (
@@ -482,16 +708,28 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
             maxLength={20000}
             value={metin}
             disabled={!durum?.hazir}
-            placeholder="Persis AI'ya sor… (Enter ile gönder, / ile hazır skill'ler)"
+            placeholder="Persis AI'ya sor… (/ skill, @ araç, # kapsam, ? mevzuat, ! artefact)"
             className="max-h-40 min-h-10 w-full resize-none bg-transparent font-sans text-sm outline-none [field-sizing:content] placeholder:text-muted-foreground disabled:opacity-50"
-            onChange={(e) => setMetin(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setMetin(v);
+              tetikKontrol(v, e.target.selectionStart ?? v.length);
+            }}
             onPaste={(e) => {
               const l = [...e.clipboardData.files].filter((d) => d.type.startsWith("image/"));
               if (l.length) { e.preventDefault(); void goruntuAl(l); }
             }}
             onKeyDown={(e) => {
-              if (e.key === "Tab" && komutlar[0]) { e.preventDefault(); komutSec(komutlar[0].komut); }
-              else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void gonder(metin); }
+              if (paletModu) {
+                const liste = paletSonuc.ogeler;
+                if (e.key === "ArrowDown") { e.preventDefault(); setPaletAktif((i) => Math.min(liste.length - 1, i + 1)); return; }
+                if (e.key === "ArrowUp") { e.preventDefault(); setPaletAktif((i) => Math.max(0, i - 1)); return; }
+                if (e.key === "ArrowRight" && liste[paletAktif]?.altMenu) { e.preventDefault(); paletOgesiSec(liste[paletAktif]!); return; }
+                if (e.key === "ArrowLeft" && paletAlt) { e.preventDefault(); setPaletAlt(null); setPaletAktif(0); return; }
+                if (e.key === "Escape") { e.preventDefault(); paletKapat(); return; }
+                if ((e.key === "Enter" || e.key === "Tab") && liste[paletAktif]) { e.preventDefault(); paletOgesiSec(liste[paletAktif]!); return; }
+              }
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void gonder(metin); }
             }}
           />
         </div>
@@ -500,6 +738,18 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <input ref={dosya} type="file" accept="image/*" multiple hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; void goruntuAl(l); }} />
             <input ref={belgeInput} type="file" accept=".xlsx,.xls,.csv,.pdf,.docx,.json,.xml,.txt" multiple hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; void belgeAl(l); }} />
+            <Button
+              size="icon-sm"
+              variant={paletModu === "+" ? "secondary" : "outline"}
+              className="rounded-full"
+              title="Ekle, analiz et veya artefact üret (Ctrl+U dosya)"
+              aria-label="Hızlı ekleme menüsü"
+              aria-expanded={paletModu === "+"}
+              disabled={!durum?.hazir || suruyor}
+              onClick={() => paletAc("+")}
+            >
+              <Plus className={cn("size-4 transition-transform", paletModu === "+" && "rotate-45")} />
+            </Button>
             <Button
               size="icon-sm"
               variant="ghost"
@@ -567,7 +817,7 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
                 className="rounded-full"
                 title="Gönder (Enter)"
                 aria-label="Gönder"
-                disabled={(!metin.trim() && !ekler.length && !ekDosyalar.length) || hazirlanan > 0 || dosyaYukleniyor > 0 || !durum?.hazir}
+                disabled={(!metin.trim() && !ekler.length && !ekDosyalar.length && !seciliKisayollar.length) || hazirlanan > 0 || dosyaYukleniyor > 0 || !durum?.hazir}
                 onClick={() => void gonder(metin)}
               >
                 <ArrowUp className="size-4" />
@@ -577,7 +827,22 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
         </div>
       </div>
 
-      <p className="mt-2 text-center text-xs text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+        {SEMBOL_REHBERI.map((s) => (
+          <button
+            key={s.mod}
+            type="button"
+            disabled={!durum?.hazir || suruyor}
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+            onClick={() => paletAc(s.mod)}
+          >
+            <code className={cn("rounded border bg-card px-1 font-mono text-[11px] font-bold", s.renk)}>{s.mod}</code>
+            <span>{s.etiket}</span>
+          </button>
+        ))}
+      </div>
+
+      <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
         {firma ? firma.unvan : "Tüm firmalar"}
         {anaBaglam?.aktif === "veriModeli" ? " · Veri Modeli sorgusu iletilir" : ""}
         {" · "}
@@ -673,6 +938,16 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
                 {iletiler.map((m, i) => m.rol === "user" ? (
                   <div key={i} className="flex justify-end">
                     <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border border-primary/25 bg-primary/10 px-4 py-2.5 text-sm text-foreground">
+                      {!!m.kisayollar?.length && (
+                        <div className="mb-1.5 flex flex-wrap gap-1">
+                          {m.kisayollar.map((k) => (
+                            <span key={`${k.tur}:${k.kod}`} className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium", KISAYOL_RENK[k.tur])}>
+                              <span className="font-mono">{KISAYOL_SEMBOL[k.tur]}</span>
+                              <span>{k.etiket.replace(/^\//, "")}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       {!!m.goruntuler?.length && (
                         <div className="mb-2 flex flex-wrap gap-1.5">
                           {m.goruntuler.map((g, j) => (
@@ -715,6 +990,20 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
                       </div>
                     )}
                     {m.hata && <p className="text-sm text-destructive">{m.hata}</p>}
+                    {!suruyor && m.taslakHedef && m.metin && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {modulGorunur(m.taslakHedef) && (
+                          <Button size="sm" variant="outline" onClick={() => modulAc(m.taslakHedef!)}>
+                            <ExternalLink className="size-3.5" />
+                            {TASLAK_ETIKET[m.taslakHedef]}
+                          </Button>
+                        )}
+                        <Button size="sm" variant="ghost" onClick={() => void kopyala(i, m.metin)}>
+                          {kopyalanan === i ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+                          Taslağı kopyala
+                        </Button>
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
                       {m.metin && (
                         <Button size="icon-sm" variant="ghost" className="size-7" title="Yanıtı kopyala" aria-label="Yanıtı kopyala" onClick={() => void kopyala(i, m.metin)}>
