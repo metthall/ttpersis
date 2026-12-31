@@ -39,6 +39,14 @@ Server makinede ekran kartı yok (i5, 16 GB bellek), PostgreSQL ve sunucu da ayn
 - Başka bilgisayardaki yerel model (ekran kartlı) tam düzende çalışır.
 - **Denenmedi:** kurulum maddesi gerçek Windows'ta ve model gerçek sorularla henüz denenmedi; hız ve yanıt kalitesi server makinede ölçülecek.
 
+## 340+ Araçlık Katalog, Python Sandbox ve Generative UI
+- **Dinamik Araç Kataloğu (`arac_ara` + `arac_calistir`):** `apps/server/src/ai/paketler/` altında 8 uzman paket yer alır (`SGK & Teşvik`, `Vergi, BES & İcra`, `İş Hukuku & Mesai`, `Mevzuat Rehberi`, `Python & Veri Bilimi`, `Perakende & Simülasyon`, `Generative UI & Üretim`, `Belge & Denetim`). Toplam **340+ araç** token bütçesini şişirmemek için doğrudan gönderilmez; çekirdek araçlara ek olarak model önce `arac_ara` ile aracı bulur, sonra `arac_calistir` ile aynı yetki/kapalılık kontrolü ve TC/IBAN süzgeciyle çalıştırır.
+- **İzole Python Analiz Sandbox'ı (`python/isci/analiz.py`):** `python_analiz` ve 45 `py_*` aracı `pandas`/`numpy`/`matplotlib` ile çalışır. AST denetimi `os`, `sys`, `subprocess`, ağ, dosya sistemi, `eval`/`exec`/`open` ve `__*__` erişimini reddeder.
+- **Generative UI (`etkilesimli_ekran` vb.):** Canlı HTML+CSS+JS kartları `sandbox="allow-scripts"` (`allow-same-origin` yok) ve `connect-src 'none'` CSP'li iframe içinde gösterilir.
+- **Ofis & Dosya Üretimi (`ai_cikti`, göç `0098_ai_cikti.sql`):** `excel_uret`, `pdf_rapor_uret`, `docx_rapor_uret`, `pptx_sunum_uret`, `csv_dosya_uret`, `json_dosya_uret`, `html_rapor_dosyasi_uret` ve 12 ileri grafik aracı `/api/ai/cikti/:id` ucundan yalnız sahibine (firma ve `alan.ucret` yetkisiyle, 90 gün saklama) verilir.
+- **Sohbete Belge Yükleme (`/api/ai/dosya`):** `.xlsx`, `.xls`, `.csv`, `.pdf`, `.docx`, `.json`, `.xml`, `.txt` (en çok 15 MB, 1 saat TTL) eklenip `yuklenen_dosya_oku` vb. araçlarla TC/IBAN süzülerek incelenebilir.
+- **Bordro Doğruluğu:** SGK, vergi, kıdem, ihbar, izin, BES, icra ve toplu simülasyon araçları doğrudan `packages/motor` fonksiyonlarını kullanır; mevzuattaki yoruma açık noktalara `acikNot: "AÇIK: ..."` eklenir.
+
 ## Kod düzeni
 | Yer | İş |
 |---|---|

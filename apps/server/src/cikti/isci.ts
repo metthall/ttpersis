@@ -109,7 +109,14 @@ export class PythonIsci implements Isci {
     const satir = JSON.stringify({ id, yontem, parametre }) + "\n";
     return new Promise<T>((coz, reddet) => {
       const iptal = () => { if (this.bekleyenler.has(id)) { this.bekleyenler.delete(id); clearTimeout(zamanlayici); reddet(new IptalEdildi()); this.yenidenBaslat(); } };
-      const zamanlayici = setTimeout(() => { this.bekleyenler.delete(id); signal?.removeEventListener("abort", iptal); reddet(new Error(`Python işçisi yanıt vermedi: ${yontem}`)); }, zamanAsimiMs);
+      const zamanlayici = setTimeout(() => {
+        if (this.bekleyenler.has(id)) {
+          this.bekleyenler.delete(id);
+          signal?.removeEventListener("abort", iptal);
+          reddet(new Error(`Python işçisi yanıt vermedi: ${yontem}`));
+          this.yenidenBaslat();
+        }
+      }, zamanAsimiMs);
       this.bekleyenler.set(id, {
         coz: (v) => { signal?.removeEventListener("abort", iptal); (coz as (v: unknown) => void)(v); },
         reddet: (e) => { signal?.removeEventListener("abort", iptal); reddet(e); },

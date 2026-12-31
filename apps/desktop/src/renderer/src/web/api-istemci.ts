@@ -31,6 +31,7 @@ let csrf = "";
 let oturumDustu: () => void = () => undefined;
 export const oturumDusunce = (f: () => void): void => { oturumDustu = f; };
 export const csrfAyarla = (t: string): void => { csrf = t; };
+export const csrfAl = (): string => csrf;
 
 /* ---- Oturum/CSRF eşitleme ----
  * CSRF belirteci sayfa belleğinde durur. Aynı tarayıcıda başka sekmede (ya da yönetim sayfasında) yeniden giriş yapılırsa çerez yenilenir,

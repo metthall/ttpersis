@@ -25,23 +25,33 @@ export default function Araclar() {
 }
 
 function Icerik() {
-  const g = useGelistirme(), { v, hata } = g, listeler = useOtomasyonListeleri(), [ad, setAd] = useState<string | null>(null), [yeni, setYeni] = useState(false), [t, setT] = useState<AiAracGirdisi | null>(null), [q, setQ] = useState(""), [suz, setSuz] = useState<Suzgec>("hepsi"), [tablo, setTablo] = useState(false), [kur, setKur] = useState(false);
+  const g = useGelistirme(), { v, hata } = g, listeler = useOtomasyonListeleri(), [ad, setAd] = useState<string | null>(null), [yeni, setYeni] = useState(false), [t, setT] = useState<AiAracGirdisi | null>(null), [q, setQ] = useState(""), [suz, setSuz] = useState<Suzgec>("hepsi"), [modulSuz, setModulSuz] = useState<string>("__hepsi__"), [tablo, setTablo] = useState(false), [kur, setKur] = useState(false);
   const secili = v?.araclar.find((a) => a.ad === ad) ?? (yeni ? null : v?.araclar[0] ?? null), kendi = secili?.kaynak === "kendi", kirli = Boolean(t && (yeni ? !ayni(t, YENI_ARAC) : kendi && !ayni(t, girdi(secili!)))), { gec, pencere } = useGecis(kirli);
   useEffect(() => { if (!yeni) setT(kendi ? girdi(secili!) : null); }, [yeni, secili?.ad, secili?.surum]); // eslint-disable-line react-hooks/exhaustive-deps
   const yeniAc = (x: AiAracGirdisi = YENI_ARAC) => { setTablo(false); setAd(null); setYeni(true); setT(x); };
-  const l = (v?.araclar ?? []).filter((a) => kucult(`${a.etiket} ${a.ad} ${a.modul} ${a.aciklama}`).includes(kucult(q.trim())) && (suz === "hepsi" || (suz === "kendi" ? a.kaynak === "kendi" : suz === "yazan" ? a.yazan : suz === "kapali" ? a.kapali : a.kullanim > 0)));
+  const modulSayilari = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const a of v?.araclar ?? []) m.set(a.modul, (m.get(a.modul) ?? 0) + 1);
+    return m;
+  }, [v?.araclar]);
+  const tumModuller = useMemo(() => [...modulSayilari.keys()].sort((x, y) => x.localeCompare(y, "tr")), [modulSayilari]);
+  useEffect(() => {
+    if (modulSuz !== "__hepsi__" && tumModuller.length > 0 && !modulSayilari.has(modulSuz)) setModulSuz("__hepsi__");
+  }, [modulSuz, tumModuller, modulSayilari]);
+  const l = (v?.araclar ?? []).filter((a) => (modulSuz === "__hepsi__" || a.modul === modulSuz) && kucult(`${a.etiket} ${a.ad} ${a.modul} ${a.aciklama}`).includes(kucult(q.trim())) && (suz === "hepsi" || (suz === "kendi" ? a.kaynak === "kendi" : suz === "yazan" ? a.yazan : suz === "kapali" ? a.kapali : a.kullanim > 0)));
+  const filtreAktif = Boolean(q.trim()) || suz !== "hepsi" || modulSuz !== "__hepsi__";
   const gruplar = useMemo(() => { const m = new Map<string, AiAraci[]>(); for (const a of [...l].sort((x, y) => Number(y.kaynak === "kendi") - Number(x.kaynak === "kendi"))) m.set(a.modul, [...(m.get(a.modul) ?? []), a]); return [...m]; }, [l]);
   return (
     <div className="flex h-full flex-col gap-3 p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="flex items-center gap-2 text-lg font-semibold"><Wrench className="size-5 text-primary" /> Araçlar</h1>
-        <p className="mr-auto text-sm text-muted-foreground">Yapay zekâ programı bu araçlarla okur ve iş yapar. Programa eklenen her yeni araç burada kendiliğinden görünür.</p>
+        <h1 className="flex items-center gap-2 text-lg font-semibold"><Wrench className="size-5 text-primary" /> Araçlar {v && <Badge variant="secondary" className="ml-1 tabular-nums">{filtreAktif ? `${l.length} / ${v.araclar.length}` : v.araclar.length}</Badge>}</h1>
+        <p className="mr-auto text-sm text-muted-foreground">Yapay zekâ programı bu araçlarla okur, analiz eder, üretir ve iş yapar. Programa eklenen her yeni araç burada kendiliğinden görünür.</p>
         <Button size="sm" variant={tablo ? "secondary" : "outline"} aria-pressed={tablo} onClick={() => gec(() => { setYeni(false); setTablo(!tablo); })}><Table2 /> Kimde hangisi var</Button>
         <Button size="sm" variant="outline" onClick={() => gec(() => setKur(true))}><Wand2 /> Yazıyla kur</Button>
         <Button size="sm" onClick={() => gec(() => yeniAc())}><Plus /> Yeni araç</Button>
       </div>
       {hata ? <Bos>{hata}</Bos> : !v ? <Bos>Yükleniyor…</Bos> : tablo ? <Dagitim g={g} v={v} q={q} setQ={setQ} /> : (
-        <IkiBolme sol={<><div className="space-y-1.5 border-b p-2"><AramaKutusu deger={q} degisti={setQ} yer={`${v.araclar.length} araçta ara`} /><Secim className="h-8 text-xs" deger={suz} degisti={(x) => setSuz((x ?? "hepsi") as Suzgec)} secenekler={[{ deger: "hepsi", etiket: "Hepsi" }, { deger: "kendi", etiket: "Benim araçlarım" }, { deger: "yazan", etiket: "İş yapanlar" }, { deger: "kullanilan", etiket: "Son 30 günde kullanılan" }, { deger: "kapali", etiket: "Herkese kapalı" }]} /></div>
+        <IkiBolme sol={<><div className="space-y-1.5 border-b p-2"><AramaKutusu deger={q} degisti={setQ} yer={`${v.araclar.length} araçta ara`} /><Secim etiket="Kategori süzgeci" className="h-8 text-xs" deger={modulSuz} degisti={(x) => setModulSuz(x ?? "__hepsi__")} secenekler={[{ deger: "__hepsi__", etiket: `Tüm kategoriler (${tumModuller.length})` }, ...tumModuller.map((m) => ({ deger: m, etiket: `${m} (${modulSayilari.get(m) ?? 0})` }))]} /><Secim etiket="Durum süzgeci" className="h-8 text-xs" deger={suz} degisti={(x) => setSuz((x ?? "hepsi") as Suzgec)} secenekler={[{ deger: "hepsi", etiket: "Hepsi" }, { deger: "kendi", etiket: "Benim araçlarım" }, { deger: "yazan", etiket: "İş yapanlar" }, { deger: "kullanilan", etiket: "Son 30 günde kullanılan" }, { deger: "kapali", etiket: "Herkese kapalı" }]} /></div>
           <div className="min-h-0 flex-1 space-y-2 overflow-auto p-2">
             {yeni && <ListeSatiri secili sec={() => {}} ad={t?.etiket || "Yeni araç"} alt="Kaydedilmedi" />}
             {gruplar.map(([m, x]) => <div key={m}><h3 className="px-2 pb-1 text-[11px] font-semibold text-muted-foreground">{m}</h3>{x.map((a) => <ListeSatiri key={a.ad} secili={!yeni && secili?.ad === a.ad} sec={() => gec(() => { setYeni(false); setAd(a.ad); })} ad={a.etiket} soluk={a.kapali} sag={a.sorun ? <Badge variant="outline" className="border-transparent bg-rose-500/15 text-[10px] text-rose-700 dark:text-rose-400">sorunlu</Badge> : a.yazan ? YAZAN : undefined} />)}</div>)}

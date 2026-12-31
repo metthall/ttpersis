@@ -5,7 +5,7 @@
  *   sağda açılıp kapanabilen Bağlam & Kaynaklar çekmecesi görünür.
  */
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, ImagePlus, Loader2, ShieldCheck, Sparkles, Square, SquareArrowOutUpRight, ArrowUp, X } from "lucide-react";
+import { ArrowUp, Check, Copy, ExternalLink, FileCode2, FileSpreadsheet, FileText, FileType, ImagePlus, Loader2, Paperclip, ShieldCheck, Sparkles, Square, SquareArrowOutUpRight, X } from "lucide-react";
 import { toast } from "sonner";
 import { Secim } from "@/components/Secim";
 import { Button } from "@/components/ui/button";
@@ -16,15 +16,29 @@ import { anaDurumTazele, anaPencereAcikMi, anaPencereyiOneGetir, kopruGonder, ty
 import { cn } from "@/lib/utils";
 import { useCalisma, type HazirSorgu } from "../../calisma";
 import { aiModuluMu, modulGorunur } from "../../moduller";
-import { akisIstegi, istek } from "../../web/api-istemci";
+import { akisIstegi, csrfAl, csrfYenile, istek } from "../../web/api-istemci";
 import type { Gorsel } from "../../components/asistan/AsistanGrafik";
 import { BicimliMetin } from "../../components/asistan/BicimliMetin";
 
 const AsistanGrafik = lazy(() => import("../../components/asistan/AsistanGrafik"));
 const AsistanGorselRapor = lazy(() => import("../../components/asistan/AsistanGorselRapor"));
+const AsistanEtkilesimli = lazy(() => import("../../components/asistan/AsistanEtkilesimli"));
+const AsistanDosyaCikti = lazy(() => import("../../components/asistan/AsistanDosyaCikti"));
 const sorguyaCevir = (g: Extract<Gorsel, { tur: "grafik" | "ekran" }>): Promise<HazirSorgu> =>
   import("../../components/asistan/AsistanGrafik").then((m) => m.hazirSorgu(g));
 const EN_COK_GORUNTU = 4;
+const EN_COK_DOSYA = 4;
+const DOSYA_UST_SINIR = 15 * 1024 * 1024;
+
+interface EklenenDosya { id: string; ad: string; uzanti: string; boyut: number }
+
+const dosyaIkonu = (uzanti: string) => {
+  const u = uzanti.toLowerCase();
+  if (u === ".xlsx" || u === ".xls" || u === ".csv") return FileSpreadsheet;
+  if (u === ".docx") return FileType;
+  if (u === ".json" || u === ".xml") return FileCode2;
+  return FileText;
+};
 
 export interface SohbetOzeti { id: number; baslik: string; son: string; agent: string | null }
 interface Kaynak { etiket: string; sayfa: string | null }
@@ -105,12 +119,15 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
   const [agentId, setAgentId] = useState<number | null>(null);
   const [uzunIs, setUzunIs] = useState(false);
   const [ekler, setEkler] = useState<EklenenGoruntu[]>([]);
+  const [ekDosyalar, setEkDosyalar] = useState<EklenenDosya[]>([]);
+  const [dosyaYukleniyor, setDosyaYukleniyor] = useState(0);
   const [hazirlanan, setHazirlanan] = useState(0);
   const [buyuk, setBuyuk] = useState<string | null>(null);
   const [ekHata, setEkHata] = useState<string | null>(null);
   const [kopyalanan, setKopyalanan] = useState<number | null>(null);
 
   const dosya = useRef<HTMLInputElement>(null);
+  const belgeInput = useRef<HTMLInputElement>(null);
   const iptal = useRef<AbortController | null>(null);
   const kaydirma = useRef<HTMLDivElement>(null);
   const yazi = useRef<HTMLTextAreaElement>(null);
@@ -185,7 +202,7 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
   }, [modulAc]);
 
   const ekranAc = useCallback((g: Gorsel) => {
-    if (g.tur === "gorselRapor") return;
+    if (g.tur !== "grafik" && g.tur !== "ekran") return;
     void sorguyaCevir(g).then(async (sorgu) => {
       if (anaPencereAcikMi() || await anaDurumTazele(150)) {
         kopruGonder({ tur: "ana:veriModeliAc", sorgu });
@@ -195,6 +212,51 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
       }
     });
   }, []);
+
+  const belgeAl = async (dosyalar: Iterable<File>) => {
+    setEkHata(null);
+    const l = [...dosyalar];
+    const yer = EN_COK_DOSYA - ekDosyalar.length - dosyaYukleniyor;
+    if (l.length > yer) setEkHata(`Bir soruya en çok ${EN_COK_DOSYA} dosya eklenir.`);
+    for (const d of l.slice(0, Math.max(0, yer))) {
+      if (d.size > DOSYA_UST_SINIR) {
+        setEkHata(`“${d.name}” 15 MB sınırını aşıyor.`);
+        continue;
+      }
+      setDosyaYukleniyor((n) => n + 1);
+      try {
+        const gonderDosya = async (yenilendi = false): Promise<Response> => {
+          const belirtec = csrfAl();
+          const r = await fetch("/api/ai/dosya", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "x-dosya-adi": encodeURIComponent(d.name), ...(belirtec ? { "x-csrf-token": belirtec } : {}) },
+            body: d,
+          });
+          if (r.status === 403 && !yenilendi) {
+            const kopya = r.clone();
+            let kod: string | undefined;
+            try { kod = ((await kopya.json()) as { kod?: string })?.kod; } catch { /* json değil */ }
+            if (kod === "csrf-hatali" && (await csrfYenile()) === "ayni") return gonderDosya(true);
+          }
+          return r;
+        };
+        const r = await gonderDosya();
+        if (!r.ok) {
+          if (r.status === 401) await csrfYenile();
+          let m = `Dosya eklenemedi (${r.status})`;
+          try { const j = (await r.json()) as { mesaj?: string }; if (j?.mesaj) m = j.mesaj; } catch { /* yok */ }
+          throw new Error(m);
+        }
+        const sonuc = (await r.json()) as EklenenDosya;
+        setEkDosyalar((once) => [...once, sonuc]);
+      } catch (e) {
+        setEkHata(hataMesaji(e));
+      } finally {
+        setDosyaYukleniyor((n) => n - 1);
+      }
+    }
+  };
 
   const goruntuAl = async (dosyalar: Iterable<File>) => {
     setEkHata(null);
@@ -208,8 +270,10 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
   };
 
   const gonder = async (ham: string) => {
-    const soru = ham.trim() || (ekler.length ? "Bu görüntüye bak." : ""), gidenler = ekler;
-    if (!soru || hazirlanan || suruyor || !durum?.hazir) return;
+    const soru = ham.trim() || (ekler.length ? "Bu görüntüye bak." : ekDosyalar.length ? "Eklediğim dosyayı incele ve özetle." : "");
+    const gidenler = ekler;
+    const gidenDosyalar = ekDosyalar;
+    if (!soru || hazirlanan || dosyaYukleniyor || suruyor || !durum?.hazir) return;
     const taze = (await anaDurumTazele(180)) ?? anaBaglam;
     const sayfa = taze?.aktif ?? "ana";
     const ekran = taze && (taze.firmaId ?? null) === (firma?.id ?? null) ? (taze.ekran ?? null) : null;
@@ -217,10 +281,10 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
     iptal.current = kontrol;
     altta.current = true;
     if (!aktifMesajVar) setBaslik(soru.length > 52 ? `${soru.slice(0, 52)}…` : soru);
-    setMetin(""); setEkler([]); setEkHata(null); setHata(null); setSuruyor(true);
+    setMetin(""); setEkler([]); setEkDosyalar([]); setEkHata(null); setHata(null); setSuruyor(true);
     setIletiler((l) => [
       ...l,
-      { rol: "user", metin: soru, araclar: [], goruntuler: gidenler.map((g) => g.veri) },
+      { rol: "user", metin: gidenDosyalar.length ? `${soru}\n[Ek dosya: ${gidenDosyalar.map((d) => d.ad).join(", ")}]` : soru, araclar: [], goruntuler: gidenler.map((g) => g.veri) },
       { rol: "assistant", metin: "", araclar: [] },
     ]);
     let bitti = false, aracSonrasi = false;
@@ -237,6 +301,7 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
           firmaId: firma?.id ?? null,
           ekran,
           goruntuler: gidenler.map((g) => g.id),
+          dosyalar: gidenDosyalar.map((d) => d.id),
         },
         (o) => {
           if (o.t === "sohbet") {
@@ -269,6 +334,9 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
       );
       if (!bitti) sonIleti((m) => ({ ...m, hata: "Bağlantı koptu; yanıt yarım kaldı." }));
     } catch (e) {
+      if (!kontrol.signal.aborted && gidenDosyalar.length) {
+        setEkDosyalar((once) => (once.length ? once : gidenDosyalar));
+      }
       sonIleti((m) => ({ ...m, hata: kontrol.signal.aborted ? "Durduruldu." : hataMesaji(e) }));
     } finally {
       setSuruyor(false);
@@ -282,6 +350,7 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
     setSohbetId(null);
     setBaslik("Yeni sohbet");
     setEkler([]);
+    setEkDosyalar([]);
     setEkHata(null);
     setIletiler([]);
     setHata(null);
@@ -299,6 +368,7 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
         setBaslik(r.baslik ?? gecmis.find((x) => x.id === id)?.baslik ?? "Sohbet");
         setHata(null);
         setEkler([]);
+        setEkDosyalar([]);
         setEkHata(null);
       },
       (e) => setHata(hataMesaji(e)),
@@ -331,6 +401,9 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
       setBaslik("Yeni sohbet");
       setIletiler([]);
     }
+    setEkler([]);
+    setEkDosyalar([]);
+    setEkHata(null);
     yazi.current?.focus();
   };
 
@@ -361,8 +434,23 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
         </div>
       )}
 
-      {(ekler.length > 0 || hazirlanan > 0) && (
+      {(ekler.length > 0 || hazirlanan > 0 || ekDosyalar.length > 0 || dosyaYukleniyor > 0) && (
         <div className="mb-2 flex flex-wrap gap-2">
+          {ekDosyalar.map((d) => {
+            const DosyaIkon = dosyaIkonu(d.uzanti);
+            return (
+              <div key={d.id} title={d.ad} className="inline-flex max-w-60 items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1 text-xs">
+                <DosyaIkon className="size-3.5 shrink-0 text-primary" />
+                <span className="truncate">{d.ad}</span>
+                <button type="button" aria-label={`${d.ad} dosyasını çıkar`} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setEkDosyalar((l) => l.filter((x) => x.id !== d.id))}>
+                  <X className="size-3" />
+                </button>
+              </div>
+            );
+          })}
+          {dosyaYukleniyor > 0 && (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Dosya yükleniyor</span>
+          )}
           {ekler.map((g) => (
             <div key={g.id} className="relative">
               <a href={`data:image/jpeg;base64,${g.veri}`} onClick={(e) => { e.preventDefault(); setBuyuk(g.veri); }} title="Büyüt ve denetle">
@@ -411,6 +499,18 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-1 pb-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <input ref={dosya} type="file" accept="image/*" multiple hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; void goruntuAl(l); }} />
+            <input ref={belgeInput} type="file" accept=".xlsx,.xls,.csv,.pdf,.docx,.json,.xml,.txt" multiple hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; void belgeAl(l); }} />
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="rounded-full"
+              title="Belge veya tablo ekle (Excel, CSV, PDF, Word, JSON, XML, TXT — en çok 15 MB / 4 dosya)"
+              aria-label="Belge ekle"
+              disabled={!durum?.hazir || suruyor}
+              onClick={() => belgeInput.current?.click()}
+            >
+              <Paperclip className="size-4" />
+            </Button>
             <Button
               size="icon-sm"
               variant="ghost"
@@ -425,7 +525,7 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
             {!!durum?.agentlar.length && (
               <Secim
                 id="persis-ai-kim"
-                aria-label="Yardımcı seçimi"
+                etiket="Yardımcı seçimi"
                 className="h-8 max-w-48 rounded-full border-border bg-background text-xs"
                 deger={agentId === null ? null : String(agentId)}
                 bos="Asistan (Yalnız okur)"
@@ -440,7 +540,7 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
             {model && (
               <Secim
                 id="persis-ai-model"
-                aria-label="Model seçimi"
+                etiket="Model seçimi"
                 className="h-8 max-w-52 rounded-full border-border bg-background text-xs"
                 deger={model.id}
                 devreDisi={suruyor}
@@ -467,7 +567,7 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
                 className="rounded-full"
                 title="Gönder (Enter)"
                 aria-label="Gönder"
-                disabled={(!metin.trim() && !ekler.length) || hazirlanan > 0 || !durum?.hazir}
+                disabled={(!metin.trim() && !ekler.length && !ekDosyalar.length) || hazirlanan > 0 || dosyaYukleniyor > 0 || !durum?.hazir}
                 onClick={() => void gonder(metin)}
               >
                 <ArrowUp className="size-4" />
@@ -593,6 +693,10 @@ export const PersisAiSohbet = forwardRef<PersisAiSohbetRef, Props>(function Pers
                     </div>
                     {m.gorseller?.map((g, j) => g.tur === "gorselRapor"
                       ? <Suspense key={g.raporId} fallback={<div role="status" className="grid h-[220px] place-items-center rounded-lg border bg-muted/40"><Loader2 className="size-5 animate-spin text-muted-foreground" /><span className="sr-only">Yükleniyor</span></div>}><AsistanGorselRapor gorsel={g} /></Suspense>
+                      : g.tur === "etkilesimli"
+                      ? <Suspense key={`ui-${j}`} fallback={<div role="status" className="grid h-[260px] place-items-center rounded-xl border bg-muted/40"><Loader2 className="size-5 animate-spin text-muted-foreground" /><span className="sr-only">Etkileşimli ekran yükleniyor</span></div>}><AsistanEtkilesimli gorsel={g} /></Suspense>
+                      : g.tur === "dosyaCikti"
+                      ? <Suspense key={g.ciktiId} fallback={<div role="status" className="grid h-16 place-items-center rounded-xl border bg-muted/40"><Loader2 className="size-4 animate-spin text-muted-foreground" /><span className="sr-only">Dosya kartı yükleniyor</span></div>}><AsistanDosyaCikti gorsel={g} /></Suspense>
                       : g.tur === "grafik"
                       ? <Suspense key={j} fallback={<div className="h-[300px] rounded-lg border" />}><AsistanGrafik gorsel={g} genis ac={modulGorunur("veriModeli") ? () => ekranAc(g) : undefined} /></Suspense>
                       : <Button key={j} size="sm" variant="outline" className="max-w-full" onClick={() => ekranAc(g)}><SquareArrowOutUpRight /><span className="truncate">Veri Modeli'nde aç: {g.baslik}</span></Button>)}

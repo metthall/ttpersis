@@ -6,6 +6,7 @@
 import type { Mesaj } from "@bordro/ai";
 import { jsonSema, type AracKumesi, type KumeAraci } from "./arac-kumesi.js";
 import { HttpHatasi } from "../kimlik.js";
+import { PAKET_ARACLARI } from "./paketler/index.js";
 import type { YonergeEki } from "./yonerge.js";
 
 /** Kurulumun (ops/ttpersis.ps1) verdiği okuma penceresi; kısa düzen buna sığar. */
@@ -13,7 +14,7 @@ export const HAFIF_BAGLAM = 16_384;
 export const HAFIF_ADIM = 5;
 const EN_COK_ARAC = 4, EN_COK_AGENT = 8, EN_COK_YAZAN = 4, EN_UZUN_SONUC = 6_000, TOPLAM_SONUC = 14_000, EN_UZUN_ILETI = 1_500, EN_UZUN_SORU = 8_000;
 /** Tanımı uzun ya da küçük modelin doğru kullanamayacağı kadar serbest olanlar; yalnız kısa listesi olan agentlarda kalır. */
-const AGIR = new Set(["rapor", "veri_modeli", "veri_sorgula", "grafik_goster", "gorsel_rapor", "veri_modeli_hazirla", "kayitlar", "veritabani_semasi", "sql_sorgula", "skill_oku"]);
+const AGIR = new Set(["rapor", "veri_modeli", "veri_sorgula", "grafik_goster", "gorsel_rapor", "veri_modeli_hazirla", "kayitlar", "veritabani_semasi", "sql_sorgula", "skill_oku", "arac_ara", "arac_calistir", ...Object.keys(PAKET_ARACLARI)]);
 const HER_ZAMAN = new Set(["sonuc_ver"]);
 /** Kullanıcının dilindeki karşılıklar; aracın adında ve açıklamasında geçmeyenler. */
 const SOZCUKLER: Record<string, string> = {

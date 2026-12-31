@@ -47,7 +47,7 @@ Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
 | Dış API, MCP ucu | DENEME | Varsayılan kapalı; yalnız Yönetici açar |
 | Kullanıcı, rol, yetki | TAMAM | `yetki-modeli.md` |
 | Yapay zekâ asistanı ve skill'ler | DENEME | Üst çubuktaki **Persis AI** düğmesiyle ayrı pencerede (`/persis-ai`) açılır; yalnız okur, tanımlı model yoksa kapalıdır |
-| Persis AI > Agentlar, Skill'ler, Araçlar | DENEME | Yardımcı, yöntem ve araç yazma; kimin neyi kullanacağını seçme. Ayrıntı `yapay-zeka.md` |
+| Persis AI > Agentlar, Skill'ler, Araçlar | DENEME | Yardımcı, yöntem, **340+ araçlı** katalog (8 uzman paket, `arac_ara`/`arac_calistir`, Python sandbox, Generative UI, Excel/PDF/Word/PPTX üretimi) ve belge yükleme. Ayrıntı `yapay-zeka.md` |
 | Persis AI > Modeller | DENEME | ChatGPT üyeliği, OpenAI API, Claude API, yerel model; sohbette soru başına seçilir |
 | Persis AI > Bağlantılar | DENEME | Notion, Craft, Miro, Telegram, MCP, HTTP, klasör, webhook; akışta adım, agentta araç olur. Ayrıntı `sunucu/baglantilar.md` |
 | Belge anlama | PLANLI | Öner→onayla ilkesiyle |

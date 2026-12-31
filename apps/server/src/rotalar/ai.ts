@@ -10,6 +10,8 @@ import { islem } from "@bordro/db-pg";
 import { z } from "zod";
 import { butunAraclar, hedefKumesi, kumeYap, type AracKumesi } from "../ai/arac-kumesi.js";
 import { istanbulGunu, type Gorsel } from "../ai/araclar.js";
+import { aiCiktiIndir } from "../ai/cikti.js";
+import { DOSYA_SINIRI, EN_COK_DOSYA, dosyaAl, dosyaBeklet } from "../ai/dosya.js";
 import { gorselRaporIndir } from "../ai/gorsel-rapor.js";
 import { EN_COK_GORUNTU, GORUNTU_SINIRI, goruntuAl, goruntuBeklet, goruntuBirak, goruntuSuz } from "../ai/goruntu.js";
 import { HAFIF_ADIM, hafifGecmis, hafifKume, hafifSigar, hafifYonerge } from "../ai/hafif.js";
@@ -56,6 +58,7 @@ const istekSema = z.object({
   firmaId: z.number().int().positive().nullish(),
   ekran: ekranSema.nullish().catch(null),
   goruntuler: z.array(z.uuid()).max(EN_COK_GORUNTU).default([]),
+  dosyalar: z.array(z.uuid()).max(EN_COK_DOSYA).default([]),
 });
 
 async function sohbetSahibi(c: Ctx, id: number): Promise<{ id: number; baslik: string; agentId: number | null }> {
@@ -82,7 +85,11 @@ async function iletiMetni(c: Ctx, g: z.infer<typeof istekSema>, metin: string, s
   if (g.firmaId) c.firmaKontrol(g.firmaId);
   const firma = g.firmaId ? (await c.db.query<{ kod: string; unvan: string }>("SELECT kod, unvan FROM firma WHERE id = $1", [g.firmaId])).rows[0] : null;
   const saat = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date());
-  const baglam = { bugun: istanbulGunu(), saat, kullanici: k.adSoyad, acikEkran: g.sayfa ?? "bilinmiyor", secilenFirma: firma ? { firmaId: g.firmaId, kod: firma.kod, unvan: firma.unvan } : "Tüm firmalar", ...(g.ekran ? { ekran: ekranOzeti(g.ekran) } : {}) };
+  const ekDosyalar = g.dosyalar.map((id) => {
+    const d = dosyaAl(k.kullaniciId, id);
+    return { dosyaId: d.id, ad: d.ad, uzanti: d.uzanti, boyut: d.boyut };
+  });
+  const baglam = { bugun: istanbulGunu(), saat, kullanici: k.adSoyad, acikEkran: g.sayfa ?? "bilinmiyor", secilenFirma: firma ? { firmaId: g.firmaId, kod: firma.kod, unvan: firma.unvan } : "Tüm firmalar", ...(g.ekran ? { ekran: ekranOzeti(g.ekran) } : {}), ...(ekDosyalar.length ? { yuklenenDosyalar: ekDosyalar } : {}) };
   const skill = komutSkilli(metin, skiller);
   return [
     { type: "text", text: `<program>${metinSuz(JSON.stringify(baglam))}</program>` },
@@ -142,7 +149,8 @@ async function sohbet(c: Ctx): Promise<void> {
       sistem: hafif ? hafifYonerge(yonergeEki) : yonerge(skiller, yonergeEki), sinyal: iptal.signal,
       metin: (p: string) => yaz({ t: "metin", p }),
       aracYurut: async (cagri: AracCagrisi) => {
-        kullanilan.push(cagri.ad);
+        const icAd = cagri.ad === "arac_calistir" && cagri.girdi && typeof (cagri.girdi as { ad?: unknown }).ad === "string" ? String((cagri.girdi as { ad: string }).ad) : null;
+        kullanilan.push(icAd ?? cagri.ad);
         for (const a of aracBilgisi(kume, [{ type: "tool_use", name: cagri.ad }])) yaz({ t: "arac", ...a });
         const s = await kume.yurut(c, cagri), gorsel = s.hata ? null : kume.gorsel(cagri.ad, cagri.girdi, s.metin);
         if (gorsel) yaz({ t: "gorsel", gorsel });
@@ -276,6 +284,37 @@ export const aiRotalari: Rota[] = [
         "cache-control": "private, no-store",
         "x-content-type-options": "nosniff",
         "content-disposition": `${indir ? "attachment" : "inline"}; filename="${guvenliAd}"; filename*=UTF-8''${utf8Ad}`,
+      });
+      c.yanit.end(r.icerik);
+    },
+  },
+  {
+    // Sohbete yüklenen belge/tablo (.xlsx, .xls, .csv, .pdf, .docx, .json, .xml, .txt).
+    yontem: "POST", desen: "/api/ai/dosya", izin,
+    async yurut(c) {
+      if (!(await kisininModelleri(c, c.kimlik!.kullaniciAdi)).length) throw new HttpHatasi(503, "ai-kapali", "Asistan bu hesap için açık değil");
+      const hamBaslik = String(c.istek.headers["x-dosya-adi"] ?? "dosya.txt");
+      let dosyaAdi = hamBaslik;
+      try { dosyaAdi = decodeURIComponent(hamBaslik); } catch { /* olduğu gibi */ }
+      const icerik = await govdeOku(c, DOSYA_SINIRI);
+      jsonYanit(c.yanit, 200, dosyaBeklet(c.kimlik!.kullaniciId, dosyaAdi, icerik));
+    },
+  },
+  {
+    // Persis AI tarafından üretilen ofis ve analiz çıktısı (xlsx, pdf, docx, pptx, csv, json, html, png).
+    yontem: "GET", desen: "/api/ai/cikti/:id", izin,
+    async yurut(c) {
+      const r = await aiCiktiIndir(c, String(c.params.id ?? ""));
+      const guvenliAd = r.dosyaAdi.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+      const utf8Ad = encodeURIComponent(r.dosyaAdi);
+      const htmlMi = r.bicim === "html";
+      c.yanit.writeHead(200, {
+        "content-type": r.mime,
+        "content-length": String(r.icerik.length),
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
+        "content-disposition": `attachment; filename="${guvenliAd}"; filename*=UTF-8''${utf8Ad}`,
+        ...(htmlMi ? { "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'" } : {}),
       });
       c.yanit.end(r.icerik);
     },

@@ -11,7 +11,7 @@ import { HttpHatasi } from "../kimlik.js";
 import { tamAyarli } from "../otomasyon/adim.js";
 import { kaynakCalistir } from "../otomasyon/kaynaklar.js";
 import type { Ctx } from "../sunucu.js";
-import { ARACLAR, aracCalistir } from "./araclar.js";
+import { ARACLAR, aracCalistir, CEKIRDEK_ARAC_ADLARI } from "./araclar.js";
 import { baglantiAracAdi, baglantiAraclari } from "./baglanti-araclari.js";
 import { id, kanal, liste, tarih, type Arac, type Gorsel } from "./arac-ortak.js";
 import { EYLEM_ARACLARI, eylemYurut, type IsOrtami } from "./eylem-araclari.js";
@@ -200,17 +200,70 @@ export function girdiOzeti(g: z.ZodObject): AracGirdiOzeti[] {
 
 export function kumeYap(araclar: KumeAraci[], skiller: readonly Skill[]): AracKumesi {
   const m = new Map(araclar.map((a) => [a.ad, a]));
+  const direkt = araclar.length > 95
+    ? araclar.filter((a) => CEKIRDEK_ARAC_ADLARI.has(a.ad) || a.kaynak === "eylem" || a.kaynak === "kendi" || a.dis)
+    : araclar;
+
+  const katalogAra = async (g: { sorgu?: string; modul?: string; limit?: number }) => {
+    const q = (g.sorgu ?? "").toLocaleLowerCase("tr").trim();
+    const parcalar = q.split(/\s+/).filter(Boolean);
+    const mod = (g.modul ?? "").toLocaleLowerCase("tr").trim();
+    const adaylar = araclar.filter((a) => a.ad !== "arac_ara" && a.ad !== "arac_calistir" && (!mod || a.modul.toLocaleLowerCase("tr").includes(mod)));
+    const puanli = adaylar.map((a) => {
+      const metin = `${a.ad} ${a.etiket} ${a.modul} ${a.aciklama}`.toLocaleLowerCase("tr");
+      const puan = parcalar.length ? parcalar.reduce((t, p) => t + (a.ad.toLowerCase().includes(p) ? 4 : a.etiket.toLocaleLowerCase("tr").includes(p) ? 3 : metin.includes(p) ? 1 : 0), 0) : 1;
+      return { a, puan };
+    }).filter((x) => !parcalar.length || x.puan > 0).sort((x, y) => y.puan - x.puan);
+    const sinir = Math.min(30, Math.max(1, g.limit ?? 12));
+    const moduller = [...new Set(araclar.map((a) => a.modul))].sort((a, b) => a.localeCompare(b, "tr"));
+    return {
+      toplamKatalog: adaylar.length,
+      eslesenSayisi: puanli.length,
+      moduller,
+      sonuclar: puanli.slice(0, sinir).map(({ a }) => ({
+        ad: a.ad,
+        modul: a.modul,
+        etiket: a.etiket,
+        aciklama: a.aciklama,
+        girdiler: girdiOzeti(a.girdi),
+      })),
+    };
+  };
+
   return {
     araclar,
-    get tanimlar() { return araclar.map((a) => ({ ad: a.ad, aciklama: a.aciklama, girdi: sema(a.girdi) })); },
-    get ajan() { return araclar.map((a) => ({ ad: a.ad, aciklama: a.aciklama, sekil: a.girdi.shape, girdi: sema(a.girdi) })); },
+    get tanimlar() { return direkt.map((a) => ({ ad: a.ad, aciklama: a.aciklama, girdi: sema(a.girdi) })); },
+    get ajan() { return direkt.map((a) => ({ ad: a.ad, aciklama: a.aciklama, sekil: a.girdi.shape, girdi: sema(a.girdi) })); },
     bul: (ad) => m.get(ad),
     async yurut(c, cagri) {
+      if (cagri.ad === "arac_ara" && m.has("arac_ara")) {
+        const g = m.get("arac_ara")!.girdi.safeParse(cagri.girdi);
+        if (!g.success) return { metin: "Geçersiz arama girdisi.", hata: true };
+        return { metin: JSON.stringify(await katalogAra(g.data as { sorgu?: string; modul?: string; limit?: number })), hata: false };
+      }
+      if (cagri.ad === "arac_calistir" && m.has("arac_calistir")) {
+        const g = m.get("arac_calistir")!.girdi.safeParse(cagri.girdi);
+        if (!g.success) return { metin: "Geçersiz dinamik araç çağrısı. `ad` ve `girdi` alanlarını kontrol edin.", hata: true };
+        const { ad, girdi } = g.data as { ad: string; girdi: Record<string, unknown> };
+        if (ad === "arac_ara" || ad === "arac_calistir") return { metin: "Meta araç iç içe çağrılamaz.", hata: true };
+        const hedef = m.get(ad);
+        if (!hedef) return { metin: `Araç bulunamadı veya bu hedefe kapalı: ${ad}`, hata: true };
+        return aracCalistir(c, hedef, skiller, { ad, girdi });
+      }
       const a = m.get(cagri.ad);
       return a ? aracCalistir(c, a, skiller, cagri) : { metin: `Bilinmeyen araç: ${cagri.ad}`, hata: true };
     },
     gorsel(ad, girdi, sonucMetni) {
-      const a = m.get(ad), g = a?.gorsel ? a.girdi.safeParse(girdi) : null;
+      let hedefAd = ad;
+      let hedefGirdi = girdi;
+      if (ad === "arac_calistir" && girdi && typeof girdi === "object") {
+        const d = girdi as { ad?: unknown; girdi?: unknown };
+        if (typeof d.ad === "string") {
+          hedefAd = d.ad;
+          hedefGirdi = d.girdi ?? {};
+        }
+      }
+      const a = m.get(hedefAd), g = a?.gorsel ? a.girdi.safeParse(hedefGirdi) : null;
       if (!g?.success) return null;
       let sonuc: unknown = undefined;
       if (sonucMetni) { try { sonuc = JSON.parse(sonucMetni); } catch { sonuc = undefined; } }
@@ -225,7 +278,7 @@ export function kumeYap(araclar: KumeAraci[], skiller: readonly Skill[]): AracKu
  */
 export async function hedefKumesi(db: Db, araclar: AiSecimi, skiller: readonly Skill[], is: IsOrtami | null): Promise<AracKumesi> {
   const kapali = await kapalilar(db, "arac"), acik = (ad: string) => !kapali.has(ad) && seciliMi(araclar, ad);
-  const l: KumeAraci[] = Object.entries(ARACLAR).filter(([ad]) => ad === "skill_oku" || acik(ad)).map(([ad, a]) => programAraci(ad, a));
+  const l: KumeAraci[] = Object.entries(ARACLAR).filter(([ad]) => ad === "skill_oku" || ad === "arac_ara" || ad === "arac_calistir" || acik(ad)).map(([ad, a]) => programAraci(ad, a));
   if (is) l.push(...Object.keys(EYLEM_ARACLARI).filter(acik).map((ad) => eylemAraci(ad, is)));
   l.push(...(await baglantiAraclari(db, is)).filter((x) => acik(x.ad) && (is !== null || !x.yazan)));
   for (const k of (await kendiAraclari(db)).filter((x) => acik(x.ad) && !programAdi(x.ad))) {

@@ -15,3 +15,5 @@ from . import sgk_rapor  # noqa: E402,F401 — sgkrapor.oku (SGK iş göremezlik
 from . import belge_oku  # noqa: E402,F401 — belgeoku.oku (Belge Okuyucu: tablo, PDF sözcükleri, OCR için sayfa resmi)
 from . import cikti  # noqa: E402,F401 — cikti.xlsx / cikti.pdf / xml.dogrula (sunucu çıktıları)
 from . import grafik  # noqa: E402,F401 — grafik.uret (koyu-neon / açık baskı görsel rapor)
+from . import analiz  # noqa: E402,F401 — analiz.* (izole Python sandbox, 45 hazır analiz, ileri grafik)
+from . import ofis_uret  # noqa: E402,F401 — ofis.* (xlsx, pdf, docx, pptx üretim, dosya okuma, fark)

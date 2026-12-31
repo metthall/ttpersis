@@ -21,10 +21,12 @@ export interface Arac {
   /** Araç başarılı olunca ekranda gösterilecek şey. */
   gorsel?(g: never, sonuc?: unknown): Gorsel | null;
 }
-/** grafik: sohbette çizilir · ekran: Veri Modeli bu sorguyla açılır · gorselRapor: Python'un ürettiği PNG/PDF kart raporu */
+/** grafik: sohbette çizilir · ekran: Veri Modeli açılır · gorselRapor: Python PNG/PDF kart raporu · etkilesimli: sandboxed HTML+JS UI · dosyaCikti: indirilebilir dosya */
 export type Gorsel =
   | { tur: "grafik" | "ekran"; baslik: string; gorunum: string; firmaId: number | null; sorgu: ModelSorgusu }
-  | { tur: "gorselRapor"; raporId: string; baslik: string; tema: string; bicim: "png" | "pdf"; dosyaAdi: string; kartSayisi: number };
+  | { tur: "gorselRapor"; raporId: string; baslik: string; tema: string; bicim: "png" | "pdf"; dosyaAdi: string; kartSayisi: number }
+  | { tur: "etkilesimli"; baslik: string; aciklama?: string; html: string; yukseklik?: number }
+  | { tur: "dosyaCikti"; ciktiId: string; baslik: string; bicim: string; dosyaAdi: string; boyut: number; ozet?: string };
 export const arac = <S extends z.ZodObject>(a: { modul: string; etiket: string; sayfa: string | null; aciklama: string; girdi: S; yurut(c: Ctx, g: z.infer<S>, skiller: readonly Skill[]): Promise<unknown>; gorsel?(g: z.infer<S>, sonuc?: unknown): Gorsel | null }): Arac => a as unknown as Arac;
 
 /** Kanalı `rpcRotasi` ile aynı izin kapısından geçirerek çağırır. */

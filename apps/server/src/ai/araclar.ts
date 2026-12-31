@@ -14,6 +14,7 @@ import type { Ctx } from "../sunucu.js";
 import { arac, ay, id, istanbulGunu, kanal, kucuk, kurusTablosu, tablo, tarih, tl, tutar, varsa, yil, type Arac, type Gorsel, type Kayit } from "./arac-ortak.js";
 import { gorselRaporGirdiSema, gorselRaporUret } from "./gorsel-rapor.js";
 import { MODUL_ARACLARI } from "./modul-araclari.js";
+import { PAKET_ARACLARI } from "./paketler/index.js";
 
 export { istanbulGunu } from "./arac-ortak.js";
 export type { Gorsel } from "./arac-ortak.js";
@@ -257,6 +258,32 @@ export const ARACLAR: Record<string, Arac> = {
     },
   }),
   ...MODUL_ARACLARI,
+  ...PAKET_ARACLARI,
+  arac_ara: arac({
+    modul: "Araç Kataloğu",
+    etiket: "Uzman araç ara", sayfa: null,
+    girdi: z.object({
+      sorgu: z.string().max(120).optional().describe("Aranacak konu (ör. sgk teşvik, kıdem, vergi dilimi, anomali, excel, pareto, icra)"),
+      modul: z.string().max(60).optional().describe("Kategori/paket adı (ör. SGK & Teşvik, Vergi, BES & İcra, İş Hukuku & Mesai, Mevzuat Rehberi, Python & Veri Bilimi, Perakende & Simülasyon, Generative UI & Üretim, Belge & Denetim)"),
+      limit: z.number().int().min(1).max(30).default(12),
+    }),
+    aciklama: "340+ uzman araçlık Persis AI kataloğunda anahtar kelime veya modüle göre arama yapar. Eşleşen araçların adını, açıklamasını ve girdi şema özetini döndürür; bulduğun aracı `arac_calistir` ile çağırırsın.",
+    async yurut() {
+      return { not: "Dinamik katalog aktif kümeden okunur." };
+    },
+  }),
+  arac_calistir: arac({
+    modul: "Araç Kataloğu",
+    etiket: "Katalog aracı çalıştır", sayfa: null,
+    girdi: z.object({
+      ad: z.string().min(1).max(80).describe("`arac_ara` sonucundaki araç adı"),
+      girdi: z.record(z.string(), z.unknown()).default({}).describe("Aracın beklediği girdi nesnesi"),
+    }),
+    aciklama: "Katalogda (`arac_ara` ile) bulduğun herhangi bir uzman aracı aynı yetki ve TC/IBAN süzgeciyle çalıştırır.",
+    async yurut() {
+      return { not: "Dinamik çalıştırma aktif kümeden yürütülür." };
+    },
+  }),
   skill_oku: arac({
     modul: "Skill'ler",
     etiket: "Yöntem", sayfa: null, girdi: z.object({ ad: z.string().max(60) }),
@@ -270,6 +297,17 @@ export const ARACLAR: Record<string, Arac> = {
 };
 
 const grafikSorgusu = (s: z.infer<typeof modelSorgu>): ModelSorgusu => ({ ...s, limit: s.limit ?? 5000 });
+
+/** Doğrudan modele verilen temel araçlar; diğer uzman paket araçları `arac_ara` + `arac_calistir` ile dinamik çağrılır. */
+export const CEKIRDEK_ARAC_ADLARI = new Set([
+  "firmalar", "personel_ara", "personel_karti", "ay_ozeti", "bordro_ayi", "rapor",
+  "izin_durumu", "izin_kayitlari", "avans_kayitlari", "hizli_hesap", "yasal_parametreler", "cikis_onizle",
+  "veri_modeli", "veri_sorgula", "grafik_goster", "veri_modeli_hazirla", "gorsel_rapor", "veri_kontrol", "skill_oku",
+  ...Object.keys(MODUL_ARACLARI),
+  "arac_ara", "arac_calistir",
+  "etkilesimli_ekran", "python_analiz", "excel_uret", "pdf_rapor_uret", "pptx_sunum_uret",
+  "toplu_zam_simulasyonu", "anomali_tara", "yuklenen_dosya_oku",
+]);
 
 /** Araç seçme ekranları için: her aracın adı, modülü, ekrandaki adı ve ne yaptığı. */
 export const ARAC_KATALOGU = Object.entries(ARACLAR).map(([ad, { modul, etiket, sayfa, aciklama }]) => ({ ad, modul, etiket, sayfa, aciklama }));

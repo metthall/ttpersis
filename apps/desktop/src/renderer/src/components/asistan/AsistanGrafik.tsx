@@ -11,7 +11,9 @@ import { SonucGorunumu } from "../../sayfalar/veri-modeli/SonucGorunumu";
 
 export type Gorsel =
   | (Omit<HazirSorgu, "gorunum"> & { tur: "grafik" | "ekran"; gorunum: string })
-  | { tur: "gorselRapor"; raporId: string; baslik: string; tema: string; bicim: "png" | "pdf"; dosyaAdi: string; kartSayisi: number };
+  | { tur: "gorselRapor"; raporId: string; baslik: string; tema: string; bicim: "png" | "pdf"; dosyaAdi: string; kartSayisi: number }
+  | { tur: "etkilesimli"; baslik: string; aciklama?: string; html: string; yukseklik?: number }
+  | { tur: "dosyaCikti"; ciktiId: string; baslik: string; bicim: string; dosyaAdi: string; boyut: number; ozet?: string };
 
 const EKRAN_KARSILIGI: Record<string, SorguGorunumu> = { cizgi: "line", pasta: "donut", halka: "donut", tablo: "tablo", kpi: "kpi", line: "line", donut: "donut" };
 export const hazirSorgu = (g: Extract<Gorsel, { tur: "grafik" | "ekran" }>): HazirSorgu => ({ baslik: g.baslik, firmaId: g.firmaId, sorgu: g.sorgu, gorunum: EKRAN_KARSILIGI[g.gorunum] ?? "bar" });
