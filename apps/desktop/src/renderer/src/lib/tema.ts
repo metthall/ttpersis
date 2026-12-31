@@ -178,6 +178,10 @@ export function temaBaslat() {
   uygula();
   pencereyeBildir();
   koyuSorgu.addEventListener("change", () => yenile({ mod: durum.mod, renk: durum.renk, paket: durum.paket }));
+  // Başka pencerede (ör. Persis AI ↔ TT Persis) tema değişince bu pencere de anında uyum sağlar.
+  window.addEventListener("storage", (e) => {
+    if (e.key === ANAHTAR) yenile(oku());
+  });
 }
 
 export function useTema(): Durum {

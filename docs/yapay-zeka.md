@@ -1,13 +1,13 @@
-# Yapay zekâ: asistan, agentlar, skill'ler, araçlar
+# Yapay zekâ: Persis AI, agentlar, skill'ler, araçlar
 
-AI menüsündeki ekranlar `ai.yonet` ister ve yalnız sunucu sürümünde açılır. Sağ paneldeki asistan `ai.kullan` ister.
+Yapay zekâ ekranları ve sohbet, üst çubuktaki **Persis AI** düğmesiyle (`Ctrl I`) açılan bağımsız uygulama penceresinde (`/persis-ai`) toplanır; ana sol menüde ayrı AI grubu yoktur. Yönetim ekranları (Agentlar, Skill'ler, Araçlar, Bağlantılar, Modeller) `ai.yonet`, Otomasyon `otomasyon.oku`, sohbet `ai.kullan` ister ve yalnız sunucu sürümünde açılır. Sol menüde Çalışma Merkezi ile sohbet geçmişi bir arada durur.
 
 | Kavram | Ne demek | Ekran |
 |---|---|---|
-| Araç | Yapay zekânın programdan bir şey okuduğu ya da iş yaptığı düğme | AI > Araçlar |
-| Skill | Bir işin nasıl yapılacağını anlatan yöntem yazısı | AI > Skill'ler |
-| Agent | Kendi görevi, araçları, skill'leri ve zamanı olan yardımcı | AI > Agentlar |
-| Asistan | Sağ paneldeki yardımcı; Agentlar listesinin ilk satırıdır | AI > Agentlar |
+| Araç | Yapay zekânın programdan bir şey okuduğu ya da iş yaptığı düğme | Persis AI > Araçlar |
+| Skill | Bir işin nasıl yapılacağını anlatan yöntem yazısı | Persis AI > Skill'ler |
+| Agent | Kendi görevi, araçları, skill'leri ve zamanı olan yardımcı | Persis AI > Agentlar |
+| Asistan | Persis AI sohbetindeki varsayılan yardımcı; Agentlar listesinin ilk satırıdır | Persis AI > Agentlar |
 
 ## Kurallar
 - **Kim neyi kullanacak, ekrandan seçilir.** Asistan ve her agent için araç ve skill işaretlenir. "Sonradan eklenenler kendiliğinden seçilsin" açıksa programa eklenen yeni araç o yardımcıda hemen açılır (asistanda açık gelir), kapalıysa işaretlenmeyi bekler. "Herkese kapat" bütün işaretlerin üstündedir.

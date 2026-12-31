@@ -96,7 +96,11 @@ export const modulBilgisi = (id: string): { baslik: string; ikon: LucideIcon } =
 
 const tek = (id: string): MenuGrubu => ({ ...modulBilgisi(id), moduller: [id], tek: true });
 
-/** Her modül tam bir grupta yer alır (test/menu-duzeni.test.ts bunu denetler). */
+/** Persis AI ayrı penceresinde toplanan modüller (ana sol menüde gösterilmez). */
+export const AI_MODUL_IDLERI = ["aiAgentlar", "aiSkiller", "aiAraclar", "otomasyon", "aiBaglantilar", "aiModeller"] as const;
+export const aiModuluMu = (id: string): boolean => (AI_MODUL_IDLERI as readonly string[]).includes(id);
+
+/** Her modül tam bir grupta yer alır (AI modülleri Persis AI penceresindedir). */
 export const MENU: readonly MenuGrubu[] = [
   tek("ana"),
   tek("firmalar"),
@@ -108,7 +112,6 @@ export const MENU: readonly MenuGrubu[] = [
   { baslik: "Ödemeler", ikon: Wallet, moduller: ["finans", "maasListesi", "tahakkuk", "konsolide", "reelMaliyet"] },
   { baslik: "Yan Haklar", ikon: Gift, moduller: ["yhMultinet", "yhYolYakit", "yhSaglik", "yhHediye", "yhAracGsm", "yhOzet", "yhKurallar"] },
   { baslik: "Ofis Araçları", ikon: Files, moduller: ["ofisTakvim", "belgeStudyosu", "dokuman"] },
-  { baslik: "AI", ikon: Sparkles, moduller: ["aiAgentlar", "aiSkiller", "aiAraclar", "otomasyon", "aiBaglantilar", "aiModeller"] },
   { baslik: "Raporlar", ikon: BarChart3, moduller: ["rapor", "veriModeli", "belge"] },
   { baslik: "Veri Aktarımı", ikon: Import, moduller: ["veriKaynaklari", "belgeOkuyucu", "sgkRapor", "iceaktar", "aktarim", "karsilastirma"] },
   { baslik: "Yönetim", ikon: Settings, moduller: ["kullaniciYetki", "disApi", "parametreler", DB, "ayarlar", "yardim"] },
@@ -148,4 +151,18 @@ export function modulGorunur(id: string, izinler: readonly string[] | null = kul
 /** MENU'nün, kullanıcının göremediği modüller ayıklanmış hâli; boş kalan grup atılır. */
 export function gorunenMenu(izinler: readonly string[] | null = kullaniciIzinleri()): MenuGrubu[] {
   return MENU.map((g) => ({ ...g, moduller: g.moduller.filter((id) => modulGorunur(id, izinler)) })).filter((g) => g.moduller.length > 0);
+}
+/** Persis AI penceresinde kullanıcının erişebildiği yönetim modülleri. */
+export function gorunenAiModulleri(izinler: readonly string[] | null = kullaniciIzinleri()): Modul[] {
+  return AI_MODUL_IDLERI.map((id) => MODULLER.find((m) => m.id === id)!).filter((m) => modulGorunur(m.id, izinler));
+}
+/** Terminal arayüzü menüsü: ana menü + erişilebilen Persis AI / Otomasyon ekranları (vim kısayolları da buradan denetlenir). */
+export function gorunenTuiMenu(izinler: readonly string[] | null = kullaniciIzinleri()): MenuGrubu[] {
+  const temel = gorunenMenu(izinler);
+  const ai = gorunenAiModulleri(izinler).map((m) => m.id);
+  return ai.length ? [...temel, { baslik: "AI", ikon: Sparkles, moduller: ai }] : temel;
+}
+/** Üst çubuktaki Persis AI düğmesinin görünürlüğü (sohbet izni veya herhangi bir AI yönetim modülü izni). */
+export function persisAiGorunur(izinler: readonly string[] | null = kullaniciIzinleri()): boolean {
+  return Boolean(izinler && (izinler.includes("ai.kullan") || gorunenAiModulleri(izinler).length > 0));
 }

@@ -7,7 +7,7 @@ import "./tui.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PAKETLER, temaDegistir, useTema } from "@/lib/tema";
 import { useCalisma } from "../calisma";
-import { gorunenMenu, modulBilgisi } from "../moduller";
+import { gorunenTuiMenu, modulBilgisi } from "../moduller";
 import { useSaltOkunur, useUygulama } from "../uygulama";
 import { arayuzDegistir, useVim, vimDegistir } from "./arayuz";
 import { bugunTarih, donemMetni, eslesir } from "./bicimle";
@@ -120,7 +120,7 @@ export function TuiKabuk({ aktif, git: modulGit, sayfa, alt }: { aktif: string; 
   const [menuImlec, setMenuImlec] = useState(0);
   const [menuIlk, setMenuIlk] = useState(0);
   const [menuArama, setMenuArama] = useState("");
-  const menu = useMemo(() => gorunenMenu(), []);
+  const menu = useMemo(() => gorunenTuiMenu(), []);
   useEffect(() => { const g = menu.find((x) => x.moduller.includes(aktif)); if (g && !g.tek) setAcikGrup(new Set([g.baslik])); }, [aktif, menu]);
   const satirlar = useMemo(() => menu.flatMap((g) => {
     const uyan = g.moduller.map((id) => ({ id, ad: modulBilgisi(id).baslik })).filter((m) => eslesir([m.ad, g.baslik], menuArama));

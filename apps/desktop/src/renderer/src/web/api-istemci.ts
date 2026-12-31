@@ -71,7 +71,8 @@ export function csrfYenile(): Promise<CsrfSonucu> {
 kanal?.addEventListener("message", (ev: MessageEvent<{ kullaniciId?: number | null }>) => {
   const k = ev.data?.kullaniciId ?? null;
   if (kullaniciKimligi === null) return;                        // bu sekme zaten giriş ekranında
-  if (k !== kullaniciKimligi) sayfayiYenile("Bu tarayıcıda başka bir kullanıcıyla giriş yapıldı; sayfa yenileniyor.");
+  if (k === null) sayfayiYenile("Oturum kapatıldı; giriş ekranına dönülüyor.");
+  else if (k !== kullaniciKimligi) sayfayiYenile("Bu tarayıcıda başka bir kullanıcıyla giriş yapıldı; sayfa yenileniyor.");
   else void csrfYenile();                                       // aynı kullanıcı, yeni oturum: belirteci tazele
 });
 

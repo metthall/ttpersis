@@ -7,7 +7,7 @@ import { PAKETLER, RENKLER, temaDegistir } from "@/lib/tema";
 import { cn } from "@/lib/utils";
 import { useCalisma } from "./calisma";
 import { arayuzDegistir } from "./tui/arayuz";
-import { gorunenMenu, modulBilgisi } from "./moduller";
+import { gorunenAiModulleri, gorunenMenu, modulBilgisi } from "./moduller";
 
 interface Komut {
   anahtar: string;
@@ -19,7 +19,7 @@ interface Komut {
 
 const kucuk = (s: string) => s.toLocaleLowerCase("tr");
 
-export function KomutKutusu({ git, asistan }: { git: (modulId: string) => void; asistan?: () => void }) {
+export function KomutKutusu({ git, persisAi }: { git: (modulId: string) => void; persisAi?: (ekran?: string) => void }) {
   const { firmalar, firma, firmaSec, personelAc } = useCalisma();
   const [acik, setAcik] = useState(false);
   const [ara, setAra] = useState("");
@@ -50,7 +50,12 @@ export function KomutKutusu({ git, asistan }: { git: (modulId: string) => void; 
   });
 
   const komutlar = useMemo<Komut[]>(() => [
-    ...(asistan ? [{ anahtar: "a:asistan", tur: "Yapay zekâ", ikon: Sparkles, etiket: "Asistanı aç ya da kapat (Ctrl I)", calistir: asistan }] : []),
+    ...(persisAi ? [
+      { anahtar: "a:persis-ai", tur: "Persis AI", ikon: Sparkles, etiket: "Persis AI uygulamasını aç (Ctrl I)", calistir: () => persisAi() },
+      ...gorunenAiModulleri().map((m) => ({
+        anahtar: `ai:${m.id}`, tur: "Persis AI", ikon: m.ikon, etiket: m.baslik, calistir: () => persisAi(m.id),
+      })),
+    ] : []),
     ...gorunenMenu().flatMap((g) => g.moduller.map((id) => ({
       anahtar: `s:${id}`, tur: "Sayfa", ikon: modulBilgisi(id).ikon, etiket: modulBilgisi(id).baslik, calistir: () => git(id),
     }))),
@@ -68,7 +73,7 @@ export function KomutKutusu({ git, asistan }: { git: (modulId: string) => void; 
     ...personel.map((p) => ({
       anahtar: `p:${p.id}`, tur: "Personel", ikon: User, etiket: `${p.ad} ${p.soyad}`, calistir: () => personelAc(p.id),
     })),
-  ], [asistan, firmalar, personel, git, firmaSec, personelAc]);
+  ], [persisAi, firmalar, personel, git, firmaSec, personelAc]);
 
   const sonuc = useMemo(() => {
     const parcalar = kucuk(ara).split(/\s+/).filter(Boolean);

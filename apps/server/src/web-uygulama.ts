@@ -36,7 +36,7 @@ export function webUygulamaYaniti(yolAdi: string): WebYanit {
     return { govde: readFileSync(url), tur: PYODIDE_TURLER[extname(ad)] ?? "application/octet-stream", csp: BETIK_ISCI_CSP, onbellek: "public, max-age=86400" };
   }
   let dosya: string;
-  if (yolAdi === "/" || yolAdi === "/web.html") dosya = "web.html";
+  if (yolAdi === "/" || yolAdi === "/web.html" || yolAdi === "/persis-ai" || yolAdi === "/persis-ai/") dosya = "web.html";
   else if (WEB_SIMGELERI.has(yolAdi.slice(1))) dosya = yolAdi.slice(1);
   else if (/^\/assets\/[A-Za-z0-9._-]+$/.test(yolAdi) && !yolAdi.includes("..")) dosya = yolAdi.slice(1);
   else return null;

@@ -1,16 +1,19 @@
 /** Tarayıcı girişi: oturum denetimi → giriş / parola değiştirme → masaüstündeki aynı arayüz (window.api sunucuya HTTP ile bağlanır). */
 import "./index.css";
 import "./lib/olcek";
-import { StrictMode, useCallback, useEffect, useState, type ReactNode } from "react";
+import { StrictMode, Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { Loader2 } from "lucide-react";
 import App from "./App";
 import { temaBaslat } from "./lib/tema";
+import { persisAiPenceresiMi } from "./lib/persis-ai-kopru";
 import { GirisFormu, ParolaDegistir } from "./web/Giris";
 import { DosyaKaynagi } from "./web/DosyaKaynagi";
 import { OkumaSeridi } from "./web/OkumaSeridi";
 import { SunucuHatasi, apiKur, csrfAyarla, istek, kimlikAyarla, oturumDegistiHaberVer, oturumDusunce, type Ben } from "./web/api-istemci";
 import { tazelemeBaslat, veriDinle } from "./lib/tazele";
+
+const PersisAiUygulama = lazy(() => import("./sayfalar/ai/PersisAiUygulama"));
 
 let benRef: Ben | null = null;
 apiKur(() => benRef); // tema başlatma window.api kullandığından önce kurulur
@@ -18,10 +21,12 @@ temaBaslat();
 tazelemeBaslat();
 
 function Kok() {
+  const persisAi = persisAiPenceresiMi();
   const [durum, setDurum] = useState<"yukleniyor" | "giris" | "parola" | "uygulama">("yukleniyor");
   const [ben, setBen] = useState<Ben | null>(null);
   // Deneme veritabanı (TT_DENEME_VERITABANI=1): gerçek veri sanılmasın diye kırmızı şerit
   const [deneme, setDeneme] = useState(false);
+  useEffect(() => { if (persisAi) document.title = "Persis AI — TT Persis"; }, [persisAi]);
   useEffect(() => { void fetch("/api/saglik").then((r) => r.json()).then((j) => setDeneme(j?.deneme === true), () => undefined); }, []);
   const yukle = useCallback(async () => {
     try {
@@ -33,7 +38,19 @@ function Kok() {
       setDurum(e instanceof SunucuHatasi && e.durum === 401 ? "giris" : "giris");
     }
   }, []);
-  useEffect(() => { oturumDusunce(() => { benRef = null; setDurum("giris"); }); void yukle(); }, [yukle]);
+  useEffect(() => {
+    oturumDusunce(() => {
+      benRef = null;
+      (window as unknown as { __izinler?: string[] }).__izinler = undefined;
+      (window as unknown as { __tumFirmalar?: boolean }).__tumFirmalar = undefined;
+      csrfAyarla("");
+      kimlikAyarla(null);
+      oturumDegistiHaberVer();
+      setBen(null);
+      setDurum("giris");
+    });
+    void yukle();
+  }, [yukle]);
   // Yetkisi değişen kullanıcı sayfayı yenilemeden yeni yetkisiyle devam eder (rol değişikliği yönetim sayfasından gelir)
   useEffect(() => veriDinle((d) => {
     if (!d.uzak || !benRef) return;
@@ -44,7 +61,17 @@ function Kok() {
       benRef = b; (window as unknown as { __izinler?: string[] }).__izinler = b.izinler; (window as unknown as { __tumFirmalar?: boolean }).__tumFirmalar = b.tumFirmalar; setBen(b);
     }, () => undefined);
   }), []);
-  async function cikis() { try { await istek("DELETE", "/api/oturum"); } catch { /* zaten kapalı */ } benRef = null; setBen(null); setDurum("giris"); }
+  async function cikis() {
+    try { await istek("DELETE", "/api/oturum"); } catch { /* zaten kapalı */ }
+    benRef = null;
+    (window as unknown as { __izinler?: string[] }).__izinler = undefined;
+    (window as unknown as { __tumFirmalar?: boolean }).__tumFirmalar = undefined;
+    csrfAyarla("");
+    kimlikAyarla(null);
+    oturumDegistiHaberVer();
+    setBen(null);
+    setDurum("giris");
+  }
 
   // Üst çubuktaki oturum düğmesi (UstCubuk okur; masaüstünde tanımsızdır)
   (window as unknown as { __oturum?: { ad: string; rol: string; cikis: () => void } }).__oturum = ben ? { ad: ben.kullaniciAdi, rol: ben.rolAd ?? "", cikis: () => void cikis() } : undefined;
@@ -52,7 +79,9 @@ function Kok() {
   if (durum === "yukleniyor") icerik = <div className="flex h-full items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>;
   else if (durum === "giris") icerik = <GirisFormu bitti={() => void yukle()} />;
   else if (durum === "parola") icerik = <ParolaDegistir bitti={() => void yukle()} />;
-  else icerik = <><App /><DosyaKaynagi /></>;
+  else icerik = persisAi
+    ? <><Suspense fallback={<div className="flex h-full items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>}><PersisAiUygulama izinler={ben?.izinler ?? null} /></Suspense><DosyaKaynagi /></>
+    : <><App /><DosyaKaynagi /></>;
   if (!deneme) return <>{icerik}<OkumaSeridi /></>;
   return (
     <div className="flex h-full flex-col">

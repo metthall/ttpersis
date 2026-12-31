@@ -5,44 +5,70 @@ import { Button } from "@/components/ui/button";
 import type { UygulamaBilgisi } from "../../shared/api";
 import { hataMesaji } from "@/lib/bicim";
 import { useTema } from "@/lib/tema";
-import { DB, kullaniciIzinleri, MODULLER } from "./moduller";
+import { DB, aiModuluMu, MODULLER, modulGorunur, persisAiGorunur } from "./moduller";
 import { Menu } from "./Menu";
 import { ModulBaglami, UygulamaBaglami } from "./uygulama";
-import { CalismaSaglayici } from "./calisma";
+import { CalismaSaglayici, useCalisma } from "./calisma";
 import { SagTikSaglayici } from "./components/SagTikMenusu";
 import { UstCubuk } from "./UstCubuk";
 import { TerminalDugmesi, TerminalPaneli } from "./components/TerminalPaneli";
 import { DbSaglayici } from "./veritabani/baglam";
 import { arayuzDegistir, useArayuz } from "./tui/arayuz";
+import { ekranBilgisi } from "./lib/ekran-bilgisi";
+import { kopruDinle, kopruGonder, persisAiAc } from "./lib/persis-ai-kopru";
 
 const TuiKabuk = lazy(() => import("./tui/TuiKabuk").then((m) => ({ default: m.TuiKabuk })));
-const AsistanPaneli = lazy(() => import("./components/asistan/AsistanPaneli"));
 const DbSayfa = lazy(() => import("./veritabani/DbSayfa"));
+
+function PersisAiAnaKopru({ aktif, git }: { aktif: string; git: (modulId: string) => void }) {
+  const { firma, veriModeliAc } = useCalisma();
+  useEffect(() => {
+    kopruGonder({ tur: "ana:durum", firmaId: firma?.id ?? null, aktif, ekran: ekranBilgisi(aktif) });
+  }, [firma?.id, aktif]);
+  useEffect(() => kopruDinle((m) => {
+    if (m.tur === "ana:git") {
+      if ((m.modulId === DB || MODULLER.some((x) => x.id === m.modulId)) && modulGorunur(m.modulId)) {
+        git(m.modulId);
+        try { window.focus(); } catch { /* yok */ }
+      }
+    } else if (m.tur === "ana:veriModeliAc") {
+      if (modulGorunur("veriModeli")) {
+        veriModeliAc(m.sorgu);
+        try { window.focus(); } catch { /* yok */ }
+      }
+    } else if (m.tur === "ana:durumIstek") {
+      kopruGonder({ tur: "ana:durum", firmaId: firma?.id ?? null, aktif, ekran: ekranBilgisi(aktif) });
+    }
+  }), [firma?.id, aktif, git, veriModeliAc]);
+  return null;
+}
 
 export default function App() {
   const [bilgi, setBilgi] = useState<UygulamaBilgisi | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [aktif, setAktifHam] = useState("ana");
-  // Kaldırılan "Maaş Çalışmaları" menüsünün eski adresi Çalışma Alanları'na gider.
-  const setAktif = useCallback((id: string) => setAktifHam(id === "maasCalisma" ? "calismaAlanlari" : id), []);
-  const dbAc = useCallback(() => setAktif(DB), []);
+  const arayuz = useArayuz();
+  // Kaldırılan "Maaş Çalışmaları" menüsünün eski adresi Çalışma Alanları'na gider. AI modülleri klasik arayüzde Persis AI penceresinde açılır.
+  const setAktif = useCallback((id: string) => {
+    if (arayuz !== "terminal" && aiModuluMu(id)) { persisAiAc({ ekran: id }); return; }
+    setAktifHam(id === "maasCalisma" ? "calismaAlanlari" : id);
+  }, [arayuz]);
+  const dbAc = useCallback(() => setAktif(DB), [setAktif]);
   const { koyu } = useTema();
   const [terminal, setTerminal] = useState(false);
-  // Asistan yalnız sunucu sürümünde ve izni olanda vardır. Bir kez açılınca kapatılsa da bellekte kalır (yanıt sürerken kapatılabilir).
-  const asistanVar = kullaniciIzinleri()?.includes("ai.kullan") ?? false;
-  const [asistan, setAsistan] = useState<"yok" | "acik" | "kapali">("yok");
-  const asistanDegistir = useCallback(() => setAsistan((a) => (a === "acik" ? "kapali" : "acik")), []);
-  const arayuz = useArayuz();
+  // Persis AI yalnız sunucu sürümünde ve en az bir AI izni olanda görünür.
+  const persisAiVar = persisAiGorunur();
+  const persisAiAcici = useCallback((ekran?: string) => { persisAiAc(ekran ? { ekran } : undefined); }, []);
   useEffect(() => {
     const tus = (e: KeyboardEvent) => {
       if (e.ctrlKey && (e.key === "`" || e.code === "Backquote")) { e.preventDefault(); setTerminal((t) => !t); }
-      else if (asistanVar && arayuz !== "terminal" && e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLocaleLowerCase("en") === "i") { e.preventDefault(); asistanDegistir(); }
+      else if (persisAiVar && arayuz !== "terminal" && e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLocaleLowerCase("en") === "i") { e.preventDefault(); persisAiAc(); }
       // Klasik ↔ terminal arayüzü (tarayıcıda Ctrl Shift V "düz metin yapıştır" olduğundan Alt'lı)
       else if (e.ctrlKey && e.altKey && !e.shiftKey && (e.code === "KeyV" || e.key.toLowerCase() === "v")) { e.preventDefault(); arayuzDegistir(arayuz === "terminal" ? "klasik" : "terminal"); }
     };
     window.addEventListener("keydown", tus);
     return () => window.removeEventListener("keydown", tus);
-  }, [arayuz, asistanVar, asistanDegistir]);
+  }, [arayuz, persisAiVar]);
 
   useEffect(() => {
     window.api["uygulama:bilgi"]().then(setBilgi, (e) => setHata(hataMesaji(e)));
@@ -60,13 +86,14 @@ export default function App() {
      <CalismaSaglayici git={setAktif}>
      <DbSaglayici ac={dbAc}>
       <Toaster position="bottom-right" richColors closeButton theme={koyu ? "dark" : "light"} />
+      {persisAiVar && <PersisAiAnaKopru aktif={aktif} git={setAktifHam} />}
       {arayuz === "terminal" ? (
         <Suspense fallback={<Yukleniyor />}><TuiKabuk aktif={aktif} git={setAktif}
           sayfa={<HataSiniri key={aktif}><ModulBaglami.Provider value={aktif}><Suspense fallback={<Yukleniyor />}>{Sayfa && <Sayfa />}</Suspense></ModulBaglami.Provider></HataSiniri>}
           alt={<TerminalPaneli acik={terminal} kapat={() => setTerminal(false)} />} /></Suspense>
       ) : (
       <div className="flex h-full flex-col">
-        <UstCubuk baslik={aktif === DB ? "Database" : modul?.baslik ?? ""} git={setAktif} gosterimDestek={aktif !== DB && !!modul?.gosterim} gosterimNot={aktif !== DB ? modul?.gosterimNot : undefined} asistan={asistanVar ? asistanDegistir : undefined} />
+        <UstCubuk baslik={aktif === DB ? "Database" : modul?.baslik ?? ""} git={setAktif} gosterimDestek={aktif !== DB && !!modul?.gosterim} gosterimNot={aktif !== DB ? modul?.gosterimNot : undefined} persisAi={persisAiVar ? persisAiAcici : undefined} />
         <div className="flex min-h-0 flex-1">
           <Menu aktif={aktif} git={setAktif} />
           <main className="min-h-0 min-w-0 flex-1 overflow-auto">
@@ -74,7 +101,6 @@ export default function App() {
               <ModulBaglami.Provider value={aktif}><Suspense fallback={<Yukleniyor />}>{Sayfa && <Sayfa />}</Suspense></ModulBaglami.Provider>
             </HataSiniri>
           </main>
-          {asistan !== "yok" && <Suspense fallback={null}><AsistanPaneli acik={asistan === "acik"} kapat={asistanDegistir} aktif={aktif} git={setAktif} /></Suspense>}
         </div>
         <TerminalPaneli acik={terminal} kapat={() => setTerminal(false)} />
         <TerminalDugmesi acik={terminal} degistir={() => setTerminal((t) => !t)} />

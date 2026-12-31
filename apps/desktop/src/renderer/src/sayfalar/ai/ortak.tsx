@@ -158,7 +158,7 @@ export function CalismaGorunumu({ id, bitti }: { id: number; bitti?: () => void 
 export function ModelSecimi({ deger, degisti, bos, id }: { deger: string | null; degisti: (v: string | null) => void; bos: string; id?: string }) {
   const { durum, hata } = useAiDurum(), l = durum?.modeller ?? [];
   return <><Secim {...(id ? { id } : {})} deger={deger} bos={bos} degisti={degisti} secenekler={[...l.map((m) => ({ deger: m.id, etiket: `${m.ad} · ${m.servis}` })), ...(deger && !l.some((m) => m.id === deger) ? [{ deger, etiket: `${deger} (artık yok)` }] : [])]} />
-    {(hata || (durum && !l.length)) && <p className="text-[11px] text-rose-600 dark:text-rose-400">{hata || "Kullanabileceğiniz model yok; AI > Modeller ekranından ekleyin."}</p>}</>;
+    {(hata || (durum && !l.length)) && <p className="text-[11px] text-rose-600 dark:text-rose-400">{hata || "Kullanabileceğiniz model yok; Persis AI > Modeller ekranından ekleyin."}</p>}</>;
 }
 
 /** Taslağı kaydetmeden dener. `gonder` çalışma numarasını döndürür. */

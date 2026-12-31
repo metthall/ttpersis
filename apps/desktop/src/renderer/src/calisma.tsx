@@ -50,10 +50,10 @@ const CalismaBaglami = createContext<Calisma | null>(null);
 const ANAHTAR = "bordro.calisma.firma";
 const SON_ANAHTAR = "bordro.calisma.sonFirma";
 
-export function CalismaSaglayici({ children, git }: { children: ReactNode; git: (modulId: string) => void }) {
+export function CalismaSaglayici({ children, git, yerelSakla = true }: { children: ReactNode; git: (modulId: string) => void; yerelSakla?: boolean }) {
   const [firmalar, setFirmalar] = useState<Firma[]>([]);
   // Her açılışta "Tüm firmalar": firma seçimi oturumluktur, kalıcı değildir
-  const [firmaId, setFirmaId] = useState<number | null>(() => { try { localStorage.removeItem(ANAHTAR); } catch { /* yok */ } return null; });
+  const [firmaId, setFirmaId] = useState<number | null>(() => { if (yerelSakla) { try { localStorage.removeItem(ANAHTAR); } catch { /* yok */ } } return null; });
 
   const [acilacakPersonel, setAcilacak] = useState<number | null>(null);
   const personelAc = useCallback((id: number | null) => {
@@ -102,12 +102,13 @@ export function CalismaSaglayici({ children, git }: { children: ReactNode; git: 
   const firmaSec = useCallback((id: number | null) => {
     setFirmaId(id);
     if (id !== null) setSonFirmaId(id);
+    if (!yerelSakla) return;
     try {
       // Anahtar yalnız o anki oturum seçimini yansıtır (web istemcisi okur); açılışta okunup geri yüklenmez
       if (id === null) localStorage.removeItem(ANAHTAR);
       else { localStorage.setItem(ANAHTAR, String(id)); localStorage.setItem(SON_ANAHTAR, String(id)); }
     } catch { /* depolama yoksa yalnız bu oturumda geçerli */ }
-  }, []);
+  }, [yerelSakla]);
 
   const veriModeliAc = useCallback((s: HazirSorgu | null) => {
     setAcilacakSorgu(s);

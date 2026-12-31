@@ -30,16 +30,18 @@ describe("tarayıcı sürümü statik servisi (kök /)", () => {
       const y = await fetch(`${t}${eski}`, { redirect: "manual" });
       expect(y.status, eski).toBe(302); expect(y.headers.get("location"), eski).toBe(yeni);
     }
-    const r = await fetch(`${t}/`);
-    expect(r.status).toBe(200);
-    expect(r.headers.get("content-type")).toMatch(/text\/html/);
-    const csp = r.headers.get("content-security-policy")!;
-    expect(csp).toContain("script-src 'self'"); expect(csp).toContain("connect-src 'self'"); expect(csp).not.toMatch(/unsafe-eval/); expect(csp).toContain("frame-ancestors 'none'");
-    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+    for (const yol of ["/", "/persis-ai", "/persis-ai/"]) {
+      const r = await fetch(`${t}${yol}`);
+      expect(r.status, yol).toBe(200);
+      expect(r.headers.get("content-type"), yol).toMatch(/text\/html/);
+      const csp = r.headers.get("content-security-policy")!;
+      expect(csp, yol).toContain("script-src 'self'"); expect(csp, yol).toContain("connect-src 'self'"); expect(csp, yol).not.toMatch(/unsafe-eval/); expect(csp, yol).toContain("frame-ancestors 'none'");
+      expect(r.headers.get("x-content-type-options"), yol).toBe("nosniff");
+    }
   });
   it("yol gezintisi ve beyaz liste dışı yollar 404; yalnız GET", async () => {
     const t = await baslat();
-    for (const yol of ["/assets/../../.env.local", "/assets/%2e%2e%2f%2e%2e%2fpackage.json", "/..%2fpackage.json", "/assets/olmayan.js", "/baska.html", "/assets/a/b.js"]) {
+    for (const yol of ["/assets/../../.env.local", "/assets/%2e%2e%2f%2e%2e%2fpackage.json", "/..%2fpackage.json", "/assets/olmayan.js", "/baska.html", "/assets/a/b.js", "/persis-ai/bilinmeyen", "/persis-ai/../package.json"]) {
       const r = await fetch(`${t}${yol}`);
       expect(r.status, yol).toBe(404);
     }
