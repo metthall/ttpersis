@@ -7,6 +7,7 @@ import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz }
 import { PythonIsci } from "../src/cikti/isci.js";
 import { sessizLog } from "../src/log.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
+import { DB_DISLANAN } from "../src/db-okuma-rol.js";
 import { sunucuOlustur } from "../src/sunucu.js";
 
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
@@ -103,5 +104,47 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Ana sayfa özeti — gerçek Postg
       expect(ayr.hareketler.girisler).toHaveLength(1);
       expect(ayr.hareketler.cikislar).toHaveLength(1);
     } finally { vt.kapat(); try { rmSync(klasor, { recursive: true, force: true }); } catch { /* kilit */ } }
+  });
+
+  it("Ana sayfa widget düzeni ve tembel veri: kullanıcı izolasyonu, doğrulama, izin süzmesi, DB_DISLANAN", async () => {
+    expect(DB_DISLANAN).toContain("kullanici_ana_duzen");
+    expect((await rpc(admin, "ozet:duzenGetir")).json.sonuc).toBeNull();
+    const ornekDuzen = {
+      profil: "bordro",
+      duzen: [{ oid: "w1", wid: "kpi-personel", w: 3, h: 1, x: 9, y: 2, ayar: { baslik: "Ekip" } }],
+      notMetin: "Örnek kontrol notu",
+    };
+    const kayit = await rpc(admin, "ozet:duzenKaydet", ornekDuzen);
+    expect(kayit.durum).toBe(200);
+    expect((await rpc(admin, "ozet:duzenGetir")).json.sonuc).toMatchObject({
+      profil: "bordro",
+      notMetin: "Örnek kontrol notu",
+      duzen: [{ oid: "w1", wid: "kpi-personel", w: 3, h: 1, x: 9, y: 2, ayar: { baslik: "Ekip" } }],
+    });
+    expect((await rpc(admin, "ozet:duzenKaydet", { profil: "yonetici", duzen: [{ oid: "w1", wid: "prim-kota", w: 4, h: 2, x: 10, y: 1, ayar: {} }], notMetin: "" })).durum).toBe(422);
+    expect((await rpc(admin, "ozet:duzenKaydet", { profil: "", duzen: [], notMetin: "" })).durum).toBe(422);
+    expect((await rpc(admin, "ozet:duzenKaydet", { profil: "yonetici", duzen: [], notMetin: "x".repeat(4001) })).durum).toBe(422);
+    expect((await rpc(admin, "ozet:duzenKaydet", { profil: "yonetici", duzen: [{ oid: "big", wid: "hizli-not", w: 4, h: 2, ayar: { dev: "a".repeat(70000) } }], notMetin: "" })).durum).toBe(422);
+
+    const gizli = await kullanici("ozt.gizli", "HAZIR_YALNIZ_GORUNTULE_GIZLI", [fX]);
+    expect((await rpc(gizli, "ozet:duzenGetir")).json.sonuc).toBeNull(); // kullanıcı izolasyonu
+    expect((await rpc(gizli, "ozet:widgetVeri", 2026, 12, fY, ["takvim"])).durum).toBe(403);
+    const vGizli = (await rpc(gizli, "ozet:widgetVeri", 2026, 12, fX, ["tesvik", "aydanAyaFark", "primKota", "magazaReel", "demografi", "takvim"])).json.sonuc;
+    expect(vGizli.tesvik).toBeNull();
+    expect(vGizli.aydanAyaFark).toBeNull();
+    expect(vGizli.primKota).toBeNull();
+    expect(vGizli.magazaReel).toBeNull();
+    expect(Array.isArray(vGizli.takvim)).toBe(true);
+    expect(vGizli.demografi).toBeTruthy();
+
+    const vAdmin = (await rpc(admin, "ozet:widgetVeri", 2026, 12, fX, ["puantajIsi", "subelerTumu", "sunucuNabiz", "onayKuyrugu", "belgeStudyo", "veriModeli", "trendUzun"])).json.sonuc;
+    expect(vAdmin.puantajIsi).toHaveLength(31);
+    expect(vAdmin.subelerTumu.length).toBeGreaterThanOrEqual(1);
+    expect(vAdmin.sunucuNabiz.dbMs).toBeGreaterThanOrEqual(0);
+    expect(vAdmin.onayKuyrugu).toBeTruthy();
+    expect(vAdmin.belgeStudyo).toBeTruthy();
+    expect(vAdmin.veriModeli).toBeTruthy();
+    expect(vAdmin.trendUzun).toHaveLength(12);
+    expect("tesvik" in vAdmin).toBe(false); // istenmeyen anahtar yüklenmedi
   });
 });

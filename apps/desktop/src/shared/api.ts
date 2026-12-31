@@ -192,6 +192,9 @@ export interface Api {
   "bordro:gecmis": (personelId: number) => PersonelBordroOzeti[];
   "ozet:ana": (yil: number, ay: number) => AnaOzet;
   "ozet:ayrinti": (yil: number, ay: number, firmaId?: number | null) => AnaOzetAyrinti;
+  "ozet:duzenGetir": () => AnaSayfaDuzen | null;
+  "ozet:duzenKaydet": (duzen: AnaSayfaDuzen) => AnaSayfaDuzen;
+  "ozet:widgetVeri": (yil: number, ay: number, firmaId: number | null, anahtarlar: string[]) => AnaWidgetVeriPaketi;
   "bordro:puantajKaydet": (firmaId: number, yil: number, ay: number, kayitlar: PuantajKaydi[]) => BordroSatiri[];
   "bordro:yilKilidi": (firmaId: number, yil: number, kilitle: boolean) => number[];
   "bordro:kisiKilitleri": (firmaId: number, yil: number, ay: number) => number[];
@@ -1142,7 +1145,7 @@ export interface ZirveDosyaOzeti {
 
 export const KANALLAR: readonly Kanal[] = [
   "uygulama:bilgi", "uygulama:kopyaAl", "uygulama:yedekAl", "uygulama:yedekler", "ayar:oku", "ayar:kaydet",
-  "motor:hesapla", "motor:parametreler", "kayit:liste", "kayit:ekle", "kayit:guncelle", "kayit:sil", "bordro:getir", "bordro:gecmis", "ozet:ana", "ozet:ayrinti", "bordro:puantajKaydet", "bordro:kilitle", "bordro:kilidiAc", "bordro:yilKilidi", "bordro:kisiKilitleri", "bordro:kisiKilidi", "bordro:cikti", "denetim:son", "denetim:kayit",
+  "motor:hesapla", "motor:parametreler", "kayit:liste", "kayit:ekle", "kayit:guncelle", "kayit:sil", "bordro:getir", "bordro:gecmis", "ozet:ana", "ozet:ayrinti", "ozet:duzenGetir", "ozet:duzenKaydet", "ozet:widgetVeri", "bordro:puantajKaydet", "bordro:kilitle", "bordro:kilidiAc", "bordro:yilKilidi", "bordro:kisiKilitleri", "bordro:kisiKilidi", "bordro:cikti", "denetim:son", "denetim:kayit",
   "aktarim:dosyaOku", "aktarim:onizle", "aktarim:uygula", "aktarim:eslesmeler", "aktarim:eslesmeKaydet", "aktarim:eslesmeSil",
   "zirve:dosyaOku", "zirve:oku", "zirve:karsilastir", "zirve:puantajAktar", "personel:yenidenGiris",
   "takvim:ofisKaydet", "takvim:ofisSil", "studyo:kaydet", "studyo:kopyala", "studyo:tarifKaydet", "studyo:tarifSil", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:karar", "otomasyon:topluKarar", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaSil", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:kanalKaydet", "alan:mesajGonder", "alan:takvimKaydet", "alan:takvimSil", "alan:tuvalKaydet", "alan:tuvalSil", "alan:ogeKaydet", "alan:ogeSil",
@@ -1328,4 +1331,142 @@ export interface CalismaTakvimOgesi {
   kayitId: number | null; aciklama: string | null; durum: string | null; renk: string | null; duzenlenebilir: boolean;
   /** Öğenin geldiği çalışma alanı (ofis takviminde kaynak = alan | gorev). */
   alanAdi?: string | null;
+}
+
+/* ---------- Ana Sayfa Widget Sistemi ---------- */
+export interface AnaWidgetOgesi {
+  oid: string;
+  wid: string;
+  w: number;
+  h: number;
+  /** 1-tabanlı 12 sütunlu ızgara başlangıç sütunu (1..12, x + w - 1 <= 12). */
+  x?: number;
+  /** 1-tabanlı ızgara başlangıç satırı (1..200). */
+  y?: number;
+  ayar: Record<string, unknown>;
+}
+export interface AnaSayfaDuzen {
+  profil: string;
+  duzen: AnaWidgetOgesi[];
+  notMetin: string;
+  guncelleme?: string | null;
+}
+export interface AnaWidgetVeriPaketi {
+  onayKuyrugu?: {
+    toplam: number;
+    satirlar: Array<{ id: string; tur: "Kadro" | "Mesai" | "Prim" | "Yan Hak" | "Otomasyon"; baslik: string; kisi: string; firmaKisa: string; tutarKurus: number | null; tarih: string; hedefModul: string }>;
+  } | null;
+  riskEk?: {
+    mesai270: number | null;
+    eksikEvrak: number | null;
+    sgkPdf: number | null;
+    eksikGun: number | null;
+  } | null;
+  denemeSuresi?: Array<{ id: number; adSoyad: string; yer: string; firmaKisa: string; tip: "Deneme süresi" | "Belirli süreli"; kalanGun: number; tarih: string }> | null;
+  aydanAyaFark?: {
+    oncekiBrutKurus: number;
+    buBrutKurus: number;
+    oncekiMaliyetKurus: number;
+    buMaliyetKurus: number;
+    girisEtkisiKurus: number;
+    cikisEtkisiKurus: number;
+    girisMaliyetEtkisiKurus: number;
+    cikisMaliyetEtkisiKurus: number;
+    digerBrutFarkKurus: number;
+    digerMaliyetFarkKurus: number;
+  } | null;
+  eksikEvrak?: {
+    skorYuzde: number;
+    toplamKisi: number;
+    tamKisi: number;
+    turler: Array<{ tur: string; eksik: number }>;
+    liste: Array<{ id: number; adSoyad: string; yer: string; tur: string; girisGun: number }>;
+  } | null;
+  tesvik?: {
+    ayToplamKurus: number;
+    yilToplamKurus: number;
+    ayKalemler: Array<{ kod: string; tutarKurus: number }>;
+    yilKalemler: Array<{ kod: string; tutarKurus: number }>;
+  } | null;
+  magazaReel?: Array<{ lokasyonId: number; ad: string; maliyetKurus: number; ciroKurus: number; oranYuzde: number }> | null;
+  kidemYuku?: {
+    toplamKidemKurus: number | null;
+    toplamIzinGun: number;
+    aktifKisi: number;
+    dilimler: Array<{ etiket: string; kisi: number; oranYuzde: number }>;
+  } | null;
+  beyanname?: Array<{ firmaId: number; kod: string; unvan: string; eBildirge: "Hazır" | "Kontrol" | "Eksik"; muhsgk: "Hazır" | "Kontrol" | "Eksik"; karsilastirma: "Hazır" | "Kontrol" | "Eksik"; banka: "Hazır" | "Kontrol" | "Eksik" }> | null;
+  normKadro?: {
+    acikTalep: number;
+    satirlar: Array<{ lokasyonId: number; kod: string; ad: string; norm: number; fiili: number; fark: number }>;
+  } | null;
+  primKota?: Array<{ magazaId: number; ad: string; satisKurus: number; kotaKurus: number; oranYuzde: number }> | null;
+  puantajIsi?: Array<{ gun: number; yillik: number; rapor: number; devamsiz: number; diger: number; toplam: number }> | null;
+  pdksDurum?: {
+    sonAktarim: string | null;
+    dosyaAdi: string | null;
+    eslesmeyenKisi: number;
+    eksikCikis: number;
+    toplamBasim: number;
+    lokasyonSayisi: number;
+  } | null;
+  hukukIcra?: {
+    arabuluculuk: Array<{ id: number; tip: string; baslik: string; tarih: string; durum: string; tutarKurus: number | null }>;
+    icraDosyaSayisi: number | null;
+    icraAylikKurus: number | null;
+  } | null;
+  demografi?: {
+    firmalar: Array<{ firmaId: number; kod: string; unvan: string; calisan: number; gerekliEngelli: number; mevcutEngelli: number | null }>;
+    belirsiz: number;
+    kismi: number;
+    belirli: number;
+  } | null;
+  taseron?: Array<{ id: number; ad: string; hizmet: string; kisi: number; tutarKurus: number | null; puantaj: "tamam" | "eksik"; fatura: "tamam" | "eksik"; sgk: "tamam" | "eksik" }> | null;
+  kutlamalar?: {
+    dogum: Array<{ id: number; adSoyad: string; yer: string; tarih: string; kalanGun: number }> | null;
+    kidem: Array<{ id: number; adSoyad: string; yer: string; tarih: string; yil: number }>;
+  } | null;
+  yanhak?: {
+    multinet: { kisi: number; tutarKurus: number | null; onayli: number; oneri: number } | null;
+    yol: { kisi: number; tutarKurus: number | null } | null;
+    saglik: { kisi: number; tutarKurus: number | null; yakinBitis: number } | null;
+    aracGsm: { adet: number; tutarKurus: number | null } | null;
+  } | null;
+  ucretBant?: Array<{ kademe: string; altKurus: number; ortaKurus: number; ustKurus: number; ortKurus: number; kisi: number; altinda: number; ustunde: number }> | null;
+  kariyer?: {
+    roller: Array<{ ad: string; kritikSayisi: number; yedekliSayisi: number; oranYuzde: number }>;
+    dagilim: Array<{ harf: string; adet: number; oranYuzde: number }>;
+    yil: number;
+  } | null;
+  gorevlerim?: {
+    kisiselAlanId: number | null;
+    satirlar: Array<{ id: number; alanId: number; baslik: string; aciklama: string | null; atananId: number | null; durum: CalismaGorevDurumu; sonTarih: string | null; alanAdi: string }>;
+  } | null;
+  takvim?: Array<{ id: string; gun: string; baslik: string; tip: "Yasal" | "Ekip" | "Finans"; kalanGun: number }> | null;
+  belgeStudyo?: {
+    sonEvrakNo: string | null;
+    taslakSayisi: number;
+    yayindaSayisi: number;
+    sablonlar: Array<{ id: number; ad: string; turKodu: string }>;
+  } | null;
+  sunucuNabiz?: {
+    dbMs: number;
+    bellekMb: number;
+    toplamBellekMb: number;
+    bosDiskMb: number | null;
+    yedekAcik: boolean;
+    yedekSonBasari: string | null;
+    yedekTamam: boolean | null;
+    driveAcik: boolean;
+    driveSonBasari: string | null;
+    aktifKaynak: number;
+    bekleyenBelge: number;
+  } | null;
+  veriModeli?: {
+    birimler: Array<{ ad: string; kisi: number; maliyetKurus: number | null }>;
+    kayitliSorgular: Array<{ id: number; ad: string; gorunum: string }>;
+  } | null;
+  trendUzun?: Array<{ yil: number; ay: number; kisi: number; brutToplamKurus: number | null; netOdenecekKurus: number | null; maliyetKurus: number | null }> | null;
+  subelerTumu?: Array<{ subeId: number; firmaKisa: string; kod: string; ad: string; kisi: number; kayitli: number; durum: "BAŞLANMADI" | "TASLAK" | "KİLİTLİ" }> | null;
+  odemeTakvimi?: Array<{ tur: string; baslik: string; tutarKurus: number; odenenKurus: number; vadeTarihi: string }> | null;
 }

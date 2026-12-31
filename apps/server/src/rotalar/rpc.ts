@@ -20,6 +20,7 @@ import { izinOzelKanallari } from "../rpc/izin-ozel.js";
 import { kisiKanallari } from "../rpc/kisi.js";
 import { genelKanallar } from "../rpc/genel.js";
 import { anaOzet, anaOzetAyrinti } from "../rpc/ozet.js";
+import { anaDuzenGetir, anaDuzenKaydet, anaWidgetVeri } from "../rpc/ana-widget.js";
 import { lokasyonKanallari } from "../rpc/lokasyon.js";
 import { veriKaynagiKanallari } from "../rpc/veri-kaynagi.js";
 import { belgeOkuKanallari } from "../rpc/belge-oku.js";
@@ -515,6 +516,9 @@ export const KANALLAR: Record<string, Kanal> = {
   "bordro:yilKilidi": (c, a) => genelKanallar.yilKilidi(c.db, c.kimlik!, a, c.ip),
   "ozet:ana": (c, a) => anaOzet(c.db, c.kimlik!, a),
   "ozet:ayrinti": (c, a) => anaOzetAyrinti(c.db, c.kimlik!, a),
+  "ozet:duzenGetir": (c) => anaDuzenGetir(c.db, c.kimlik!),
+  "ozet:duzenKaydet": (c, a) => anaDuzenKaydet(c.db, c.kimlik!, a),
+  "ozet:widgetVeri": (c, a) => anaWidgetVeri(c.db, c.kimlik!, a),
   "kisi:liste": (c) => kisiKanallari.liste(c.db, c.kimlik!),
   "kisi:tcAra": (c, a) => kisiKanallari.tcAra(c.db, c.kimlik!, a),
   "kisi:istihdamlar": (c, a) => kisiKanallari.istihdamlar(c.db, c.kimlik!, a),

@@ -1,75 +1,388 @@
-/** Ana Sayfa: seçili ayda nerede kalındı, şube/firma durumları, trendler ve hareketler. */
-import { KadroOneriUyarisi } from "@/components/KadroOneri";
-import { AgCharts } from "ag-charts-react";
-import type { AgCartesianChartOptions } from "ag-charts-community";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+/**
+ * Ana Sayfa — 40 Widget'lı, 12 sütunlu tam genişlik serbest 2D Bento gösterge paneli.
+ * - Düzen, seçili rol profili ve kişisel not PostgreSQL'de (`kullanici_ana_duzen`) kullanıcı başına saklanır (yerel yedek: localStorage).
+ * - Tembel veri çekimi: yalnız ekranda açık ve kullanıcının yetkisinin yettiği widget'ların veri anahtarları sunucudan istenir.
+ * - Düzenle modunda kartlar masaüstünde (>=1200px) herhangi bir boş/dolu (x, y) bloğa sürüklenebilir,
+ *   köşeden veya presetlerle boyutlandırılabilir, 4 yönlü oklarla taşınabilir. Otomatik sıkıştırma yapılmaz.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  BarChart3, Calculator, CalendarClock, CalendarDays, ChevronLeft, ChevronRight,
-  FileSpreadsheet, FileText, ShieldAlert, TrendingUp, UserMinus, UserPlus, Users, type LucideIcon,
+  Calculator, Check, ChevronLeft, ChevronRight, LayoutGrid, Minimize2, Pencil, Plus, RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { AnaOzet, AnaOzetAyrinti, DenetimKaydi, FirmaAyOzeti } from "../../../shared/api";
+import type {
+  AnaOzet, AnaOzetAyrinti, AnaWidgetOgesi, AnaWidgetVeriPaketi, DenetimKaydi,
+} from "../../../shared/api";
+import { KadroOneriUyarisi } from "@/components/KadroOneri";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { hataMesaji, tl } from "@/lib/bicim";
-import { grafikTemasi, kisaTl } from "@/lib/grafik";
+import { hataMesaji } from "@/lib/bicim";
+import { useVeriTazele } from "@/lib/tazele";
 import { cn } from "@/lib/utils";
 import { useCalisma } from "../calisma";
 import { islemIzni } from "../lib/alan-izin";
 import HizliHesap from "./HizliHesap";
-import { useVeriTazele } from "@/lib/tazele";
+import { AyarDialog } from "./ana-sayfa/AyarDialog";
+import {
+  IZGARA_BOSLUK_PX, IZGARA_MAX_SATIR, IZGARA_SATIR_PX, IZGARA_SUTUN, boyutHesapla, cakismaCoz, enAltSatir, hucreHesapla, ilkBosKonum,
+  yerlesimiSikistir, yerlesimiTamamla, type IzgaraOlcu, type YerlesikOge,
+} from "./ana-sayfa/izgara";
+import { KatalogCekmecesi } from "./ana-sayfa/KatalogCekmecesi";
+import { ROL_PROFILLERI, WIDGET_HARITASI, widgetIzinliMi, yeniOge } from "./ana-sayfa/katalog";
+import { AYLAR, type WidgetBaglami, type WidgetId, type WidgetTanimi } from "./ana-sayfa/tipler";
+import { WidgetKabuk } from "./ana-sayfa/WidgetKabuk";
+import { widgetIcerik } from "./ana-sayfa/widgetlar";
 
-const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-const AYLAR_KISA = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 const DONEM_ANAHTARI = "bordro.donem";
-const DURUM: Record<FirmaAyOzeti["durum"], { ad: string; sinif: string }> = {
-  "BAŞLANMADI": { ad: "Başlanmadı", sinif: "bg-muted text-muted-foreground" },
-  TASLAK: { ad: "Taslak", sinif: "bg-accent text-accent-foreground" },
-  "KISMİ": { ad: "Kısmen kilitli", sinif: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
-  "KİLİTLİ": { ad: "Kilitli", sinif: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" },
-};
-const IZIN_TURU: Record<string, string> = {
-  YILLIK: "Yıllık",
-  MAZERET: "Mazeret",
-  RAPOR: "Rapor",
-  "ÜCRETSİZ": "Ücretsiz",
-  DEVAMSIZLIK: "Devamsızlık",
-};
-const TABLO_ADI: Record<string, string> = {
-  firma: "Firma", sube: "Şube", personel: "Personel kartı", bordro_satiri: "Bordro satırı", bordro_donemi: "Bordro dönemi",
-  izin: "İzin", personel_izni: "İzin", avans: "Avans", icra_dosyasi: "İcra dosyası", odeme_tanimi: "Ödeme tanımı", kesinti_tanimi: "Kesinti tanımı",
-  lokasyon: "Lokasyon", cikis_kaydi: "İşten çıkış", personel_belgesi: "Özlük belgesi", belge_sablonu: "Belge şablonu",
-};
-const ISLEM_ADI: Record<string, string> = { EKLE: "eklendi", "GÜNCELLE": "güncellendi", "SİL": "silindi" };
+const DUZEN_YEDEK_ANAHTARI = "ttpersis.anaSayfa.duzen.v1";
+
+interface SurukleDurumu {
+  oid: string;
+  aktif: boolean;
+  baslangicClientX: number;
+  baslangicClientY: number;
+  baslangicGridLeft: number;
+  baslangicGridTop: number;
+  grabOffsetX: number;
+  grabOffsetY: number;
+  baslangicX: number;
+  baslangicY: number;
+  w: number;
+  h: number;
+  dx: number;
+  dy: number;
+  hedefX: number;
+  hedefY: number;
+  baslangicGorunen: YerlesikOge<AnaWidgetOgesi>[];
+  gizliler: YerlesikOge<AnaWidgetOgesi>[];
+}
+
+interface BoyutlaDurumu {
+  oid: string;
+  x: number;
+  y: number;
+  baslangicW: number;
+  baslangicH: number;
+  cardLeft: number;
+  cardTop: number;
+  minW: number;
+  minH: number;
+  hedefW: number;
+  hedefH: number;
+  baslangicGorunen: YerlesikOge<AnaWidgetOgesi>[];
+  gizliler: YerlesikOge<AnaWidgetOgesi>[];
+}
+
+function izgaraOlcusuOku(el: HTMLElement): IzgaraOlcu {
+  const cs = getComputedStyle(el);
+  const satirPx = Number.parseFloat(cs.gridAutoRows);
+  const sutunBoslukPx = Number.parseFloat(cs.columnGap);
+  const satirBoslukPx = Number.parseFloat(cs.rowGap);
+  return {
+    satirPx: Number.isFinite(satirPx) && satirPx > 0 ? satirPx : IZGARA_SATIR_PX,
+    sutunBoslukPx: Number.isFinite(sutunBoslukPx) && sutunBoslukPx >= 0 ? sutunBoslukPx : IZGARA_BOSLUK_PX,
+    satirBoslukPx: Number.isFinite(satirBoslukPx) && satirBoslukPx >= 0 ? satirBoslukPx : IZGARA_BOSLUK_PX,
+  };
+}
+
+function ogeGorunurMu(o: AnaWidgetOgesi): boolean {
+  const t = WIDGET_HARITASI[o.wid as WidgetId];
+  return Boolean(t && widgetIzinliMi(t));
+}
+
+function gorunurAyir(liste: readonly YerlesikOge<AnaWidgetOgesi>[]) {
+  const gorunenler: YerlesikOge<AnaWidgetOgesi>[] = [];
+  const gizliler: YerlesikOge<AnaWidgetOgesi>[] = [];
+  for (const o of liste) {
+    if (ogeGorunurMu(o)) gorunenler.push(o);
+    else gizliler.push(o);
+  }
+  return { gorunenler, gizliler };
+}
 
 function buAy() {
   const [yil, ay] = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }).split("-").map(Number);
   return { yil: yil!, ay: ay! };
 }
 
-function tarihKisa(tarih: string): string {
-  const p = tarih.slice(0, 10).split("-");
-  if (p.length !== 3) return tarih;
-  return `${p[2]}.${p[1]}`;
+const cokKullaniciliMod = () => Boolean((window as unknown as { __oturum?: unknown }).__oturum);
+
+function gecerliOgeler(liste: unknown): YerlesikOge<AnaWidgetOgesi>[] {
+  if (!Array.isArray(liste)) return [];
+  const ham = liste.filter((x): x is AnaWidgetOgesi => {
+    if (!x || typeof x !== "object") return false;
+    const o = x as Partial<AnaWidgetOgesi>;
+    return typeof o.oid === "string" && typeof o.wid === "string" && o.wid in WIDGET_HARITASI;
+  }).map((o) => {
+    const t = WIDGET_HARITASI[o.wid as WidgetId];
+    const w = typeof o.w === "number" && Number.isInteger(o.w) && o.w >= 1 && o.w <= IZGARA_SUTUN ? o.w : t.varsayilan[0];
+    const h = typeof o.h === "number" && Number.isInteger(o.h) && o.h >= 1 && o.h <= 3 ? o.h : t.varsayilan[1];
+    const xGecerli = typeof o.x === "number" && Number.isInteger(o.x) && o.x >= 1 && o.x + w - 1 <= IZGARA_SUTUN;
+    const yGecerli = typeof o.y === "number" && Number.isInteger(o.y) && o.y >= 1 && o.y <= IZGARA_MAX_SATIR;
+    return {
+      oid: o.oid,
+      wid: o.wid,
+      w,
+      h,
+      ...(xGecerli ? { x: o.x } : {}),
+      ...(yGecerli ? { y: o.y } : {}),
+      ayar: o.ayar && typeof o.ayar === "object" ? { ...t.varsayilanAyar, ...o.ayar } : { ...t.varsayilanAyar },
+    };
+  });
+  return yerlesimiTamamla(ham);
+}
+
+function yerelDuzenOku(): { profil: string; duzen: YerlesikOge<AnaWidgetOgesi>[]; notMetin: string } | null {
+  if (cokKullaniciliMod()) return null;
+  try {
+    const ham = localStorage.getItem(DUZEN_YEDEK_ANAHTARI);
+    if (!ham) return null;
+    const j = JSON.parse(ham) as { profil?: string; duzen?: unknown; notMetin?: string };
+    const duzen = gecerliOgeler(j.duzen);
+    if (!duzen.length) return null;
+    return { profil: typeof j.profil === "string" ? j.profil : "yonetici", duzen, notMetin: typeof j.notMetin === "string" ? j.notMetin : "" };
+  } catch {
+    return null;
+  }
 }
 
 export default function AnaSayfa() {
-  const { firma, firmaSec, git } = useCalisma();
+  const { firma, firmalar, firmaSec, git } = useCalisma();
   const [donem, setDonem] = useState(buAy);
+  const [profil, setProfil] = useState("yonetici");
+  const [ogeler, setOgeler] = useState<YerlesikOge<AnaWidgetOgesi>[]>(() => yerlesimiTamamla(ROL_PROFILLERI[0]!.ogeler));
+  const [notMetin, setNotMetin] = useState("");
+  const [duzenYuklendi, setDuzenYuklendi] = useState(false);
+  const [kayitIzinli, setKayitIzinli] = useState(false);
+  const kirliRef = useRef(false);
+
+  const [duzenleModu, setDuzenleModu] = useState(false);
+  const [katalogAcik, setKatalogAcik] = useState(false);
+  const [ayarOid, setAyarOid] = useState<string | null>(null);
+  const [hesapAcik, setHesapAcik] = useState(false);
+  const [masaustuIzgara, setMasaustuIzgara] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1200px)").matches : true,
+  );
+
+  const [surukle, setSurukle] = useState<SurukleDurumu | null>(null);
+  const [boyutla, setBoyutla] = useState<BoyutlaDurumu | null>(null);
+  const surukleRef = useRef<SurukleDurumu | null>(null);
+  const boyutlaRef = useRef<BoyutlaDurumu | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
   const [ozet, setOzet] = useState<AnaOzet | null>(null);
   const [ayrinti, setAyrinti] = useState<AnaOzetAyrinti | null>(null);
-  const [hesap, setHesap] = useState(false);
+  const [widgetVeri, setWidgetVeri] = useState<AnaWidgetVeriPaketi>({});
   const [kadroOneri, setKadroOneri] = useState(0);
+  const [denetimKayitlari, setDenetimKayitlari] = useState<DenetimKaydi[]>([]);
   const [veriSurum, setVeriSurum] = useState(0);
-  const [hareketSekme, setHareketSekme] = useState<"giris" | "cikis" | "izin">("giris");
-  const [grafikModu, setGrafikModu] = useState<"tutar" | "kisi">("tutar");
+
+  const kaydetZamanlayici = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Pencere genişliği değiştikçe 12 sütunlu serbest masaüstü ızgara durumunu izle
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1200px)");
+    const degisti = (e: MediaQueryListEvent) => setMasaustuIzgara(e.matches);
+    setMasaustuIzgara(mq.matches);
+    mq.addEventListener("change", degisti);
+    return () => mq.removeEventListener("change", degisti);
+  }, []);
+
+  // Kullanıcıya özel düzen + not yükle (sunucu → yerel yedek; hata durumunda otomatik kayıt açılmaz)
+  useEffect(() => {
+    let gecerli = true;
+    window.api["ozet:duzenGetir"]().then(
+      (kayit) => {
+        if (!gecerli) return;
+        if (kayit && Array.isArray(kayit.duzen) && kayit.duzen.length > 0) {
+          const temiz = gecerliOgeler(kayit.duzen);
+          if (temiz.length) {
+            setProfil(kayit.profil);
+            setOgeler(temiz);
+            setNotMetin(kayit.notMetin ?? "");
+            setKayitIzinli(true);
+            setDuzenYuklendi(true);
+            return;
+          }
+        }
+        const yerel = yerelDuzenOku();
+        if (yerel) {
+          setProfil(yerel.profil);
+          setOgeler(yerel.duzen);
+          setNotMetin(yerel.notMetin);
+        }
+        setKayitIzinli(true);
+        setDuzenYuklendi(true);
+      },
+      (e) => {
+        if (!gecerli) return;
+        const yerel = yerelDuzenOku();
+        if (yerel) {
+          setProfil(yerel.profil);
+          setOgeler(yerel.duzen);
+          setNotMetin(yerel.notMetin);
+          setKayitIzinli(true);
+        } else {
+          setKayitIzinli(false);
+          toast.error(`Kayıtlı düzen yüklenemedi: ${hataMesaji(e)}. Mevcut düzenin üzerine yazılmaması için otomatik kayıt kapalı.`);
+        }
+        setDuzenYuklendi(true);
+      },
+    );
+    return () => { gecerli = false; };
+  }, []);
+
+  // Değişiklikleri yalnız kullanıcı düzenleme yaptıysa kaydet; açılışta ve yükleme hatasında üzerine yazma
+  useEffect(() => {
+    if (!duzenYuklendi || !kayitIzinli || !kirliRef.current) return;
+    if (!cokKullaniciliMod()) {
+      try {
+        localStorage.setItem(DUZEN_YEDEK_ANAHTARI, JSON.stringify({ profil, duzen: ogeler, notMetin }));
+      } catch { /* depo yoksa yok say */ }
+    }
+    if (kaydetZamanlayici.current) clearTimeout(kaydetZamanlayici.current);
+    kaydetZamanlayici.current = setTimeout(() => {
+      void window.api["ozet:duzenKaydet"]({ profil, duzen: ogeler, notMetin }).catch((e) => {
+        toast.error(`Düzen kaydedilemedi: ${hataMesaji(e)}`);
+      });
+    }, 650);
+    return () => {
+      if (kaydetZamanlayici.current) clearTimeout(kaydetZamanlayici.current);
+    };
+  }, [duzenYuklendi, kayitIzinli, profil, ogeler, notMetin]);
+
+  // Düzenle modundan çıkılınca veya dar ekrana geçilince aktif sürükleme/boyutlandırmayı temizle
+  useEffect(() => {
+    if (!duzenleModu || !masaustuIzgara) {
+      surukleRef.current = null;
+      boyutlaRef.current = null;
+      setSurukle(null);
+      setBoyutla(null);
+    }
+  }, [duzenleModu, masaustuIzgara]);
 
   useVeriTazele(() => setVeriSurum((n) => n + 1));
-  useEffect(() => {
-    window.api["puantaj:kadroOnerileri"]().then((l) => setKadroOneri(l.length), () => setKadroOneri(0));
-  }, [veriSurum]);
 
+  // Pointer tabanlı sürükleme ve köşeden boyutlandırma global dinleyicileri
+  const surukleAktifMi = Boolean(surukle || boyutla);
   useEffect(() => {
+    if (!surukleAktifMi) return;
+
+    const hareket = (e: PointerEvent) => {
+      const gridEl = gridRef.current;
+      if (!gridEl) return;
+      const gridRect = gridEl.getBoundingClientRect();
+      const olcu = izgaraOlcusuOku(gridEl);
+
+      const s = surukleRef.current;
+      if (s) {
+        const kaymaX = gridRect.left - s.baslangicGridLeft;
+        const kaymaY = gridRect.top - s.baslangicGridTop;
+        const dx = (e.clientX - s.baslangicClientX) - kaymaX;
+        const dy = (e.clientY - s.baslangicClientY) - kaymaY;
+        const aktif = s.aktif || Math.hypot(dx, dy) >= 4;
+        const { x: hedefX, y: hedefY } = hucreHesapla(gridRect, e.clientX, e.clientY, s.grabOffsetX, s.grabOffsetY, s.w, olcu);
+        const yeni: SurukleDurumu = { ...s, aktif, dx, dy, hedefX, hedefY };
+        surukleRef.current = yeni;
+        setSurukle(yeni);
+        return;
+      }
+
+      const b = boyutlaRef.current;
+      if (b) {
+        const { w: hedefW, h: hedefH } = boyutHesapla(
+          gridRect, b.cardLeft, b.cardTop, e.clientX, e.clientY, b.x, b.minW, b.minH, olcu,
+        );
+        if (hedefW !== b.hedefW || hedefH !== b.hedefH) {
+          const yeni: BoyutlaDurumu = { ...b, hedefW, hedefH };
+          boyutlaRef.current = yeni;
+          setBoyutla(yeni);
+        }
+      }
+    };
+
+    const birak = () => {
+      const s = surukleRef.current;
+      if (s) {
+        surukleRef.current = null;
+        setSurukle(null);
+        if (s.aktif && (s.hedefX !== s.baslangicX || s.hedefY !== s.baslangicY)) {
+          kirliRef.current = true;
+          const cozulmus = cakismaCoz(s.baslangicGorunen, s.oid, { x: s.hedefX, y: s.hedefY });
+          setOgeler([...cozulmus, ...s.gizliler]);
+        }
+        return;
+      }
+
+      const b = boyutlaRef.current;
+      if (b) {
+        boyutlaRef.current = null;
+        setBoyutla(null);
+        if (b.hedefW !== b.baslangicW || b.hedefH !== b.baslangicH) {
+          kirliRef.current = true;
+          const cozulmus = cakismaCoz(b.baslangicGorunen, b.oid, { w: b.hedefW, h: b.hedefH });
+          setOgeler([...cozulmus, ...b.gizliler]);
+        }
+      }
+    };
+
+    const iptal = () => {
+      surukleRef.current = null;
+      boyutlaRef.current = null;
+      setSurukle(null);
+      setBoyutla(null);
+    };
+
+    const tus = (e: KeyboardEvent) => {
+      if (e.key === "Escape") iptal();
+    };
+
+    window.addEventListener("pointermove", hareket);
+    window.addEventListener("pointerup", birak);
+    window.addEventListener("pointercancel", iptal);
+    window.addEventListener("blur", iptal);
+    window.addEventListener("keydown", tus);
+    return () => {
+      window.removeEventListener("pointermove", hareket);
+      window.removeEventListener("pointerup", birak);
+      window.removeEventListener("pointercancel", iptal);
+      window.removeEventListener("blur", iptal);
+      window.removeEventListener("keydown", tus);
+    };
+  }, [surukleAktifMi]);
+
+  // Kullanıcının yetkisinin yettiği commit edilmiş aktif widget'lar (RPC hesaplaması yalnız buna bağlıdır)
+  const gorunenOgeler = useMemo(
+    () => ogeler.filter(ogeGorunurMu),
+    [ogeler],
+  );
+
+  // Ekranda çizilen anlık yerleşim (sürükleme veya boyutlandırma sırasında canlı önizleme)
+  const gorunenEkranOgeleri = useMemo(() => {
+    if (surukle?.aktif) {
+      return cakismaCoz(surukle.baslangicGorunen, surukle.oid, { x: surukle.hedefX, y: surukle.hedefY });
+    }
+    if (boyutla) {
+      return cakismaCoz(boyutla.baslangicGorunen, boyutla.oid, { w: boyutla.hedefW, h: boyutla.hedefH });
+    }
+    return gorunenOgeler;
+  }, [gorunenOgeler, surukle, boyutla]);
+
+  // Yalnız ekranda açık widget'ların ihtiyaç duyduğu sunucu veri anahtarları
+  const gerekliAnahtarlar = useMemo(() => {
+    const s = new Set<string>();
+    for (const o of gorunenOgeler) {
+      const t = WIDGET_HARITASI[o.wid as WidgetId];
+      if (!t) continue;
+      for (const a of t.veriAnahtarlari) s.add(a);
+    }
+    return [...s].sort();
+  }, [gorunenOgeler]);
+  const anahtarImzasi = gerekliAnahtarlar.join(",");
+
+  // Temel firma özeti
+  useEffect(() => {
+    if (!islemIzni("firma.oku")) return;
     let gecerli = true;
     window.api["ozet:ana"](donem.yil, donem.ay).then(
       (o) => { if (gecerli) setOzet(o); },
@@ -78,7 +391,9 @@ export default function AnaSayfa() {
     return () => { gecerli = false; };
   }, [donem, veriSurum]);
 
+  // Ayrıntı özeti (maliyet, 6 aylık trend, hareketler)
   useEffect(() => {
+    if (!islemIzni("firma.oku")) return;
     let gecerli = true;
     window.api["ozet:ayrinti"](donem.yil, donem.ay, firma?.id ?? null).then(
       (a) => { if (gecerli) setAyrinti(a); },
@@ -87,532 +402,429 @@ export default function AnaSayfa() {
     return () => { gecerli = false; };
   }, [donem, firma?.id, veriSurum]);
 
+  // Tembel widget veri paketi
+  useEffect(() => {
+    if (!islemIzni("firma.oku") || !gerekliAnahtarlar.length) return;
+    let gecerli = true;
+    window.api["ozet:widgetVeri"](donem.yil, donem.ay, firma?.id ?? null, gerekliAnahtarlar).then(
+      (v) => { if (gecerli) setWidgetVeri(v); },
+      () => { if (gecerli) setWidgetVeri({}); },
+    );
+    return () => { gecerli = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [donem.yil, donem.ay, firma?.id, anahtarImzasi, veriSurum]);
+
+  // Kadro öneri sayısı (izin varsa)
+  useEffect(() => {
+    if (!islemIzni("puantaj.oku") || !islemIzni("lokasyon.oku")) return;
+    window.api["puantaj:kadroOnerileri"]().then((l) => setKadroOneri(l.length), () => setKadroOneri(0));
+  }, [veriSurum]);
+
+  // Son değişiklikler (yalnız denetim.oku izni ve widget ekrandaysa)
+  const denetimAcik = gorunenOgeler.some((o) => o.wid === "son-degisiklikler");
+  useEffect(() => {
+    if (!denetimAcik || !islemIzni("denetim.oku")) return;
+    window.api["denetim:son"](8).then(setDenetimKayitlari, () => setDenetimKayitlari([]));
+  }, [denetimAcik, veriSurum]);
+
   const kaydir = (n: number) => setDonem((d) => {
     const t = d.yil * 12 + d.ay - 1 + n;
     return { yil: Math.floor(t / 12), ay: (t % 12) + 1 };
   });
 
-  /** Bordro ve beyanname ekranları dönemi buradan okur */
-  const doneme = (modul: string) => {
-    try { localStorage.setItem(DONEM_ANAHTARI, JSON.stringify(donem)); } catch { /* depo yoksa ekran kendi ayını açar */ }
+  const donemeGit = useCallback((modul: string) => {
+    try { localStorage.setItem(DONEM_ANAHTARI, JSON.stringify(donem)); } catch { /* yok say */ }
     git(modul);
+  }, [donem, git]);
+
+  const ogeGuncelle = useCallback((oid: string, yama: Partial<AnaWidgetOgesi>) => {
+    kirliRef.current = true;
+    setOgeler((prev) => {
+      const boyutVeyaKonum = yama.w !== undefined || yama.h !== undefined || yama.x !== undefined || yama.y !== undefined;
+      if (!boyutVeyaKonum) {
+        return yama.ayar === undefined ? prev : prev.map((x) => (x.oid === oid ? { ...x, ayar: yama.ayar! } : x));
+      }
+      const { gorunenler, gizliler } = gorunurAyir(prev);
+      const cozulmus = cakismaCoz(gorunenler, oid, yama);
+      const birlesik = [...cozulmus, ...gizliler];
+      return yama.ayar === undefined ? birlesik : birlesik.map((x) => (x.oid === oid ? { ...x, ayar: yama.ayar! } : x));
+    });
+  }, []);
+
+  const ogeSil = useCallback((oid: string) => {
+    kirliRef.current = true;
+    setOgeler((prev) => prev.filter((x) => x.oid !== oid));
+    toast.success("Widget ekrandan kaldırıldı");
+  }, []);
+
+  const ogeYonTasi = useCallback((oid: string, dx: number, dy: number) => {
+    kirliRef.current = true;
+    setOgeler((prev) => {
+      const { gorunenler, gizliler } = gorunurAyir(prev);
+      if (masaustuIzgara) {
+        const hedef = gorunenler.find((o) => o.oid === oid);
+        if (!hedef) return prev;
+        return [...cakismaCoz(gorunenler, oid, { x: hedef.x + dx, y: hedef.y + dy }), ...gizliler];
+      }
+      const idx = gorunenler.findIndex((o) => o.oid === oid);
+      const yeniIdx = idx + (dy < 0 ? -1 : 1);
+      if (idx < 0 || yeniIdx < 0 || yeniIdx >= gorunenler.length) return prev;
+      const a = gorunenler[idx]!;
+      const b = gorunenler[yeniIdx]!;
+      const takas = gorunenler.map((o) => {
+        if (o.oid === a.oid) return { ...o, x: b.x, y: b.y };
+        if (o.oid === b.oid) return { ...o, x: a.x, y: a.y };
+        return o;
+      });
+      return [...yerlesimiTamamla(takas), ...gizliler];
+    });
+  }, [masaustuIzgara]);
+
+  const widgetEkle = useCallback((wid: WidgetId) => {
+    kirliRef.current = true;
+    setOgeler((prev) => {
+      const { gorunenler, gizliler } = gorunurAyir(prev);
+      const oge = yeniOge(wid);
+      const { x, y } = ilkBosKonum(gorunenler, oge.w, oge.h);
+      return [...gorunenler, { ...oge, x, y }, ...gizliler];
+    });
+    toast.success(`"${WIDGET_HARITASI[wid].ad}" ana ekrana eklendi`);
+  }, []);
+
+  const profilYukle = (id: string) => {
+    const p = ROL_PROFILLERI.find((x) => x.id === id);
+    if (!p) return;
+    const oncekiProfil = profil;
+    const oncekiOgeler = ogeler;
+    kirliRef.current = true;
+    setProfil(p.id);
+    setOgeler(yerlesimiTamamla(p.ogeler.map((o) => ({ ...o, ayar: { ...o.ayar } }))));
+    toast.success(`"${p.ad}" profili yüklendi`, {
+      action: {
+        label: "Geri al",
+        onClick: () => {
+          kirliRef.current = true;
+          setProfil(oncekiProfil);
+          setOgeler(oncekiOgeler);
+        },
+      },
+    });
   };
 
-  const guncel = ozet && ozet.yil === donem.yil && ozet.ay === donem.ay ? ozet : null;
-  const guncelAyrinti = ayrinti && ayrinti.yil === donem.yil && ayrinti.ay === donem.ay ? ayrinti : null;
-  const firmalar = guncel?.firmalar ?? [];
-  const secili = firmalar.find((f) => f.firmaId === firma?.id) ?? null;
-  const topla = (a: (f: FirmaAyOzeti) => number) => firmalar.reduce((t, f) => t + a(f), 0);
-  const calisanli = firmalar.filter((f) => f.kisi > 0);
-  const kilitli = calisanli.filter((f) => f.durum === "KİLİTLİ").length;
-  const toplamKisi = topla((f) => f.kisi);
-  const toplamKayitli = topla((f) => f.kayitli);
-  const toplamGiris = topla((f) => f.giris);
-  const toplamCikis = topla((f) => f.cikis);
-  const netDegisim = toplamGiris - toplamCikis;
-  const toplamIzin = topla((f) => f.izin);
-  const toplamAvans = topla((f) => f.avans);
-  const toplamIbanEksik = topla((f) => f.ibanEksik);
-  const ayAdi = AYLAR[donem.ay - 1]!;
-
-  const dikkat: Array<{ renk: string; baslik: string; aciklama: string; bag: string; git: () => void }> = [];
-  if (secili?.ibanEksik) dikkat.push({ renk: "bg-destructive", baslik: `${secili.ibanEksik} kartta IBAN eksik`, aciklama: "Banka listesine giremez", bag: "Personel", git: () => git("personel") });
-  if (kadroOneri) dikkat.push({ renk: "bg-warning animate-pulse", baslik: `${kadroOneri} kadro lokasyonu değişikliği onay bekliyor`, aciklama: "Puantajdaki fiili yer kartındaki kadro lokasyonundan farklı", bag: "Norm Kadro", git: () => git("normKadro") });
-  if (secili?.izin) dikkat.push({ renk: "bg-warning", baslik: `${secili.izin} izin kaydı bu aya düşüyor`, aciklama: "Prim gününü etkileyen türleri kontrol edin", bag: "İzinler", git: () => git("izin") });
-  if (secili?.cikis) dikkat.push({ renk: "bg-warning", baslik: `${secili.cikis} işten çıkış bu ayda`, aciklama: "Kıdem ve ihbar hesabını kontrol edin", bag: "Personel", git: () => git("personel") });
-  if (firmalar.length > 1 && toplamIbanEksik > (secili?.ibanEksik ?? 0)) {
-    const diger = toplamIbanEksik - (secili?.ibanEksik ?? 0);
-    dikkat.push({ renk: "bg-muted-foreground", baslik: `Diğer firmalarda ${diger} IBAN eksik`, aciklama: "Tüm erişilebilir firmalar toplamı", bag: "Firmalar", git: () => git("firmalar") });
-  }
-
-  const tutarGosterilebilir = Boolean(guncelAyrinti?.maliyet);
-  const aktifGrafikModu = tutarGosterilebilir ? grafikModu : "kisi";
-
-  const grafikSecenekleri = useMemo<AgCartesianChartOptions | null>(() => {
-    if (!guncelAyrinti?.trend.length) return null;
-    const koyu = document.documentElement.classList.contains("dark");
-    const veri = guncelAyrinti.trend.map((t) => ({
-      ay: `${AYLAR_KISA[t.ay - 1]} ${String(t.yil).slice(2)}`,
-      kisi: t.kisi,
-      brut: (t.brutToplamKurus ?? 0) / 100,
-      net: (t.netOdenecekKurus ?? 0) / 100,
-    }));
-    const tutarModu = aktifGrafikModu === "tutar";
-    return {
-      theme: grafikTemasi(koyu),
-      data: veri,
-      padding: { top: 8, right: 12, bottom: 4, left: 4 },
-      series: tutarModu
-        ? [
-            { type: "bar" as const, xKey: "ay", yKey: "brut", yName: "Brüt Toplam (TL)", cornerRadius: 4 },
-            { type: "bar" as const, xKey: "ay", yKey: "net", yName: "Net Ödenecek (TL)", cornerRadius: 4 },
-          ]
-        : [
-            { type: "bar" as const, xKey: "ay", yKey: "kisi", yName: "Çalışan Personel", cornerRadius: 4 },
-          ],
-      axes: {
-        x: { type: "category" as const, position: "bottom" as const },
-        y: {
-          type: "number" as const,
-          position: "left" as const,
-          label: {
-            formatter: ({ value }: { value: number }) => tutarModu ? kisaTl(value * 100) : String(Math.round(value)),
-          },
+  const sifirla = () => {
+    const p = ROL_PROFILLERI.find((x) => x.id === profil) ?? ROL_PROFILLERI[0]!;
+    const oncekiOgeler = ogeler;
+    kirliRef.current = true;
+    setOgeler(yerlesimiTamamla(p.ogeler.map((o) => ({ ...o, ayar: { ...o.ayar } }))));
+    toast.info(`"${p.ad}" varsayılan düzenine döndü`, {
+      action: {
+        label: "Geri al",
+        onClick: () => {
+          kirliRef.current = true;
+          setOgeler(oncekiOgeler);
         },
-      } as AgCartesianChartOptions["axes"],
-      legend: { enabled: tutarModu, position: "bottom" as const },
+      },
+    });
+  };
+
+  const bosluklariSikistir = () => {
+    kirliRef.current = true;
+    setOgeler((prev) => {
+      const { gorunenler, gizliler } = gorunurAyir(prev);
+      return [...yerlesimiSikistir(gorunenler), ...gizliler];
+    });
+    toast.success("Widget boşlukları sıkıştırıldı");
+  };
+
+  const notDegistir = useCallback((yeni: string) => {
+    kirliRef.current = true;
+    setNotMetin(yeni);
+  }, []);
+
+  const surukleBaslat = useCallback((oge: YerlesikOge<AnaWidgetOgesi>, e: ReactPointerEvent<HTMLElement>) => {
+    if (!duzenleModu || !masaustuIzgara || e.button !== 0) return;
+    const cardEl = (e.currentTarget as HTMLElement).closest(".ana-bento-card") as HTMLElement | null;
+    const gridEl = gridRef.current;
+    if (!cardEl || !gridEl) return;
+    e.preventDefault();
+    const cardRect = cardEl.getBoundingClientRect();
+    const gridRect = gridEl.getBoundingClientRect();
+    const { gorunenler, gizliler } = gorunurAyir(ogeler);
+    const durum: SurukleDurumu = {
+      oid: oge.oid,
+      aktif: false,
+      baslangicClientX: e.clientX,
+      baslangicClientY: e.clientY,
+      baslangicGridLeft: gridRect.left,
+      baslangicGridTop: gridRect.top,
+      grabOffsetX: e.clientX - cardRect.left,
+      grabOffsetY: e.clientY - cardRect.top,
+      baslangicX: oge.x,
+      baslangicY: oge.y,
+      w: oge.w,
+      h: oge.h,
+      dx: 0,
+      dy: 0,
+      hedefX: oge.x,
+      hedefY: oge.y,
+      baslangicGorunen: yerlesimiTamamla(gorunenler),
+      gizliler,
     };
-  }, [guncelAyrinti, aktifGrafikModu]);
+    surukleRef.current = durum;
+    setSurukle(durum);
+  }, [duzenleModu, masaustuIzgara, ogeler]);
 
-  const hizliIslemler: Array<{ ikon: LucideIcon; ad: string; tikla: () => void; hizli?: boolean; goster?: boolean }> = [
-    { ikon: Users, ad: "Personel", tikla: () => git("personel"), goster: islemIzni("personel.oku") },
-    { ikon: CalendarClock, ad: "Puantaj", tikla: () => doneme("puantaj"), goster: islemIzni("puantaj.oku") },
-    { ikon: Calculator, ad: "Aylık Bordro", tikla: () => doneme("bordro"), goster: islemIzni("bordro.oku") },
-    { ikon: CalendarDays, ad: "İzin ve avans", tikla: () => git("izin"), goster: islemIzni("izin.oku") },
-    { ikon: Calculator, ad: "Hızlı hesap", tikla: () => setHesap(true), hizli: true, goster: true },
-    { ikon: FileSpreadsheet, ad: "Zirve aktarımı", tikla: () => git("aktarim"), goster: islemIzni("personel.yaz") },
-    { ikon: BarChart3, ad: "Rapor Merkezi", tikla: () => git("rapor"), goster: islemIzni("rapor.oku") },
-    { ikon: FileText, ad: "Beyannameler", tikla: () => doneme("beyanname"), goster: islemIzni("beyanname.oku") },
-  ].filter((x) => x.goster);
+  const boyutSurukleBaslat = useCallback((oge: YerlesikOge<AnaWidgetOgesi>, tanim: WidgetTanimi, e: ReactPointerEvent<HTMLElement>) => {
+    if (!duzenleModu || !masaustuIzgara || e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const cardEl = (e.currentTarget as HTMLElement).closest(".ana-bento-card") as HTMLElement | null;
+    if (!cardEl) return;
+    const cardRect = cardEl.getBoundingClientRect();
+    const minW = Math.max(2, Math.min(...tanim.boyutlar.map((b) => b[0])));
+    const minH = Math.min(...tanim.boyutlar.map((b) => b[1]));
+    const { gorunenler, gizliler } = gorunurAyir(ogeler);
+    const durum: BoyutlaDurumu = {
+      oid: oge.oid,
+      x: oge.x,
+      y: oge.y,
+      baslangicW: oge.w,
+      baslangicH: oge.h,
+      cardLeft: cardRect.left,
+      cardTop: cardRect.top,
+      minW,
+      minH,
+      hedefW: oge.w,
+      hedefH: oge.h,
+      baslangicGorunen: yerlesimiTamamla(gorunenler),
+      gizliler,
+    };
+    boyutlaRef.current = durum;
+    setBoyutla(durum);
+  }, [duzenleModu, masaustuIzgara, ogeler]);
 
-  const girisler = guncelAyrinti?.hareketler.girisler ?? [];
-  const cikislar = guncelAyrinti?.hareketler.cikislar ?? [];
-  const izinler = guncelAyrinti?.hareketler.izinler ?? [];
+  const ayAdi = AYLAR[donem.ay - 1]!;
+  const baglam: WidgetBaglami = useMemo(() => ({
+    donem,
+    ayAdi,
+    firma,
+    firmalar,
+    firmaSec,
+    git,
+    donemeGit,
+    hizliHesapAc: () => setHesapAcik(true),
+    ozet,
+    ayrinti,
+    veri: widgetVeri,
+    kadroOneriSayisi: kadroOneri,
+    denetimKayitlari,
+    notMetin,
+    notDegistir,
+    ogeGuncelle,
+    veriyiYenile: () => setVeriSurum((n) => n + 1),
+  }), [donem, ayAdi, firma, firmalar, firmaSec, git, donemeGit, ozet, ayrinti, widgetVeri, kadroOneri, denetimKayitlari, notMetin, notDegistir, ogeGuncelle]);
+
+  const ayarOgesi = ayarOid ? ogeler.find((x) => x.oid === ayarOid) ?? null : null;
+
+  const altSatirHam = enAltSatir(gorunenEkranOgeleri);
+  const altSatir = surukle?.aktif ? Math.max(altSatirHam, surukle.hedefY + surukle.h - 1) : altSatirHam;
+  const satirSayisi = duzenleModu
+    ? Math.min(IZGARA_MAX_SATIR, Math.max(altSatir + 2, 6))
+    : Math.max(altSatir, 1);
+  const kilavuzHucreSayisi = duzenleModu ? IZGARA_SUTUN * Math.min(satirSayisi, 45) : 0;
+  const izgaraSatirStil = { "--grid-rows": satirSayisi } as CSSProperties;
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-3 p-6">
+    <div className={cn("flex w-full min-w-0 flex-col gap-3 px-5 py-4", surukleAktifMi && "ana-surukleme-aktif")}>
       <div className="empty:hidden"><KadroOneriUyarisi /></div>
 
-      {/* Üst Başlık ve Dönem Seçici */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight">{ayAdi} {donem.yil}</h1>
-            {secili && (
-              <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
-                {secili.unvan}
-              </span>
-            )}
+      {/* Üst Başlık ve Araç Çubuğu */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <h1 className="text-xl font-semibold tracking-tight">{ayAdi} {donem.yil}</h1>
+          {firma && (
+            <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
+              {firma.unvan}
+            </span>
+          )}
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="outline" className="h-8 px-2" onClick={() => kaydir(-1)} aria-label="Önceki ay">
+              <ChevronLeft className="size-4" />
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" onClick={() => setDonem(buAy())}>
+              Bu ay
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 px-2" onClick={() => kaydir(1)} aria-label="Sonraki ay">
+              <ChevronRight className="size-4" />
+            </Button>
           </div>
-          <p className="text-sm text-muted-foreground">Bu ay nerede kaldınız, şube ve bordro durumları, sırada ne var.</p>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button size="sm" variant="outline" onClick={() => setHesap(true)} className="gap-1.5">
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => setHesapAcik(true)}>
             <Calculator className="size-3.5" /> Hızlı hesap
           </Button>
-          <div className="flex gap-1">
-            <Button size="sm" variant="outline" onClick={() => kaydir(-1)} aria-label="Önceki ay"><ChevronLeft /></Button>
-            <Button size="sm" variant="outline" onClick={() => setDonem(buAy())}>Bu ay</Button>
-            <Button size="sm" variant="outline" onClick={() => kaydir(1)} aria-label="Sonraki ay"><ChevronRight /></Button>
-          </div>
+          {duzenleModu && (
+            <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={bosluklariSikistir} title="İsteğe bağlı: tüm boşlukları kapatıp üst-soldan diz">
+              <Minimize2 className="size-3.5" /> Boşlukları sıkıştır
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant={duzenleModu ? "default" : "outline"}
+            className="h-8 gap-1.5 text-xs"
+            onClick={() => setDuzenleModu((v) => !v)}
+          >
+            {duzenleModu ? <><Check className="size-3.5" /> Bitti</> : <><Pencil className="size-3.5" /> Düzenle</>}
+          </Button>
+          <Button size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setKatalogAcik(true)}>
+            <Plus className="size-3.5" /> Widget Kütüphanesi
+          </Button>
+          <Button size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground" onClick={sifirla} title="Seçili profilin varsayılanına dön" aria-label="Seçili profilin varsayılan düzenine dön">
+            <RotateCcw className="size-3.5" />
+          </Button>
         </div>
       </div>
 
-      {/* KPI Sayaçları */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Sayac
-          ad="Firma / şube"
-          deger={`${firmalar.length} / ${topla((f) => f.sube)}`}
-          alt={secili ? `Seçili: ${secili.sube} şube` : "Tüm firmalar"}
-        />
-        <Sayac
-          ad="Ayda çalışan personel"
-          deger={toplamKisi}
-          alt={toplamKisi ? `${toplamKayitli} puantaj kayıtlı (%${Math.round((toplamKayitli / toplamKisi) * 100)})` : "Kayıt yok"}
-          oran={toplamKisi ? Math.min(1, toplamKayitli / toplamKisi) : 0}
-        />
-        <Sayac
-          ad="Bu ay giriş / çıkış"
-          deger={`${toplamGiris} / ${toplamCikis}`}
-          alt={netDegisim === 0 ? "Net değişim yok" : `Net ${netDegisim > 0 ? `+${netDegisim}` : netDegisim} personel`}
-        />
-        <Sayac
-          ad="Kilitlenen firma"
-          deger={`${kilitli} / ${calisanli.length}`}
-          alt={calisanli.length ? `${calisanli.length - kilitli} firma açık` : "Aktif firma yok"}
-          oran={calisanli.length ? kilitli / calisanli.length : 0}
-        />
-        {guncelAyrinti?.maliyet ? (
-          <Sayac
-            ad={secili ? "Net ödenecek (seçili)" : "Toplam net ödenecek"}
-            deger={`${kisaTl(guncelAyrinti.maliyet.netOdenecekKurus)} ₺`}
-            alt={guncelAyrinti.maliyet.kayitSayisi
-              ? `Brüt: ${tl(guncelAyrinti.maliyet.brutToplamKurus / 100)} ₺`
-              : "Henüz bordro kaydı yok"}
-          />
-        ) : (
-          <Sayac
-            ad="İzin / avans kaydı"
-            deger={`${toplamIzin} / ${toplamAvans}`}
-            alt={toplamIbanEksik ? `${toplamIbanEksik} personelde IBAN eksik` : "IBAN eksiği yok"}
-          />
+      {/* Rol Profilleri Şeridi */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-3 py-1.5">
+        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 ana-ince-kaydir">
+          <LayoutGrid className="mr-1 size-3.5 shrink-0 text-muted-foreground" />
+          {ROL_PROFILLERI.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => profilYukle(p.id)}
+              title={p.aciklama}
+              className={cn(
+                "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                profil === p.id ? "bg-primary/12 font-semibold text-primary" : "text-muted-foreground hover:bg-accent",
+              )}
+            >
+              {p.ad}
+            </button>
+          ))}
+        </div>
+        <div className="text-xs tabular text-muted-foreground">
+          {gorunenOgeler.length} aktif widget {duzenleModu ? (masaustuIzgara ? "· Kartları istediğiniz boş bloğa sürükleyin veya köşeden boyutlandırın" : "· Yukarı/aşağı oklarla sıralayın veya boyut seçin") : ""}
+        </div>
+      </div>
+
+      {/* 12 Sütunlu Tam Genişlik Serbest 2D Bento Izgara */}
+      <div className={cn("relative w-full", duzenleModu && "ana-duzenle-acik")}>
+        {duzenleModu && (
+          <div className="ana-bento-guide" style={izgaraSatirStil} aria-hidden="true">
+            {Array.from({ length: kilavuzHucreSayisi }, (_, i) => <div key={i} />)}
+          </div>
+        )}
+        <div ref={gridRef} className="ana-bento-grid relative z-10" style={izgaraSatirStil}>
+          {surukle?.aktif && (
+            <div
+              className="ana-bento-hayalet"
+              style={{
+                "--gx": surukle.hedefX,
+                "--gy": surukle.hedefY,
+                "--gw": surukle.w,
+                "--gh": surukle.h,
+              } as CSSProperties}
+              aria-hidden="true"
+            >
+              <span className="rounded-md bg-card/90 px-2 py-1 text-[11px] font-semibold tabular text-primary shadow-sm ring-1 ring-primary/30">
+                Sütun {surukle.hedefX}–{surukle.hedefX + surukle.w - 1} · Satır {surukle.hedefY}
+              </span>
+            </div>
+          )}
+          {boyutla && (
+            <div
+              className="ana-bento-hayalet"
+              style={{
+                "--gx": boyutla.x,
+                "--gy": boyutla.y,
+                "--gw": boyutla.hedefW,
+                "--gh": boyutla.hedefH,
+              } as CSSProperties}
+              aria-hidden="true"
+            >
+              <span className="rounded-md bg-card/90 px-2 py-1 text-[11px] font-semibold tabular text-primary shadow-sm ring-1 ring-primary/30">
+                {boyutla.hedefW}×{boyutla.hedefH}
+              </span>
+            </div>
+          )}
+          {gorunenEkranOgeleri.map((oge, idx) => {
+            const tanim = WIDGET_HARITASI[oge.wid as WidgetId];
+            if (!tanim) return null;
+            const buSurukleniyor = Boolean(surukle?.aktif && surukle.oid === oge.oid);
+            const buBoyutlaniyor = boyutla?.oid === oge.oid;
+            const kartX = buSurukleniyor ? surukle!.baslangicX : oge.x;
+            const kartY = buSurukleniyor ? surukle!.baslangicY : oge.y;
+            const onayRozet = oge.wid === "onay-kuyrugu"
+              ? (() => {
+                  const adet = (widgetVeri.onayKuyrugu?.toplam ?? 0) + kadroOneri;
+                  return adet > 0 ? (
+                    <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold tabular text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                      {adet}
+                    </span>
+                  ) : null;
+                })()
+              : null;
+
+            return (
+              <WidgetKabuk
+                key={oge.oid}
+                oge={oge}
+                tanim={tanim}
+                x={kartX}
+                y={kartY}
+                duzenleModu={duzenleModu}
+                masaustuIzgara={masaustuIzgara}
+                ilk={idx === 0}
+                son={idx === gorunenEkranOgeleri.length - 1}
+                surukleniyor={buSurukleniyor}
+                suruklemeOfset={buSurukleniyor ? { dx: surukle!.dx, dy: surukle!.dy } : null}
+                boyutlaniyor={buBoyutlaniyor}
+                ustRozet={onayRozet}
+                onBoyut={(w, h) => ogeGuncelle(oge.oid, { w, h })}
+                onYonTasi={(dx, dy) => ogeYonTasi(oge.oid, dx, dy)}
+                onAyar={() => setAyarOid(oge.oid)}
+                onSil={() => ogeSil(oge.oid)}
+                onSurukleBasla={(e) => surukleBaslat(oge, e)}
+                onBoyutSurukleBasla={(e) => boyutSurukleBaslat(oge, tanim, e)}
+              >
+                {widgetIcerik(oge, baglam)}
+              </WidgetKabuk>
+            );
+          })}
+        </div>
+        {!gorunenOgeler.length && (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed bg-card p-10 text-center">
+            <p className="text-sm text-muted-foreground">Ana ekranınızda henüz görünür widget yok.</p>
+            <Button size="sm" onClick={() => setKatalogAcik(true)} className="gap-1.5">
+              <Plus className="size-4" /> Widget Kütüphanesini Aç
+            </Button>
+          </div>
         )}
       </div>
 
-      {/* Ana İçerik Izgarası */}
-      <div className="grid items-start gap-3 xl:grid-cols-[1.65fr_1fr]">
-        <div className="flex min-w-0 flex-col gap-3">
-          {/* Aylık Akış */}
-          <Kutu
-            baslik={secili ? `Aylık akış · ${secili.unvan}` : "Aylık akış"}
-            sag={secili ? `${secili.kayitli} / ${secili.kisi} puantaj · ${DURUM[secili.durum].ad}` : undefined}
-          >
-            {secili ? (
-              <>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-                  <Adim ad="İzin ve avans" alt={`${secili.izin} izin, ${secili.avans} avans`} tikla={() => git("izin")} />
-                  <Adim ad="Puantaj" alt={`${secili.kayitli} / ${secili.kisi} kişi kayıtlı`} tikla={() => doneme("puantaj")}
-                    durum={secili.durum === "KİLİTLİ" || (secili.kisi > 0 && secili.kayitli >= secili.kisi) ? "tamam" : "sirada"} />
-                  <Adim ad="Kontrol ve kilit" alt={DURUM[secili.durum].ad} tikla={() => doneme("bordro")}
-                    durum={secili.durum === "KİLİTLİ" ? "tamam" : secili.kisi > 0 && secili.kayitli >= secili.kisi ? "sirada" : undefined} />
-                  <Adim ad="Çıktılar" alt="pusula, döküm" tikla={() => doneme("bordro")} />
-                  <Adim ad="Beyanname" alt="APHB, MUHSGK" tikla={() => doneme("beyanname")} />
-                </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    <Button size="sm" variant="outline" onClick={() => doneme("puantaj")}>Puantaj tablosu</Button>
-                    <Button size="sm" variant="outline" onClick={() => doneme("beyanname")}>Beyannameler</Button>
-                  </div>
-                  <Button size="sm" onClick={() => doneme("bordro")}>{ayAdi} bordrosunu aç</Button>
-                </div>
-              </>
-            ) : <p className="text-sm text-muted-foreground">Aşağıdan ya da üst çubuktan bir firma seçin.</p>}
-          </Kutu>
+      <KatalogCekmecesi
+        acik={katalogAcik}
+        kapat={() => setKatalogAcik(false)}
+        mevcutOgeler={ogeler}
+        onEkle={widgetEkle}
+      />
 
-          {/* Şube Durumları (Seçili Firma) */}
-          {secili && guncelAyrinti && guncelAyrinti.subeler.length > 0 && (
-            <Kutu baslik={`Şube durumları · ${secili.unvan}`} sag={`${guncelAyrinti.subeler.length} şube`}>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {guncelAyrinti.subeler.map((s) => {
-                  const oran = s.kisi ? Math.min(1, s.kayitli / s.kisi) : 0;
-                  return (
-                    <button
-                      key={s.subeId}
-                      onClick={() => doneme("bordro")}
-                      className="flex flex-col gap-1.5 rounded-lg border px-3 py-2 text-left transition-colors hover:border-ring hover:bg-accent/40"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-medium" title={`${s.kod} - ${s.ad}`}>{s.ad}</span>
-                        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px]", DURUM[s.durum].sinif)}>
-                          {DURUM[s.durum].ad}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span>{s.kayitli} / {s.kisi} kişi</span>
-                        <span className="tabular">%{Math.round(oran * 100)}</span>
-                      </div>
-                      <Cubuk oran={oran} />
-                    </button>
-                  );
-                })}
-              </div>
-            </Kutu>
-          )}
+      <AyarDialog
+        oge={ayarOgesi}
+        kapat={() => setAyarOid(null)}
+        onKaydet={ogeGuncelle}
+        onKaldir={ogeSil}
+      />
 
-          {/* Firmalar Genel Tablosu */}
-          <Kutu baslik="Firmalar" sag="satıra tıklayınca o firmaya geçilir">
-            {firmalar.length ? (
-              <div className="tablo-kutu">
-                <table className="tablo">
-                  <colgroup>
-                    <col />
-                    <col className="w-16" />
-                    <col className="w-20" />
-                    <col className="w-24" />
-                    <col className="w-24" />
-                    <col className="w-40" />
-                    <col className="w-32" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th>Firma</th>
-                      <th className="sag">Şube</th>
-                      <th className="sag">Personel</th>
-                      <th className="orta">Giriş / Çıkış</th>
-                      <th className="orta">İzin / Avans</th>
-                      <th>Kayıtlı puantaj</th>
-                      <th className="orta">Bordro</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {firmalar.map((f) => {
-                      const oran = f.kisi ? Math.min(1, f.kayitli / f.kisi) : 0;
-                      return (
-                        <tr key={f.firmaId} data-firma={f.firmaId} onClick={() => firmaSec(f.firmaId)}
-                          className={cn("cursor-pointer hover:!bg-accent/60", f.firmaId === firma?.id && "!bg-accent")}>
-                          <td title={f.unvan}>
-                            <div className="flex items-center gap-1.5">
-                              <button className="max-w-full truncate text-left align-middle font-medium" onClick={() => firmaSec(f.firmaId)}>{f.unvan}</button>
-                              {f.ibanEksik > 0 && (
-                                <span title={`${f.ibanEksik} IBAN eksik`} className="shrink-0 rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
-                                  {f.ibanEksik} IBAN
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="sag tabular text-muted-foreground">{f.sube}</td>
-                          <td className="sag tabular">{f.kisi}</td>
-                          <td className="orta tabular text-xs">
-                            <span className={f.giris ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}>+{f.giris}</span>
-                            {" / "}
-                            <span className={f.cikis ? "text-destructive" : "text-muted-foreground"}>-{f.cikis}</span>
-                          </td>
-                          <td className="orta tabular text-xs text-muted-foreground">{f.izin} / {f.avans}</td>
-                          <td>
-                            <span className="flex items-center gap-2">
-                              <Cubuk oran={oran} className="min-w-0 flex-1" />
-                              <span className="w-9 shrink-0 text-right tabular text-xs">%{Math.round(oran * 100)}</span>
-                            </span>
-                          </td>
-                          <td className="orta"><span className={cn("inline-block rounded-full px-2.5 py-0.5 text-xs", DURUM[f.durum].sinif)}>{DURUM[f.durum].ad}</span></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : guncel ? (
-              <div className="text-sm text-muted-foreground">Henüz firma yok. <Button variant="link" className="px-1" onClick={() => git("firmalar")}>Firma ekle</Button></div>
-            ) : <p className="text-sm text-muted-foreground">Yükleniyor…</p>}
-          </Kutu>
-
-          {/* Son 6 Aylık Trend Grafiği */}
-          {grafikSecenekleri && (
-            <Kutu
-              baslik={secili ? `Son 6 ay trendi · ${secili.unvan}` : "Son 6 ay trendi · Tüm firmalar"}
-              sagNode={
-                <div className="flex items-center gap-1 rounded-lg border bg-muted/40 p-0.5 text-xs">
-                  {tutarGosterilebilir && (
-                    <button
-                      onClick={() => setGrafikModu("tutar")}
-                      className={cn("rounded-md px-2 py-0.5 transition-colors", aktifGrafikModu === "tutar" ? "bg-background font-medium shadow-xs" : "text-muted-foreground hover:text-foreground")}
-                    >
-                      Bordro Tutarı
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setGrafikModu("kisi")}
-                    className={cn("rounded-md px-2 py-0.5 transition-colors", aktifGrafikModu === "kisi" ? "bg-background font-medium shadow-xs" : "text-muted-foreground hover:text-foreground")}
-                  >
-                    Personel
-                  </button>
-                </div>
-              }
-            >
-              <div className="h-56 w-full">
-                <AgCharts options={grafikSecenekleri} />
-              </div>
-            </Kutu>
-          )}
-        </div>
-
-        {/* Sağ Kenar Çubuğu */}
-        <div className="flex min-w-0 flex-col gap-3">
-          {/* Dikkat İsteyenler */}
-          <Kutu baslik="Dikkat isteyenler" sag={secili || dikkat.length ? `${dikkat.length} konu` : undefined}>
-            {dikkat.map((d) => (
-              <button key={d.baslik} onClick={d.git} className="flex w-full items-center gap-3 border-b py-2 text-left transition-colors hover:bg-accent/30 last:border-0">
-                <span className={cn("size-2 shrink-0 rounded-full", d.renk)} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">{d.baslik}</span>
-                  <span className="block text-xs text-muted-foreground">{d.aciklama}</span>
-                </span>
-                <span className="shrink-0 text-xs font-semibold text-primary">{d.bag} →</span>
-              </button>
-            ))}
-            {!dikkat.length && (
-              <div className="flex items-center gap-2 py-1 text-sm text-muted-foreground">
-                <ShieldAlert className="size-4 shrink-0 text-muted-foreground/70" />
-                <span>{secili ? "Bu ay için uyarı yok." : "Firma seçilince ayrıntılı uyarılar görünür."}</span>
-              </div>
-            )}
-          </Kutu>
-
-          {/* Bu Ayın Personel Hareketleri */}
-          <Kutu
-            baslik="Bu ayın hareketleri"
-            sagNode={
-              <div className="flex items-center gap-1 rounded-lg border bg-muted/40 p-0.5 text-xs">
-                <button
-                  onClick={() => setHareketSekme("giris")}
-                  className={cn("flex items-center gap-1 rounded-md px-2 py-0.5", hareketSekme === "giris" ? "bg-background font-medium shadow-xs" : "text-muted-foreground")}
-                >
-                  <UserPlus className="size-3" /> Giriş ({girisler.length})
-                </button>
-                <button
-                  onClick={() => setHareketSekme("cikis")}
-                  className={cn("flex items-center gap-1 rounded-md px-2 py-0.5", hareketSekme === "cikis" ? "bg-background font-medium shadow-xs" : "text-muted-foreground")}
-                >
-                  <UserMinus className="size-3" /> Çıkış ({cikislar.length})
-                </button>
-                <button
-                  onClick={() => setHareketSekme("izin")}
-                  className={cn("flex items-center gap-1 rounded-md px-2 py-0.5", hareketSekme === "izin" ? "bg-background font-medium shadow-xs" : "text-muted-foreground")}
-                >
-                  <CalendarDays className="size-3" /> İzin ({izinler.length})
-                </button>
-              </div>
-            }
-          >
-            {hareketSekme === "giris" && (
-              girisler.length ? (
-                <div className="divide-y">
-                  {girisler.slice(0, 6).map((h) => (
-                    <div key={h.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                      <div className="min-w-0">
-                        <div className="truncate font-medium">{h.adSoyad}</div>
-                        <div className="truncate text-xs text-muted-foreground">{h.firmaKisa}{h.subeAd ? ` · ${h.subeAd}` : ""}</div>
-                      </div>
-                      <span className="shrink-0 rounded bg-green-100 px-1.5 py-0.5 text-xs tabular text-green-800 dark:bg-green-950 dark:text-green-300">
-                        {tarihKisa(h.tarih)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : <p className="py-1 text-sm text-muted-foreground">Bu ay işe giriş kaydı yok.</p>
-            )}
-            {hareketSekme === "cikis" && (
-              cikislar.length ? (
-                <div className="divide-y">
-                  {cikislar.slice(0, 6).map((h) => (
-                    <div key={h.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                      <div className="min-w-0">
-                        <div className="truncate font-medium">{h.adSoyad}</div>
-                        <div className="truncate text-xs text-muted-foreground">{h.firmaKisa}{h.subeAd ? ` · ${h.subeAd}` : ""}</div>
-                      </div>
-                      <span className="shrink-0 rounded bg-destructive/15 px-1.5 py-0.5 text-xs tabular text-destructive">
-                        {tarihKisa(h.tarih)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : <p className="py-1 text-sm text-muted-foreground">Bu ay işten çıkış kaydı yok.</p>
-            )}
-            {hareketSekme === "izin" && (
-              izinler.length ? (
-                <div className="divide-y">
-                  {izinler.slice(0, 6).map((i) => (
-                    <div key={i.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                      <div className="min-w-0">
-                        <div className="truncate font-medium">{i.adSoyad}</div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {i.firmaKisa} · {IZIN_TURU[i.tur] ?? i.tur} ({i.gun} gün)
-                        </div>
-                      </div>
-                      <span className="shrink-0 text-xs tabular text-muted-foreground">
-                        {tarihKisa(i.baslangic)}–{tarihKisa(i.bitis)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : <p className="py-1 text-sm text-muted-foreground">Bu ay izin kaydı yok.</p>
-            )}
-            <div className="mt-2 flex justify-end border-t pt-2">
-              <button
-                onClick={() => git(hareketSekme === "izin" ? "izin" : "personel")}
-                className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-              >
-                <TrendingUp className="size-3" />
-                {hareketSekme === "izin" ? "İzin & avans ekranına git" : "Personel listesine git"} →
-              </button>
-            </div>
-          </Kutu>
-
-          {/* Hızlı İşlemler */}
-          <Kutu baslik="Hızlı işlemler">
-            <div className="grid grid-cols-2 gap-2">
-              {hizliIslemler.map((x) => (
-                <Islem key={x.ad} ikon={x.ikon} ad={x.ad} tikla={x.tikla} hizli={x.hizli} />
-              ))}
-            </div>
-          </Kutu>
-
-          <SonDegisiklikler />
-        </div>
-      </div>
-
-      <Dialog open={hesap} onOpenChange={setHesap}>
+      <Dialog open={hesapAcik} onOpenChange={setHesapAcik}>
         <DialogContent aria-describedby={undefined} className="max-h-[90vh] overflow-y-auto p-3 pt-12 sm:max-w-3xl">
           <DialogTitle className="sr-only">Hızlı hesap</DialogTitle>
           <HizliHesap />
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function Kutu({ baslik, sag, sagNode, children }: { baslik: string; sag?: string; sagNode?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="rounded-xl border bg-card px-4 py-3">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="truncate text-sm font-semibold">{baslik}</h2>
-        {sagNode ?? (sag && <span className="shrink-0 text-xs text-muted-foreground">{sag}</span>)}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Cubuk({ oran, className }: { oran: number; className?: string }) {
-  return (
-    <span className={cn("block h-1.5 overflow-hidden rounded-full bg-muted", className)}>
-      <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${oran * 100}%` }} />
-    </span>
-  );
-}
-
-function Sayac({ ad, deger, alt, oran }: { ad: string; deger: string | number; alt?: string; oran?: number }) {
-  return (
-    <div className="rounded-xl border bg-card px-3.5 py-2.5">
-      <div className="text-xs text-muted-foreground">{ad}</div>
-      <div className="tabular text-xl font-semibold">{deger}</div>
-      {alt && <div className="mt-0.5 truncate text-[11px] text-muted-foreground" title={alt}>{alt}</div>}
-      {oran !== undefined && <Cubuk oran={oran} className="mt-1.5" />}
-    </div>
-  );
-}
-
-/** durum verilmeyen adım yalnız kısayoldur (program o adımın yapılıp yapılmadığını izlemiyor). */
-function Adim({ ad, alt, durum, tikla }: { ad: string; alt: string; durum?: "tamam" | "sirada"; tikla: () => void }) {
-  return (
-    <button data-adim onClick={tikla}
-      className={cn("rounded-lg border px-3 py-2 text-left transition-colors hover:border-ring",
-        durum === "tamam" && "border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950",
-        durum === "sirada" && "border-ring/60 bg-accent")}>
-      <span className="block text-primary">{durum === "tamam" ? "✓" : durum === "sirada" ? "●" : "○"}</span>
-      <span className="block text-sm font-semibold">{ad}</span>
-      <span className="block text-xs text-muted-foreground">{alt}</span>
-    </button>
-  );
-}
-
-function Islem({ ikon: Ikon, ad, tikla, hizli }: { ikon: LucideIcon; ad: string; tikla: () => void; hizli?: boolean }) {
-  return (
-    <button onClick={tikla} data-hizli-hesap={hizli || undefined} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors hover:border-ring hover:bg-accent/50">
-      <Ikon className="size-4 shrink-0 text-primary" /> <span className="truncate">{ad}</span>
-    </button>
-  );
-}
-
-function SonDegisiklikler() {
-  const [kayitlar, setKayitlar] = useState<DenetimKaydi[]>([]);
-  useEffect(() => {
-    if (!islemIzni("denetim.oku")) return;   // izin yoksa çağrı hiç yapılmaz (403 gürültüsü olmasın)
-    window.api["denetim:son"](6).then(setKayitlar, () => setKayitlar([]));
-  }, []);
-  useVeriTazele(() => (islemIzni("denetim.oku") ? window.api["denetim:son"](6).then(setKayitlar) : undefined));
-  return (
-    <Kutu baslik="Son değişiklikler" sag="denetim izi">
-      {kayitlar.map((k) => (
-        <div key={k.id} className="flex items-baseline justify-between gap-3 border-b py-1.5 text-sm last:border-0">
-          <span className="truncate">
-            {TABLO_ADI[k.tablo] ?? k.tablo} #{k.kayit_id} {ISLEM_ADI[k.islem] ?? k.islem}
-            {k.kullanici ? <span className="text-xs text-muted-foreground"> · {k.kullanici}</span> : null}
-          </span>
-          <span className="shrink-0 text-xs tabular text-muted-foreground">{k.zaman.slice(0, 16).replace("T", " ")}</span>
-        </div>
-      ))}
-      {!kayitlar.length && <p className="text-sm text-muted-foreground">Henüz kayıt yok.</p>}
-    </Kutu>
   );
 }

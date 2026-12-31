@@ -243,3 +243,6 @@ Yalnız PG. Persis AI üretim dosyaları (`xlsx`, `pdf`, `docx`, `pptx`, `csv`, 
 
 ## 0099 ai_sablon
 Yalnız PG. Persis AI merkezi şablon kütüphanesi: `ai_sablon` tablosu (6 biçim, 8 tablo tipi, 6 tema, öğrenilen stil DNA'sı, birebir iskelet dosya `BYTEA ≤ 10 MB`, `firma_marka` otomatik mirası, biçim başına tekil `varsayilan` indeksi, salt okunur SQL rolüne kapalı). Kullanan: `apps/server/src/ai/sablon.ts`, `apps/server/src/rotalar/ai-sablon.ts`.
+
+## 0100 ana_sayfa_duzen
+Yalnız PG. Kullanıcıya özel Ana Sayfa widget düzeni: `kullanici_ana_duzen` tablosu (profil, `JSONB` widget dizisi ≤ 64 KB, kişisel yapışkan not ≤ 4000 kr., salt okunur SQL rolüne kapalı). Kullanan: `apps/server/src/rpc/ana-widget.ts`, `apps/desktop/src/renderer/src/sayfalar/AnaSayfa.tsx`.
