@@ -897,6 +897,46 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("prim (uçtan uca)", () => {
     expect(a2.digerKisiler.some((k) => k.id === pMY)).toBe(true);
   });
 
+  it("eski kadroda aynı mağazada unvanla bölünmüş müdürlük: okumada ve MKD düzenlemede belge bir kez hesaplanır", async () => {
+    await islem(havuz, q => dosyaYaz(q, 2028, 1, {
+      okunan: [], taninmayan: [],
+      magazaKotalari: [{ kod: "TEK", ad: "Tek Mağaza", adlar: [], belgeOrt: "1.88", kotaKurus: tl(1_000_000) }],
+      satisMagazalari: [{ kod: "TEK", ad: "Tek Mağaza", ciroKurus: tl(1_000_000) }],
+    }, "tek-magaza.xlsx", { kullanici: "test", ip: null }));
+    const mid = (await ay(1, 2028)).magazalar[0]!.id;
+    const cid = (await sql("SELECT id FROM prim_calisma WHERE yil=2028 AND ay=1"))[0].id;
+    const lok = (await sql("SELECT id FROM lokasyon WHERE kod='M1'"))[0].id;
+    await sql("UPDATE prim_magaza SET lokasyon_id=$1 WHERE id=$2", [lok, mid]);
+    await sql(`INSERT INTO prim_gorev (calisma_id,personel_id,gorev,unvan,lokasyon_id,ucret_kurus,prim_gunu,elle)
+      VALUES ($1,$2,'MUDUR','Mağaza Sorumlusu',$3,$4,15,FALSE), ($1,$2,'MUDUR','Mağaza Müdürü',$3,$4,15,FALSE)`, [cid, p.A, lok, tl(40_000)]);
+    const sonuc = (await ay(1, 2028)).kisiler.find(k => k.personelId === p.A)!;
+    expect(sonuc.gorevler).toHaveLength(1);
+    expect(sonuc.gorevler[0]).toMatchObject({ magazaId: mid, primGunu: 30, elle: false });
+    expect(sonuc.sonuc.hucreler.mud?.coklu).toBeUndefined();
+    expect(sonuc.sonuc.netKurus).toBe(tl(45_000));
+    // Okuma eski girdileri ve kayıtlı gönderimleri değiştirmez.
+    expect((await sql("SELECT id FROM prim_gorev WHERE calisma_id=$1 AND personel_id=$2", [cid, p.A]))).toHaveLength(2);
+    expect((await rpc("prim:hucre", 2028, 1, p.A, "mud", 0, "0.6")).durum).toBe(200);
+    expect((await ay(1, 2028)).kisiler.find(k => k.personelId === p.A)!.sonuc.netKurus).toBe(tl(29_000));
+    expect((await rpc("prim:mkdAta", 2028, 1, mid, p.A, "MUDUR", 30, 50)).durum).toBe(200);
+    const duzenlenen = (await ay(1, 2028)).kisiler.find(k => k.personelId === p.A)!;
+    expect(duzenlenen.gorevler).toHaveLength(1);
+    expect(duzenlenen.sonuc.hucreler.mud?.coklu).toBeUndefined();
+    expect(duzenlenen.sonuc.netKurus).toBe(tl(14_500)); // 40.000 × 0,6 × %50 + 5.000 × %50
+    // Başka bir görev kaldırılırken eski otomatik parçalar elle kayda dönüşüp tekrar çoğalmamalı.
+    await sql("DELETE FROM prim_gorev WHERE calisma_id=$1 AND personel_id=$2", [cid, p.A]);
+    await sql(`INSERT INTO prim_gorev (calisma_id,personel_id,gorev,unvan,lokasyon_id,ucret_kurus,prim_gunu,elle)
+      VALUES ($1,$2,'MUDUR','Mağaza Sorumlusu',$3,$4,10,FALSE),
+             ($1,$2,'KASA','Kasa Sorumlusu',$3,$4,10,FALSE),
+             ($1,$2,'MUDUR','Mağaza Müdürü',$3,$4,10,FALSE)`, [cid, p.A, lok, tl(40_000)]);
+    expect((await rpc("prim:mkdKaldir", 2028, 1, mid, p.A, "KASA")).durum).toBe(200);
+    const kalan = (await ay(1, 2028)).kisiler.find(k => k.personelId === p.A)!;
+    expect(kalan.gorevler).toHaveLength(1);
+    expect(kalan.gorevler[0]).toMatchObject({ gorev: "MUDUR", primGunu: 20, elle: true });
+    expect(kalan.sonuc.hucreler.mud?.coklu).toBeUndefined();
+    expect(kalan.sonuc.netKurus).toBe(tl(21_000)); // 40.000 × 0,6 × 20/30 + 5.000
+  });
+
   it("MKD çoklu mağaza ve kök prim %: kadroYenile'den gelen müdür 2. mağazaya eklenince 1. mağaza korunur ve %50 uygulanır", async () => {
     const sube = (await sql("SELECT id FROM sube WHERE firma_id = $1 LIMIT 1", [firma]))[0].id as number;
     const lok1 = (await sql("SELECT id FROM lokasyon WHERE kod = 'M1' LIMIT 1"))[0].id as number;
