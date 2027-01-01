@@ -15,6 +15,7 @@ export interface TazminatKaydi extends CikisTutarlari {
   icra: boolean | number;
   /** Kullanıcı hukuk kayıtlarını göremez: arabuluculuk adı yazılmaz */
   hukukGizli?: boolean;
+  onay_durumu?: 'KESINLESEN' | 'ESKI_KAYIT';
 }
 export interface TazminatFirmasi { kod: string; durum: DonemDurumu; kayitlar: ReadonlyArray<TazminatKaydi>; satirlar: ReadonlyArray<BordroSatiri> }
 
@@ -56,7 +57,8 @@ export const tazminatKaydiSql = (f: string, d: string, vt: "pg" | "sqlite") => {
   const ay = vt === "pg" ? "to_char(c.cikis_tarihi, 'YYYY-MM')" : "substr(c.cikis_tarihi, 1, 7)";
   const arab = (tur: string) => `EXISTS (SELECT 1 FROM arabuluculuk a JOIN arabuluculuk_kalem k ON k.arabuluculuk_id = a.id
     WHERE a.personel_id = c.personel_id AND a.firma_id = p.firma_id AND COALESCE(a.bordro_donemi, ${vt === 'pg' ? "to_char(COALESCE(a.anlasma_tarihi,a.basvuru_tarihi),'YYYY-MM')" : "substr(COALESCE(a.anlasma_tarihi,a.basvuru_tarihi),1,7)"}) = ${ay} AND a.durum IN ('ANLAŞMA', 'KAPANDI') AND k.yon = 'HAKEDİŞ' AND k.tur = '${tur}' AND k.tutar_kurus > 0)`;
-  return `SELECT c.personel_id, c.istihdam_id, p.sicil_no, p.ad, p.soyad, s.ad AS sube, p.lokasyon_id, c.cikis_tarihi, c.cikis_kodu, c.kidem_baslangic,
+  return `SELECT ${vt === 'pg' ? "CASE WHEN EXISTS (SELECT 1 FROM tazminat_bordrosu tb WHERE tb.personel_id=c.personel_id AND tb.cikis_tarihi=c.cikis_tarihi AND tb.durum='KESINLESEN') THEN 'KESINLESEN' ELSE 'ESKI_KAYIT' END" : "'ESKI_KAYIT'"} AS onay_durumu,
+      c.personel_id, c.istihdam_id, p.sicil_no, p.ad, p.soyad, s.ad AS sube, p.lokasyon_id, c.cikis_tarihi, c.cikis_kodu, c.kidem_baslangic,
       c.kidem_brut_kurus, c.kidem_damga_kurus, c.ihbar_kurus, c.ihbar_gun, c.izin_kurus, c.izin_tanimi, c.ihbar_bordroya_yaz,
       ${arab("KIDEM")} AS arab_kidem, ${arab("IHBAR")} AS arab_ihbar,
       EXISTS (SELECT 1 FROM icra_dosyasi i WHERE i.personel_id = c.personel_id AND i.durum <> 'KAPANDI') AS icra
@@ -102,6 +104,7 @@ export function tazminatBordrosuTablosu(firmalar: ReadonlyArray<TazminatFirmasi>
       for (const a of PARA) toplam[a] = toplam[a].plus(t[a]);
       const sure = hizmetSuresi(gun(c.kidem_baslangic), gun(c.cikis_tarihi));
       satirlar.push({
+        personelId:Number(c.personel_id), onay:c.onay_durumu==='KESINLESEN'?'Kullanıcı kesinleştirdi':'Eski kayıt · onay bekliyor',
         ...(coklu ? { firma: f.kod } : {}), sicil: c.sicil_no ?? "", personel: `${c.ad} ${c.soyad}`, sube: c.sube, cikis: gun(c.cikis_tarihi), kod: c.cikis_kodu,
         sure: `${sure.yil}y ${sure.ay}a ${sure.gun}g`, ...Object.fromEntries(PARA.map((a) => [a, tl(t[a])])), not: not.join("; "),
       });
@@ -118,6 +121,7 @@ export function tazminatBordrosuTablosu(firmalar: ReadonlyArray<TazminatFirmasi>
     kolonlar: [
       ...(coklu ? [{ alan: "firma", baslik: "Firma", tur: "metin" as const }] : []),
       { alan: "sicil", baslik: "Sicil", tur: "metin" }, { alan: "personel", baslik: "Ad Soyad", tur: "metin" }, { alan: "sube", baslik: "Şube", tur: "metin" },
+      { alan: "onay", baslik: "Onay durumu", tur: "metin" },
       { alan: "cikis", baslik: "Çıkış Tarihi", tur: "tarih" }, { alan: "kod", baslik: "Çıkış Kodu", tur: "metin" }, { alan: "sure", baslik: "Hizmet Süresi", tur: "metin" },
       { alan: "kidemBrut", baslik: "Kıdem Brüt", tur: "para" }, { alan: "kidemDamga", baslik: "Kıdem Damga", tur: "para" }, { alan: "kidemNet", baslik: "Kıdem Net", tur: "para" },
       { alan: "ihbarBrut", baslik: "İhbar Brüt", tur: "para" }, { alan: "ihbarGv", baslik: "İhbar Gelir Vergisi", tur: "para" }, { alan: "ihbarDamga", baslik: "İhbar Damga", tur: "para" }, { alan: "ihbarNet", baslik: "İhbar Net", tur: "para" },

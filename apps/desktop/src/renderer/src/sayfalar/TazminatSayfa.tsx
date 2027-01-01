@@ -36,6 +36,13 @@ export default function TazminatSayfa() {
   const ayrilabilir=()=>!kirli||confirm("Kaydedilmemiş hesap değişiklikleri var. Çalışma bırakılsın mı?");
   const [ay, setAy] = useState(() => bugun().slice(0, 7));
   const [tarih, setTarih] = useState(bugun);
+  const [duzenleniyor,setDuzenleniyor]=useState(false);
+  const eskiAc=async(personelId:number,tarih:string)=>{
+    if(!ayrilabilir()||!confirm('Kayıt taslağa alınacak. Ödenmemiş tazminat ve arabulucu ödeme planları iptal edilip bağlı anlaşma yeniden düzenlemeye açılacak. Devam edilsin mi?'))return;
+    setDuzenleniyor(true);
+    try {const b=await window.api['tazminat:eskiTaslak'](personelId,tarih);setKirli(false);setKayit(b);setSekme('hesap');toast.success('Kayıt düzenlenebilir taslak olarak açıldı');}
+    catch(e){toast.error(hataMesaji(e));}finally{setDuzenleniyor(false);}
+  };
   return (
     <div className="flex h-full min-w-0 flex-col gap-3 overflow-auto p-6">
       <SayfaBaslik ikon={HandCoins} baslik="Tazminat" donem={firma ? firma.kod : "Tüm firmalar"} onizleme={false}
@@ -44,15 +51,15 @@ export default function TazminatSayfa() {
         <TabsList className="max-w-full w-fit justify-start overflow-x-auto overflow-y-hidden">
           {hesapAcik && <TabsTrigger value="hesap">Tazminat Hesabı</TabsTrigger>}
           <TabsTrigger value="bordro">Tazminat Bordroları</TabsTrigger>
-          <TabsTrigger value="tahakkuk">Kesin tahakkuk dökümü</TabsTrigger>
+          <TabsTrigger value="tahakkuk">Tahakkuk dökümü</TabsTrigger>
           <TabsTrigger value="yuk">Tazminat Yükü</TabsTrigger>
         </TabsList>
-        {hesapAcik && <TabsContent forceMount value="hesap" className="flex flex-1 flex-col gap-3 data-[state=inactive]:hidden"><TazminatCalisma key={`${kayit?.id ?? "yeni"}-${kayit?.surum ?? yeniNo}`} kirliDegisti={setKirli} kayit={kayit} yeni={() => { if(!ayrilabilir())return;setKirli(false);setKayit(null);setYeniNo(n=>n+1); }} kaydedildi={b=>{setKirli(false);setKayit(b);setAy(b.cikisTarihi.slice(0,7));}} /></TabsContent>}
+        {hesapAcik && <TabsContent forceMount value="hesap" className="flex flex-1 flex-col gap-3 data-[state=inactive]:hidden"><TazminatCalisma key={`${kayit?.id ?? "yeni"}-${kayit?.surum ?? yeniNo}`} silindi={()=>{setKirli(false);setKayit(null);setYeniNo(n=>n+1);setSekme("bordro");}} kirliDegisti={setKirli} kayit={kayit} yeni={() => { if(!ayrilabilir())return;setKirli(false);setKayit(null);setYeniNo(n=>n+1); }} kaydedildi={b=>{setKirli(false);setKayit(b);setAy(b.cikisTarihi.slice(0,7));}} /></TabsContent>}
         <TabsContent value="bordro" className="flex flex-1 flex-col gap-3"><TazminatBordrolari donem={ay} donemDegisti={setAy} ac={b=>{if(!ayrilabilir())return;setKirli(false);setKayit(b);setSekme("hesap");}} /></TabsContent>
         <TabsContent value="tahakkuk" className="flex flex-1 flex-col gap-3">
-          <RaporGorunumu istek={ay ? { tur: "tazminat", yil: Number(ay.slice(0, 4)), ay: Number(ay.slice(5, 7)) } : null} bos="Bu ay kıdem ya da ihbar tazminatı doğan çıkış yok."
+          <RaporGorunumu duzenle={hesapAcik&&islemIzni("cikis.yaz")&&islemIzni("bordro.yaz")&&islemIzni("alan.ucret.degistir")?(pid,t)=>{void eskiAc(pid,t);}:undefined} duzenleniyor={duzenleniyor} istek={ay ? { tur: "tazminat", yil: Number(ay.slice(0, 4)), ay: Number(ay.slice(5, 7)) } : null} bos="Bu ay kıdem ya da ihbar tazminatı doğan çıkış yok."
             secim={<><span className="text-muted-foreground">Çıkış ayı</span><Input type="month" aria-label="Çıkış ayı" className="h-8 w-44" value={ay} onChange={(e) => setAy(e.target.value)} /></>} />
-          <BilgiSeridi>Yalnız kesinleşen tazminat bordroları ile önceki sürümde kaydedilmiş tahakkuklar gösterilir. Yeni çıkış hesapları öneridir. Vergiler MuhSGK'ya (muhtasar) katılır; net tutar Ödemeler &gt; Finans'ta "Bordro &amp; Hukuktan Çek" deyince tazminat ödemesi olur.</BilgiSeridi>
+          <BilgiSeridi>Eski çıkış kayıtları sizin tarafınızdan kesinleştirilmiş sayılmaz; onay durumu sütununda ayrılır. Satırdaki Düzenle ile taslağa alabilir, hesap ekranında değiştirebilir veya silebilirsiniz. Kesinleşen kayıtlar vergi ve ödeme planına kaynak olur; plan oluşması ödeme yapıldığı anlamına gelmez. Vergiler MuhSGK'ya (muhtasar) katılır; net tutar Ödemeler &gt; Finans'ta "Bordro &amp; Hukuktan Çek" ile ödeme planına alınır. Ödeme, Finans hareketi kaydedilince gerçekleşir.</BilgiSeridi>
         </TabsContent>
         <TabsContent value="yuk" className="flex flex-1 flex-col gap-3">
           <RaporGorunumu istek={tarih ? { tur: "karsilik", tarih } : null} bos="Bu tarihte çalışan yok."
@@ -63,7 +70,7 @@ export default function TazminatSayfa() {
   );
 }
 
-function RaporGorunumu({ istek, secim, bos }: { istek: RaporIstegi | null; secim: React.ReactNode; bos: string }) {
+function RaporGorunumu({ istek, secim, bos, duzenle, duzenleniyor }: { duzenle?:(pid:number,tarih:string)=>void; duzenleniyor?:boolean; istek: RaporIstegi | null; secim: React.ReactNode; bos: string }) {
   const { firma, firmalar } = useCalisma();
   const firmaId = firma?.id ?? null;
   const [rapor, setRapor] = useState<RaporTablosu | null>(null);
@@ -85,14 +92,14 @@ function RaporGorunumu({ istek, secim, bos }: { istek: RaporIstegi | null; secim
   }, [firmaId, anahtar]);
   useEffect(() => { void yukle(); }, [yukle]);
   useVeriTazele(yukle);
-  const kolonlar = useMemo<ColDef[]>(() => (rapor?.kolonlar ?? []).map((k) => ({
+  const kolonlar = useMemo<ColDef[]>(() => [...(rapor?.kolonlar ?? []).map((k) => ({
     field: k.alan, headerName: k.baslik, pinned: k.alan === "personel" || k.alan === "ad" ? "left" as const : undefined,
     ...(k.tur === "para"
       ? { ...SAYI_KOLONU, width: 136, valueFormatter: (p: { value: unknown }) => (p.value == null ? "" : tl(p.value as string)), comparator: (a: unknown, b: unknown) => Number(a ?? 0) - Number(b ?? 0) }
       : k.tur === "sayi" ? { ...SAYI_KOLONU, width: 100 }
       : k.tur === "tarih" ? { ...ORTA_KOLON, width: 124, valueFormatter: (p: { value: unknown }) => (p.value ? tarihGoster(String(p.value)) : "") }
       : { minWidth: k.alan === "not" ? 280 : 120, flex: 1 }),
-  })), [rapor]);
+  })), ...(duzenle?[{headerName:'İşlem',width:130,pinned:'right' as const,sortable:false,filter:false,cellRenderer:(p:{data?:Record<string,unknown>;node:{rowPinned?:string|null}})=>p.data&&!p.node.rowPinned?<Button size="sm" variant="ghost" disabled={duzenleniyor} onClick={()=>duzenle(Number(p.data!.personelId),String(p.data!.cikis))}>Düzenle</Button>:null}]:[])], [rapor,duzenle,duzenleniyor]);
   const cikti = async (bicim: "excel" | "pdf") => {
     if (!rapor || !istek) return;
     setMesgul(true);

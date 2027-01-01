@@ -279,6 +279,8 @@ export interface Api {
   "izin:gunOner": (tur: string, baslangic: string, bitis: string) => number;
   /** İşten çıkış: kayıtlı hesap (yoksa null), önizleme (yazmaz), kaydet (kartı da günceller), geri al, PDF döküm. */
   "cikis:getir": (personelId: number) => CikisHesabi | null;
+  "tazminat:eskiTaslak": (personelId:number,tarih:string) => TazminatBordrosu;
+  "tazminat:sil": (id:number,surum:number) => null;
   "tazminat:onizle": (girdi:TazminatGirdi) => TazminatHesabi;
   "tazminat:liste": (firmaId:number|null,donem:string) => TazminatBordrosu[];
   "tazminat:getir": (id:number) => TazminatBordrosu;
@@ -1168,7 +1170,7 @@ export const KANALLAR: readonly Kanal[] = [
   "kisi:liste", "kisi:tcAra", "kisi:kaydet", "kisi:sil", "kisi:istihdamlar", "kisi:ozlukListe", "kisi:ozlukEkle",
   "personel:iseGiris", "personel:nakil", "personel:gecmis", "personel:gecis", "personel:gecmisEkle", "personel:gecmisSil",
   "uygulama:veriKontrol", "uygulama:gunluk", "uygulama:gunlukGoster", "uygulama:temaModu", "uygulama:geriYukle", "izin:liste", "avans:liste", "izin:yillik", "izin:gunOner", "db:sema", "db:sorgu",
-  "tazminat:onizle", "tazminat:liste", "tazminat:getir", "tazminat:kaydet", "tazminat:durum",
+  "tazminat:eskiTaslak", "tazminat:sil", "tazminat:onizle", "tazminat:liste", "tazminat:getir", "tazminat:kaydet", "tazminat:durum",
   "cikis:getir", "cikis:onizle", "cikis:kaydet", "cikis:sil", "cikis:dokum", "beyanname:aphb", "beyanname:muhsgk", "beyanname:aphbXml", "beyanname:muhsgkXml", "beyanname:xmlToplu",
   "rapor:getir", "rapor:excel", "rapor:pdf", "terminal:pdf", "rapor:sablonlar", "rapor:sablonKaydet", "rapor:sablonSil",
   "sablon:liste", "sablon:ekle", "sablon:guncelle", "sablon:dosyaDegistir", "sablon:ac", "sablon:disaAktar", "sablon:sil", "sablon:alanlar",
@@ -1238,7 +1240,7 @@ export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
   "zirve:puantajAktar", "personel:yenidenGiris",
   "kisi:kaydet", "kisi:sil", "kisi:ozlukEkle", "personel:iseGiris", "personel:nakil", "personel:gecmisEkle", "personel:gecmisSil",
   "uygulama:geriYukle", "cikis:kaydet", "cikis:sil",
-  "tazminat:kaydet", "tazminat:durum",
+  "tazminat:eskiTaslak", "tazminat:sil", "tazminat:kaydet", "tazminat:durum",
   "sablon:ekle", "sablon:guncelle", "sablon:dosyaDegistir", "sablon:sil", "belge:uret", "ozluk:ekle", "ozluk:guncelle", "ozluk:sil", "ozluk:zorunluKaydet",
   "studyo:kaydet", "studyo:kopyala", "studyo:tarifKaydet", "studyo:tarifSil", "studyo:belgeKaydet", "studyo:belgeSil", "studyo:belgeOnayla", "studyo:evrakKaydet", "studyo:semaKaydet", "studyo:semaSil",
   "ice:uygula", "ice:eslesmeKaydet", "ice:eslesmeSil",

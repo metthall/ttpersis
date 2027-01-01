@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ColDef } from 'ag-grid-community';
-import { Check, FileSpreadsheet, FileText, Pencil, Plus, Save, Undo2 } from 'lucide-react';
+import { Check, FileSpreadsheet, FileText, Pencil, Plus, Save, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CIKIS_KODLARI } from '@bordro/db/tipler';
 import type { Personel, RaporTablosu, TazminatBordrosu, TazminatGirdi, TazminatHesabi } from '../../../../shared/api';
@@ -30,7 +30,7 @@ function ParaGirdi({etiket,deger,degisti,kapali=false}:{etiket:string;deger:numb
 }
 const Satir=({ad,deger}:{ad:string;deger:string})=><div className="flex justify-between gap-4 text-sm"><span className="text-muted-foreground">{ad}</span><span className="text-right tabular-nums">{deger}</span></div>;
 
-export function TazminatCalisma({kayit,kaydedildi,yeni,kirliDegisti}:{kayit:TazminatBordrosu|null;kaydedildi:(b:TazminatBordrosu)=>void;yeni:()=>void;kirliDegisti:(v:boolean)=>void}) {
+export function TazminatCalisma({kayit,kaydedildi,yeni,kirliDegisti,silindi}:{silindi:()=>void;kayit:TazminatBordrosu|null;kaydedildi:(b:TazminatBordrosu)=>void;yeni:()=>void;kirliDegisti:(v:boolean)=>void}) {
   const {firma,firmalar}=useCalisma(),salt=useSaltOkunur();
   const [kisiler,setKisiler]=useState<Personel[]>([]),[pid,setPid]=useState<string|null>(kayit?String(kayit.personelId):null);
   const [g,setG]=useState<TazminatGirdi|null>(kayit?.girdi??null),[h,setH]=useState<TazminatHesabi|null>(kayit?.hesap??null);
@@ -67,8 +67,12 @@ export function TazminatCalisma({kayit,kaydedildi,yeni,kirliDegisti}:{kayit:Tazm
   };
   const durum=async()=>{
     if(!kayit)return;
-    if(!confirm(kesin?'Bu tazminat bordrosu yeniden Taslak yapılsın mı?':'Tutarları kontrol ettiniz mi? Bordro kesinleşince arabulucuya alınabilir ve ödeme planlanabilir.'))return;
+    if(!confirm(kesin?'Tazminat taslağa alınsın mı? Ödenmemiş bağlı ödeme planları iptal edilip arabulucu anlaşması yeniden düzenlemeye açılacak.':'Tutarları kontrol ettiniz mi? Bordro kesinleşince arabulucuya alınabilir ve ödeme planlanabilir.'))return;
     setMesgul(true);try {const b=await window.api['tazminat:durum'](kayit.id,kayit.surum,kesin?'TASLAK':'KESINLESEN');kaydedildi(b);toast.success(kesin?'Bordro taslağa alındı':'Bordro kesinleşti');}catch(e){toast.error(hataMesaji(e));}finally{setMesgul(false);}
+  };
+  const sil=async()=>{
+    if(!kayit||!confirm('Tazminat bordrosu silinsin mi? İşten çıkış ve izin ücreti korunur. Ödenmemiş bağlı planlar iptal edilip arabulucu anlaşması yeniden düzenlemeye açılır.'))return;
+    setMesgul(true);try{await window.api['tazminat:sil'](kayit.id,kayit.surum);silindi();toast.success('Tazminat bordrosu silindi');}catch(e){toast.error(hataMesaji(e));}finally{setMesgul(false);}
   };
   return <>
     <FiltreCubugu>
@@ -79,6 +83,7 @@ export function TazminatCalisma({kayit,kaydedildi,yeni,kirliDegisti}:{kayit:Tazm
         <Button size="sm" variant="outline" onClick={yeni}><Plus/> Yeni hesap</Button>
         {!kapali&&<Button size="sm" disabled={!h||bekliyor||mesgul} onClick={()=>void kaydet()}><Save/> Taslak kaydet</Button>}
         {kayit&&!salt&&yazabilir()&&<Button size="sm" variant="outline" disabled={mesgul||bekliyor||kirli} onClick={()=>void durum()}>{kesin?<Undo2/>:<Check/>}{kesin?'Taslağa al':'Kesinleştir'}</Button>}
+        {kayit&&!salt&&yazabilir()&&<Button size="sm" variant="outline" disabled={mesgul} onClick={()=>void sil()}><Trash2/> Sil</Button>}
       </div>
     </FiltreCubugu>
     {!g?<BilgiSeridi>Personel seçin. Hesap ve taslak kaydı personelin çıkışını yapmaz. Aylık brüt, yemek ve teşvik önerilerini kontrol edip düzenleyin.</BilgiSeridi>:<>
@@ -121,7 +126,7 @@ export function TazminatCalisma({kayit,kaydedildi,yeni,kirliDegisti}:{kayit:Tazm
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><KpiKart etiket="Net kıdem" deger={tl(h.cikis.kidem?.net??'0')}/><KpiKart etiket="Net ihbar" deger={tl(h.cikis.ihbar?.vergi?.net??'0')}/><KpiKart etiket="Net tazminat toplamı" deger={para(h.netKurus)}/></div>
         {!!h.uyarilar.length&&<div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">{[...new Set(h.uyarilar)].map(u=><p key={u}>{u}</p>)}</div>}
-        <BilgiSeridi>İzin, maaş, mesai ve prim ücret bordrosundadır. Burada yalnız kıdem ve ihbar kaydedilir. Taslak ödeme üretmez; kesinleşen kayıt arabulucuya alınabilir.</BilgiSeridi>
+        <BilgiSeridi>İzin, maaş, mesai ve prim ücret bordrosundadır. Burada yalnız kıdem ve ihbar kaydedilir. Taslak ödeme üretmez; kesinleşen kayıt vergi ve ödeme planına kaynak olur. Finans’ta gerçekleşmiş ödeme yoksa taslağa alabilir veya silebilirsiniz. Kilitli ayda önce ücret bordrosu kilidini açın.</BilgiSeridi>
       </>}
     </>}
   </>;

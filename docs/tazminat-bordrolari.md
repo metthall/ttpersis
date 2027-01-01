@@ -31,7 +31,11 @@ Hesap `packages/motor` içindedir; ortalamanın Python referansı `python/bordro
 
 Kesinleşmede ücret ve ihbar vergi hesabının kaynak imzası saklanır. Kaynak değişirse farklı net sessizce kullanılmaz; kullanıcı tazminatı yeniden taslağa alıp kontrol ederek kesinleştirir. Yeniden girişte koruma önceki çalışma döneminin çıkış tarihiyle eşlenir.
 
-Eski tahakkukun yerine ilk taslak açılması ve kesin kaydın taslağa alınması, ödenmemiş doğrudan tazminat planlarını aynı işlemde iptal eder ve kayıtlı bordro sonucunu yeniler. Ödeme varsa hareket düzeltilmeden tahakkuk değişmez. Arabulucu anlaşmasına alınmış tazminatta önce anlaşma düzenlemeye açılmalıdır. Gerçekleşmiş arabulucu ödemesinde anlaşma/taksit değişikliği de reddedilir.
+Eski tahakkukun yerine ilk taslak açılması ve kesin kaydın taslağa alınması, ödenmemiş doğrudan tazminat planlarını aynı işlemde iptal eder ve kayıtlı bordro sonucunu yeniler. Ödeme varsa hareket düzeltilmeden tahakkuk değişmez. Arabulucu anlaşmasına alınmış tazminat, gerçekleşmiş ödeme yoksa doğrudan taslağa alınabilir veya silinebilir: bağlı anlaşma GÖRÜŞME durumuna döner ve ödenmemiş planlar aynı işlemde iptal edilir. Gerçekleşmiş arabulucu/tazminat ödemesinde değişiklik ve silme reddedilir. Bordro kilidi ayrıca korunur; kilitli ayda önce bordro kilidi açılır.
+
+Eski çıkış kayıtları kullanıcı tarafından kesinleştirilmiş kabul edilmez; Tahakkuk dökümünde “Eski kayıt · onay bekliyor” olarak görünür. Bu tarihsel tutarlar uyumluluk için mevcut tahakkuk kaynaklarında kalır; yeni kesinleştirme yapılmış anlamına gelmez. Satırdaki Düzenle, eski kaydı kullanıcı onayıyla bağımsız taslağa çevirir ve o kaydın etkin tazminat tahakkukunu kaldırır. Giydirilmiş brüt başlangıçta aylık brüt alanına, yemek sıfır ve teşvikler dışarıda olacak şekilde taşınır; açıklamada bileşenlerin ayrıştırılması istenir.
+
+Hesap ekranındaki Sil, bağımsız tazminat kaydını kaldırır; personelin çıkışını ve izin ücretini korur. Eski kayıttan dönüştürülmüş tazminat silinince önceki tahakkuk yeniden doğmaz. Çıkış/arşiv kaydının öneri işareti ve tüm silme/bağlantı değişiklikleri denetim izine yazılır. Kesinleştirme vergi, arabulucu ve ödeme planına kaynak oluşturur; gerçekleşmiş ödeme anlamına gelmez.
 
 ## Arabulucu ve dönem
 

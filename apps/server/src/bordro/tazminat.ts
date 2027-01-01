@@ -66,13 +66,26 @@ async function ayKontrol(q:Sorgulayici,firma:number,donem:string,pid:number) {
   if(r.rows.some(d=>d.durum==='KİLİTLİ')||kisi) throw new HttpHatasi(409,'ay-kilitli','İlgili ücret bordrosunun kilidini açmadan tazminat değiştirilemez');
 }
 
-async function bagKontrol(q:Sorgulayici,pid:number,donem:string) {
-  if((await q.query(`SELECT 1 FROM arabuluculuk a JOIN arabuluculuk_kalem k ON k.arabuluculuk_id=a.id
-    WHERE a.personel_id=$1 AND a.bordro_donemi=$2 AND a.durum IN ('ANLAŞMA','KAPANDI')
-    AND k.yon='HAKEDİŞ' AND k.tur IN ('KIDEM','IHBAR') AND k.tutar_kurus>0`,[pid,donem])).rowCount)
-    throw new HttpHatasi(409,'arabulucu-bagli','Önce bağlı arabulucu anlaşmasını yeniden düzenlemeye açın; sonra tazminatı taslağa alın');
-  if((await q.query(`SELECT 1 FROM finans_odeme WHERE personel_id=$1 AND donem=$2 AND tur IN ('TAZMINAT','ARABULUCULUK') AND odenen_kurus>0`,[pid,donem])).rowCount)
-    throw new HttpHatasi(409,'odeme-var','Tazminat ödemesi var; ödeme kaydı düzeltilmeden tahakkuk değiştirilemez');
+async function bagKontrol(q:Sorgulayici,k:Kimlik,ip:string|null,pid:number,donem:string) {
+  const arablar=(await q.query<{id:number;durum:string}>(`SELECT a.id,a.durum FROM arabuluculuk a
+    WHERE a.personel_id=$1 AND COALESCE(a.bordro_donemi,to_char(COALESCE(a.anlasma_tarihi,a.basvuru_tarihi),'YYYY-MM'))=$2
+    AND a.durum IN ('ANLAŞMA','KAPANDI') AND EXISTS (SELECT 1 FROM arabuluculuk_kalem ak WHERE ak.arabuluculuk_id=a.id
+      AND ak.yon='HAKEDİŞ' AND ak.tur IN ('KIDEM','IHBAR') AND ak.tutar_kurus>0) FOR UPDATE`,[pid,donem])).rows;
+  const vadeler=(await q.query<{id:number}>('SELECT id FROM arabuluculuk_vade WHERE arabuluculuk_id=ANY($1::bigint[])',[arablar.map(a=>a.id)])).rows;
+  const anahtarlar=[...arablar.flatMap(a=>[`ARABULUCULUK:tek:${a.id}`,`ARABULUCU_UCRET:arab:${a.id}`]),...vadeler.map(v=>`ARABULUCULUK:vade:${v.id}`)];
+  const planlar=(await q.query<{id:number;durum:string;odenen_kurus:number}>(`SELECT f.id,f.durum,f.odenen_kurus FROM finans_odeme f WHERE
+    (f.personel_id=$1 AND f.donem=$2 AND f.tur IN ('TAZMINAT','ARABULUCULUK'))
+    OR f.kaynak_anahtar=ANY($3::text[]) FOR UPDATE`,[pid,donem,anahtarlar])).rows;
+  if(planlar.some(p=>Number(p.odenen_kurus)>0)||(await q.query('SELECT 1 FROM finans_hareket WHERE odeme_id=ANY($1::bigint[]) AND tutar_kurus>0',[planlar.map(p=>p.id)])).rowCount)
+    throw new HttpHatasi(409,'odeme-var','Finans’ta gerçekleşmiş tazminat/arabulucu ödemesi var; tazminat değiştirilemez veya silinemez.');
+  for(const p of planlar.filter(p=>p.durum!=='IPTAL')) {
+    await q.query("UPDATE finans_odeme SET durum='IPTAL',aciklama='Tazminat yeniden düzenlemeye açıldı; ödeme planını yeniden aktarın',guncelleme=now() WHERE id=$1",[p.id]);
+    await denetimYaz(q,{kullanici:k.kullaniciAdi,tablo:'finans_odeme',kayitId:p.id,islem:'GÜNCELLE',eski:{durum:p.durum},yeni:{durum:'IPTAL'},ip});
+  }
+  for(const a of arablar) {
+    await q.query("UPDATE arabuluculuk SET durum='GÖRÜŞME',guncelleme=now() WHERE id=$1",[a.id]);
+    await denetimYaz(q,{kullanici:k.kullaniciAdi,tablo:'arabuluculuk',kayitId:a.id,islem:'GÜNCELLE',eski:{durum:a.durum},yeni:{durum:'GÖRÜŞME',neden:'Tazminat yeniden düzenlemeye açıldı'},ip});
+  }
 }
 
 async function bordroYenile(q:Sorgulayici,k:Kimlik,ip:string|null,firma:number,pid:number,donem:string) {
@@ -101,7 +114,7 @@ export function tazminatKaydet(db:Havuz,k:Kimlik,ip:string|null,g:TazminatGirdi,
     const eski=id?await tazminatGetir(q,k,id):null;
     if(eski&&(eski.personelId!==g.personelId||eski.surum!==surum)) throw new HttpHatasi(409,'surum-farki','Kayıt değişti; listeyi yenileyin');
     if(eski?.durum==='KESINLESEN') throw new HttpHatasi(409,'kesinlesen','Önce Taslağa al düğmesini kullanın');
-    for(const d of aylar) await bagKontrol(q,g.personelId,d);
+    for(const d of aylar) await bagKontrol(q,k,ip,g.personelId,d);
     if((await q.query(`SELECT 1 FROM tazminat_bordrosu WHERE personel_id=$1
       AND date_trunc('month',cikis_tarihi::timestamp)=date_trunc('month',$2::date::timestamp)
       AND ($3::bigint IS NULL OR id<>$3)`,[g.personelId,g.cikis.cikisTarihi,id])).rowCount) throw new HttpHatasi(409,'kayit-var','Bu kişi ve ay için tazminat bordrosu var; listeden düzenleyin');
@@ -135,7 +148,7 @@ export function tazminatDurum(db:Havuz,k:Kimlik,ip:string|null,id:number,surum:n
     const b=await tazminatGetir(q,k,id);
     if(b.surum!==surum) throw new HttpHatasi(409,'surum-farki','Kayıt değişti; listeyi yenileyin');
     if(b.durum===durum) return b;
-    await bagKontrol(q,b.personelId,donem);
+    await bagKontrol(q,k,ip,b.personelId,donem);
     let hesap=b.hesap;
     if(durum==='KESINLESEN') {
       hesap=await tazminatHesapla(q,b.girdi);
@@ -150,4 +163,54 @@ export function tazminatDurum(db:Havuz,k:Kimlik,ip:string|null,id:number,surum:n
     await bordroYenile(q,k,ip,b.firmaId,b.personelId,donem);
     return tazminatGetir(q,k,id);
   });
+}
+
+/** Tazminatı kaldırmak işten çıkışı veya izin ücretini kaldırmaz. */
+export function tazminatSil(db:Havuz,k:Kimlik,ip:string|null,id:number,surum:number):Promise<void> {
+  return islem(db,async q=>{
+    const ilk=await tazminatGetir(q,k,id),donem=ilk.cikisTarihi.slice(0,7);
+    await ayKontrol(q,ilk.firmaId,donem,ilk.personelId);
+    await q.query('SELECT id FROM personel WHERE id=$1 FOR UPDATE',[ilk.personelId]);
+    await q.query('SELECT id FROM tazminat_bordrosu WHERE id=$1 FOR UPDATE',[id]);
+    const b=await tazminatGetir(q,k,id);
+    if(b.surum!==surum) throw new HttpHatasi(409,'surum-farki','Kayıt değişti; listeyi yenileyin');
+    await bagKontrol(q,k,ip,b.personelId,donem);
+    // Eski çıkıştaki tahakkuk, bağımsız kayıt silinince kendiliğinden geri gelmesin.
+    const cikislar=(await q.query('SELECT * FROM cikis_kaydi WHERE personel_id=$1 AND cikis_tarihi=$2 FOR UPDATE',[b.personelId,b.cikisTarihi])).rows;
+    for(const c of cikislar) {
+      await q.query('UPDATE cikis_kaydi SET tazminat_oneri=TRUE WHERE id=$1',[c.id]);
+      await denetimYaz(q,{kullanici:k.kullaniciAdi,tablo:'cikis_kaydi',kayitId:c.id,islem:'GÜNCELLE',eski:{tazminat_oneri:c.tazminat_oneri},yeni:{tazminat_oneri:true},ip});
+    }
+    const arsivler=(await q.query("SELECT id,cikis_kaydi FROM istihdam_gecmisi WHERE personel_id=$1 AND cikis_kaydi->>'cikis_tarihi'=$2 FOR UPDATE",[b.personelId,b.cikisTarihi])).rows;
+    for(const a of arsivler) {
+      const yeni={...a.cikis_kaydi,tazminat_oneri:true};
+      await q.query('UPDATE istihdam_gecmisi SET cikis_kaydi=$2 WHERE id=$1',[a.id,JSON.stringify(yeni)]);
+      await denetimYaz(q,{kullanici:k.kullaniciAdi,tablo:'istihdam_gecmisi',kayitId:a.id,islem:'GÜNCELLE',eski:{cikis_kaydi:a.cikis_kaydi},yeni:{cikis_kaydi:yeni},ip});
+    }
+    await q.query('DELETE FROM tazminat_bordrosu WHERE id=$1 AND surum=$2',[id,surum]);
+    await denetimYaz(q,{kullanici:k.kullaniciAdi,tablo:'tazminat_bordrosu',kayitId:id,islem:'SİL',eski:b,ip});
+    await bordroYenile(q,k,ip,b.firmaId,b.personelId,donem);
+  });
+}
+
+/** Eski çıkış kaydı kullanıcı isteğiyle düzenlenebilir taslağa dönüştürülür. */
+export async function tazminatEskiTaslak(db:Havuz,k:Kimlik,ip:string|null,pid:number,tarih:string):Promise<TazminatBordrosu> {
+  await tazminatPersonelYetki(db,k,pid);
+  const mevcut=(await db.query<{id:number}>('SELECT id FROM tazminat_bordrosu WHERE personel_id=$1 AND cikis_tarihi=$2',[pid,tarih])).rows[0];
+  if(mevcut) {
+    const b=await tazminatGetir(db,k,mevcut.id);
+    return b.durum==='TASLAK'?b:tazminatDurum(db,k,ip,b.id,b.surum,'TASLAK');
+  }
+  const eski=(await db.query<{g:Record<string,unknown>}>(`SELECT to_jsonb(c) AS g FROM cikis_kaydi c WHERE personel_id=$1 AND cikis_tarihi=$2::date
+    UNION ALL SELECT cikis_kaydi FROM istihdam_gecmisi WHERE personel_id=$1 AND cikis_kaydi->>'cikis_tarihi'=$2::text`,[pid,tarih])).rows[0]?.g;
+  if(!eski) throw new HttpHatasi(404,'bulunamadi','Eski çıkış kaydı bulunamadı');
+  const g:TazminatGirdi={personelId:pid,hesapAyiDahil:false,aylikBrutKurus:Number(eski.giydirilmis_brut_kurus),yemekKurus:0,
+    cikis:{cikisTarihi:tarih,cikisKodu:String(eski.cikis_kodu),kidemBaslangic:String(eski.kidem_baslangic).slice(0,10),
+      kidemHak:eski.kidem_hak==null?Number(eski.kidem_brut_kurus)>0:Boolean(eski.kidem_hak),
+      ihbarHak:eski.ihbar_hak==null?Number(eski.ihbar_kurus)>0:Boolean(eski.ihbar_hak),ihbarGun:eski.ihbar_gun==null?null:Number(eski.ihbar_gun),
+      aciklama:'Eski çıkıştan taslak: giydirilmiş brüt başlangıçta aylık brüte alındı; ücret/yemek/teşvik bileşenlerini kontrol edin.'}};
+  const h=await tazminatHesapla(db,{...g,aylikBrutKurus:g.aylikBrutKurus||null});
+  g.aylikBrutKurus=g.aylikBrutKurus||h.aylikBrutKurus;
+  g.primAylar=h.primAylar.map(a=>({...a,dahil:false}));
+  return tazminatKaydet(db,k,ip,g,null,null);
 }

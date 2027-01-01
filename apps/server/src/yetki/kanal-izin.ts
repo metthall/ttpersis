@@ -10,6 +10,8 @@ const G = (...gerek: string[]): KanalIzni => ({ gerek });
 export const KANAL_IZIN: Record<string, KanalIzni> = {
   "maasOdeme:donemBloke": G('finans.yaz'),
   "finans:maasDagilimi": G('finans.oku','alan.ucret'),
+  "tazminat:eskiTaslak": G("cikis.yaz","bordro.yaz","alan.ucret.degistir"),
+  "tazminat:sil": G("cikis.yaz","bordro.yaz","alan.ucret.degistir"),
   "tazminat:onizle": G("cikis.oku","bordro.oku","alan.ucret"),
   "tazminat:liste": G("cikis.oku","bordro.oku","alan.ucret"),
   "tazminat:getir": G("cikis.oku","bordro.oku","alan.ucret"),

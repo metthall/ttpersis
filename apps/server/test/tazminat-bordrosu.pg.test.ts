@@ -3,7 +3,7 @@ import { afterAll,beforeAll,describe,expect,it } from 'vitest';
 import { havuzOlustur,islem,migrasyonUygula,pgYapilandirmasi,type Havuz } from '@bordro/db-pg';
 import type { Kimlik } from '../src/kimlik.js';
 import type { TazminatGirdi } from '@bordro/db/tazminat-tipler';
-import { tazminatHesapla,tazminatKaydet,tazminatDurum,tazminatListe } from '../src/bordro/tazminat.js';
+import { tazminatHesapla,tazminatKaydet,tazminatDurum,tazminatListe,tazminatEskiTaslak,tazminatSil } from '../src/bordro/tazminat.js';
 import { cikisKaydet } from '../src/bordro/cikis.js';
 import { bordroGetir,donemAc,puantajYaz } from '../src/bordro/servis.js';
 import { hukukKanallari } from '../src/rpc/hukuk.js';
@@ -58,7 +58,14 @@ describe.skipIf(process.env.TT_IZOLE_DENEME!=='1')('Bağımsız tazminat ve öde
     const arab={personelId:pid,basvuruTarihi:'2026-12-16',durum:'ANLAŞMA',anlasmaTarihi:'2027-01-05',anlasmaTutarKurus:net,bordroDonemi:'2026-12',arabulucuUcretKurus:null,kalemler,vadeler:[{vadeTarihi:'2027-01-10',tutarKurus:ilk},{vadeTarihi:'2027-02-10',tutarKurus:net-ilk}]};
     const arabId=await hukukKanallari.arabuluculukKaydet(db,k,[firma,arab],null);
     const b=(await tazminatListe(db,k,firma,'2026-12'))[0]!;
-    await expect(tazminatDurum(db,k,null,b.id,b.surum,'TASLAK')).rejects.toThrow('arabulucu');
+    await finansKanallari.senkronize(db,k,[firma,2026,12],null);
+    const eskiPlanlar=(await db.query("SELECT id FROM finans_odeme WHERE personel_id=$1 AND tur='ARABULUCULUK' AND durum<>'IPTAL'",[pid])).rows.map(p=>p.id);
+    expect(eskiPlanlar).toHaveLength(2);
+    const taslak=await tazminatDurum(db,k,null,b.id,b.surum,'TASLAK');
+    expect((await db.query("SELECT count(*)::int AS n FROM finans_odeme WHERE id=ANY($1::bigint[]) AND durum<>'IPTAL'",[eskiPlanlar])).rows[0].n).toBe(0);
+    expect((await db.query('SELECT durum FROM arabuluculuk WHERE id=$1',[arabId])).rows[0].durum).toBe('GÖRÜŞME');
+    await tazminatDurum(db,k,null,taslak.id,taslak.surum,'KESINLESEN');
+    await hukukKanallari.arabuluculukKaydet(db,k,[firma,{...arab,id:arabId}],null);
     await finansKanallari.senkronize(db,k,[firma,2026,12],null);
     const planlar=(await db.query(`SELECT id,tutar_kurus FROM finans_odeme WHERE personel_id=$1 AND tur='ARABULUCULUK' AND durum<>'IPTAL' ORDER BY id`,[pid])).rows;
     expect(planlar).toHaveLength(2);
@@ -70,6 +77,9 @@ describe.skipIf(process.env.TT_IZOLE_DENEME!=='1')('Bağımsız tazminat ve öde
     expect((await odemeMutabakatlari(db,firma,'2026-12')).odeme.get(pid)).toBe(net);
     await expect(hukukKanallari.arabuluculukKaydet(db,k,[firma,{...arab,id:arabId,durum:'GÖRÜŞME'}],null)).rejects.toMatchObject({kod:'odeme-var'});
     expect((await db.query('SELECT count(*)::int AS n FROM arabuluculuk_vade WHERE arabuluculuk_id=$1',[arabId])).rows[0].n).toBe(2);
+    const odenmis=(await tazminatListe(db,k,firma,'2026-12')).find(x=>x.id===b.id)!;
+    await expect(tazminatDurum(db,k,null,odenmis.id,odenmis.surum,'TASLAK')).rejects.toMatchObject({kod:'odeme-var'});
+    await expect(tazminatSil(db,k,null,odenmis.id,odenmis.surum)).rejects.toMatchObject({kod:'odeme-var'});
   });
   it('yeni çıkış kaydı tazminat önerisidir; izin ücreti korunur',async()=>{
     await cikisKaydet(db,'test',null,merkez,{cikisTarihi:'2026-12-20',cikisKodu:'04',kidemHak:true,ihbarHak:true,izinGun:'5'});
@@ -83,9 +93,18 @@ describe.skipIf(process.env.TT_IZOLE_DENEME!=='1')('Bağımsız tazminat ve öde
     await db.query('UPDATE cikis_kaydi SET tazminat_oneri=FALSE WHERE personel_id=$1',[merkez]);
     await finansKanallari.senkronize(db,k,[firma,2026,12],null);
     const plan=(await db.query(`SELECT id FROM finans_odeme WHERE personel_id=$1 AND tur='TAZMINAT' AND durum<>'IPTAL'`,[merkez])).rows[0];expect(plan).toBeTruthy();
-    await tazminatKaydet(db,k,null,{...g(),personelId:merkez,cikis:{...g().cikis,cikisTarihi:'2026-12-20'}},null,null);
+    const b=await tazminatEskiTaslak(db,k,null,merkez,'2026-12-20');
+    expect(b.durum).toBe('TASLAK');
+    expect(b.girdi.primAylar!.every(a=>!a.dahil)).toBe(true);
     expect((await db.query('SELECT durum FROM finans_odeme WHERE id=$1',[plan.id])).rows[0].durum).toBe('IPTAL');
     const c=(await db.query(`SELECT * FROM ${CIKISLAR_PG} c WHERE c.personel_id=$1`,[merkez])).rows[0];expect(c.ihbar_kurus).toBe(0);expect(c.izin_kurus).toBeGreaterThan(0);
+    const kesin=await tazminatDurum(db,k,null,b.id,b.surum,'KESINLESEN');
+    await expect(tazminatSil(db,k,null,b.id,b.surum)).rejects.toMatchObject({kod:'surum-farki'});
+    await tazminatSil(db,k,null,kesin.id,kesin.surum);
+    expect((await db.query('SELECT count(*)::int AS n FROM tazminat_bordrosu WHERE id=$1',[b.id])).rows[0].n).toBe(0);
+    const kalan=(await db.query(`SELECT * FROM ${CIKISLAR_PG} c WHERE c.personel_id=$1`,[merkez])).rows[0];
+    expect(kalan.kidem_brut_kurus).toBe(0);expect(kalan.ihbar_kurus).toBe(0);expect(kalan.izin_kurus).toBeGreaterThan(0);
+    expect((await db.query('SELECT isten_cikis::text AS tarih FROM personel WHERE id=$1',[merkez])).rows[0].tarih).toBe('2026-12-20');
   });
   it('iki kişilik maaşta kısmi ödeme kişiyle tam eşlenir; hatalı dağılım reddedilir ve silme bakiyeyi geri getirir',async()=>{
     const f=(await db.query(`INSERT INTO firma(kod,unvan) VALUES('MP','Örnek Maaş Firması') RETURNING id`)).rows[0].id;
@@ -112,5 +131,8 @@ describe.skipIf(process.env.TT_IZOLE_DENEME!=='1')('Bağımsız tazminat ve öde
     const bd=await bordroGetir(db,firma,2026,12,p),eski=bd.satirlar.find(s=>s.personelId===p&&s.istihdamId!==null)!;expect(eski).toBeTruthy();
     expect(eski.sonuc!.tazminat).toEqual(JSON.parse(kesin.hesap.kaynakImzasi).ihbar);
     await expect(puantajYaz(db,'test',null,firma,2026,12,[{personelId:p,istihdamId:eski.istihdamId,puantaj:{...eski.puantaj,ucretKurus:5000000}}],false)).rejects.toMatchObject({kod:'tazminat-kaynak-degisti'});
+    await tazminatSil(db,k,null,kesin.id,kesin.surum);
+    expect((await db.query("SELECT cikis_kaydi->>'tazminat_oneri' AS oneri FROM istihdam_gecmisi WHERE id=$1",[eski.istihdamId])).rows[0].oneri).toBe('true');
+    expect((await db.query(`SELECT * FROM ${CIKISLAR_PG} c WHERE c.personel_id=$1 AND c.cikis_tarihi='2026-12-10'`,[p])).rows[0].ihbar_kurus).toBe(0);
   });
 });

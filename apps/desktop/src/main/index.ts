@@ -86,7 +86,7 @@ const SIRALI_YAZMALAR: ReadonlySet<Kanal> = new Set([
   "aktarim:eslesmeKaydet", "aktarim:eslesmeSil",
   "zirve:puantajAktar", "personel:yenidenGiris", "kisi:kaydet", "kisi:sil", "kisi:ozlukEkle", "personel:iseGiris", "personel:nakil", "personel:gecmisEkle", "personel:gecmisSil",
   "uygulama:geriYukle", "cikis:kaydet", "cikis:sil",
-  "tazminat:kaydet", "tazminat:durum",
+  "tazminat:eskiTaslak", "tazminat:sil", "tazminat:kaydet", "tazminat:durum",
   "ice:uygula", "ice:eslesmeKaydet", "ice:eslesmeSil", "marka:kaydet", "marka:logoSil",
   "pdks:uygula", "pdks:aktarimSil", "pdks:eslestir", "pdks:eslesmeKaydet", "pdks:eslesmeSil", "pdks:kadroTasi", "puantaj:normKadroAta", "puantaj:kadroKarar",
   "norm:hedefKaydet", "norm:donemKopyala", "norm:gorevKaydet", "norm:gorevSil", "norm:talepKaydet", "norm:talepSil", "norm:excelUygula",
@@ -194,6 +194,8 @@ const sunucuyaOzgu = (ad: string): never => { throw new Error(`${ad} yalnız sun
 const isleyiciler: Isleyiciler = {
   "maasOdeme:donemBloke": () => sunucuyaOzgu('Dönem maaş blokesi'),
   "finans:maasDagilimi": () => sunucuyaOzgu('Kişi bazında finans eşlemesi'),
+  "tazminat:eskiTaslak": () => sunucuyaOzgu('Tazminat bordrosu'),
+  "tazminat:sil": () => sunucuyaOzgu('Tazminat bordrosu'),
   "tazminat:onizle": () => sunucuyaOzgu('Tazminat bordrosu'),
   "tazminat:liste": () => sunucuyaOzgu('Tazminat bordrosu'),
   "tazminat:getir": () => sunucuyaOzgu('Tazminat bordrosu'),
