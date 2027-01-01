@@ -283,12 +283,12 @@ export function ayGorevleriniCoz(
   const sonSure = ayGunSayisi - oncekiGun + 1;
   if (sonSure > 0) hamParcalar.push({ gun: sonSure, ...aktif });
 
-  // Ardışık aynı (gorev, unvan) parçalarını birleştir.
+  // Unvan değişikliği prim rolünü değiştirmiyorsa yeni bir hak ediş oluşturmaz.
   const parcalar: Array<{ gun: number; gorev: PrimGorevi; unvan: string }> = [];
   for (const h of hamParcalar) {
     const gorev = h.primRolu ?? gorevBul(h.unvan, magazada);
     const son = parcalar.at(-1);
-    if (son && son.gorev === gorev && son.unvan === h.unvan) son.gun += h.gun;
+    if (son && son.gorev === gorev) { son.gun += h.gun; son.unvan = h.unvan; }
     else parcalar.push({ gun: h.gun, gorev, unvan: h.unvan });
   }
   if (parcalar.length === 1) return [{ gorev: parcalar[0]!.gorev, unvan: parcalar[0]!.unvan, primGunu: toplamPrimGunu }];
@@ -302,6 +302,23 @@ export function ayGorevleriniCoz(
     dagitilan += primGunu;
     return { gorev: p.gorev, unvan: p.unvan, primGunu };
   });
+}
+
+/** Eski kadrolardaki yalnız unvan yüzünden bölünmüş otomatik müdürlükleri okurken de birleştirir. */
+export function otomatikMudurGorevleriniBirlestir<T extends PrimGorevKaydi>(gorevler: T[]): T[] {
+  const sonuc: T[] = [], gruplar = new Map<string, T>();
+  for (const g of gorevler) {
+    const kopya = { ...g };
+    // Elle tanımlanmış görevler ve mağazası henüz çözülemeyen kayıtlar korunur.
+    if (g.elle || g.gorev !== "MUDUR" || g.magazaId === null) { sonuc.push(kopya); continue; }
+    const anahtar = JSON.stringify([g.magazaId, g.ucretKurus, g.primYuzdesi ?? 100, g.elleCarpan ?? null]);
+    const onceki = gruplar.get(anahtar);
+    if (onceki && onceki.primGunu + g.primGunu <= 30) {
+      onceki.primGunu += g.primGunu;
+      onceki.unvan = g.unvan;
+    } else { sonuc.push(kopya); gruplar.set(anahtar, kopya); }
+  }
+  return sonuc;
 }
 
 /** Görev, kadro yeri, ücret ve prim gününü bordrodan ve tarihli görev geçmişinden alır. Elle düzenlenmiş kişilere dokunmaz. */
@@ -634,11 +651,11 @@ export async function ayGetir(q: Q, yil: number, ay: number, parametreEzme?: Pri
   const satirlar: PrimKisiSatiri[] = [], digerKisiler: PrimAyi["digerKisiler"] = [];
   const kalanBorc = new Map(borclar);
   for (const k of herkes) {
-    const g: PrimGorevKaydi[] = (gorevler.get(k.id) ?? []).map((x) => ({
+    const g = otomatikMudurGorevleriniBirlestir((gorevler.get(k.id) ?? []).map((x): PrimGorevKaydi => ({
       gorev: x.gorev, unvan: x.unvan, elle: x.elle, ucretKurus: n(x.ucret_kurus), primGunu: x.prim_gunu, primYuzdesi: x.prim_yuzdesi == null ? 100 : Number(x.prim_yuzdesi),
       magazaId: x.gorev === "BOLGE" ? null : (nn(x.magaza_id) ?? lokMagaza.get(n(x.lokasyon_id)) ?? null),
       bolge: x.gorev === "BOLGE" ? (x.bolge ?? bolgeAnahtari.get(sade(k.ad)) ?? null) : null,
-    }));
+    })));
     const st = satislar.get(k.id) ?? [], kt = kotalar.get(k.id) ?? [], on = onlinelar.get(k.id) ?? [], dg = degisiklikler.get(k.id) ?? [];
     if (kapsamLokasyonlari !== null && kapsamLokasyonlari.size > 0) {
       const onayliMi = onayli.has(k.id);
@@ -1116,8 +1133,8 @@ export async function mkdAta(
   const magaza = (await q.query<{ id: number; ad: string; lokasyon_id: number | null }>("SELECT id, ad, lokasyon_id FROM prim_magaza WHERE id = $1 AND calisma_id = $2", [magazaId, c.id])).rows[0];
   if (!magaza) throw new HttpHatasi(422, "gecersiz-girdi", "Mağaza bu ayın listesinde yok");
   const lokMagaza = await calismaLokMagazaHaritasi(q, c.id);
-  const mevcut = (await q.query<{ gorev: PrimGorevi; unvan: string; magaza_id: number | null; lokasyon_id: number | null; bolge: string | null; ucret_kurus: number; prim_gunu: number; prim_yuzdesi: string | number }>(
-    "SELECT gorev, unvan, magaza_id, lokasyon_id, bolge, ucret_kurus, prim_gunu, prim_yuzdesi FROM prim_gorev WHERE calisma_id = $1 AND personel_id = $2 ORDER BY id",
+  const mevcut = (await q.query<{ gorev: PrimGorevi; unvan: string; magaza_id: number | null; lokasyon_id: number | null; bolge: string | null; ucret_kurus: number; prim_gunu: number; prim_yuzdesi: string | number; elle: boolean }>(
+    "SELECT gorev, unvan, magaza_id, lokasyon_id, bolge, ucret_kurus, prim_gunu, prim_yuzdesi, elle FROM prim_gorev WHERE calisma_id = $1 AND personel_id = $2 ORDER BY id",
     [c.id, personelId],
   )).rows;
   let ucretKurus = mevcut[0] ? n(mevcut[0].ucret_kurus) : 0;
@@ -1133,7 +1150,7 @@ export async function mkdAta(
   const rolVarsayilanUnvan = gorev === "MUDUR" ? "Mağaza Müdürü" : gorev === "KASA" ? "Kasa Sorumlusu" : "Depo Sorumlusu";
   const cozMagazaId = (x: (typeof mevcut)[number]) => nn(x.magaza_id) ?? (x.gorev === "BOLGE" || x.lokasyon_id === null ? null : (lokMagaza.get(n(x.lokasyon_id)) ?? null));
   const yeniListe: Array<{ gorev: PrimGorevi; unvan: string; magazaId: number | null; lokasyonId: number | null; bolge: string | null; ucretKurus: number; primGunu: number; primYuzdesi: number }> =
-    mevcut.filter((x) => x.gorev !== "DIGER").map((x) => ({
+    otomatikMudurGorevleriniBirlestir(mevcut.filter((x) => x.gorev !== "DIGER").map((x) => ({
       gorev: x.gorev,
       unvan: x.unvan,
       magazaId: cozMagazaId(x),
@@ -1142,7 +1159,8 @@ export async function mkdAta(
       ucretKurus: n(x.ucret_kurus),
       primGunu: x.prim_gunu,
       primYuzdesi: x.prim_yuzdesi == null ? 100 : Number(x.prim_yuzdesi),
-    }));
+      elle: x.elle,
+    })));
   const yuzdeGecerli = (v: number | null) => (v !== null ? Math.min(200, Math.max(0, v)) : 100);
   const varIdx = yeniListe.findIndex((x) => x.gorev === gorev && x.magazaId === magazaId);
   if (varIdx < 0) {
@@ -1189,18 +1207,20 @@ export async function mkdKaldir(
   const magaza = (await q.query<{ id: number; ad: string; lokasyon_id: number | null }>("SELECT id, ad, lokasyon_id FROM prim_magaza WHERE id = $1 AND calisma_id = $2", [magazaId, c.id])).rows[0];
   if (!magaza) throw new HttpHatasi(422, "gecersiz-girdi", "Mağaza bu ayın listesinde yok");
   const lokMagaza = await calismaLokMagazaHaritasi(q, c.id);
-  const mevcut = (await q.query<{ gorev: PrimGorevi; unvan: string; magaza_id: number | null; lokasyon_id: number | null; bolge: string | null; ucret_kurus: number; prim_gunu: number; prim_yuzdesi: string | number }>(
-    "SELECT gorev, unvan, magaza_id, lokasyon_id, bolge, ucret_kurus, prim_gunu, prim_yuzdesi FROM prim_gorev WHERE calisma_id = $1 AND personel_id = $2 ORDER BY id",
+  const mevcut = (await q.query<{ gorev: PrimGorevi; unvan: string; magaza_id: number | null; lokasyon_id: number | null; bolge: string | null; ucret_kurus: number; prim_gunu: number; prim_yuzdesi: string | number; elle: boolean }>(
+    "SELECT gorev, unvan, magaza_id, lokasyon_id, bolge, ucret_kurus, prim_gunu, prim_yuzdesi, elle FROM prim_gorev WHERE calisma_id = $1 AND personel_id = $2 ORDER BY id",
     [c.id, personelId],
   )).rows;
   const cozMagazaId = (x: (typeof mevcut)[number]) => nn(x.magaza_id) ?? (x.gorev === "BOLGE" || x.lokasyon_id === null ? null : (lokMagaza.get(n(x.lokasyon_id)) ?? null));
-  const kalan = mevcut.filter((x) => !(x.gorev === gorev && cozMagazaId(x) === magazaId));
+  const kalan = otomatikMudurGorevleriniBirlestir(mevcut.filter((x) => !(x.gorev === gorev && cozMagazaId(x) === magazaId)).map((x) => ({
+    ...x, magazaId: cozMagazaId(x), ucretKurus: n(x.ucret_kurus), primGunu: x.prim_gunu, primYuzdesi: x.prim_yuzdesi == null ? 100 : Number(x.prim_yuzdesi),
+  })));
   await q.query("DELETE FROM prim_gorev WHERE calisma_id = $1 AND personel_id = $2", [c.id, personelId]);
   if (kalan.length > 0) {
     for (const g of kalan) {
       await q.query(
         "INSERT INTO prim_gorev (calisma_id, personel_id, gorev, unvan, magaza_id, lokasyon_id, bolge, ucret_kurus, prim_gunu, prim_yuzdesi, elle) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,TRUE)",
-        [c.id, personelId, g.gorev, g.unvan, cozMagazaId(g), nn(g.lokasyon_id), g.bolge, n(g.ucret_kurus), g.prim_gunu, g.prim_yuzdesi == null ? 100 : Number(g.prim_yuzdesi)],
+        [c.id, personelId, g.gorev, g.unvan, g.magazaId, nn(g.lokasyon_id), g.bolge, g.ucretKurus, g.primGunu, g.primYuzdesi],
       );
     }
   } else {
