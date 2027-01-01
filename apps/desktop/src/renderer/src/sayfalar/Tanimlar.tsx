@@ -229,7 +229,7 @@ export function TanimListesi({ tablo }: { tablo: TanimTablo }) {
 const yuzde = (v: string) => `%${(Number(v) * 100).toLocaleString("tr-TR", { maximumFractionDigits: 3 })}`;
 
 export function YasalParametreler() {
-  const [veri, setVeri] = useState<{ setler: ParametreJson[]; kidemTavani: Array<[string, string]> } | null>(null);
+  const [veri, setVeri] = useState<{ setler: ParametreJson[]; kidemTavani: Array<[string, string | null]> } | null>(null);
   useEffect(() => void window.api["motor:parametreler"]().then(setVeri, (e) => toast.error(hataMesaji(e))), []);
   if (!veri) return null;
 
@@ -242,7 +242,14 @@ export function YasalParametreler() {
     <div className="space-y-3 pt-2">
       <p className="text-sm text-muted-foreground">
         Bu değerler hesap motorunun içindedir ve buradan değiştirilemez: her değişiklik önce Python referans motoruna, sonra TS motoruna uygulanır
-        ve eşitlik testinden geçer. Yeni yıl parametreleri (ör. Ocak 2027) bu yolla eklenir.
+        ve eşitlik testinden geçer. Parametreler bordronun ait olduğu döneme göre uygulanır.
+      </p>
+      <p className="text-sm text-muted-foreground">
+        2027: Yemek gelir vergisi istisnası günlük 380 TL, yol istisnası 200 TL.
+        SGK yemek tutarı ve memur katsayısına bağlı çocuk/aile istisnaları doğrulanmayı bekliyor;
+        bu istisnaları kullanan hesaplar tamamlanamaz.
+        {" "}<a className="underline" href="https://www.csgb.gov.tr/tr/poco-pages/asgari-ucret" target="_blank" rel="noreferrer">Asgari ücret kaynağı</a>
+        {" · "}<a className="underline" href="https://cdn.gib.gov.tr/api/gibportal-file/file/getFile?objectKey=MEVZUAT_TEBLIGLER%2FUNIVERSAL%2F2026%2F193_Teblig337.pdf" target="_blank" rel="noreferrer">2027 vergi tebliği</a>
       </p>
       <div className="grid grid-cols-2 gap-3">
         {setler.map((p) => (
@@ -281,8 +288,8 @@ export function YasalParametreler() {
       <Card className="gap-2 py-4">
         <CardHeader className="px-4"><CardTitle className="text-base">Kıdem tazminatı tavanı</CardTitle></CardHeader>
         <CardContent className="px-4 text-sm">
-          {veri.kidemTavani.map(([b, t]) => <Satir key={b} ad={`${b} itibarıyla`} deger={tl(t)} />)}
-          <p className="pt-1 text-xs text-muted-foreground">Geçiş ayları AÇIK (doğrulanmadı).</p>
+          {veri.kidemTavani.map(([b, t]) => <Satir key={b} ad={`${b} itibarıyla`} deger={t === null ? "Açıklanmadı — hesap kapalı" : tl(t)} />)}
+          <p className="pt-1 text-xs text-muted-foreground">2027 kıdem tavanı açıklanınca eklenecek. Açıklanana kadar kıdem hesabı yapılamaz.</p>
         </CardContent>
       </Card>
     </div>

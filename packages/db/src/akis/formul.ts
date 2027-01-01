@@ -58,9 +58,9 @@ const gunFarki = (a: string, b: string) => Math.round((Date.parse(b) - Date.pars
 const ayFarki = (a: string, b: string) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) - (b.slice(8) < a.slice(8) ? 1 : 0);
 const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const n = (x: number) => new Decimal(x);
-const parametre = (t: string, l: ReadonlyArray<readonly [string, { toString(): string }]>): D => {
+const parametre = (t: string, l: ReadonlyArray<readonly [string, { toString(): string } | null]>): D => {
   const s = [...l].sort((x, y) => y[0].localeCompare(x[0])).find(([b]) => t.slice(0, 7) >= b);
-  return s ? new Decimal(s[1].toString()) : null;
+  return s?.[1] != null ? new Decimal(s[1].toString()) : null;
 };
 
 export interface AkisFonksiyonu { ad: string; parametreler: string[]; aciklama: string; ornek: string; enAz: number; enCok: number; hesapla(a: D[], d: Dugum, bugun: string): D }

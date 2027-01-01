@@ -198,7 +198,7 @@ export const MEVZUAT_ARACLARI: Record<string, Arac> = {
   mevzuat_kidem_tavani_gecmisi: arac({
     modul: MODUL, etiket: "Programdaki kıdem tavanları", sayfa: "parametreler", girdi: z.object({}),
     aciklama: "Motor parametrelerinde kayıtlı tüm dönemlik kıdem tazminatı tavanlarını listeler.",
-    async yurut() { return KIDEM_TAVANI.map(([baslangic, tavan]) => ({ baslangic, tavan: tavan.toFixed(2) })); },
+    async yurut() { return KIDEM_TAVANI.map(([baslangic, tavan]) => ({ baslangic, tavan: tavan?.toFixed(2) ?? null })); },
   }),
   mevzuat_bordro_takvim_son_gunler: arac({
     modul: MODUL, etiket: "Aylık bordro/MuhSGK takvimi", sayfa: "ofisTakvim", girdi: z.object({ yil, ay: z.number().int().min(1).max(12) }),

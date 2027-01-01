@@ -130,7 +130,13 @@ function tutarlar(p: Personel, g: Required<CikisGirdi>, uyarilar: string[]): Tut
   let kidem: Tutarlar["kidem"] = null;
   if (g.kidemHak) {
     if (sure.yil < 1) uyarilar.push("Hizmet süresi 1 yıldan az; kıdem tazminatı hakkı yok.");
-    else kidem = kidemTazminati(g.kidemBaslangic!, g.cikisTarihi, brut);
+    else {
+      try { kidem = kidemTazminati(g.kidemBaslangic!, g.cikisTarihi, brut); }
+      catch (e) {
+        if (e instanceof RangeError) throw new HttpHatasi(422, "parametre-eksik", e.message);
+        throw e;
+      }
+    }
   }
   const iseGirisSure = hizmetSuresi(p.ise_giris, g.cikisTarihi);
   const ihbar = g.ihbarHak ? (() => {

@@ -93,12 +93,23 @@ export const PARAMETRE_SETLERI: readonly ParametreSeti[] = [
     fmGunlukSaat: D("7.5"),
     kaynak: "TZ2026.xlsx Oca–Eki 2026 geri testi + Zirve ayar ekranı Kasım 2026",
   },
+  {
+    baslangic: "2027-01",
+    asgariBrut: D("42966.00"), asgariGvMatrahi: D("36521.10"),
+    sgkTaban: D("42966.00"), sgkTavan: D("386694.00"),
+    gvDilimleri: [dilim("240000", "0.15"), dilim("500000", "0.20"), dilim("1900000", "0.27"),
+      dilim("6700000", "0.35"), dilim(SON_DILIM_UST, "0.40")],
+    damgaOrani: D("0.00759"), engelliIndirim: { 1: D(15000), 2: D(8900), 3: D(3800) },
+    gruplar: gruplar("0.2175"), fmGunlukSaat: D("7.5"),
+    kaynak: "Asgari Ücret Kararı 2026/1 (RG 25.12.2026/33471) + 337 Seri No.lu GVGT",
+  },
 ];
 
 /** AÇIK: 73.729,87'nin başlangıç ayı Temmuz 2026 varsayıldı. */
-export const KIDEM_TAVANI: ReadonlyArray<readonly [string, Decimal]> = [
+export const KIDEM_TAVANI: ReadonlyArray<readonly [string, Decimal | null]> = [
   ["2026-01", D("64948.77")],
   ["2026-07", D("73729.87")],
+  ["2027-01", null], // AÇIK: HMB genelgesi bekleniyor; eski tavan taşınmaz.
 ];
 
 const anahtar = (yil: number, ay: number) => `${yil}-${String(ay).padStart(2, "0")}`;
@@ -116,6 +127,7 @@ export function kidemTavani(yil: number, ay: number): Decimal {
   const adaylar = KIDEM_TAVANI.filter(([b]) => b <= k);
   const t = adaylar[adaylar.length - 1];
   if (!t) throw new RangeError(`${k} için kıdem tavanı tanımlı değil`);
+  if (t[1] === null) throw new RangeError(`${k} için kıdem tavanı açıklanmadı; hesap yapılamaz`);
   return t[1];
 }
 
@@ -128,13 +140,13 @@ export function kidemTavani(yil: number, ay: number): Decimal {
 export interface IstisnaTutarlari {
   readonly baslangic: string;
   readonly yemekGvGunluk: Decimal;
-  readonly yemekSgkGunluk: Decimal;
+  readonly yemekSgkGunluk: Decimal | null;
   readonly yolGvGunluk: Decimal;
   readonly cocukSgk: Decimal;
   readonly aileSgk: Decimal;
-  readonly cocukGv: Decimal;
-  readonly cocuk06Gv: Decimal;
-  readonly aileGv: Decimal;
+  readonly cocukGv: Decimal | null;
+  readonly cocuk06Gv: Decimal | null;
+  readonly aileGv: Decimal | null;
   readonly saglikSgkOrani: Decimal;
   readonly saglikGvOrani: Decimal;
 }
@@ -149,6 +161,9 @@ export const ISTISNA_TUTARLARI: readonly IstisnaTutarlari[] = [
   ist("2026-01", ["300", "158", "158", "660.60", "3303.00", "346.97", "693.94", "3154.63"]),
   ist("2026-05", ["300", "300", "158", "660.60", "3303.00", "346.97", "693.94", "3154.63"]),
   ist("2026-07", ["300", "300", "158", "660.60", "3303.00", "393.88", "787.76", "3581.14"]),
+  // AÇIK: SGK yemek genelgesi ve Ocak memur katsayısı henüz doğrulanmadı.
+  { ...ist("2027-01", ["380", "0", "200", "859.32", "4296.60", "0", "0", "0"]),
+    yemekSgkGunluk: null, cocukGv: null, cocuk06Gv: null, aileGv: null },
 ];
 
 export const ISTISNA_TURLERI = ["YEMEK", "YOL", "ÇOCUK", "AİLE", "SAĞLIK"] as const;
@@ -175,17 +190,22 @@ export function istisnaLimiti(tur: string, yil: number, ay: number,
   o: { isGunu?: number; cocuk?: number; cocuk06?: number; evli?: boolean } = {}): IstisnaLimiti {
   const t = istisnaTutarlari(yil, ay);
   const g = D(o.isGunu ?? 0);
-  if (tur === "YEMEK") return { sgk: t.yemekSgkGunluk.times(g), gv: t.yemekGvGunluk.times(g), damga: t.yemekGvGunluk.times(g) };
+  if ((tur === "YEMEK" && g.gt(0) && t.yemekSgkGunluk === null)
+    || (tur === "ÇOCUK" && (o.cocuk ?? 0) > 0 && (t.cocukGv === null || t.cocuk06Gv === null))
+    || (tur === "AİLE" && o.evli && t.aileGv === null)) {
+    throw new RangeError(`${yil}-${String(ay).padStart(2, "0")} için ${tur} istisna tutarı doğrulanmadı; hesap yapılamaz`);
+  }
+  if (tur === "YEMEK") return { sgk: (t.yemekSgkGunluk ?? D(0)).times(g), gv: t.yemekGvGunluk.times(g), damga: t.yemekGvGunluk.times(g) };
   if (tur === "YOL") return { gv: t.yolGvGunluk.times(g), damga: t.yolGvGunluk.times(g) };
   if (tur === "ÇOCUK") {
     const c = o.cocuk ?? 0;
     const c06 = Math.min(o.cocuk06 ?? 0, c);
-    const gv = t.cocukGv.times(c - c06).plus(t.cocuk06Gv.times(c06));
+    const gv = (t.cocukGv ?? D(0)).times(c - c06).plus((t.cocuk06Gv ?? D(0)).times(c06));
     return { sgk: t.cocukSgk.times(Math.min(c, COCUK_SGK_SINIRI)), gv, damga: gv };
   }
   if (tur === "AİLE") {
     const e = o.evli ? 1 : 0;
-    return { sgk: t.aileSgk.times(e), gv: t.aileGv.times(e), damga: t.aileGv.times(e) };
+    return { sgk: t.aileSgk.times(e), gv: (t.aileGv ?? D(0)).times(e), damga: (t.aileGv ?? D(0)).times(e) };
   }
   if (tur === "SAĞLIK") return { sgk: parametre(yil, ay).asgariBrut.times(t.saglikSgkOrani), gvMaasOrani: t.saglikGvOrani };
   return {};

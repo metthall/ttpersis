@@ -103,11 +103,22 @@ PARAMETRE_SETLERI: tuple[ParametreSeti, ...] = (
     ),
 )
 
+# 2027: RG 25.12.2026/33471, Asgari Ücret Kararı 2026/1; GVGT 337 (31.12.2026).
+PARAMETRE_SETLERI += (ParametreSeti(
+    baslangic=date(2027, 1, 1), asgari_brut=D("42966.00"), asgari_gv_matrahi=D("36521.10"),
+    sgk_taban=D("42966.00"), sgk_tavan=D("386694.00"),
+    gv_dilimleri=((D(240000), D("0.15")), (D(500000), D("0.20")), (D(1900000), D("0.27")),
+                  (D(6700000), D("0.35")), (SON_DILIM_UST, D("0.40"))),
+    damga_orani=D("0.00759"), engelli_indirim=MappingProxyType({1: D(15000), 2: D(8900), 3: D(3800)}),
+    gruplar=_gruplar("0.2175"), kaynak="Asgari Ücret Kararı 2026/1 (RG 25.12.2026/33471) + 337 Seri No.lu GVGT",
+),)
+
 # Kıdem tazminatı tavanı dönemsel değişir (Ocak/Temmuz). AÇIK: 73.729,87'nin başlangıç ayı
 # Temmuz 2026 varsayıldı; Zirve ayar ekranında Kasım 2026 için 73.729,87 görülüyor.
-KIDEM_TAVANI: tuple[tuple[date, Decimal], ...] = (
+KIDEM_TAVANI: tuple[tuple[date, Decimal | None], ...] = (
     (date(2026, 1, 1), D("64948.77")),
     (date(2026, 7, 1), D("73729.87")),
+    (date(2027, 1, 1), None),  # AÇIK: HMB genelgesi bekleniyor; eski tavan taşınmaz.
 )
 
 
@@ -124,7 +135,10 @@ def parametre(yil: int, ay: int) -> ParametreSeti:
 
 
 def kidem_tavani(yil: int, ay: int) -> Decimal:
-    return _en_son(KIDEM_TAVANI, yil, ay)[1]
+    tavan = _en_son(KIDEM_TAVANI, yil, ay)[1]
+    if tavan is None:
+        raise LookupError(f"{yil}/{ay:02d} için kıdem tavanı açıklanmadı; hesap yapılamaz")
+    return tavan
 
 
 # Kısmi istisna tutarları (ödeme tanımındaki "istisna türü" için). Kaynaklar:
@@ -145,13 +159,13 @@ def kidem_tavani(yil: int, ay: int) -> Decimal:
 class IstisnaTutarlari:
     baslangic: date
     yemek_gv_gunluk: Decimal
-    yemek_sgk_gunluk: Decimal
+    yemek_sgk_gunluk: Decimal | None
     yol_gv_gunluk: Decimal
     cocuk_sgk: Decimal          # çocuk başına, en çok 2 çocuk (AÇIK: SGK uygulaması)
     aile_sgk: Decimal
-    cocuk_gv: Decimal           # 6 yaş üstü, çocuk başına
-    cocuk_0_6_gv: Decimal
-    aile_gv: Decimal
+    cocuk_gv: Decimal | None           # 6 yaş üstü, çocuk başına
+    cocuk_0_6_gv: Decimal | None
+    aile_gv: Decimal | None
     saglik_sgk_orani: Decimal = D("0.30")   # asgari brüt x oran
     saglik_gv_orani: Decimal = D("0.15")    # maaş brütü x oran
 
@@ -169,6 +183,11 @@ ISTISNA_TUTARLARI: tuple[IstisnaTutarlari, ...] = (
 
 ISTISNA_TURLERI = ("YEMEK", "YOL", "ÇOCUK", "AİLE", "SAĞLIK")
 COCUK_SGK_SINIRI = 2
+
+
+# AÇIK: SGK yemek genelgesi ve Ocak memur katsayısı henüz doğrulanmadı.
+ISTISNA_TUTARLARI += (IstisnaTutarlari(date(2027, 1, 1), D(380), None, D(200),
+    D("859.32"), D("4296.60"), None, None, None),)
 
 
 def istisna_tutarlari(yil: int, ay: int) -> IstisnaTutarlari:
@@ -192,17 +211,21 @@ def istisna_limiti(tur: str, yil: int, ay: int, is_gunu: int = 0, cocuk: int = 0
                    evli: bool = False) -> IstisnaLimiti:
     t = istisna_tutarlari(yil, ay)
     g = D(is_gunu)
+    if ((tur == "YEMEK" and is_gunu > 0 and t.yemek_sgk_gunluk is None)
+            or (tur == "ÇOCUK" and cocuk > 0 and (t.cocuk_gv is None or t.cocuk_0_6_gv is None))
+            or (tur == "AİLE" and evli and t.aile_gv is None)):
+        raise LookupError(f"{yil}/{ay:02d} için {tur} istisna tutarı doğrulanmadı; hesap yapılamaz")
     if tur == "YEMEK":
-        return IstisnaLimiti(sgk=t.yemek_sgk_gunluk * g, gv=t.yemek_gv_gunluk * g, damga=t.yemek_gv_gunluk * g)
+        return IstisnaLimiti(sgk=(t.yemek_sgk_gunluk or D(0)) * g, gv=t.yemek_gv_gunluk * g, damga=t.yemek_gv_gunluk * g)
     if tur == "YOL":
         return IstisnaLimiti(gv=t.yol_gv_gunluk * g, damga=t.yol_gv_gunluk * g)
     if tur == "ÇOCUK":
         c06 = min(cocuk_0_6, cocuk)
-        gv = t.cocuk_gv * (cocuk - c06) + t.cocuk_0_6_gv * c06
+        gv = (t.cocuk_gv or D(0)) * (cocuk - c06) + (t.cocuk_0_6_gv or D(0)) * c06
         return IstisnaLimiti(sgk=t.cocuk_sgk * min(cocuk, COCUK_SGK_SINIRI), gv=gv, damga=gv)
     if tur == "AİLE":
         e = D(1 if evli else 0)
-        return IstisnaLimiti(sgk=t.aile_sgk * e, gv=t.aile_gv * e, damga=t.aile_gv * e)
+        return IstisnaLimiti(sgk=t.aile_sgk * e, gv=(t.aile_gv or D(0)) * e, damga=(t.aile_gv or D(0)) * e)
     if tur == "SAĞLIK":
         return IstisnaLimiti(sgk=parametre(yil, ay).asgari_brut * t.saglik_sgk_orani, gv_maas_orani=t.saglik_gv_orani)
     return IstisnaLimiti()

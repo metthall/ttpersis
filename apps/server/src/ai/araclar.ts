@@ -170,7 +170,7 @@ export const ARACLAR: Record<string, Arac> = {
     etiket: "Yasal parametreler", sayfa: "parametreler", girdi: z.object({ yil, ay }),
     aciklama: "Programdaki yasal değerler: asgari ücret, SGK taban ve tavanı, gelir vergisi dilimleri, damga oranı, engelli indirimi, kıdem tavanı.",
     async yurut(c, g) {
-      const p = await kanal<{ setler: Array<{ baslangic: string }>; kidemTavani: Array<[string, string]> }>(c, "motor:parametreler"), d = `${g.yil}-${String(g.ay).padStart(2, "0")}`;
+      const p = await kanal<{ setler: Array<{ baslangic: string }>; kidemTavani: Array<[string, string | null]> }>(c, "motor:parametreler"), d = `${g.yil}-${String(g.ay).padStart(2, "0")}`;
       const set = p.setler.filter((s) => s.baslangic <= d).at(-1);
       if (!set) throw new HttpHatasi(422, "gecersiz-girdi", `Programda ${d} için yasal değer tanımlı değil`);
       return { donem: d, ...set, kidemTavani: p.kidemTavani.filter(([b]) => b <= d).at(-1) ?? "tanımlı değil" };

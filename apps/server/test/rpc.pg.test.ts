@@ -61,6 +61,18 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("RPC kayıt kanalları — gerçek 
     await yonetim?.query(`DROP SCHEMA ${sema} CASCADE`); await yonetim?.end();
   });
 
+  it("2027 kıdem tavanı eksikken önizleme Türkçe 422 verir; kayıt yazmaz", async () => {
+    const r = await rpc(admin, "cikis:onizle", pA, {
+      cikisTarihi: "2027-01-15", cikisKodu: "04", kidemHak: true, ihbarHak: false,
+      giydirilmisBrutKurus: 5000000, izinGun: "0",
+    });
+    expect(r.durum).toBe(422);
+    expect(r.json.hata).toBe("parametre-eksik");
+    expect(r.json.mesaj).toContain("kıdem tavanı açıklanmadı");
+    const p = (await sql("SELECT isten_cikis FROM personel WHERE id=$1", [pA]))[0];
+    expect(p.isten_cikis).toBeNull();
+  });
+
   it("oturumsuz 401; bilinmeyen kanal 404; bilinmeyen tablo 400; geçersiz girdi 422", async () => {
     expect((await http("POST", "/api/rpc/kayit:liste", undefined, { a: ["firma"] })).durum).toBe(401);
     expect((await rpc(admin, "kayit:yok")).durum).toBe(404);

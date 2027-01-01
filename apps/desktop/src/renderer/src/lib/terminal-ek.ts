@@ -104,7 +104,7 @@ export function ekKomutlar(y: Yard): KomutTanim[] {
     k({ ad: "parametre goster", grup: "Tanımlar", parametre: "", ornek: "parametre goster", aciklama: "Yasal parametreler (ucret parametre ile aynı)",
       async calistir(a, o) { const c = komutBul("ucret parametre"); return c ? c.calistir(a, o) : hepsi([]); } }),
     k({ ad: "parametre gecmis", grup: "Tanımlar", parametre: "", ornek: "parametre gecmis", aciklama: "Parametre setleri ve kıdem tavanı geçmişi",
-      async calistir() { const p = await window.api["motor:parametreler"](); return hepsi([...p.setler.map((s) => cikti(`${s.baslangic}  asgari brüt ${tl(s.asgariBrut)}  tavan ${tl(s.sgkTavan)}`)), ipucu("Kıdem tavanı:"), ...p.kidemTavani.map(([d, t]) => cikti(`  ${d}  ${tl(t)}`))]); } }),
+      async calistir() { const p = await window.api["motor:parametreler"](); return hepsi([...p.setler.map((s) => cikti(`${s.baslangic}  asgari brüt ${tl(s.asgariBrut)}  tavan ${tl(s.sgkTavan)}`)), ipucu("Kıdem tavanı:"), ...p.kidemTavani.map(([d, t]) => cikti(`  ${d}  ${(t === null ? "Açıklanmadı" : tl(t))}`))]); } }),
     k({ ad: "icra listele", grup: "İcra ve nafaka", parametre: "", ornek: "icra listele", aciklama: "İcra/nafaka dosyaları",
       async calistir(_a, o) { const h = await window.api["hukuk:ozet"](F(o).id); return hepsi(liste(y, h.icralar, 8, 50)); } }),
     k({ ad: "icra goster", grup: "İcra ve nafaka", parametre: "<dosya no|ad>", ornek: "icra goster 2026/123", aciklama: "Bir icra dosyasının ayrıntısı",
