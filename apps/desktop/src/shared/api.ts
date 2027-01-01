@@ -16,7 +16,7 @@ import type {
   YanHakTarifeSatiri, YemekBakiyeSatiri, YemekYuklemeOzeti,
   YemekEkSatiri, YemekEkGirdi, YemekEkTuru, MultinetSiparisGirdi, MultinetSiparisOzeti, MultinetBakiyeRaporu, YanHakTarifeGirdi,
 } from "@bordro/db/tipler";
-import type { BordroCiktiTasarimi } from "@bordro/db/tipler";
+import type { BordroCiktiTasarimi, BordroKilitHedefi } from "@bordro/db/tipler";
 import type { BelgeDenetimi, BelgeDetayi, BelgeHedef, BelgeOnaySecenegi, BelgeOnaySonucu, BelgeSablonTanimi, BelgeSablonu, BelgeSonucu, GelenBelge } from "@bordro/db/belge-okuyucu";
 import type { AyrilmaSatiri, Hazirlik, KariyerAdayi, KariyerAdimGirdisi, KariyerAdimi, KritikGorev, KritikGorevGirdisi, PerformansGirdisi, PerformansSatiri } from "@bordro/db/kariyer";
 import type { GorevSatiri, Tahakkuk, UcretBandi, UcretYapisi } from "@bordro/db/ucret-bant";
@@ -194,11 +194,12 @@ export interface Api {
   "ozet:ayrinti": (yil: number, ay: number, firmaId?: number | null) => AnaOzetAyrinti;
   "ozet:duzenGetir": () => AnaSayfaDuzen | null;
   "ozet:duzenKaydet": (duzen: AnaSayfaDuzen) => AnaSayfaDuzen;
+  "ozet:widgetTamamenSil": (tasarimId: string) => AnaSayfaDuzen;
   "ozet:widgetVeri": (yil: number, ay: number, firmaId: number | null, anahtarlar: string[]) => AnaWidgetVeriPaketi;
   "bordro:puantajKaydet": (firmaId: number, yil: number, ay: number, kayitlar: PuantajKaydi[]) => BordroSatiri[];
   "bordro:yilKilidi": (firmaId: number, yil: number, kilitle: boolean) => number[];
   "bordro:kisiKilitleri": (firmaId: number, yil: number, ay: number) => number[];
-  "bordro:kisiKilidi": (firmaId: number, yil: number, ay: number, personelIdler: number[], kilitle: boolean) => void;
+  "bordro:kisiKilidi": (firmaId: number, yil: number, ay: number, hedef: BordroKilitHedefi, kilitle: boolean) => void;
   "bordro:kilitle": (firmaId: number, yil: number, ay: number) => void;
   "bordro:kilidiAc": (firmaId: number, yil: number, ay: number) => void;
   /** PDF/Excel üretir, kaydetme penceresi açar; iptalde null. */
@@ -1145,7 +1146,7 @@ export interface ZirveDosyaOzeti {
 
 export const KANALLAR: readonly Kanal[] = [
   "uygulama:bilgi", "uygulama:kopyaAl", "uygulama:yedekAl", "uygulama:yedekler", "ayar:oku", "ayar:kaydet",
-  "motor:hesapla", "motor:parametreler", "kayit:liste", "kayit:ekle", "kayit:guncelle", "kayit:sil", "bordro:getir", "bordro:gecmis", "ozet:ana", "ozet:ayrinti", "ozet:duzenGetir", "ozet:duzenKaydet", "ozet:widgetVeri", "bordro:puantajKaydet", "bordro:kilitle", "bordro:kilidiAc", "bordro:yilKilidi", "bordro:kisiKilitleri", "bordro:kisiKilidi", "bordro:cikti", "denetim:son", "denetim:kayit",
+  "motor:hesapla", "motor:parametreler", "kayit:liste", "kayit:ekle", "kayit:guncelle", "kayit:sil", "bordro:getir", "bordro:gecmis", "ozet:ana", "ozet:ayrinti", "ozet:duzenGetir", "ozet:duzenKaydet", "ozet:widgetTamamenSil", "ozet:widgetVeri", "bordro:puantajKaydet", "bordro:kilitle", "bordro:kilidiAc", "bordro:yilKilidi", "bordro:kisiKilitleri", "bordro:kisiKilidi", "bordro:cikti", "denetim:son", "denetim:kayit",
   "aktarim:dosyaOku", "aktarim:onizle", "aktarim:uygula", "aktarim:eslesmeler", "aktarim:eslesmeKaydet", "aktarim:eslesmeSil",
   "zirve:dosyaOku", "zirve:oku", "zirve:karsilastir", "zirve:puantajAktar", "personel:yenidenGiris",
   "takvim:ofisKaydet", "takvim:ofisSil", "studyo:kaydet", "studyo:kopyala", "studyo:tarifKaydet", "studyo:tarifSil", "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:karar", "otomasyon:topluKarar", "alan:olustur", "alan:guncelle", "alan:sil", "alan:uyeleriBelirle", "alan:gorevKaydet", "alan:gorevSil", "alan:notKaydet", "alan:notSil", "alan:dosyaEkle", "alan:dosyaSil", "alan:kararKaydet", "alan:kararSil", "alan:formKaydet", "alan:formSil", "alan:formCevapla", "alan:kanalKaydet", "alan:mesajGonder", "alan:takvimKaydet", "alan:takvimSil", "alan:tuvalKaydet", "alan:tuvalSil", "alan:ogeKaydet", "alan:ogeSil",
@@ -1210,6 +1211,7 @@ export const KANALLAR: readonly Kanal[] = [
 
 /** Görüntüleme modunda reddedilen kanallar (ayar:kaydet yerel dosyadır, izinli). */
 export const YAZMA_KANALLARI: ReadonlySet<Kanal> = new Set([
+  "ozet:widgetTamamenSil",
   "otomasyon:akisKaydet", "otomasyon:akisYayimla", "otomasyon:akisAc", "otomasyon:akisSil", "otomasyon:calistir", "otomasyon:surdur", "otomasyon:calismaDurdur", "otomasyon:karar", "otomasyon:topluKarar",
   "dokuman:yukle", "dokuman:surumYukle", "dokuman:geriAl", "dokuman:guncelle", "dokuman:sil",
   "model:sorguKaydet", "model:sorguSil", "model:olcuKaydet", "model:olcuSil", "model:panoKaydet", "model:panoSil",
@@ -1339,17 +1341,35 @@ export interface AnaWidgetOgesi {
   wid: string;
   w: number;
   h: number;
-  /** 1-tabanlı 12 sütunlu ızgara başlangıç sütunu (1..12, x + w - 1 <= 12). */
+  /** 1-tabanlı 24 sütunlu ızgara başlangıç sütunu (1..24, x + w - 1 <= 24). */
   x?: number;
-  /** 1-tabanlı ızgara başlangıç satırı (1..200). */
+  /** 1-tabanlı ızgara başlangıç satırı (1..3200). */
   y?: number;
   ayar: Record<string, unknown>;
+}
+export interface AnaSayfaTuvali {
+  id: string;
+  ad: string;
+  duzen: AnaWidgetOgesi[];
+  notMetin: string;
 }
 export interface AnaSayfaDuzen {
   profil: string;
   duzen: AnaWidgetOgesi[];
   notMetin: string;
+  /** Yanıtta tüm tuval anlık görüntüleri; kayıtta yalnız değişenler gönderilir. Eski istemciler göndermeyebilir. */
+  tuvaller?: AnaSayfaTuvali[];
+  /** Sunucudan gelen kişisel kütüphane; düzen kaydıyla silinmez. */
+  kutuphane?: AnaWidgetKutuphaneKaydi[];
+  /** Yalnız açık editör kaydında gönderilir; yerleşim kaydı tasarımı değiştirmez. */
+  tasarimKaydi?: AnaWidgetKutuphaneKaydi;
   guncelleme?: string | null;
+}
+export interface AnaWidgetKutuphaneKaydi {
+  id: string;
+  w: number;
+  h: number;
+  tasarim: import("./widget-tasarim").WidgetTasarimi;
 }
 export interface AnaWidgetVeriPaketi {
   onayKuyrugu?: {

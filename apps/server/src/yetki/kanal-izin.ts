@@ -155,6 +155,7 @@ export const KANAL_IZIN: Record<string, KanalIzni> = {
   "ozet:ayrinti": G("firma.oku"),
   "ozet:duzenGetir": G(),
   "ozet:duzenKaydet": G(),
+  "ozet:widgetTamamenSil": G("anasayfa.widgetSil"), // Sahiplik ayrıca işleyicide denetlenir.
   "ozet:widgetVeri": G("firma.oku"),
   "kisi:liste": G("personel.oku", "kisi.oku"), "kisi:tcAra": G("personel.oku", "kisi.oku"), "kisi:istihdamlar": G("personel.oku", "kisi.oku"),
   "kisi:kaydet": G("personel.yaz", "kisi.kaydet"), "kisi:sil": G("personel.yaz", "kisi.sil"),

@@ -99,6 +99,9 @@ export interface Baglam {
 
 export interface KayitliGirdi {
   puantaj: PuantajGirdi;
+  ucretKurus?: number;
+  ucretSekli?: BordroSatiri["ucretSekli"];
+  tahakkukSekli?: BordroSatiri["tahakkukSekli"];
   devirMatrah: string;
   auDevirMatrah: string;
   devirKaynagi: string;
@@ -118,12 +121,12 @@ export const satirAnahtari = (personelId: number, istihdamId?: number | null) =>
 /** Ay içi çift bordro / eşzamanlı kayıt: önceki satırdan sonraki satıra taşınan değerler. */
 export interface AyIciOnceki { sgkKalan: SgkBakiye[]; devirSonra: Decimal; auDevir: Decimal; istisnaKalan: Decimal }
 
-export function ayIciOnceki(sonuc: TazminatliSonuc | null, satir: BordroSatiri, yil: number, ay: number, onceki: AyIciOnceki | null): AyIciOnceki | null {
+export function ayIciOnceki(sonuc: { asgariIstisna: unknown; devirMatrahSonra: unknown; tazminat?: unknown } | null, satir: BordroSatiri, yil: number, ay: number, onceki: AyIciOnceki | null): AyIciOnceki | null {
   if (!sonuc) return null;
   const pot = asgariIstisnaPotansiyeli(D(satir.auDevirMatrah), parametre(yil, ay));
   const tavan = onceki ? (pot.lt(onceki.istisnaKalan) ? pot : onceki.istisnaKalan) : pot;
   const fark = tavan.minus(D(String(sonuc.asgariIstisna))).minus(tazminatSonucu(sonuc)?.asgariIstisna ?? 0);
-  return { devirSonra: sonuc.devirMatrahSonra, auDevir: D(satir.auDevirMatrah), sgkKalan: satir.sgkDevir!.kalan, istisnaKalan: fark.lt(0) ? D(0) : fark };
+  return { devirSonra: D(String(sonuc.devirMatrahSonra)), auDevir: D(satir.auDevirMatrah), sgkKalan: satir.sgkDevir?.kalan ?? [], istisnaKalan: fark.lt(0) ? D(0) : fark };
 }
 
 interface Devir { devir: Decimal; au: Decimal; kaynak: string; eksik: boolean }

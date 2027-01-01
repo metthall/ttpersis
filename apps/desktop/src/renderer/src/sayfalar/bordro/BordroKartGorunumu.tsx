@@ -20,6 +20,7 @@ import {
   FolderKanban,
   Layers,
   List,
+  Lock,
   MapPin,
   MinusCircle,
   PanelLeftClose,
@@ -204,6 +205,7 @@ export function BordroKartGorunumu({
   const siraliListe = useMemo(() => gruplar.flatMap((g) => g.satirlar), [gruplar]);
   const seciliIndex = Math.max(0, siraliListe.findIndex((s) => s.anahtar === seciliAnahtar));
   const secili = siraliListe.find((s) => s.anahtar === seciliAnahtar) ?? siraliListe[0] ?? null;
+  const kartDuzenlenebilir = duzenlenebilir && !secili?.kilitli;
 
   // Ekranda açık olan kişi üst ekrana da bildirilir: araç çubuğundaki Bordro/Pusula düğmesi onu basar
   const acikAnahtar = secili?.anahtar ?? null;
@@ -568,6 +570,7 @@ export function BordroKartGorunumu({
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1">
+                                {s.kilitli && <Lock aria-label="Kilitli bordro" className="size-3 shrink-0 text-amber-700" />}
                                 <span className="truncate text-xs font-semibold text-foreground">{s.ad} {s.soyad}</span>
                                 {ozelGrup && (
                                   <span className={cn("shrink-0 rounded-full border px-1 text-[9px] leading-3.5 font-semibold", ozelGrup.sinif)}>
@@ -620,6 +623,7 @@ export function BordroKartGorunumu({
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {secili.kilitli && <Lock aria-label="Kilitli bordro" className="size-4 shrink-0 text-amber-700" />}
                     <h2 className="truncate text-base font-semibold tracking-tight">{secili.ad} {secili.soyad}</h2>
                     <span className="tabular rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10.5px] font-medium">#{secili.personelId}</span>
                     <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[10.5px] font-semibold text-primary">
@@ -755,7 +759,7 @@ export function BordroKartGorunumu({
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <Clock className="size-3.5 text-primary" />
                     <span>Puantaj ve Dönem Girişleri</span>
-                    {!duzenlenebilir && <span className="rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">Salt Okunur</span>}
+                    {!kartDuzenlenebilir && <span className="rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">{secili.kilitli ? "Kilitli bordro" : "Salt Okunur"}</span>}
                   </div>
                   {secili.izin && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/12 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
@@ -771,7 +775,7 @@ export function BordroKartGorunumu({
                     satirAnahtar={secili.anahtar}
                     etiket="Prim Günü"
                     deger={String(secili.puantaj.primGunu)}
-                    duzenlenebilir={duzenlenebilir}
+                    duzenlenebilir={kartDuzenlenebilir}
                     otomatik={!secili.puantaj.primGunuElle}
                     ipucu={secili.puantaj.primGunuElle ? `Elle girildi (oto: ${secili.otomatikGun})` : "İzinden otomatik"}
                     genislik="w-24 @sm:w-28"
@@ -783,7 +787,7 @@ export function BordroKartGorunumu({
                     satirAnahtar={secili.anahtar}
                     etiket="FM 1 (saat)"
                     deger={secili.puantaj.fm1Saat && Number(secili.puantaj.fm1Saat) ? secili.puantaj.fm1Saat.replace(".", ",") : ""}
-                    duzenlenebilir={duzenlenebilir}
+                    duzenlenebilir={kartDuzenlenebilir}
                     genislik="w-24 @sm:w-28"
                     onKaydet={(v) => hucreYaz(secili, "fm1", v)}
                   />
@@ -792,7 +796,7 @@ export function BordroKartGorunumu({
                     satirAnahtar={secili.anahtar}
                     etiket="FM 2 (saat)"
                     deger={secili.puantaj.fm2Saat && Number(secili.puantaj.fm2Saat) ? secili.puantaj.fm2Saat.replace(".", ",") : ""}
-                    duzenlenebilir={duzenlenebilir}
+                    duzenlenebilir={kartDuzenlenebilir}
                     genislik="w-24 @sm:w-28"
                     onKaydet={(v) => hucreYaz(secili, "fm2", v)}
                   />
@@ -805,7 +809,7 @@ export function BordroKartGorunumu({
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                         <CirclePlus className="size-3" /> Ek Ödemeler
                       </span>
-                      {duzenlenebilir && eklenebilirOdemeler.length > 0 && (
+                      {kartDuzenlenebilir && eklenebilirOdemeler.length > 0 && (
                         <KalemEkleSecici
                           dataAttr="data-kart-odeme-ekle"
                           etiket="+ Ek Ödeme Ekle"
@@ -833,7 +837,7 @@ export function BordroKartGorunumu({
                               etiket={kisaKalemAdi(a)}
                               etiketIpucu={trYazimDuzeni(a)}
                               deger={val ? para(val) : ""}
-                              duzenlenebilir={duzenlenebilir}
+                              duzenlenebilir={kartDuzenlenebilir}
                               otomatik={oto}
                               ton="yesil"
                               genislik="w-36 @sm:w-40"
@@ -853,7 +857,7 @@ export function BordroKartGorunumu({
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 dark:text-rose-400">
                         <CircleMinus className="size-3" /> Kesintiler
                       </span>
-                      {duzenlenebilir && eklenebilirKesintiler.length > 0 && (
+                      {kartDuzenlenebilir && eklenebilirKesintiler.length > 0 && (
                         <KalemEkleSecici
                           dataAttr="data-kart-kesinti-ekle"
                           etiket="+ Kesinti Ekle"
@@ -891,7 +895,7 @@ export function BordroKartGorunumu({
                               etiket={kisaKalemAdi(a)}
                               etiketIpucu={trYazimDuzeni(a)}
                               deger={val ? para(val) : ""}
-                              duzenlenebilir={duzenlenebilir}
+                              duzenlenebilir={kartDuzenlenebilir}
                               otomatik={oto}
                               ton="kirmizi"
                               genislik="w-36 @sm:w-40"

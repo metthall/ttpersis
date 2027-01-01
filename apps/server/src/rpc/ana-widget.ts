@@ -5,35 +5,58 @@
  * TC ve IBAN hiçbir yanıtta dönmez. Firma kapsamı ve alan izinleri (`alan.ucret`, `alan.dogum`, `alan.saglik`, `alan.icra`) sunucuda zorlanır.
  */
 import { totalmem } from "node:os";
-import type { Havuz } from "@bordro/db-pg";
+import { createHash } from "node:crypto";
+import { islem, type Havuz, type Sorgulayici } from "@bordro/db-pg";
 import { D } from "@bordro/motor";
 import { z } from "zod";
 import { diskDurumu } from "../izleme.js";
 import { HttpHatasi, firmaErisimi, izinVar, type Kimlik } from "../kimlik.js";
 import { driveDurumuOku, yedekDurumuOku } from "../yedek-zamanlayici.js";
 import { GOREV_ANAHTARI } from "./gorev-anahtar.js";
+import { denetimYaz } from "../denetim.js";
+import { tasarimSema, widgetTasarimId, type WidgetTasarimi } from "../../../desktop/src/shared/widget-tasarim.js";
 
 export const duzenOgesiSema = z.object({
   oid: z.string().min(1).max(40),
   wid: z.string().min(1).max(48),
-  w: z.number().int().min(1).max(12),
-  h: z.number().int().min(1).max(3),
-  x: z.number().int().min(1).max(12).optional(),
-  y: z.number().int().min(1).max(200).optional(),
+  w: z.number().int().min(1).max(24),
+  h: z.number().int().min(1).max(40),
+  x: z.number().int().min(1).max(24).optional(),
+  y: z.number().int().min(1).max(3200).optional(),
   ayar: z.record(z.string().max(40), z.unknown()).default({}),
-}).refine(
-  (o) => o.x === undefined || o.x + o.w - 1 <= 12,
-  "Widget 12 sütunluk ızgara sınırını aşamaz",
+}).superRefine((o, c) => {
+  const yeni = o.ayar.izgaraSurumu === 2;
+  const sutun = yeni ? 24 : 12;
+  if (o.w > sutun || o.h > (yeni ? 40 : 3) || (o.y ?? 1) > (yeni ? 3200 : 200) || (o.x ?? 1) + o.w - 1 > sutun || (yeni && (o.y ?? 1) + o.h - 1 > 3200)) {
+    c.addIssue({ code: "custom", message: "Widget ızgara sınırını aşamaz" });
+  }
+  if (o.wid === "tasarim") {
+    if (!yeni || o.w < 2 || o.h < 3 || !tasarimSema.safeParse(o.ayar.tasarim).success) c.addIssue({ code: "custom", message: "Widget tasarımı veya boyutu geçersiz" });
+    if (o.ayar.tasarimId !== undefined && !z.string().min(1).max(40).safeParse(o.ayar.tasarimId).success) c.addIssue({ code: "custom", message: "Widget tasarım kimliği geçersiz" });
+  }
+});
+
+const widgetListesiSema = z.array(duzenOgesiSema).max(60).refine(
+  (v) => Buffer.byteLength(JSON.stringify(v), "utf8") <= 65536,
+  "Düzen boyutu 64 KB sınırını aşamaz",
 );
+const tuvalSema = z.object({
+  id: z.string().regex(/^[a-f0-9]{32}$/),
+  ad: z.string().trim().min(1).max(60),
+  duzen: widgetListesiSema,
+  notMetin: z.string().max(4000).default(""),
+});
 
 export const duzenSema = z.tuple([
   z.object({
     profil: z.string().trim().min(1).max(40),
-    duzen: z.array(duzenOgesiSema).max(60).refine(
-      (v) => Buffer.byteLength(JSON.stringify(v), "utf8") <= 65536,
-      "Düzen boyutu 64 KB sınırını aşamaz",
-    ),
+    duzen: widgetListesiSema,
     notMetin: z.string().max(4000).default(""),
+    tasarimKaydi: z.object({ id: z.string().min(1).max(40), w: z.number().int().min(2).max(24), h: z.number().int().min(3).max(40), tasarim: tasarimSema }).optional(),
+    tuvaller: z.array(tuvalSema).max(12).refine(
+      (v) => new Set(v.map((t) => t.id)).size === v.length && new Set(v.map((t) => t.ad)).size === v.length,
+      "Tuval kimlikleri ve adları farklı olmalı",
+    ).optional(),
   }),
 ]);
 
@@ -89,22 +112,36 @@ async function tabloYoksaDeger<T>(fn: () => Promise<T>, yedek: T): Promise<T> {
   }
 }
 
-export async function anaDuzenGetir(db: Havuz, k: Kimlik) {
+export async function anaDuzenGetir(db: Sorgulayici, k: Kimlik) {
   const r = await db.query<{
-    profil: string;
-    duzen: unknown;
-    not_metin: string;
-    guncelleme: Date;
+    profil: string; duzen: unknown; not_metin: string; guncelleme: Date;
+    tuvaller: Array<{ id: string; ad: string; duzen: unknown[]; notMetin: string }>;
   }>(
-    "SELECT profil, duzen, not_metin, guncelleme FROM kullanici_ana_duzen WHERE kullanici_id = $1",
+    `SELECT d.profil, d.duzen, d.not_metin, d.guncelleme,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object(
+         'id', t.id, 'ad', t.ad, 'duzen', t.duzen, 'notMetin', t.not_metin) ORDER BY t.ad, t.id)
+         FROM kullanici_ana_tuval t WHERE t.kullanici_id = d.kullanici_id), '[]'::jsonb) AS tuvaller
+     FROM kullanici_ana_duzen d WHERE d.kullanici_id = $1`,
     [k.kullaniciId],
   );
   const s = r.rows[0];
   if (!s) return null;
+  const kutuphane = await db.query<{ id: string; w: number; h: number; tasarim: WidgetTasarimi }>(
+    "SELECT id, w, h, tasarim FROM kullanici_widget_tasarimi WHERE kullanici_id = $1 AND NOT silindi ORDER BY tasarim->>'baslik', id",
+    [k.kullaniciId],
+  );
+  const tasarimHaritasi = new Map(kutuphane.rows.map((t) => [t.id, t]));
+  const guncelDuzen = (ham: unknown) => (Array.isArray(ham) ? ham : []).map((o) => {
+    if (o?.wid !== "tasarim" || !o.ayar) return o;
+    const t = tasarimHaritasi.get(widgetTasarimId(o));
+    return t ? { ...o, ayar: { ...o.ayar, tasarim: t.tasarim, baslik: t.tasarim.baslik } } : o;
+  });
   return {
     profil: s.profil,
-    duzen: Array.isArray(s.duzen) ? s.duzen : [],
+    duzen: guncelDuzen(s.duzen),
     notMetin: s.not_metin ?? "",
+    tuvaller: s.tuvaller.map((t) => ({ ...t, duzen: guncelDuzen(t.duzen) })),
+    kutuphane: kutuphane.rows,
     guncelleme: s.guncelleme instanceof Date ? s.guncelleme.toISOString() : String(s.guncelleme),
   };
 }
@@ -112,22 +149,118 @@ export async function anaDuzenGetir(db: Havuz, k: Kimlik) {
 export async function anaDuzenKaydet(db: Havuz, k: Kimlik, a: unknown[]) {
   const g = duzenSema.safeParse(a);
   if (!g.success) throw new HttpHatasi(422, "gecersiz-girdi", `Geçersiz düzen verisi: ${g.error.issues[0]?.message ?? ""}`);
-  const { profil, duzen, notMetin } = g.data[0];
-  const r = await db.query<{ profil: string; duzen: unknown; not_metin: string; guncelleme: Date }>(
-    `INSERT INTO kullanici_ana_duzen (kullanici_id, profil, duzen, not_metin, guncelleme)
-     VALUES ($1, $2, $3::jsonb, $4, now())
-     ON CONFLICT (kullanici_id) DO UPDATE
-       SET profil = EXCLUDED.profil, duzen = EXCLUDED.duzen, not_metin = EXCLUDED.not_metin, guncelleme = now()
-     RETURNING profil, duzen, not_metin, guncelleme`,
-    [k.kullaniciId, profil, JSON.stringify(duzen), notMetin],
-  );
-  const s = r.rows[0]!;
-  return {
-    profil: s.profil,
-    duzen: Array.isArray(s.duzen) ? s.duzen : [],
-    notMetin: s.not_metin ?? "",
-    guncelleme: s.guncelleme instanceof Date ? s.guncelleme.toISOString() : String(s.guncelleme),
-  };
+  const { profil, duzen, notMetin, tuvaller, tasarimKaydi } = g.data[0];
+  try {
+    return await islem(db, async (c) => {
+      // Üst kayıt kilidi aynı kullanıcının eşzamanlı tuval eklemelerini sıraya alır.
+      await c.query(
+        `INSERT INTO kullanici_ana_duzen (kullanici_id, profil, duzen, not_metin, guncelleme)
+         VALUES ($1, $2, $3::jsonb, $4, now())
+         ON CONFLICT (kullanici_id) DO UPDATE
+           SET profil = EXCLUDED.profil, duzen = EXCLUDED.duzen, not_metin = EXCLUDED.not_metin, guncelleme = now()`,
+        [k.kullaniciId, profil, JSON.stringify(duzen), notMetin],
+      );
+      // Aynı üst kayıt kilidi tam silme ile kayıt yarışını sıraya koyar.
+      // Kütüphane tuvalden bağımsızdır; tuvalden kaldırmak tasarımı silmez.
+      const tasarimlar = new Map<string, { id: string; w: number; h: number; tasarim: WidgetTasarimi }>();
+      for (const o of [...(tuvaller ?? []).flatMap((t) => t.duzen), ...duzen]) {
+        if (o.wid === "tasarim") tasarimlar.set(widgetTasarimId(o), { id: widgetTasarimId(o), w: o.w, h: o.h, tasarim: tasarimSema.parse(o.ayar.tasarim) });
+      }
+      const tasarimKartlaGeldi = tasarimKaydi ? tasarimlar.has(tasarimKaydi.id) : false;
+      if (tasarimKaydi) tasarimlar.set(tasarimKaydi.id, tasarimKaydi);
+      if (tasarimlar.size) {
+        const eskiTasarimlar = await c.query<{ id: string; silindi: boolean; w: number | null; h: number | null; tasarim: unknown }>(
+          "SELECT id, silindi, w, h, tasarim FROM kullanici_widget_tasarimi WHERE kullanici_id = $1", [k.kullaniciId],
+        );
+        if (eskiTasarimlar.rows.some((r) => r.silindi && tasarimlar.has(r.id))) throw new HttpHatasi(409, "widget-silinmis", "Bu widget tamamen silinmiş. Güncel kütüphaneyi görmek için sayfayı yenileyin.");
+        const mevcut = new Set(eskiTasarimlar.rows.map((r) => r.id));
+        // Kütüphaneden düzenleme yeni kart üretmez; kullanılmayan tasarım da
+        // düzenlenebilir. Kart olmadan yalnız kullanıcının mevcut kaydı açılır.
+        if (tasarimKaydi && !tasarimKartlaGeldi && !mevcut.has(tasarimKaydi.id)) throw new HttpHatasi(404, "bulunamadi", "Düzenlenecek widget tasarımı bulunamadı.");
+        // Eski editör tasarimId alanını atıyordu. Bilinmeyen kullanım oid'sini
+        // yeni tasarım kabul etmek, tamamen silinmiş bir kartı geri getirirdi.
+        const yeniEskiKart = [...(tuvaller ?? []).flatMap((t) => t.duzen), ...duzen].some((o) => o.wid === "tasarim" && !o.ayar.tasarimId && !mevcut.has(o.oid));
+        if (yeniEskiKart) throw new HttpHatasi(409, "widget-eski-istemci", "Widget kimliği eski biçimde. Sayfayı yenileyip güncel editörü kullanın.");
+        if (eskiTasarimlar.rows.filter((r) => !r.silindi).length + [...tasarimlar.keys()].filter((id) => !mevcut.has(id)).length > 1000) throw new HttpHatasi(422, "gecersiz-girdi", "Kütüphaneye en fazla 1000 widget kaydedilebilir.");
+        const degisen = await c.query<{ id: string }>(
+          `INSERT INTO kullanici_widget_tasarimi (kullanici_id, id, w, h, tasarim)
+           SELECT $1, t.id, t.w, t.h, t.tasarim FROM jsonb_to_recordset($2::jsonb) AS t(id text, w int, h int, tasarim jsonb)
+           ON CONFLICT (kullanici_id, id) DO UPDATE SET w = EXCLUDED.w, h = EXCLUDED.h, tasarim = EXCLUDED.tasarim, guncelleme = now()
+           WHERE NOT kullanici_widget_tasarimi.silindi
+             AND EXCLUDED.id = $3::text
+             AND (kullanici_widget_tasarimi.w, kullanici_widget_tasarimi.h, kullanici_widget_tasarimi.tasarim) IS DISTINCT FROM (EXCLUDED.w, EXCLUDED.h, EXCLUDED.tasarim)
+           RETURNING id`,
+          [k.kullaniciId, JSON.stringify([...tasarimlar.values()]), tasarimKaydi?.id ?? null],
+        );
+        if (degisen.rowCount) {
+          const ids = new Set(degisen.rows.map((r) => r.id));
+          const ozetle = (r: { id: string; w: number | null; h: number | null; tasarim: unknown }) => ({ id: r.id, icerikOzeti: createHash("sha256").update(JSON.stringify([r.w, r.h, r.tasarim])).digest("hex") });
+          await denetimYaz(c, { kullanici: k.kullaniciAdi, tablo: "kullanici_widget_tasarimi", islem: "GÜNCELLE", olay: "WIDGET_TASARIM_KAYDET", eski: eskiTasarimlar.rows.filter((r) => ids.has(r.id)).map(ozetle), yeni: [...tasarimlar.values()].filter((r) => ids.has(r.id)).map(ozetle) });
+        }
+      }
+      if (tuvaller?.length) {
+        const eski = await c.query<{ id: string; ad: string; duzen: unknown[]; notMetin: string }>(
+          'SELECT id, ad, duzen, not_metin AS "notMetin" FROM kullanici_ana_tuval WHERE kullanici_id = $1 AND id = ANY($2::text[]) ORDER BY id',
+          [k.kullaniciId, tuvaller.map((t) => t.id)],
+        );
+        await c.query(
+          `INSERT INTO kullanici_ana_tuval (kullanici_id, id, ad, duzen, not_metin)
+           SELECT $1, t.id, t.ad, t.duzen, t."notMetin"
+           FROM jsonb_to_recordset($2::jsonb) AS t(id text, ad text, duzen jsonb, "notMetin" text)
+           ON CONFLICT (kullanici_id, id) DO UPDATE
+             SET ad = EXCLUDED.ad, duzen = EXCLUDED.duzen, not_metin = EXCLUDED.not_metin, guncelleme = now()`,
+          [k.kullaniciId, JSON.stringify(tuvaller)],
+        );
+        const sayi = await c.query<{ adet: number }>("SELECT count(*)::int AS adet FROM kullanici_ana_tuval WHERE kullanici_id = $1", [k.kullaniciId]);
+        if (sayi.rows[0]!.adet > 12) throw new HttpHatasi(422, "gecersiz-girdi", "En fazla 12 kişisel tuval oluşturabilirsiniz");
+        // Kişisel notu, başlığı ve widget ayarlarını ortak denetim ekranına açmadan değişikliği izle.
+        const ozetle = (t: { id: string; ad: string; duzen: unknown[]; notMetin: string }) => ({
+          id: t.id, widgetSayisi: t.duzen.length,
+          icerikOzeti: createHash("sha256").update(JSON.stringify([t.ad, t.duzen, t.notMetin])).digest("hex"),
+        });
+        await denetimYaz(c, {
+          kullanici: k.kullaniciAdi, tablo: "kullanici_ana_tuval", islem: "GÜNCELLE", olay: "ANA_TUVAL_KAYDET",
+          eski: eski.rows.map(ozetle), yeni: tuvaller.map(ozetle),
+        });
+      }
+      return (await anaDuzenGetir(c, k))!;
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505") throw new HttpHatasi(422, "gecersiz-girdi", "Bu adda bir tuval zaten var");
+    throw e;
+  }
+}
+
+/** Kişisel tasarım ve bütün tuval kullanımları aynı işlemde silinir; içerik saklanmaz. */
+export async function anaWidgetTamamenSil(db: Havuz, k: Kimlik, a: unknown[]) {
+  const g = z.tuple([z.string().min(1).max(40)]).safeParse(a);
+  if (!g.success) throw new HttpHatasi(422, "gecersiz-girdi", "Geçersiz widget kimliği");
+  const [id] = g.data;
+  return islem(db, async (c) => {
+    const ust = await c.query("SELECT kullanici_id FROM kullanici_ana_duzen WHERE kullanici_id = $1 FOR UPDATE", [k.kullaniciId]);
+    if (!ust.rowCount) throw new HttpHatasi(404, "bulunamadi", "Widget bulunamadı");
+    const eski = await c.query<{ id: string; silindi: boolean }>("SELECT id, silindi FROM kullanici_widget_tasarimi WHERE kullanici_id = $1 AND id = $2", [k.kullaniciId, id]);
+    if (!eski.rowCount) throw new HttpHatasi(404, "bulunamadi", "Widget bulunamadı");
+    if (!eski.rows[0]!.silindi) {
+      // WITH ORDINALITY diğer kartların sırasını ve yerleşimlerini korur.
+      for (const tablo of ["kullanici_ana_duzen", "kullanici_ana_tuval"] as const) {
+        await c.query(
+          `UPDATE ${tablo} d SET duzen = (
+             SELECT COALESCE(jsonb_agg(e ORDER BY sira), '[]'::jsonb)
+             FROM jsonb_array_elements(d.duzen) WITH ORDINALITY AS a(e, sira)
+             WHERE NOT (e->>'wid' = 'tasarim' AND COALESCE(NULLIF(e->'ayar'->>'tasarimId', ''), e->>'oid') = $2)
+           ), guncelleme = now()
+           WHERE d.kullanici_id = $1 AND EXISTS (
+             SELECT 1 FROM jsonb_array_elements(d.duzen) e
+             WHERE e->>'wid' = 'tasarim' AND COALESCE(NULLIF(e->'ayar'->>'tasarimId', ''), e->>'oid') = $2
+           )`, [k.kullaniciId, id],
+        );
+      }
+      await c.query("UPDATE kullanici_widget_tasarimi SET tasarim = NULL, w = NULL, h = NULL, silindi = true, guncelleme = now() WHERE kullanici_id = $1 AND id = $2", [k.kullaniciId, id]);
+      await denetimYaz(c, { kullanici: k.kullaniciAdi, tablo: "kullanici_widget_tasarimi", islem: "SİL", olay: "WIDGET_TAMAMEN_SIL", eski: { id, silindi: false }, yeni: { id, silindi: true } });
+    }
+    return (await anaDuzenGetir(c, k))!;
+  });
 }
 
 export async function anaWidgetVeri(db: Havuz, k: Kimlik, a: unknown[]) {

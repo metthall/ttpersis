@@ -148,6 +148,8 @@ interface Baglam {
   devir: Decimal;
   istisnaPotansiyeli: Decimal;
   sabitMatrah: Decimal | null;
+  /** Bu ay kullanılabilir önceki iki ayın prim matrahı (sabit matrahta 0). */
+  sgkDevirMatrahi: Decimal;
 }
 
 /** Ayın brüt toplamı ve matrah dışı kalan kısımları. */
@@ -164,20 +166,22 @@ const ekle = (t: Toplam, x: Decimal, sgkLi = true, gvLi = true, damgaLi = true):
 
 /** Ayın toplam neti (vergi indirimi ve matrah indiren kesintiler yok sayılır). */
 function ayNeti(t: Toplam, b: Baglam): Decimal {
-  const sm = b.sabitMatrah ?? min(t.S, b.tavan);
+  const sm = b.sabitMatrah ?? min(t.S.plus(b.sgkDevirMatrahi), b.tavan);
   const sgk = r2(sm.times(b.oran.isciSgk));
   const iss = r2(sm.times(b.oran.isciIssizlik));
   const gv = b.oran.gvVar === false ? SIFIR
-    : gelirVergisi(b.devir, max(t.X.minus(t.Gh).minus(sgk).minus(iss), SIFIR), b.p.gvDilimleri);
-  const ist = min(b.istisnaPotansiyeli, gv);
+    : r2(gelirVergisi(b.devir, max(t.X.minus(t.Gh).minus(sgk).minus(iss), SIFIR), b.p.gvDilimleri));
+  const ist = min(r2(b.istisnaPotansiyeli), gv);
   const damga = b.oran.damgaVar === false ? SIFIR : damgaVergisi(t.X.minus(t.Dh), b.p);
   return t.X.minus(sgk).minus(iss).minus(gv).plus(ist).minus(damga);
 }
 
-/** NET(t + x) − NET(t) = net denklemini x için çözer (artan fonksiyon, ikiye bölme). */
+/** Hedef nete en yakın, eşit net seçeneklerinde küçük kuruş brütünü seçer. */
 function brutlestir(t: Toplam, net: Decimal, b: Baglam, sgkLi = true, gvLi = true, damgaLi = true): Decimal {
+  net = r2(net);
   if (net.lte(0)) return SIFIR;
-  const taban = ayNeti(t, b);
+  // İlk net kazanç geçmiş prim yükünü de karşılar; sonraki kalemler artışla çözülür.
+  const taban = b.sgkDevirMatrahi.gt(0) && t.X.isZero() ? SIFIR : ayNeti(t, b);
   const artis = (x: Decimal) => ayNeti(ekle(t, x, sgkLi, gvLi, damgaLi), b).minus(taban);
   let lo = SIFIR;
   let hi = net.times(2).plus(100);
@@ -187,7 +191,19 @@ function brutlestir(t: Toplam, net: Decimal, b: Baglam, sgkLi = true, gvLi = tru
     if (artis(mid).lt(net)) lo = mid;
     else hi = mid;
   }
-  return r2(lo.plus(hi).div(2));
+  const merkez = r2(lo.plus(hi).div(2));
+  let brut = merkez;
+  let fark = artis(brut).minus(net).abs();
+  // Kesintilerin kuruş basamakları kısa yerel geri adımlar oluşturabilir.
+  // Komşu 10 kuruşta hedefe en yakın sonucu, eşitlikte en küçük brütü al.
+  for (let kayma = -10; kayma <= 10; kayma++) {
+    const aday = merkez.plus(D(kayma).div(100));
+    if (aday.gte(0)) {
+      const adayFarki = artis(aday).minus(net).abs();
+      if (adayFarki.lt(fark) || (adayFarki.eq(fark) && aday.lt(brut))) { brut = aday; fark = adayFarki; }
+    }
+  }
+  return brut;
 }
 
 /**
@@ -270,14 +286,18 @@ export function hesapla(g: BordroGirdi, pVerilen?: ParametreSeti): BordroSonuc {
   const ucret = D(g.ucret);
   const auDevir = D(g.auDevirMatrah ?? 0);
   const asgariUygula = g.asgariIstisnaUygula ?? true;
+  const tavan = p.sgkTavan.times(gun).div(30);
+  const sabitMatrah = oran.sabitMatrahOrani != null ? r2(p.asgariBrut.times(oran.sabitMatrahOrani).times(gun).div(30)) : null;
+  // Aynı yaş/sıra/yuvarlama doğrulaması hem brütleştirme hem nihai dağıtımda kullanılır.
+  const sgkDevirMatrahi = sgkDevriniHesapla(g, SIFIR, sabitMatrah === null ? tavan : SIFIR, SIFIR).kullanilan;
   const b: Baglam = {
     p, oran,
-    tavan: p.sgkTavan.times(gun).div(30),
+    tavan,
     devir: D(g.devirMatrah ?? 0),
     istisnaPotansiyeli: asgariUygula && oran.gvVar !== false
       ? (g.asgariIstisnaTavani != null ? min(asgariIstisnaPotansiyeli(auDevir, p), D(g.asgariIstisnaTavani)) : asgariIstisnaPotansiyeli(auDevir, p))
       : SIFIR,
-    sabitMatrah: oran.sabitMatrahOrani != null ? r2(p.asgariBrut.times(oran.sabitMatrahOrani).times(gun).div(30)) : null,
+    sabitMatrah, sgkDevirMatrahi,
   };
 
   // 1) Maaş: eksik günde hedef net = ücret × gün / 30 (günlük ücretlide ücret × gün)
@@ -353,9 +373,11 @@ export function hesapla(g: BordroGirdi, pVerilen?: ParametreSeti): BordroSonuc {
         px = o.brutMu ? r2(kalan) : brutlestir(t, kalan, b, ...bay);
       } else {
         const genislik = ust.minus(alt);
-        kazanc = o.brutMu ? genislik : ayNeti(ekle(t, genislik, ...bay), b).minus(ayNeti(t, b));
+        const ilkDevirYuku = b.sgkDevirMatrahi.gt(0) && t.X.isZero();
+        const taban = ilkDevirYuku ? SIFIR : ayNeti(t, b);
+        kazanc = o.brutMu ? genislik : ayNeti(ekle(t, genislik, ...bay), b).minus(taban);
         if (kazanc.gte(kalan)) {
-          px = o.brutMu || !bay.some(Boolean) ? r2(kalan) : brutlestir(t, kalan, b, ...bay);
+          px = o.brutMu || (!bay.some(Boolean) && !ilkDevirYuku) ? r2(kalan) : brutlestir(t, kalan, b, ...bay);
           ust = null;
         } else px = genislik;
       }
@@ -385,8 +407,12 @@ export function hesapla(g: BordroGirdi, pVerilen?: ParametreSeti): BordroSonuc {
   const isciIss = r2(sgkMatrahi.times(oran.isciIssizlik));
   const vergiOncesi = max(X.minus(t.Gh).minus(D(g.gvMatrahIndirimi ?? 0)).minus(isciSgk).minus(isciIss), SIFIR);
   const gvYok = oran.gvVar === false;
+  // Zirve uyumu (kullanıcı kararı): asgari istisna açıkken yalnız aşan matrah.
+  // AÇIK: sınırın mevzuat yorumu docs/bordro-kurallari.md'de izlenir.
+  const indirimTabani = asgariUygula ? p.asgariGvMatrahi : SIFIR;
+  const engelliIndirimTavani = max(vergiOncesi.minus(indirimTabani), SIFIR);
   const indirim = g.vergiIndirimiTutari != null && !gvYok ? min(D(g.vergiIndirimiTutari), vergiOncesi)
-    : g.engelliDerece && !gvYok ? min(p.engelliIndirim[g.engelliDerece], vergiOncesi) : SIFIR;
+    : g.engelliDerece && !gvYok ? min(p.engelliIndirim[g.engelliDerece], engelliIndirimTavani) : SIFIR;
   const gvMatrahi = gvYok ? SIFIR : vergiOncesi.minus(indirim);
   const gv = r2(gelirVergisi(b.devir, gvMatrahi, p.gvDilimleri));
   const ist = min(r2(b.istisnaPotansiyeli), gv);

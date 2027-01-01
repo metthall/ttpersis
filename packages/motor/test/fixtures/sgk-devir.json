@@ -1,0 +1,7142 @@
+[
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "40883.20",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.62",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.62",
+      "brutToplam": "43148.82",
+      "sgkMatrahi": "56235.34",
+      "isciSgk": "7872.95",
+      "isciIssizlik": "562.35",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "34713.52",
+      "gelirVergisi": "12149.73",
+      "asgariIstisna": "5615.10",
+      "damga": "76.80",
+      "sairKesinti": "789.12",
+      "netOdenecek": "27312.97",
+      "isverenSgk": "12231.19",
+      "isverenIssizlik": "1124.71",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "21791.20",
+      "odenecekSgkPrimi": "20104.14",
+      "netOdenecekSgkPrimi": "21791.20",
+      "toplamMaliyet": "56504.72",
+      "tahakkukToplami": "56504.72",
+      "odeneceklerToplami": "56504.72",
+      "devirMatrahSonra": "1789034.64",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "6534.63"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "169440.93",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.76",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.76",
+      "brutToplam": "171362.69",
+      "sgkMatrahi": "168453.00",
+      "isciSgk": "23583.42",
+      "isciIssizlik": "1684.53",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "146094.74",
+      "gelirVergisi": "51133.16",
+      "asgariIstisna": "5615.10",
+      "damga": "1049.94",
+      "sairKesinti": "789.12",
+      "netOdenecek": "98737.62",
+      "isverenSgk": "36638.53",
+      "isverenIssizlik": "3369.06",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "65275.54",
+      "odenecekSgkPrimi": "60221.95",
+      "netOdenecekSgkPrimi": "65275.54",
+      "toplamMaliyet": "211370.28",
+      "tahakkukToplami": "211370.28",
+      "odeneceklerToplami": "211370.28",
+      "devirMatrahSonra": "1900415.86",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "45518.06"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "78588.06",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.63",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.63",
+      "brutToplam": "80853.69",
+      "sgkMatrahi": "93940.21",
+      "isciSgk": "13151.63",
+      "isciIssizlik": "939.40",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "66762.66",
+      "gelirVergisi": "23366.93",
+      "asgariIstisna": "5615.10",
+      "damga": "362.98",
+      "sairKesinti": "789.12",
+      "netOdenecek": "47858.73",
+      "isverenSgk": "20432.00",
+      "isverenIssizlik": "1878.80",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "36401.83",
+      "odenecekSgkPrimi": "33583.63",
+      "netOdenecekSgkPrimi": "36401.83",
+      "toplamMaliyet": "103164.49",
+      "tahakkukToplami": "103164.49",
+      "odeneceklerToplami": "103164.49",
+      "devirMatrahSonra": "1821083.78",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "17751.83"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "305995.87",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.75",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.75",
+      "brutToplam": "307917.62",
+      "sgkMatrahi": "297270.00",
+      "isciSgk": "41617.80",
+      "isciIssizlik": "2972.70",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "263327.12",
+      "gelirVergisi": "92164.49",
+      "asgariIstisna": "5615.10",
+      "damga": "2086.39",
+      "sairKesinti": "789.12",
+      "netOdenecek": "173902.22",
+      "isverenSgk": "64656.23",
+      "isverenIssizlik": "5945.40",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "115192.13",
+      "odenecekSgkPrimi": "106274.03",
+      "netOdenecekSgkPrimi": "115192.13",
+      "toplamMaliyet": "378519.25",
+      "tahakkukToplami": "378519.25",
+      "odeneceklerToplami": "378519.25",
+      "devirMatrahSonra": "2017648.24",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "86549.39"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "26867.53",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2234.50",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2234.50",
+      "brutToplam": "29102.03",
+      "sgkMatrahi": "42188.55",
+      "isciSgk": "5906.40",
+      "isciIssizlik": "421.89",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "22773.74",
+      "gelirVergisi": "7970.81",
+      "asgariIstisna": "5615.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "19628.91",
+      "isverenSgk": "9176.01",
+      "isverenIssizlik": "843.77",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "16348.07",
+      "odenecekSgkPrimi": "15082.41",
+      "netOdenecekSgkPrimi": "16348.07",
+      "toplamMaliyet": "39121.81",
+      "tahakkukToplami": "39121.81",
+      "odeneceklerToplami": "39121.81",
+      "devirMatrahSonra": "1777094.86",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "2355.71"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "98292.18",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.60",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.60",
+      "brutToplam": "100557.78",
+      "sgkMatrahi": "113644.30",
+      "isciSgk": "15910.20",
+      "isciIssizlik": "1136.44",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "83511.14",
+      "gelirVergisi": "29228.90",
+      "asgariIstisna": "5615.10",
+      "damga": "512.53",
+      "sairKesinti": "789.12",
+      "netOdenecek": "58595.69",
+      "isverenSgk": "24717.64",
+      "isverenIssizlik": "2272.89",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "44037.17",
+      "odenecekSgkPrimi": "40627.84",
+      "netOdenecekSgkPrimi": "44037.17",
+      "toplamMaliyet": "127548.31",
+      "tahakkukToplami": "127548.31",
+      "odeneceklerToplami": "127548.31",
+      "devirMatrahSonra": "1837832.26",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "23613.80"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "47413.29",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.61",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.61",
+      "brutToplam": "49678.90",
+      "sgkMatrahi": "62765.42",
+      "isciSgk": "8787.16",
+      "isciIssizlik": "627.65",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "40264.09",
+      "gelirVergisi": "14092.43",
+      "asgariIstisna": "5615.10",
+      "damga": "126.36",
+      "sairKesinti": "789.12",
+      "netOdenecek": "30871.28",
+      "isverenSgk": "13651.48",
+      "isverenIssizlik": "1255.31",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "24321.60",
+      "odenecekSgkPrimi": "22438.64",
+      "netOdenecekSgkPrimi": "24321.60",
+      "toplamMaliyet": "64585.69",
+      "tahakkukToplami": "64585.69",
+      "odeneceklerToplami": "64585.69",
+      "devirMatrahSonra": "1794585.21",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "8477.33"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "NORMAL",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "173456.78",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.62",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.62",
+      "brutToplam": "175722.40",
+      "sgkMatrahi": "188808.92",
+      "isciSgk": "26433.25",
+      "isciIssizlik": "1888.09",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "147401.06",
+      "gelirVergisi": "51590.37",
+      "asgariIstisna": "5615.10",
+      "damga": "1083.03",
+      "sairKesinti": "789.12",
+      "netOdenecek": "99553.64",
+      "isverenSgk": "41065.94",
+      "isverenIssizlik": "3776.18",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "73163.46",
+      "odenecekSgkPrimi": "67499.19",
+      "netOdenecekSgkPrimi": "73163.46",
+      "toplamMaliyet": "220564.52",
+      "tahakkukToplami": "220564.52",
+      "odeneceklerToplami": "220564.52",
+      "devirMatrahSonra": "1901722.18",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "45975.27"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "36451.34",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2079.57",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2079.57",
+      "brutToplam": "38530.91",
+      "sgkMatrahi": "51617.43",
+      "isciSgk": "3871.31",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "34659.60",
+      "gelirVergisi": "12130.86",
+      "asgariIstisna": "5615.10",
+      "damga": "41.75",
+      "sairKesinti": "789.12",
+      "netOdenecek": "27312.97",
+      "isverenSgk": "12775.31",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "16646.62",
+      "odenecekSgkPrimi": "16646.62",
+      "netOdenecekSgkPrimi": "16646.62",
+      "toplamMaliyet": "51306.22",
+      "tahakkukToplami": "51306.22",
+      "odeneceklerToplami": "51306.22",
+      "devirMatrahSonra": "1788980.72",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "6515.76"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "156657.69",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.76",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.76",
+      "brutToplam": "158579.45",
+      "sgkMatrahi": "168453.00",
+      "isciSgk": "12633.98",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "145945.47",
+      "gelirVergisi": "51080.91",
+      "asgariIstisna": "5615.10",
+      "damga": "952.92",
+      "sairKesinti": "789.12",
+      "netOdenecek": "98737.62",
+      "isverenSgk": "41692.12",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "54326.10",
+      "odenecekSgkPrimi": "54326.10",
+      "netOdenecekSgkPrimi": "54326.10",
+      "toplamMaliyet": "200271.57",
+      "tahakkukToplami": "200271.57",
+      "odeneceklerToplami": "200271.57",
+      "devirMatrahSonra": "1900266.59",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "9873.55",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "3212.97"
+        }
+      ],
+      "odenecekGv": "45465.81"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "71059.97",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2079.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2079.56",
+      "brutToplam": "73139.53",
+      "sgkMatrahi": "86226.05",
+      "isciSgk": "6466.95",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "66672.58",
+      "gelirVergisi": "23335.40",
+      "asgariIstisna": "5615.10",
+      "damga": "304.43",
+      "sairKesinti": "789.12",
+      "netOdenecek": "47858.73",
+      "isverenSgk": "21340.95",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "27807.90",
+      "odenecekSgkPrimi": "27807.90",
+      "netOdenecekSgkPrimi": "27807.90",
+      "toplamMaliyet": "94480.48",
+      "tahakkukToplami": "94480.48",
+      "odeneceklerToplami": "94480.48",
+      "devirMatrahSonra": "1820993.70",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "17720.30"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "283375.91",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1983.05",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1983.05",
+      "brutToplam": "285358.96",
+      "sgkMatrahi": "297270.00",
+      "isciSgk": "22295.25",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "263063.71",
+      "gelirVergisi": "92072.30",
+      "asgariIstisna": "5615.10",
+      "damga": "1915.17",
+      "sairKesinti": "789.12",
+      "netOdenecek": "173902.22",
+      "isverenSgk": "73574.33",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "95869.58",
+      "odenecekSgkPrimi": "95869.58",
+      "netOdenecekSgkPrimi": "95869.58",
+      "toplamMaliyet": "358933.29",
+      "tahakkukToplami": "358933.29",
+      "odeneceklerToplami": "358933.29",
+      "devirMatrahSonra": "2017384.83",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "11911.04",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "1175.48"
+        }
+      ],
+      "odenecekGv": "86457.20"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "26867.53",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2053.33",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2053.33",
+      "brutToplam": "28920.86",
+      "sgkMatrahi": "42007.38",
+      "isciSgk": "3150.55",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "25770.31",
+      "gelirVergisi": "9019.61",
+      "asgariIstisna": "5615.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "21576.68",
+      "isverenSgk": "10396.83",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "13547.38",
+      "odenecekSgkPrimi": "13547.38",
+      "netOdenecekSgkPrimi": "13547.38",
+      "toplamMaliyet": "39317.69",
+      "tahakkukToplami": "39317.69",
+      "odeneceklerToplami": "39317.69",
+      "devirMatrahSonra": "1780091.43",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "3404.51"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "98292.18",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2079.57",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2079.57",
+      "brutToplam": "100371.75",
+      "sgkMatrahi": "113458.27",
+      "isciSgk": "8509.37",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "91862.38",
+      "gelirVergisi": "32151.83",
+      "asgariIstisna": "5615.10",
+      "damga": "511.12",
+      "sairKesinti": "789.12",
+      "netOdenecek": "64025.41",
+      "isverenSgk": "28080.92",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "36590.29",
+      "odenecekSgkPrimi": "36590.29",
+      "netOdenecekSgkPrimi": "36590.29",
+      "toplamMaliyet": "128452.67",
+      "tahakkukToplami": "128452.67",
+      "odeneceklerToplami": "128452.67",
+      "devirMatrahSonra": "1846183.50",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "26536.73"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "47413.29",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2079.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2079.56",
+      "brutToplam": "49492.85",
+      "sgkMatrahi": "62579.37",
+      "isciSgk": "4693.45",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "44799.40",
+      "gelirVergisi": "15679.79",
+      "asgariIstisna": "5615.10",
+      "damga": "124.95",
+      "sairKesinti": "789.12",
+      "netOdenecek": "33820.64",
+      "isverenSgk": "15488.39",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "20181.84",
+      "odenecekSgkPrimi": "20181.84",
+      "netOdenecekSgkPrimi": "20181.84",
+      "toplamMaliyet": "64981.24",
+      "tahakkukToplami": "64981.24",
+      "odeneceklerToplami": "64981.24",
+      "devirMatrahSonra": "1799120.52",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "10064.69"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "EMEKLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "173456.78",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2079.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2079.56",
+      "brutToplam": "175536.34",
+      "sgkMatrahi": "188622.86",
+      "isciSgk": "14146.71",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "161389.63",
+      "gelirVergisi": "56486.37",
+      "asgariIstisna": "5615.10",
+      "damga": "1081.62",
+      "sairKesinti": "789.12",
+      "netOdenecek": "108647.62",
+      "isverenSgk": "46684.16",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "60830.87",
+      "odenecekSgkPrimi": "60830.87",
+      "netOdenecekSgkPrimi": "60830.87",
+      "toplamMaliyet": "222220.50",
+      "tahakkukToplami": "222220.50",
+      "odeneceklerToplami": "222220.50",
+      "devirMatrahSonra": "1915710.75",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "50871.27"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "40883.20",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.62",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.62",
+      "brutToplam": "43148.82",
+      "sgkMatrahi": "56235.34",
+      "isciSgk": "7872.95",
+      "isciIssizlik": "562.35",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "34713.52",
+      "gelirVergisi": "12149.73",
+      "asgariIstisna": "5615.10",
+      "damga": "76.80",
+      "sairKesinti": "789.12",
+      "netOdenecek": "27312.97",
+      "isverenSgk": "12231.19",
+      "isverenIssizlik": "1124.71",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "21791.20",
+      "odenecekSgkPrimi": "20104.14",
+      "netOdenecekSgkPrimi": "21791.20",
+      "toplamMaliyet": "56504.72",
+      "tahakkukToplami": "56504.72",
+      "odeneceklerToplami": "56504.72",
+      "devirMatrahSonra": "1789034.64",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "6534.63"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "169440.93",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.76",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.76",
+      "brutToplam": "171362.69",
+      "sgkMatrahi": "168453.00",
+      "isciSgk": "23583.42",
+      "isciIssizlik": "1684.53",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "146094.74",
+      "gelirVergisi": "51133.16",
+      "asgariIstisna": "5615.10",
+      "damga": "1049.94",
+      "sairKesinti": "789.12",
+      "netOdenecek": "98737.62",
+      "isverenSgk": "36638.53",
+      "isverenIssizlik": "3369.06",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "65275.54",
+      "odenecekSgkPrimi": "60221.95",
+      "netOdenecekSgkPrimi": "65275.54",
+      "toplamMaliyet": "211370.28",
+      "tahakkukToplami": "211370.28",
+      "odeneceklerToplami": "211370.28",
+      "devirMatrahSonra": "1900415.86",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "45518.06"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "78588.06",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.63",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.63",
+      "brutToplam": "80853.69",
+      "sgkMatrahi": "93940.21",
+      "isciSgk": "13151.63",
+      "isciIssizlik": "939.40",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "66762.66",
+      "gelirVergisi": "23366.93",
+      "asgariIstisna": "5615.10",
+      "damga": "362.98",
+      "sairKesinti": "789.12",
+      "netOdenecek": "47858.73",
+      "isverenSgk": "20432.00",
+      "isverenIssizlik": "1878.80",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "36401.83",
+      "odenecekSgkPrimi": "33583.63",
+      "netOdenecekSgkPrimi": "36401.83",
+      "toplamMaliyet": "103164.49",
+      "tahakkukToplami": "103164.49",
+      "odeneceklerToplami": "103164.49",
+      "devirMatrahSonra": "1821083.78",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "17751.83"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "305995.87",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.75",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.75",
+      "brutToplam": "307917.62",
+      "sgkMatrahi": "297270.00",
+      "isciSgk": "41617.80",
+      "isciIssizlik": "2972.70",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "263327.12",
+      "gelirVergisi": "92164.49",
+      "asgariIstisna": "5615.10",
+      "damga": "2086.39",
+      "sairKesinti": "789.12",
+      "netOdenecek": "173902.22",
+      "isverenSgk": "64656.23",
+      "isverenIssizlik": "5945.40",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "115192.13",
+      "odenecekSgkPrimi": "106274.03",
+      "netOdenecekSgkPrimi": "115192.13",
+      "toplamMaliyet": "378519.25",
+      "tahakkukToplami": "378519.25",
+      "odeneceklerToplami": "378519.25",
+      "devirMatrahSonra": "2017648.24",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "86549.39"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "26867.53",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2234.50",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2234.50",
+      "brutToplam": "29102.03",
+      "sgkMatrahi": "42188.55",
+      "isciSgk": "5906.40",
+      "isciIssizlik": "421.89",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "22773.74",
+      "gelirVergisi": "7970.81",
+      "asgariIstisna": "5615.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "19628.91",
+      "isverenSgk": "9176.01",
+      "isverenIssizlik": "843.77",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "16348.07",
+      "odenecekSgkPrimi": "15082.41",
+      "netOdenecekSgkPrimi": "16348.07",
+      "toplamMaliyet": "39121.81",
+      "tahakkukToplami": "39121.81",
+      "odeneceklerToplami": "39121.81",
+      "devirMatrahSonra": "1777094.86",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "2355.71"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "98292.18",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.60",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.60",
+      "brutToplam": "100557.78",
+      "sgkMatrahi": "113644.30",
+      "isciSgk": "15910.20",
+      "isciIssizlik": "1136.44",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "83511.14",
+      "gelirVergisi": "29228.90",
+      "asgariIstisna": "5615.10",
+      "damga": "512.53",
+      "sairKesinti": "789.12",
+      "netOdenecek": "58595.69",
+      "isverenSgk": "24717.64",
+      "isverenIssizlik": "2272.89",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "44037.17",
+      "odenecekSgkPrimi": "40627.84",
+      "netOdenecekSgkPrimi": "44037.17",
+      "toplamMaliyet": "127548.31",
+      "tahakkukToplami": "127548.31",
+      "odeneceklerToplami": "127548.31",
+      "devirMatrahSonra": "1837832.26",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "23613.80"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "47413.29",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.61",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.61",
+      "brutToplam": "49678.90",
+      "sgkMatrahi": "62765.42",
+      "isciSgk": "8787.16",
+      "isciIssizlik": "627.65",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "40264.09",
+      "gelirVergisi": "14092.43",
+      "asgariIstisna": "5615.10",
+      "damga": "126.36",
+      "sairKesinti": "789.12",
+      "netOdenecek": "30871.28",
+      "isverenSgk": "13651.48",
+      "isverenIssizlik": "1255.31",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "24321.60",
+      "odenecekSgkPrimi": "22438.64",
+      "netOdenecekSgkPrimi": "24321.60",
+      "toplamMaliyet": "64585.69",
+      "tahakkukToplami": "64585.69",
+      "odeneceklerToplami": "64585.69",
+      "devirMatrahSonra": "1794585.21",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "8477.33"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ENGELLİ",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "173456.78",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "2265.62",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "2265.62",
+      "brutToplam": "175722.40",
+      "sgkMatrahi": "188808.92",
+      "isciSgk": "26433.25",
+      "isciIssizlik": "1888.09",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "147401.06",
+      "gelirVergisi": "51590.37",
+      "asgariIstisna": "5615.10",
+      "damga": "1083.03",
+      "sairKesinti": "789.12",
+      "netOdenecek": "99553.64",
+      "isverenSgk": "41065.94",
+      "isverenIssizlik": "3776.18",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "73163.46",
+      "odenecekSgkPrimi": "67499.19",
+      "netOdenecekSgkPrimi": "73163.46",
+      "toplamMaliyet": "220564.52",
+      "tahakkukToplami": "220564.52",
+      "odeneceklerToplami": "220564.52",
+      "devirMatrahSonra": "1901722.18",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "45975.27"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "33918.25",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1452.42",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1452.42",
+      "brutToplam": "35370.67",
+      "sgkMatrahi": "48457.19",
+      "isciSgk": "6784.01",
+      "isciIssizlik": "484.57",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "27312.97",
+      "isverenSgk": "10539.44",
+      "isverenIssizlik": "969.14",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "18777.16",
+      "odenecekSgkPrimi": "17323.45",
+      "netOdenecekSgkPrimi": "18777.16",
+      "toplamMaliyet": "46879.25",
+      "tahakkukToplami": "46879.25",
+      "odeneceklerToplami": "46879.25",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "117947.25",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1452.42",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1452.42",
+      "brutToplam": "119399.67",
+      "sgkMatrahi": "132486.19",
+      "isciSgk": "18548.07",
+      "isciIssizlik": "1324.86",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "98737.62",
+      "isverenSgk": "28815.75",
+      "isverenIssizlik": "2649.72",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "51338.40",
+      "odenecekSgkPrimi": "47363.82",
+      "netOdenecekSgkPrimi": "51338.40",
+      "toplamMaliyet": "150865.14",
+      "tahakkukToplami": "150865.14",
+      "odeneceklerToplami": "150865.14",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "58089.72",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1452.43",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1452.43",
+      "brutToplam": "59542.15",
+      "sgkMatrahi": "72628.67",
+      "isciSgk": "10168.01",
+      "isciIssizlik": "726.29",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "47858.73",
+      "isverenSgk": "15796.74",
+      "isverenIssizlik": "1452.57",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "28143.61",
+      "odenecekSgkPrimi": "25964.75",
+      "netOdenecekSgkPrimi": "28143.61",
+      "toplamMaliyet": "76791.46",
+      "tahakkukToplami": "76791.46",
+      "odeneceklerToplami": "76791.46",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "206376.19",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1452.42",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1452.42",
+      "brutToplam": "207828.61",
+      "sgkMatrahi": "220915.13",
+      "isciSgk": "30928.12",
+      "isciIssizlik": "2209.15",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "173902.22",
+      "isverenSgk": "48049.04",
+      "isverenIssizlik": "4418.30",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "85604.61",
+      "odenecekSgkPrimi": "78977.16",
+      "netOdenecekSgkPrimi": "85604.61",
+      "toplamMaliyet": "260295.95",
+      "tahakkukToplami": "260295.95",
+      "odeneceklerToplami": "260295.95",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "26867.53",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1452.41",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1452.41",
+      "brutToplam": "28319.94",
+      "sgkMatrahi": "41406.46",
+      "isciSgk": "5796.90",
+      "isciIssizlik": "414.06",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "21319.86",
+      "isverenSgk": "9005.91",
+      "isverenIssizlik": "828.13",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "16045.00",
+      "odenecekSgkPrimi": "14802.81",
+      "netOdenecekSgkPrimi": "16045.00",
+      "toplamMaliyet": "38153.98",
+      "tahakkukToplami": "38153.98",
+      "odeneceklerToplami": "38153.98",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "98292.18",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1452.42",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1452.42",
+      "brutToplam": "99744.60",
+      "sgkMatrahi": "112831.12",
+      "isciSgk": "15796.36",
+      "isciIssizlik": "1128.31",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "82030.81",
+      "isverenSgk": "24540.77",
+      "isverenIssizlik": "2256.62",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "43722.06",
+      "odenecekSgkPrimi": "40337.13",
+      "netOdenecekSgkPrimi": "43722.06",
+      "toplamMaliyet": "126541.99",
+      "tahakkukToplami": "126541.99",
+      "odeneceklerToplami": "126541.99",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "47413.29",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1452.42",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1452.42",
+      "brutToplam": "48865.71",
+      "sgkMatrahi": "61952.23",
+      "isciSgk": "8673.31",
+      "isciIssizlik": "619.52",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "38783.76",
+      "isverenSgk": "13474.61",
+      "isverenIssizlik": "1239.04",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "24006.48",
+      "odenecekSgkPrimi": "22147.92",
+      "netOdenecekSgkPrimi": "24006.48",
+      "toplamMaliyet": "63579.36",
+      "tahakkukToplami": "63579.36",
+      "odeneceklerToplami": "63579.36",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "KAPICI",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "173456.78",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1452.43",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1452.43",
+      "brutToplam": "174909.21",
+      "sgkMatrahi": "187995.73",
+      "isciSgk": "26319.40",
+      "isciIssizlik": "1879.96",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0",
+      "sairKesinti": "789.12",
+      "netOdenecek": "145920.73",
+      "isverenSgk": "40889.07",
+      "isverenIssizlik": "3759.91",
+      "isverenIstisna": "0.00",
+      "toplamSgkPrimi": "72848.34",
+      "odenecekSgkPrimi": "67208.47",
+      "netOdenecekSgkPrimi": "72848.34",
+      "toplamMaliyet": "219558.19",
+      "tahakkukToplami": "219558.19",
+      "odeneceklerToplami": "219558.19",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "26867.53",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "28102.09",
+      "sgkMatrahi": "9358.50",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "27312.97",
+      "isverenSgk": "374.34",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "374.34",
+      "odenecekSgkPrimi": "374.34",
+      "netOdenecekSgkPrimi": "374.34",
+      "toplamMaliyet": "28476.43",
+      "tahakkukToplami": "28476.43",
+      "odeneceklerToplami": "28476.43",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "98791.31",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1244.00",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1244.00",
+      "brutToplam": "100035.31",
+      "sgkMatrahi": "9358.50",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "508.57",
+      "sairKesinti": "789.12",
+      "netOdenecek": "98737.62",
+      "isverenSgk": "374.34",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "374.34",
+      "odenecekSgkPrimi": "374.34",
+      "netOdenecekSgkPrimi": "374.34",
+      "toplamMaliyet": "100409.65",
+      "tahakkukToplami": "100409.65",
+      "odeneceklerToplami": "100409.65",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "47523.29",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1244.00",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1244.00",
+      "brutToplam": "48767.29",
+      "sgkMatrahi": "16515.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "119.44",
+      "sairKesinti": "789.12",
+      "netOdenecek": "47858.73",
+      "isverenSgk": "660.60",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "660.60",
+      "odenecekSgkPrimi": "660.60",
+      "netOdenecekSgkPrimi": "660.60",
+      "toplamMaliyet": "49427.89",
+      "tahakkukToplami": "49427.89",
+      "odeneceklerToplami": "49427.89",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "174530.77",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1244.00",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1244.00",
+      "brutToplam": "175774.77",
+      "sgkMatrahi": "16515.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "1083.43",
+      "sairKesinti": "789.12",
+      "netOdenecek": "173902.22",
+      "isverenSgk": "660.60",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "660.60",
+      "odenecekSgkPrimi": "660.60",
+      "netOdenecekSgkPrimi": "660.60",
+      "toplamMaliyet": "176435.37",
+      "tahakkukToplami": "176435.37",
+      "odeneceklerToplami": "176435.37",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "26867.53",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "28102.09",
+      "sgkMatrahi": "9358.50",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "27312.97",
+      "isverenSgk": "374.34",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "374.34",
+      "odenecekSgkPrimi": "374.34",
+      "netOdenecekSgkPrimi": "374.34",
+      "toplamMaliyet": "28476.43",
+      "tahakkukToplami": "28476.43",
+      "odeneceklerToplami": "28476.43",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "98292.18",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1244.00",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1244.00",
+      "brutToplam": "99536.18",
+      "sgkMatrahi": "9358.50",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "504.78",
+      "sairKesinti": "789.12",
+      "netOdenecek": "98242.28",
+      "isverenSgk": "374.34",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "374.34",
+      "odenecekSgkPrimi": "374.34",
+      "netOdenecekSgkPrimi": "374.34",
+      "toplamMaliyet": "99910.52",
+      "tahakkukToplami": "99910.52",
+      "odeneceklerToplami": "99910.52",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "47413.29",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1244.00",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1244.00",
+      "brutToplam": "48657.29",
+      "sgkMatrahi": "16515.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "118.61",
+      "sairKesinti": "789.12",
+      "netOdenecek": "47749.56",
+      "isverenSgk": "660.60",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "660.60",
+      "odenecekSgkPrimi": "660.60",
+      "netOdenecekSgkPrimi": "660.60",
+      "toplamMaliyet": "49317.89",
+      "tahakkukToplami": "49317.89",
+      "odeneceklerToplami": "49317.89",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "ÇIRAK",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "173456.78",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1244.00",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1244.00",
+      "brutToplam": "174700.78",
+      "sgkMatrahi": "16515.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "0",
+      "gelirVergisi": "0.00",
+      "asgariIstisna": "0.00",
+      "damga": "1075.28",
+      "sairKesinti": "789.12",
+      "netOdenecek": "172836.38",
+      "isverenSgk": "660.60",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "660.60",
+      "odenecekSgkPrimi": "660.60",
+      "netOdenecekSgkPrimi": "660.60",
+      "toplamMaliyet": "175361.38",
+      "tahakkukToplami": "175361.38",
+      "odeneceklerToplami": "175361.38",
+      "devirMatrahSonra": "1754321.12",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "32696.04",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1917.82",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1917.82",
+      "brutToplam": "34613.86",
+      "sgkMatrahi": "47700.38",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "34613.86",
+      "gelirVergisi": "12114.85",
+      "asgariIstisna": "5615.10",
+      "damga": "12.02",
+      "sairKesinti": "789.12",
+      "netOdenecek": "27312.97",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "34613.86",
+      "tahakkukToplami": "34613.86",
+      "odeneceklerToplami": "34613.86",
+      "devirMatrahSonra": "1788934.98",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "6499.75"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "143874.44",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.76",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.76",
+      "brutToplam": "145796.20",
+      "sgkMatrahi": "158882.72",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "145796.20",
+      "gelirVergisi": "51028.67",
+      "asgariIstisna": "5615.10",
+      "damga": "855.89",
+      "sairKesinti": "789.12",
+      "netOdenecek": "98737.62",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "145796.20",
+      "tahakkukToplami": "145796.20",
+      "odeneceklerToplami": "145796.20",
+      "devirMatrahSonra": "1900117.32",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "45413.57"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "64674.41",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.76",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.76",
+      "brutToplam": "66596.17",
+      "sgkMatrahi": "79682.69",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "66596.17",
+      "gelirVergisi": "23308.66",
+      "asgariIstisna": "5615.10",
+      "damga": "254.76",
+      "sairKesinti": "789.12",
+      "netOdenecek": "47858.73",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "66596.17",
+      "tahakkukToplami": "66596.17",
+      "odeneceklerToplami": "66596.17",
+      "devirMatrahSonra": "1820917.29",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "17693.56"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "NET",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "260878.54",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.75",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.75",
+      "brutToplam": "262800.29",
+      "sgkMatrahi": "275886.81",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "262800.29",
+      "gelirVergisi": "91980.10",
+      "asgariIstisna": "5615.10",
+      "damga": "1743.95",
+      "sairKesinti": "789.12",
+      "netOdenecek": "173902.22",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "262800.29",
+      "tahakkukToplami": "262800.29",
+      "odeneceklerToplami": "262800.29",
+      "devirMatrahSonra": "2017121.41",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "86365.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 0,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "0.00",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1234.56",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1234.56",
+      "brutToplam": "1234.56",
+      "sgkMatrahi": "0.00",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "1234.56",
+      "gelirVergisi": "432.10",
+      "asgariIstisna": "432.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "445.44",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "1234.56",
+      "tahakkukToplami": "1234.56",
+      "odeneceklerToplami": "1234.56",
+      "devirMatrahSonra": "1755555.68",
+      "auDevirMatrahSonra": "308830.50",
+      "sgkDevirKullanilan": "0.00",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "odenecekGv": "0.00"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "26867.53",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1899.31",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1899.31",
+      "brutToplam": "28766.84",
+      "sgkMatrahi": "41853.36",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "28766.84",
+      "gelirVergisi": "10068.39",
+      "asgariIstisna": "5615.10",
+      "damga": "0.00",
+      "sairKesinti": "789.12",
+      "netOdenecek": "23524.43",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "28766.84",
+      "tahakkukToplami": "28766.84",
+      "odeneceklerToplami": "28766.84",
+      "devirMatrahSonra": "1783087.96",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "4453.29"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 17,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "98292.18",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.76",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.76",
+      "brutToplam": "100213.94",
+      "sgkMatrahi": "113300.46",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "100213.94",
+      "gelirVergisi": "35074.88",
+      "asgariIstisna": "5615.10",
+      "damga": "509.92",
+      "sairKesinti": "789.12",
+      "netOdenecek": "69455.12",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "100213.94",
+      "tahakkukToplami": "100213.94",
+      "odeneceklerToplami": "100213.94",
+      "devirMatrahSonra": "1854535.06",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "29459.78"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "47413.29",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "47413.29",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.75",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.75",
+      "brutToplam": "49335.04",
+      "sgkMatrahi": "62421.56",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "49335.04",
+      "gelirVergisi": "17267.26",
+      "asgariIstisna": "5615.10",
+      "damga": "123.75",
+      "sairKesinti": "789.12",
+      "netOdenecek": "36770.01",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "49335.04",
+      "tahakkukToplami": "49335.04",
+      "odeneceklerToplami": "49335.04",
+      "devirMatrahSonra": "1803656.16",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "11652.16"
+    }
+  },
+  {
+    "girdi": {
+      "yil": 2026,
+      "ay": 12,
+      "ucret": "173456.78",
+      "grup": "YÖNETİM",
+      "ucretSekli": "AYLIK",
+      "tahakkukSekli": "BRÜT",
+      "primGunu": 30,
+      "fm1Saat": "0",
+      "fm2Saat": "0",
+      "fm1Carpan": "1.5",
+      "fm2Carpan": "1.0",
+      "odemeler": [
+        {
+          "ad": "EK ÖDEME",
+          "tutar": "1234.56",
+          "sgkLi": true,
+          "brutMu": false,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkIstisna": null,
+          "gvIstisna": null,
+          "damgaIstisna": null,
+          "gvIstisnaMaasOrani": null,
+          "sgkDevirUygun": false
+        }
+      ],
+      "devirMatrah": "1754321.12",
+      "auDevirMatrah": "308830.50",
+      "sairKesinti": "789.12",
+      "isverenIstisnaOrani": "0",
+      "kanunNo": "",
+      "asgariIstisnaUygula": true,
+      "sgkMatrahIndirimi": "0",
+      "gvMatrahIndirimi": "0",
+      "damgaMatrahIndirimi": "0",
+      "sgkDevir": [
+        {
+          "yil": 2026,
+          "ay": 10,
+          "tutar": "4321.09"
+        },
+        {
+          "yil": 2026,
+          "ay": 11,
+          "tutar": "8765.43"
+        }
+      ],
+      "sgkDevirAraSatir": false
+    },
+    "sonuc": {
+      "aylikBrut": "173456.78",
+      "kalemler": [
+        {
+          "ad": "EK ÖDEME",
+          "net": "1234.56",
+          "brut": "1921.76",
+          "sgkLi": true,
+          "gvLi": true,
+          "damgaLi": true,
+          "sgkDisi": "0",
+          "gvDisi": "0",
+          "damgaDisi": "0"
+        }
+      ],
+      "fazlaMesaiBrut": "0",
+      "sairOdemeBrut": "1921.76",
+      "brutToplam": "175378.54",
+      "sgkMatrahi": "188465.06",
+      "isciSgk": "0.00",
+      "isciIssizlik": "0.00",
+      "vergiIndirimi": "0",
+      "gvMatrahi": "175378.54",
+      "gelirVergisi": "61382.49",
+      "asgariIstisna": "5615.10",
+      "damga": "1080.42",
+      "sairKesinti": "789.12",
+      "netOdenecek": "117741.61",
+      "isverenSgk": "0.00",
+      "isverenIssizlik": "0.00",
+      "isverenIstisna": "0",
+      "toplamSgkPrimi": "0.00",
+      "odenecekSgkPrimi": "0.00",
+      "netOdenecekSgkPrimi": "0.00",
+      "toplamMaliyet": "175378.54",
+      "tahakkukToplami": "175378.54",
+      "odeneceklerToplami": "175378.54",
+      "devirMatrahSonra": "1929699.66",
+      "auDevirMatrahSonra": "336906.00",
+      "sgkDevirKullanilan": "13086.52",
+      "sgkDevirYeni": "0.00",
+      "sgkDevirKalan": [],
+      "odenecekGv": "55767.39"
+    }
+  }
+]

@@ -351,6 +351,7 @@ const isleyiciler: Isleyiciler = {
   "ozet:ayrinti": (yil, ay, firmaId) => anaOzetAyrinti(vt, yil, ay, firmaId ?? null),
   "ozet:duzenGetir": () => null,
   "ozet:duzenKaydet": (d) => d,
+  "ozet:widgetTamamenSil": () => { throw new Error("Widget kütüphanesini yönetmek için sunuculu web arayüzünü kullanın."); },
   "ozet:widgetVeri": () => ({}),
   "bordro:gecmis": (personelId) => personelBordroGecmisi(vt, personelId),
   "bordro:puantajKaydet": (firmaId, yil, ay, kayitlar) => puantajKaydet(vt, firmaId, yil, ay, kayitlar),

@@ -1,9 +1,11 @@
 # Veritabanı
 
+Göç **0104**, `belge_okuma_sablonu.ad` için Türkçe harf eşitliği ve NFC normalizasyonu kullanan ek UNIQUE indeks getirir. Kurulumun `locale=C` olması ad tekilliğini bozmaz. Yayımlanmış göç, eski indeks ve kayıtlar değiştirilmez. Yeni kurala göre önceden çift ad varsa göç durur; otomatik veri düzeltmesi yapmaz. Ayrıntı: `belge-okuyucu.md`.
+
 Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) eski masaüstü sürümünün katmanıdır; kodu korunur ve SQLite→PostgreSQL taşıma aracı ona dayanır.
 
 ## Göç (migration) kuralları
-- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0092_ai_gorsel_rapor.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v53). Numara atlanmaz, yeniden kullanılmaz.
+- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0104_belge_sablonu_turkce_ad.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v53). Numara atlanmaz, yeniden kullanılmaz.
 - **Yayımlanmış göç değiştirilmez.** Yorum ve boşluk dahil tek karakter bile değişse dosyanın sağlaması (sha256) bozulur ve o göçün uygulandığı her veritabanı "uygulandıktan sonra değiştirilmiş" hatasıyla açılmaz. Toplu "ad değiştir" işlemlerinde `migrations/` hariç tutulur.
 - **Yalnız ekleme:** yeni tablo/sütun/indeks, `IF NOT EXISTS`. Sütun/tablo silme, yeniden adlandırma, veri değiştirme/silme yok; gerekirse önce ekle, sonra ayrı sürümde (Metin onayıyla) temizle.
 - Gerçek veride çalışacak göç, **dolu bir veritabanında** (uydurma veriyle) denenmeden birleşmez; geri dönüş yolu (yedek) PR açıklamasına yazılır. Eski sürüm yeni sütunu yok sayabilmelidir.
@@ -23,6 +25,7 @@ Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) 
 - **Para toplamı:** PostgreSQL `SUM(bigint)` numeric döndürür; sürücü numeric'i Number'a çevirir. Yeni para toplamları metin/Decimal veya açık güvenli tamsayı sözleşmesiyle işlenir.
 
 ## Tablo notları
+- `kullanici_ana_tuval` (göç 0101): kullanıcıya özel adlandırılmış ana ekranlar; kullanıcı × kimlik birincil anahtar, kullanıcı × ad tekilliği, boş düzen desteği. Mevcut `ozet:duzenGetir/duzenKaydet` kanallarıyla aktif düzen ve kişisel tuval anlık görüntüleri tek işlemde saklanır. Eski istemci tuval listesini göndermese bile kayıtlar korunur. Salt okunur SQL rolüne kapalıdır. Geri dönüşte eski uygulama sürümü yeni tabloyu yok sayar; göç ve kayıtlar silinmez.
 - `bordro_satiri`: `surum` (iyimser kilit, tetikleyici), `motor_surumu`, `parametre_ozeti` (yeniden üretilebilirlik), `hesap_zamani`, `istihdam_id` (çift bordro), `sgk_devir`.
 - `kisi`: TC ile tekil kalıcı kart; aynı firmada aynı TC/kişi için en fazla 1 aktif personel kaydı. Aktif tekillik indeksi `sube_id` içerir (eşzamanlı işyeri).
 - `istihdam_gecmisi`: dönemin şube/grup/ücret/işe giriş devri.
@@ -50,3 +53,7 @@ Yalnız `sql.calistir` + tüm firmalar + tüm `alan.*` izni olan kullanıcıya (
 
 ## Ölçek ve ileri okuma
 Büyüme riskleri, rapor mimarisi (veri tanesi, özet tablo, geçersizleştirme), indeks ve JSONB kararları, ölçüm planı ayrıntılı olarak eski `postgresql-olceklenme-referans-kilavuzu.md` içindedir (eski depoda; `arsiv/eski-belgeler.md`). Ölçülmemiş öneri uygulanmış sayılmaz.
+
+- `kullanici_widget_tasarimi` (göç 0102): kullanıcı × tasarım kimliği birincil anahtar; kişisel kütüphane ve silinmiş kimlikler. Aktif tasarımın ölçü, temel JSON biçimi ve içerik boyutu CHECK ile zorlanır. Tam silme tasarımı ve bütün kişisel tuval kullanımlarını tek işlemde temizler; yalnız kimlik silinmiş işaretiyle korunur, eski istemci kaydı yeniden oluşturamaz. Salt okunur SQL rolüne kapalıdır. Eski widgetlar yeni tabloya kopyalanır; eski düzen kayıtları değiştirilmez.
+
+- Göç 0103: `kullanici_widget_tasarimi` için başlığın kırpılmış olması ve 1–8 sekme aralığı ek CHECK kısıtıyla zorlanır. 0102 dosyasının uygulanmış özeti değiştirilmez. Tasarım güncelleme isteği ile yerleşim kaydı ayrıdır; eski yerleşimler güncel kütüphane tanımını geri çeviremez.

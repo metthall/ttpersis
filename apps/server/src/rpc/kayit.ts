@@ -187,13 +187,17 @@ const DENETIM_UCRETI = ["sabit_kurus", "sabitKurus", "elle_kurus", "elleKurus", 
 export function denetimSuz<T extends Record<string, unknown>>(k: Kimlik, satirlar: T[]): T[] {
   const y = yasakKolonlarGlobal(k);
   if (!izinVar(k, UCRET)) DENETIM_UCRETI.forEach((x) => y.add(x));
-  if (!y.size) return satirlar;
-  const suz = (v: unknown): unknown => {
+  const suz = (v: unknown, hesapGorur: boolean): unknown => {
     if (v === null || typeof v !== "object" || v instanceof Date) return v;
-    if (Array.isArray(v)) return v.map(suz);
-    return Object.fromEntries(Object.entries(v as object).filter(([c]) => !y.has(c)).map(([c, x]) => [c, suz(x)]));
+    if (Array.isArray(v)) return v.map((x) => suz(x, hesapGorur));
+    return Object.fromEntries(Object.entries(v as object).filter(([c]) => !y.has(c) && (c !== "hesaplar" || hesapGorur)).map(([c, x]) => [c, suz(x, hesapGorur)]));
   };
-  return satirlar.map((r) => ({ ...r, ...("eski" in r ? { eski: suz(r.eski) } : {}), ...("yeni" in r ? { yeni: suz(r.yeni) } : {}) }));
+  return satirlar.map((r) => {
+    const yeni = r.yeni as { firmaId?: unknown } | null, eski = r.eski as { firmaId?: unknown } | null;
+    const firmaId = Number(yeni?.firmaId ?? eski?.firmaId);
+    const hesapGorur = izinVar(k, UCRET) && (k.tumFirmalar || (Number.isSafeInteger(firmaId) && k.firmalar.has(firmaId)));
+    return { ...r, ...("eski" in r ? { eski: suz(r.eski, hesapGorur) } : {}), ...("yeni" in r ? { yeni: suz(r.yeni, hesapGorur) } : {}) };
+  });
 }
 
 /** Görebildiği ama değiştirme izni olmayan kolonlar (alan "değiştirme" izni yok). */

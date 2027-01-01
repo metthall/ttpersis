@@ -32,12 +32,13 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yönetim sayfası > Ayarlar, İşl
 
   beforeAll(async () => {
     klasor = mkdtempSync(join(tmpdir(), "yonetim-ekran-"));
+    vi.stubEnv("TT_CHATGPT_KLASOR", join(klasor, "chatgpt"));
     const cfg = pgYapilandirmasi();
     yonetim = havuzOlustur(cfg);
     await yonetim.query(`CREATE SCHEMA ${sema}`);
     havuz = havuzOlustur(cfg, { sema });
     await migrasyonUygula(havuz);
-    const s = sunucuOlustur({ cfg: { host: "127.0.0.1", port: 0, tls: null }, havuz, log: sessizLog, ayar: AYAR });
+    const s = sunucuOlustur({ cfg: { host: "127.0.0.1", port: 0, tls: null }, havuz, log: sessizLog, ayar: AYAR, ai: null });
     durdur = () => s.durdur();
     taban = `http://127.0.0.1:${(await s.baslat()).port}`;
     admin = await giris("admin", (await ilkYoneticiOlustur(havuz, AYAR))!.parola);

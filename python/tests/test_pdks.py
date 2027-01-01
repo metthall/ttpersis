@@ -50,7 +50,8 @@ def test_passgage_listesi(tmp_path):
     assert any("birden çok satır" in u for u in s["uyarilar"])
 
 
-def test_ham_passgage_raporu(tmp_path):
+@pytest.mark.parametrize("evlilik_adi", ["Evlilik İzni", "Evlenme İzni", " evlilik izni "])
+def test_ham_passgage_raporu(tmp_path, evlilik_adi):
     wb = Workbook()
     ws = wb.active
     ws.title = "Data"
@@ -62,9 +63,10 @@ def test_ham_passgage_raporu(tmp_path):
         (203, "Hafta Tatili", "Rapor", None, None, "Hafta Tatili"),
         (204, "Hafta Tatili", "Günlük İzin", None, None, "Hafta Tatili"),
         (205, "Vefat İzni", None, None, None, "Vefat İzni"),
-        (206, "Evlilik İzni", None, None, None, "Evlilik İzni"),
+        (206, evlilik_adi, None, None, None, evlilik_adi),
         (207, "Vardiyasız", None, "09:00", "18:00", "Saatlik İzin"),
         (208, "Devamsız", "10:00-22:00", None, None, None),
+        (209, "Özel İzin", None, None, None, "Özel İzin"),
         ("-", "Vardiyasız", None, None, None, None),
     ]
     for s, durum, vardiya, g, c, tip in satirlar:
@@ -75,10 +77,12 @@ def test_ham_passgage_raporu(tmp_path):
     s = oku(str(yol))
     assert s["bicim"] == "LISTE"
     k = {x["sicil"]: x for x in s["kayitlar"]}
-    assert [k[str(n)]["kod"] for n in range(201, 209)] == [None, "Hİ", "R", "Gİ", "Cİ", "Evlilik İzni", None, None]
+    assert [k[str(n)]["kod"] for n in range(201, 209)] == [None, "Hİ", "R", "Gİ", "Cİ", "Eİ", None, None]
+    assert k["209"]["kod"] == "Özel İzin"
     assert k["201"]["ad"] == "Deneme 201" and k["201"]["lokasyon"] == "Mağaza A" and k["207"]["giris"] == "09:00"
     u = " ".join(s["uyarilar"])
-    assert "1 satırda sicil" in u and "Evlilik İzni (1 gün)" in u and "1 saatlik izin" in u and "(208)" in u
+    assert "1 satırda sicil" in u and "Özel İzin (1 gün)" in u and "1 saatlik izin" in u and "(208)" in u
+    assert "Evlilik İzni (1 gün)" not in u and "Evlenme İzni (1 gün)" not in u
 
 
 def test_taninmayan_dosya(tmp_path):

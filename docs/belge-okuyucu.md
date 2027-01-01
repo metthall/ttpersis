@@ -12,6 +12,8 @@ Excel, CSV, PDF ve taranmış belgeleri **kullanıcının tanımladığı şablo
 ## Şablon
 Bir kez tanımlanır, aynı düzendeki sonraki belgeler kendiliğinden okunur. Alan kuralları: tabloda **sütun** (başlık adıyla bulunur, sütunun yeri değişebilir), formda **yazının yanındaki** ya da **altındaki** değer, ikisinde de **hep aynı değer**. Şablon değişince bekleyen belgeler yeniden denenir. Şablonlarda kişisel veri tutulmamalıdır.
 
+Şablon adları kırpılmış, Unicode NFC ve Türkçe büyük/küçük harf eşitliğiyle tekildir: `İzin` / `izin`, `ISLAK` / `ıslak` aynı ad sayılır. Göç 0104 bu kuralı `locale=C` kurulumlarında da yeni bir UNIQUE indeksle zorlar; yayımlanmış 0088 indeksi ve kayıtlar değiştirilmez. Önceden bu kurala göre çift ad oluşmuşsa yeni indeks kurulamaz; şablonlar otomatik silinmez veya yeniden adlandırılmaz, kullanıcı adları ayrıştırmalıdır.
+
 ## Hedefler
 | Yol | Hedefler | Onaylayınca |
 |---|---|---|

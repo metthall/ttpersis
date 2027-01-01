@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { duzenSema } from "../src/rpc/ana-widget.js";
 
 describe("ana-widget duzenSema (serbest 2D koordinat doğrulaması)", () => {
+  it("adlandırılmış boş tuvalleri korur; geçersiz adları ve tekrarlı kimlikleri reddeder", () => {
+    const tuval = { id: "a".repeat(32), ad: "Kontrol panom", duzen: [], notMetin: "" };
+    const kayit = { profil: `tuval:${tuval.id}`, duzen: [], notMetin: "", tuvaller: [tuval] };
+    const sonuc = duzenSema.parse([kayit]);
+    expect(sonuc[0]).toMatchObject({ tuvaller: [tuval] });
+    expect(duzenSema.safeParse([{ ...kayit, tuvaller: [{ ...tuval, ad: "   " }] }]).success).toBe(false);
+    expect(duzenSema.safeParse([{ ...kayit, tuvaller: [tuval, tuval] }]).success).toBe(false);
+    expect(duzenSema.safeParse([{ ...kayit, tuvaller: [{ ...tuval, ad: "a".repeat(61) }] }]).success).toBe(false);
+    expect(duzenSema.safeParse([{ ...kayit, tuvaller: [{ ...tuval, duzen: [{ oid: "w", wid: "hizli-not", w: 4, h: 2, x: 10, y: 1 }] }] }]).success).toBe(false);
+  });
+
   it("serbest (x, y) koordinatlı yerleşimi kabul eder", () => {
     const sonuc = duzenSema.safeParse([{
       profil: "yonetici",

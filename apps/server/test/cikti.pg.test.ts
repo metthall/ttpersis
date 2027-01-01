@@ -11,6 +11,7 @@ import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
 import { sunucuOlustur } from "../src/sunucu.js";
 import { tarayiciBul } from "../src/cikti/tarayici.js";
 import { PythonIsci } from "../src/cikti/isci.js";
+import ExcelJS from "exceljs";
 
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 1000 };
@@ -182,6 +183,31 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Çıktılar ve beyannameler — ge
     const den = await sql("SELECT olay FROM denetim_izi WHERE olay IN ('CIKTI_ISTENDI','CIKTI_INDIRILDI')");
     expect(den.some((x: any) => x.olay === "CIKTI_INDIRILDI")).toBe(true);
   }, 180_000);
+
+  it("Excel: seçili kişinin net ödemeleri ve kesinti kalemleri motor sonucuyla aynı; Python gerektirmez", async () => {
+    expect((await kilitAl(admin, fX, 2026, 7)).durum).toBe(200);
+    const p = pt({ odemeler: { "İKRAMİYE": 12345 }, kesintiler: { "AVANS KESİNTİSİ": 6789 }, avansElle: true });
+    expect((await rpc(admin, "bordro:puantajKaydet", fX, 2026, 7, [{ personelId: pid[0], puantaj: p }])).durum).toBe(200);
+    const donem = (await rpc(admin, "bordro:getir", fX, 2026, 7)).json.sonuc;
+    const satir = donem.satirlar.find((s: any) => s.personelId === Number(pid[0]));
+    const r = await baslat(admin, fX, "dokum", "xlsx", { personelIdler: [pid[0]!] }, 7);
+    expect(r.durum).toBe(200);
+    const c = await isBekle(admin, r.json.sonuc.isId);
+    expect(c.durum.durum, JSON.stringify(c.durum)).toBe("TAMAM");
+    expect(c.durum.dosyaAdi).toContain("secili-1-kisi");
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(c.bayt.buffer.slice(c.bayt.byteOffset, c.bayt.byteOffset + c.bayt.byteLength) as ArrayBuffer);
+    const ws = wb.getWorksheet("Bordro ayrıntısı")!;
+    const hucre = (baslik: string) => ws.getCell(8, (ws.getRow(7).values as ExcelJS.CellValue[]).indexOf(baslik)).value;
+    expect(ws.rowCount).toBe(9); // 7 başlık + yalnız seçilen kişi + toplam.
+    expect(hucre("Ad Soyad")).toBe("Personel A Örnek");
+    expect(hucre("İKRAMİYE (net)")).toBe(123.45);
+    expect(hucre("AVANS KESİNTİSİ")).toBe(67.89);
+    expect(hucre("Net ödenecek (TL)")).toBe(Number(satir.sonuc.netOdenecek));
+    expect(hucre("Sair kesinti toplamı (TL)")).toBe(Number(satir.sonuc.sairKesinti));
+    const metin = JSON.stringify(wb.model);
+    for (const kisi of KISILER) { expect(metin).not.toContain(kisi.tc); if (kisi.iban) expect(metin).not.toContain(kisi.iban); }
+  });
 
   it("pusula: izin tarihleri, onaylı mesainin FM1/FM2 ayrımı, ek ödemeler ve kanun veritabanından gelir", async () => {
     const eski = process.env.TT_TARAYICI;

@@ -494,3 +494,13 @@ export interface TaseronPuantaj extends Zaman {
   excel_tutar_kurus: number | null;
   kaynak: string | null;
 }
+
+/** PostgreSQL kullanıcıya özel adlandırılmış ana ekran satırı (göç 0101). */
+export interface KullaniciAnaTuval {
+  kullanici_id: number;
+  id: string;
+  ad: string;
+  duzen: unknown[];
+  not_metin: string;
+  guncelleme: string | Date;
+}

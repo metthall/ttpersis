@@ -210,7 +210,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Aylık Bordro — gerçek PostgreS
     expect((await rpc(admin, "bordro:puantajKaydet", fA, 2026, 9, [{ personelId: pA[1], puantaj: pt() }])).durum).toBe(200);
     expect((await rpc(admin, "bordro:kisiKilidi", fA, 2026, 9, [pBdis], true)).durum).toBe(404);
     expect((await rpc(admin, "bordro:kisiKilidi", fA, 2026, 9, [pA[0]], false)).durum).toBe(200);
-    expect((await rpc(admin, "bordro:puantajKaydet", fA, 2026, 9, [{ personelId: pA[0], puantaj: pt() }])).durum).toBe(200);
+    const acilan = (await rpc(admin, "bordro:getir", fA, 2026, 9)).json.sonuc.satirlar.find((s: any) => s.personelId === pA[0]);
+    expect(acilan.kilitli).toBe(false);
+    expect((await rpc(admin, "bordro:puantajKaydet", fA, 2026, 9, [{ personelId: pA[0], surum: acilan.kayitSurum, puantaj: pt() }])).durum).toBe(200);
   });
 
   it("kayıt sürümü (409): bayat sürümle yazma reddedilir; doğru sürümle yazılır ve sürüm artar", async () => {
@@ -1011,6 +1013,19 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Aylık Bordro — gerçek PostgreS
       expect((await rpc(admin, "odeme:eksiGeriAl", fH, 2026, 1, [ph[0]])).durum).toBe(409);
     } finally { vt.kapat(); rmSync(klasor, { recursive: true, force: true }); }
   }, 120_000);
+
+  it("firma kapsamı 2001 kişide de kişi listesi sınırına takılmadan kilitlenir ve şube kapsamından açılır", async () => {
+    const firma = (await sql("INSERT INTO firma(kod,unvan) VALUES ('K2001','Kurgusal Büyük Firma') RETURNING id"))[0].id;
+    const sube = (await sql("INSERT INTO sube(firma_id,kod,ad) VALUES ($1,'1','Kurgusal Şube') RETURNING id", [firma]))[0].id;
+    await sql("INSERT INTO personel(firma_id,sube_id,ad,soyad,ise_giris,ucret_kurus,bes_uygula) SELECT $1,$2,'Personel '||g,'Örnek','2026-01-01',4741329,false FROM generate_series(1,2001) g", [firma, sube]);
+    await kilitAl(admin, firma, 2026, 11);
+    const k = await rpc(admin, "bordro:kisiKilidi", firma, 2026, 11, { kapsam: "FIRMA" }, true);
+    expect(k.durum, JSON.stringify(k.json)).toBe(200);
+    const say = () => sql("SELECT count(*)::int n FROM bordro_kisi_kilidi k JOIN personel p ON p.id=k.personel_id WHERE p.firma_id=$1 AND k.yil=2026 AND k.ay=11", [firma]);
+    expect((await say())[0].n).toBe(2001);
+    expect((await rpc(admin, "bordro:kisiKilidi", firma, 2026, 11, { kapsam: "SUBE", subeId: sube }, false)).durum).toBe(200);
+    expect((await say())[0].n).toBe(0);
+  }, 90_000);
 
   it("asgari istemci sürümü: Bearer ile gelen eski/sürümsüz istemci 426, yeterli sürüm geçer, sağlık etkilenmez", async () => {
     const s2 = sunucuOlustur({ cfg: { host: "127.0.0.1", port: 0, tls: null, minIstemci: "0.2.0" }, havuz, log: sessizLog, ayar: AYAR });

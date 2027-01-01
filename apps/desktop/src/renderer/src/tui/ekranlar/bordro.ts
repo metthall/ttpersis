@@ -15,14 +15,16 @@ const ayAdi = (b: Baglam) => `${AY_ADI[b.ay - 1]} ${b.yil}`;
 const kisa = (ad: string) => ad.replace(/ KESİNTİSİ$/, "").replace(/ TAZMİNATI$/, " TAZ.").replace(/ÜCRETİ/, "ÜCR.");
 
 const kaydet = (b: Baglam, l: BordroSatiri[], kolon: string, t: string, veri: BordroDonemi) => {
+  if (veri.durum === "KİLİTLİ" || l.some((r) => r.kilitli)) throw new Error("Kilitli bordro düzenlenemez; önce seçili kişilerin bordro kilidini açın.");
   const tekrarli = new Set(veri.tekrarKalemleri);
-  return api()["bordro:puantajKaydet"](veri.firmaId, veri.yil, veri.ay, l.map((r) => ({ personelId: r.personelId, istihdamId: r.istihdamId, puantaj: puantajYaz(r.puantaj, kolon, t, tekrarli) })));
+  return api()["bordro:puantajKaydet"](veri.firmaId, veri.yil, veri.ay, l.map((r) => ({ personelId: r.personelId, istihdamId: r.istihdamId, surum: (r as BordroSatiri & { kayitSurum?: number | null }).kayitSurum, puantaj: puantajYaz(r.puantaj, kolon, t, tekrarli) })));
 };
 function girisKolonu(b: string, kolon: string, t: Kolon<BordroSatiri>["t"], d: (r: BordroSatiri) => number, veri: BordroDonemi, bg: () => Baglam): Kolon<BordroSatiri> {
   const tekrarli = new Set(veri.tekrarKalemleri);
   const acik = veri.durum !== "KİLİTLİ";
   return {
     b, t, d, top: true, renk: (r) => (d(r) && !elleMi(r.puantaj, kolon, tekrarli) ? "soluk" : undefined),
+    duzAcik: (r) => !r.kilitli,
     duzMetin: (r) => { const v = d(r); return !v && !elleMi(r.puantaj, kolon, tekrarli) ? "" : !v && !tekrarli.has(kolon) ? "" : t === "kurus" ? para(v) : String(v).replace(".", ","); },
     ...(acik ? { duz: (r: BordroSatiri, m: string) => kaydet(bg(), [r], kolon, m, veri) } : {}),
   };
@@ -64,13 +66,13 @@ export const bordro: Ekran = {
         };
       },
       kolonlar: (ek) => {
-        if (!ek) return [{ b: "Ad Soyad", d: (r) => `${r.ad} ${r.soyad}` }];
+        if (!ek) return [{ b: "Ad Soyad", d: (r) => `${r.kilitli ? "🔒 " : ""}${r.ad} ${r.soyad}` }];
         const { v, b } = ek as { v: BordroDonemi; b: Baglam };
         const bg = () => b;
         const g = (ad: string, k: string, t: Kolon<BordroSatiri>["t"], d: (r: BordroSatiri) => number) => girisKolonu(ad, k, t, d, v, bg);
         const s = (ad: string, k: string, renk?: Kolon<BordroSatiri>["renk"]): Kolon<BordroSatiri> => ({ b: ad, d: (r) => son(r, k), t: "tutar", top: true, renk });
         return [
-          { b: "Ad Soyad", d: (r) => `${r.ad} ${r.soyad}`, renk: (r) => (r.hata ? "hata" : undefined) },
+          { b: "Ad Soyad", d: (r) => `${r.kilitli ? "🔒 " : ""}${r.ad} ${r.soyad}`, renk: (r) => (r.hata ? "hata" : undefined) },
           ...(new Set(v.satirlar.map((r) => r.subeId)).size > 1 ? [{ b: "Şube", d: (r: BordroSatiri) => r.subeAdi, g: 16 }] : []),
           { b: "Ücret", d: (r) => r.ucretKurus, t: "kurus", renk: () => "soluk" as const },
           { ...g("Gün", "gun", "sayi", (r) => r.puantaj.primGunu), top: false }, g("FM1", "fm1", "sayi", (r) => Number(r.puantaj.fm1Saat)), g("FM2", "fm2", "sayi", (r) => Number(r.puantaj.fm2Saat)),
@@ -87,7 +89,7 @@ export const bordro: Ekran = {
         const f = b.firmaId!;
         const kisiler = [...new Set(secili.map((x) => x.personelId))];
         return [
-          ...(!kilitli && r ? [{ ad: secili.length > 1 ? `Ek ödeme / kesinti gir (${secili.length} kişi)` : "Ek ödeme / kesinti gir", fn: "yeni" as const, yazma: true, calis: () => kalemEkle(b, secili, v) }] : []),
+          ...(!kilitli && r && !secili.some((s) => s.kilitli) && !r.kilitli ? [{ ad: secili.length > 1 ? `Ek ödeme / kesinti gir (${secili.length} kişi)` : "Ek ödeme / kesinti gir", fn: "yeni" as const, yazma: true, calis: () => kalemEkle(b, secili, v) }] : []),
           ...(r ? [{ ad: `Personel kartı: ${r.ad} ${r.soyad}`, fn: "duzenle" as const, yazma: true, calis: () => personelDuzenle(b, r.personelId) }, { ad: "Bordro hesabının dökümü", calis: () => b.arac.bilgi(`${r.ad} ${r.soyad}`, bordroAyrinti(r)) }] : []),
           ...(islemIzni("bordro.kilitle") ? [
             kilitli

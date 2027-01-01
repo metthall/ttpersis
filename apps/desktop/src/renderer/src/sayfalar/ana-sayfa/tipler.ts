@@ -13,7 +13,7 @@ export type WidgetKategorisi =
   | "Yan Hak & Kariyer"
   | "Ofis, AI & Sistem";
 
-export type WidgetId =
+export type WidgetId = "tasarim"
   | "kpi-personel" | "kpi-maliyet" | "kpi-kilit" | "kpi-devir"
   | "onay-kuyrugu" | "dikkat-radari" | "deneme-suresi" | "aydan-aya-fark" | "eksik-evrak"
   | "aylik-akis" | "trend-grafik" | "hizli-hesap" | "odeme-takvimi" | "tesvik-kazanci" | "magaza-reel-maliyet" | "kidem-yuku" | "beyanname-durum"

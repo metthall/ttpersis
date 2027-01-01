@@ -23,7 +23,12 @@ describe.skipIf(process.platform !== "win32")("Google Drive kopyası", { timeout
     writeFileSync(join(klasor, ad), icerik); writeFileSync(join(klasor, `${ad}.sha256`), "ozet");
     return ad;
   };
-  const kopyala = (...ek: string[]) => spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", BETIK, "_drive-kopya", "-Kaynak", kaynak, "-Hedef", hedef, ...ek], { encoding: "utf8" });
+  // PowerShell 7'den gelen modül yolu, Windows PowerShell 5.1'de Get-FileHash'i
+  // gizleyebilir. Alt süreç kendi sürümünün varsayılan modüllerini bulsun.
+  const kopyala = (...ek: string[]) => spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", BETIK, "_drive-kopya", "-Kaynak", kaynak, "-Hedef", hedef, ...ek], {
+    encoding: "utf8",
+    env: Object.fromEntries(Object.entries(process.env).filter(([ad]) => ad.toLowerCase() !== "psmodulepath")),
+  });
   const yedekler = (): string[] => readdirSync(hedef).filter((f) => f.endsWith(".hryedek")).sort();
 
   it("yalnız yedek ve özetini kopyalar; içerik aynıdır, ikinci çalışma bir şey bozmaz", () => {

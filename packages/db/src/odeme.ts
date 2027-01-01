@@ -382,13 +382,13 @@ export function odemeEksiGeriAl(vt: Veritabani, firmaId: number, yil: number, ay
 }
 
 /** Çözülmemiş eksi 2. ödeme farkı varsa bordro kilitlemeyi engeller. */
-export function odemeKilitKontrol(vt: Veritabani, firmaId: number, yil: number, ay: number): void {
+export function odemeKilitKontrol(vt: Veritabani, firmaId: number, yil: number, ay: number, personelIdler?: readonly number[]): void {
   const varMi = vt.tek<{ n: number }>(
     `SELECT 1 AS n FROM bordro_odeme o JOIN personel p ON p.id = o.personel_id
      WHERE p.firma_id = :f AND o.yil = :y AND o.ay = :a AND o.birinci_kurus IS NOT NULL LIMIT 1`,
     { f: firmaId, y: yil, a: ay });
   if (!varMi) return;
-  const sorunlu = odemeAyi(vt, firmaId, yil, ay).satirlar.filter((s) => s.cozulmemisEksi);
+  const sorunlu = odemeAyi(vt, firmaId, yil, ay).satirlar.filter((s) => s.cozulmemisEksi && (!personelIdler || personelIdler.includes(s.personelId)));
   if (sorunlu.length) {
     throw new Error(`${sorunlu[0]!.ad}${sorunlu.length > 1 ? ` ve ${sorunlu.length - 1} kişi` : ""}: 2. ödeme farkı eksi; kilitlemeden önce Ödeme takibi'nden 196 avans ya da ek ödemeyle tamamlama seçin.`);
   }

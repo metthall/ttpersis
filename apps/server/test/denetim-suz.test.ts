@@ -12,4 +12,15 @@ describe("denetim izi süzgeci", () => {
   it("ücret izni olan tutarları görür", () => {
     expect(denetimSuz(kimlik("denetim.oku", "alan.ucret"), [satir])[0]!.yeni).toMatchObject({ sabitKurus: 100, kisiler: [{ ucret_kurus: 300, elle_kurus: 7 }] });
   });
+  const kilitIzi = { id: 2, eski: { firmaId: 7, kilitli: false, hesaplar: [{ girdi: { ucretKurus: 12345 }, sonuc: { netOdenecek: "123.45" } }] }, yeni: { firmaId: 7, kilitli: true, hesaplar: [{ girdi: { devirMatrah: "42.00" }, sonuc: { brutToplam: "150.00" } }] } };
+  it("kilit hesabı ücret izni yoksa bütün olarak kaldırılır", () => {
+    expect(denetimSuz(kimlik("denetim.oku"), [kilitIzi])[0]).toMatchObject({ eski: { firmaId: 7, kilitli: false }, yeni: { firmaId: 7, kilitli: true } });
+    expect(JSON.stringify(denetimSuz(kimlik("denetim.oku"), [kilitIzi]))).not.toContain("hesaplar");
+  });
+  it("ücret izni olsa da başka firmanın kilit hesabı gösterilmez; izinli firmanınki korunur", () => {
+    const k = { ...kimlik("denetim.oku", "alan.ucret"), tumFirmalar: false, firmalar: new Set([8]) };
+    expect(JSON.stringify(denetimSuz(k, [kilitIzi]))).not.toContain("hesaplar");
+    k.firmalar.add(7);
+    expect(denetimSuz(k, [kilitIzi])[0]!.yeni).toEqual(kilitIzi.yeni);
+  });
 });

@@ -1,7 +1,7 @@
 /** + Widget Kütüphanesi Çekmecesi: arama, 7 kategori filtresi, yetki süzmesi ve tek tık ekleme. */
 import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
-import type { AnaWidgetOgesi } from "../../../../shared/api";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import type { AnaWidgetOgesi, AnaWidgetKutuphaneKaydi } from "../../../../shared/api";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,11 +15,17 @@ export function KatalogCekmecesi({
   kapat,
   mevcutOgeler,
   onEkle,
+  kutuphane, onOzelEkle, onTamamenSil, onDuzenle, mesgul,
 }: {
   acik: boolean;
   kapat: () => void;
   mevcutOgeler: AnaWidgetOgesi[];
   onEkle: (wid: WidgetId) => void;
+  kutuphane: AnaWidgetKutuphaneKaydi[];
+  mesgul: boolean;
+  onOzelEkle: (kayit: AnaWidgetKutuphaneKaydi) => void;
+  onTamamenSil?: (id: string) => void;
+  onDuzenle: (kayit: AnaWidgetKutuphaneKaydi) => void;
 }) {
   const [arama, setArama] = useState("");
   const [kategori, setKategori] = useState<"Tümü" | WidgetKategorisi>("Tümü");
@@ -37,12 +43,12 @@ export function KatalogCekmecesi({
   }, [izinliListe, arama, kategori, sadeceYeni]);
 
   return (
-    <Dialog open={acik} onOpenChange={(o) => !o && kapat()}>
+    <Dialog open={acik} onOpenChange={(o) => !o && !mesgul && kapat()}>
       <DialogContent className="flex max-h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         <DialogHeader className="border-b bg-card px-5 py-3.5">
-          <DialogTitle className="text-base">Widget Kütüphanesi ({izinliListe.length})</DialogTitle>
+          <DialogTitle className="text-base">Widget Kütüphanesi</DialogTitle>
           <DialogDescription className="text-xs">
-            Yetkinizin eriştiği tüm hazır bileşenler. Her widget kendi izinli boyutlarını ve özel ayarlarını taşır.
+            Tasarımlarınızı düzenleyin, tuvale ekleyin veya tüm kullanımlarıyla silin. Tasarım değişiklikleri kullanıldığı tüm tuvallere yansır.
           </DialogDescription>
         </DialogHeader>
 
@@ -80,6 +86,18 @@ export function KatalogCekmecesi({
         </div>
 
         <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2 ana-ince-kaydir">
+          <section className="space-y-3 sm:col-span-2" aria-label="Widget’larım">
+            <h2 className="text-sm font-semibold">Widget’larım ({kutuphane.length})</h2>
+            {!kutuphane.length && <p className="text-xs text-muted-foreground">Henüz kayıtlı tasarımınız yok. Widget oluştur ile başlayın.</p>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {kutuphane.filter((k) => !arama.trim() || k.tasarim.baslik.toLocaleLowerCase("tr-TR").includes(arama.trim().toLocaleLowerCase("tr-TR"))).map((k) => <div key={k.id} className="space-y-3 rounded-xl border bg-card p-3.5">
+                <h3 className="text-sm font-semibold">{k.tasarim.baslik}</h3>
+                <p className="text-xs text-muted-foreground">{k.tasarim.sekmeler.length} sekme · {k.w}×{k.h}</p>
+                <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={mesgul} aria-label={`${k.tasarim.baslik} tasarımını düzenle`} onClick={() => onDuzenle(k)}><Pencil className="mr-1 size-3.5" /> Düzenle</Button>{onTamamenSil && <Button size="sm" variant="outline" className="text-destructive" disabled={mesgul} aria-label={`${k.tasarim.baslik} tasarımını tamamen sil`} onClick={() => onTamamenSil(k.id)}><Trash2 className="mr-1 size-3.5" /> Tamamen sil</Button>}<Button size="sm" disabled={mesgul} onClick={() => onOzelEkle(k)}><Plus className="mr-1 size-3.5" /> Tuvale ekle</Button></div>
+              </div>)}
+            </div>
+          </section>
+          <h2 className="border-t pt-3 text-sm font-semibold sm:col-span-2">Hazır şablonlar ({izinliListe.length})</h2>
           {filtrelenmis.map((w) => {
             const Ikon = w.ikon;
             const ekliSayi = mevcutOgeler.filter((x) => x.wid === w.id).length;
@@ -111,7 +129,7 @@ export function KatalogCekmecesi({
                   <span className="text-[11px] tabular text-muted-foreground">
                     Boyut: {w.boyutlar.map(([bw, bh]) => `${bw}×${bh}`).join(", ")}
                   </span>
-                  <Button size="sm" className="h-7 gap-1 px-2.5 text-xs" onClick={() => onEkle(w.id)}>
+                  <Button size="sm" disabled={mesgul} className="h-7 gap-1 px-2.5 text-xs" onClick={() => onEkle(w.id)}>
                     <Plus className="size-3.5" /> Ekle
                   </Button>
                 </div>
@@ -120,7 +138,7 @@ export function KatalogCekmecesi({
           })}
           {!filtrelenmis.length && (
             <div className="py-10 text-center text-sm text-muted-foreground sm:col-span-2">
-              Aramaya uygun widget bulunamadı.
+              Aramaya uygun hazır şablon bulunamadı.
             </div>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Lock } from "lucide-react";
 import type { ColDef } from "ag-grid-community";
 import type { BordroDonemi, BordroSatiri } from "../../../../shared/api";
 import { LISTE_SUZGEC } from "@/components/TabloSuzgeci";
@@ -16,7 +17,7 @@ const kaynak = (liste: Bakiye) => liste.map(k =>
 function satir(s: BordroSatiri) {
   const d = s.sgkDevir;
   return {
-    id: s.anahtar, sicil: s.personelId, ad: `${s.ad} ${s.soyad}`, sube: s.subeAdi,
+    id: s.anahtar, sicil: s.personelId, ad: `${s.ad} ${s.soyad}`, sube: s.subeAdi, kilitli: s.kilitli,
     hata: s.hata ?? (!d ? "Bu bordroda SGK devir bilgisi kayıtlı değil." : ""),
     gelen: d?.ilkSatir ? toplam(d.gelen) : 0,
     kullanilan: d?.kullanilanKurus ?? 0, yeni: d?.yeniKurus ?? 0,
@@ -40,6 +41,9 @@ const tutar = (alan: typeof alanlar[number], baslik: string, ipucu: string): Col
 const kolonlar: ColDef<Satir>[] = [
   { field: "sicil", headerName: "Sicil", pinned: "left", width: 78, ...ORTA_KOLON, valueFormatter: p => p.node?.rowPinned ? "" : String(p.value) },
   { field: "ad", headerName: "Ad soyad", pinned: "left", width: 180,
+    cellRenderer: (p: { data?: Satir; value?: string; node?: { rowPinned?: string | null } }) => <span className="flex h-full min-w-0 items-center gap-1.5">
+      {!p.node?.rowPinned && p.data?.kilitli && <Lock aria-label="Kilitli bordro" className="size-3.5 shrink-0 text-amber-700" />}<span className="truncate" title={p.value}>{p.value}</span>
+    </span>,
     tooltipValueGetter: p => p.data?.hata || p.data?.sube, cellClass: p => p.data?.hata ? "text-destructive" : "" },
   tutar("gelen", "Devreden", "Önceki iki aydan gelen bakiye"),
   tutar("kullanilan", "Kullanılan", "Bu ay SGK matrahına eklenen tutar"),

@@ -164,9 +164,10 @@ interface Props {
   donemEtiketi: string;
   saltOkunur: boolean;
   bordroYenile: () => Promise<void>;
+  kilitliKisiler?: number[];
 }
 
-export function OdemeTakibi({ firmaId, yil, ay, donemEtiketi, saltOkunur, bordroYenile }: Props) {
+export function OdemeTakibi({ firmaId, yil, ay, donemEtiketi, saltOkunur, bordroYenile, kilitliKisiler = [] }: Props) {
   const [veri, setVeri] = useState<OdemeAyi | null>(null);
   const [ara, setAra] = useState("");
   const [secili, setSecili] = useState<number[]>([]);
@@ -235,7 +236,10 @@ export function OdemeTakibi({ firmaId, yil, ay, donemEtiketi, saltOkunur, bordro
 
   const kolonlar = useMemo<ColDef<OdemeSatiri>[]>(() => [
     { headerName: "Sicil", field: "sicil", width: 68, pinned: "left", ...ORTA_KOLON },
-    { headerName: "Ad soyad", field: "ad", width: 170, pinned: "left" },
+    { headerName: "Ad soyad", field: "ad", width: 170, pinned: "left",
+      cellRenderer: (p: { data?: OdemeSatiri; value?: string; node?: { rowPinned?: string | null } }) => <span className="flex h-full min-w-0 items-center gap-1.5">
+        {!p.node?.rowPinned && p.data && kilitliKisiler.includes(p.data.personelId) && <Lock aria-label="Kilitli bordro" className="size-3.5 shrink-0 text-amber-700" />}<span className="truncate" title={p.value}>{p.value}</span>
+      </span> },
     { headerName: "Şube", field: "subeAdi", width: 140, ...LISTE_SUZGEC },
     { headerName: "Bordro net", field: "sonNetKurus", width: 112, type: "rightAligned", cellClass: "tabular ag-right-aligned-cell", valueFormatter: (p) => kurusMetni(p.value as number) },
     {
@@ -314,7 +318,7 @@ export function OdemeTakibi({ firmaId, yil, ay, donemEtiketi, saltOkunur, bordro
         return <span className="text-xs text-muted-foreground">{s.birinciKurus !== null ? "Sabit" : "Bekliyor"}</span>;
       },
     },
-  ], [duzenlenebilir, firmaId, yil, ay, hepsiYenile]);
+  ], [duzenlenebilir, firmaId, yil, ay, hepsiYenile, kilitliKisiler]);
 
   const toplamNet = satirlar.reduce((t, s) => t + s.sonNetKurus, 0);
   const toplamBirinci = satirlar.reduce((t, s) => t + (s.birinciKurus ?? s.onerilenBirinciKurus), 0);

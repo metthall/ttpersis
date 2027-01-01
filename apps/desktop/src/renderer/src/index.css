@@ -947,7 +947,7 @@
 :root.dark .takvim .b-cal-event-wrap .b-cal-event-body,
 :root.dark .takvim .b-cal-event-wrap .b-cal-event-desc { color: var(--foreground); }
 
-/* Ana Sayfa — 12 sütunlu serbest 2D Bento Widget ızgarası */
+/* Ana Sayfa — 24 sütunlu serbest 2D Bento Widget ızgarası */
 .ana-bento-grid {
   display: grid;
   gap: 12px;
@@ -962,6 +962,7 @@
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--card);
+  min-height: var(--mobile-h, 136px);
   transition: border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
 }
 .ana-bento-card.surukleniyor {
@@ -992,16 +993,14 @@
   }
   .ana-bento-card[data-md-w="4"] { grid-column: span 4 / span 4; }
   .ana-bento-card[data-md-w="8"] { grid-column: span 8 / span 8; }
-  .ana-bento-card[data-h="1"] { grid-row: span 1 / span 1; }
-  .ana-bento-card[data-h="2"] { grid-row: span 2 / span 2; }
-  .ana-bento-card[data-h="3"] { grid-row: span 3 / span 3; }
+  .ana-bento-card { grid-row: span var(--mh, 2); }
 }
 
 @media (min-width: 1200px) {
   .ana-bento-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: repeat(var(--grid-rows, 1), 136px);
-    grid-auto-rows: 136px;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--grid-rows, 1), 25px);
+    grid-auto-rows: 25px;
     grid-auto-flow: row;
   }
   /* Orta ekranın data-md-w/data-h kurallarını geçersiz kıl; serbest koordinatları koru. */
@@ -1034,8 +1033,8 @@
 @media (min-width: 1200px) {
   .ana-duzenle-acik .ana-bento-guide {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: repeat(var(--grid-rows, 6), 136px);
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--grid-rows, 6), 25px);
   }
 }
 .ana-bento-guide > div {

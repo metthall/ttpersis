@@ -19,6 +19,8 @@ export interface Kolon<R> {
   top?: boolean;
   /** Hücrede yerinde düzenleme: yeni metni yazar. */
   duz?: (r: R, metin: string) => Promise<unknown>;
+  /** Satırın kilidi gibi hücreye özel düzenleme engeli. */
+  duzAcik?: (r: R) => boolean;
   /** Düzenlemeye başlarken görünen metin (yoksa hücre metni). */
   duzMetin?: (r: R) => string;
 }

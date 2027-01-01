@@ -8,6 +8,7 @@ import {
   UserCheck, UserPlus, Users, Wallet, Zap,
 } from "lucide-react";
 import type { AnaWidgetOgesi } from "../../../../shared/api";
+import { yeniTasarim } from "../../../../shared/widget-tasarim";
 import { islemIzni } from "../../lib/alan-izin";
 import type { RolProfili, WidgetId, WidgetKategorisi, WidgetTanimi } from "./tipler";
 
@@ -35,7 +36,7 @@ export const KISAYOL_SECENEKLERI = [
   { id: "yhMultinet", ad: "Multinet / Yemek", izin: "multinet.oku" },
 ] as const;
 
-export const WIDGET_KATALOGU: readonly WidgetTanimi[] = [
+const ESKI_KATALOG: readonly WidgetTanimi[] = [
   // ── Özet & KPI (4) ───────────────────────────────────────────────────────
   {
     id: "kpi-personel", ad: "Aktif Personel / Puantaj", kat: "Özet & KPI", ikon: Users,
@@ -331,6 +332,13 @@ export const WIDGET_KATALOGU: readonly WidgetTanimi[] = [
   },
 ];
 
+export const WIDGET_KATALOGU: readonly WidgetTanimi[] = [
+  { id: "tasarim", ad: "Özel Widget", kat: "Özet & KPI", ikon: LayoutGrid,
+    aciklama: "Widget Editörü ile kendi tasarımınızı oluşturun.", izinler: ["firma.oku"], veriAnahtarlari: [],
+    boyutlar: [[4, 3], [6, 4], [8, 8], [12, 8], [24, 12]], varsayilan: [6, 4], varsayilanAyar: { izgaraSurumu: 2 } },
+  ...ESKI_KATALOG.map((t) => ({ ...t, boyutlar: t.boyutlar.map(([w, h]) => [w * 2, h * 4] as const), varsayilan: [t.varsayilan[0] * 2, t.varsayilan[1] * 4] as const, varsayilanAyar: { ...t.varsayilanAyar, izgaraSurumu: 2 } })),
+];
+
 export const WIDGET_HARITASI: Record<WidgetId, WidgetTanimi> = Object.fromEntries(
   WIDGET_KATALOGU.map((w) => [w.id, w]),
 ) as Record<WidgetId, WidgetTanimi>;
@@ -349,8 +357,13 @@ export function yeniOge(wid: WidgetId, w?: number, h?: number, ayar?: Record<str
     wid,
     w: w ?? t.varsayilan[0],
     h: h ?? t.varsayilan[1],
-    ayar: { ...t.varsayilanAyar, ...(ayar ?? {}) },
+    ayar: { ...t.varsayilanAyar, ...(wid === "tasarim" ? { tasarim: yeniTasarim() } : {}), ...(ayar ?? {}) },
   };
+}
+
+/** Hazır profillerin eski ölçülerini yalnız tanımlanırken dönüştürür. */
+function profilOgesi(wid: WidgetId, w?: number, h?: number, ayar?: Record<string, unknown>, oid?: string): AnaWidgetOgesi {
+  return yeniOge(wid, w === undefined ? undefined : w * 2, h === undefined ? undefined : h * 4, ayar, oid);
 }
 
 export const ROL_PROFILLERI: readonly RolProfili[] = [
@@ -359,19 +372,19 @@ export const ROL_PROFILLERI: readonly RolProfili[] = [
     ad: "Yönetici Komuta",
     aciklama: "Genel bakış, trend, onay kuyruğu, firmalar ve risk radarı",
     ogeler: [
-      yeniOge("kpi-personel", 3, 1, undefined, "y1"),
-      yeniOge("kpi-maliyet", 3, 1, undefined, "y2"),
-      yeniOge("kpi-kilit", 3, 1, undefined, "y3"),
-      yeniOge("kpi-devir", 3, 1, undefined, "y4"),
-      yeniOge("trend-grafik", 8, 2, { baslik: "Son 6 Ay Trendi" }, "y5"),
-      yeniOge("onay-kuyrugu", 4, 2, undefined, "y6"),
-      yeniOge("firmalar-tablo", 8, 2, undefined, "y7"),
-      yeniOge("dikkat-radari", 4, 2, undefined, "y8"),
-      yeniOge("aydan-aya-fark", 6, 2, undefined, "y9"),
-      yeniOge("tesvik-kazanci", 6, 2, undefined, "y10"),
-      yeniOge("hizli-islemler", 4, 2, undefined, "y11"),
-      yeniOge("takvim-yasal", 4, 2, undefined, "y12"),
-      yeniOge("persis-ai", 4, 2, undefined, "y13"),
+      profilOgesi("kpi-personel", 3, 1, undefined, "y1"),
+      profilOgesi("kpi-maliyet", 3, 1, undefined, "y2"),
+      profilOgesi("kpi-kilit", 3, 1, undefined, "y3"),
+      profilOgesi("kpi-devir", 3, 1, undefined, "y4"),
+      profilOgesi("trend-grafik", 8, 2, { baslik: "Son 6 Ay Trendi" }, "y5"),
+      profilOgesi("onay-kuyrugu", 4, 2, undefined, "y6"),
+      profilOgesi("firmalar-tablo", 8, 2, undefined, "y7"),
+      profilOgesi("dikkat-radari", 4, 2, undefined, "y8"),
+      profilOgesi("aydan-aya-fark", 6, 2, undefined, "y9"),
+      profilOgesi("tesvik-kazanci", 6, 2, undefined, "y10"),
+      profilOgesi("hizli-islemler", 4, 2, undefined, "y11"),
+      profilOgesi("takvim-yasal", 4, 2, undefined, "y12"),
+      profilOgesi("persis-ai", 4, 2, undefined, "y13"),
     ],
   },
   {
@@ -379,16 +392,16 @@ export const ROL_PROFILLERI: readonly RolProfili[] = [
     ad: "Bordro Uzmanı",
     aciklama: "Aylık akış, fark köprüsü, hızlı hesap, beyanname ve şubeler",
     ogeler: [
-      yeniOge("aylik-akis", 8, 1, undefined, "b1"),
-      yeniOge("kpi-kilit", 4, 1, undefined, "b2"),
-      yeniOge("aydan-aya-fark", 6, 2, undefined, "b3"),
-      yeniOge("beyanname-durum", 6, 2, undefined, "b4"),
-      yeniOge("firmalar-tablo", 8, 2, undefined, "b5"),
-      yeniOge("hizli-hesap", 4, 2, undefined, "b6"),
-      yeniOge("tesvik-kazanci", 4, 2, undefined, "b7"),
-      yeniOge("sube-durumlari", 8, 2, undefined, "b8"),
-      yeniOge("dikkat-radari", 4, 2, undefined, "b9"),
-      yeniOge("son-degisiklikler", 8, 2, undefined, "b10"),
+      profilOgesi("aylik-akis", 8, 1, undefined, "b1"),
+      profilOgesi("kpi-kilit", 4, 1, undefined, "b2"),
+      profilOgesi("aydan-aya-fark", 6, 2, undefined, "b3"),
+      profilOgesi("beyanname-durum", 6, 2, undefined, "b4"),
+      profilOgesi("firmalar-tablo", 8, 2, undefined, "b5"),
+      profilOgesi("hizli-hesap", 4, 2, undefined, "b6"),
+      profilOgesi("tesvik-kazanci", 4, 2, undefined, "b7"),
+      profilOgesi("sube-durumlari", 8, 2, undefined, "b8"),
+      profilOgesi("dikkat-radari", 4, 2, undefined, "b9"),
+      profilOgesi("son-degisiklikler", 8, 2, undefined, "b10"),
     ],
   },
   {
@@ -396,17 +409,17 @@ export const ROL_PROFILLERI: readonly RolProfili[] = [
     ad: "İK & Mağaza Op.",
     aciklama: "Puantaj ısı haritası, PDKS, norm kadro, eksik evrak ve hareketler",
     ogeler: [
-      yeniOge("kpi-personel", 4, 1, undefined, "k1"),
-      yeniOge("kpi-devir", 4, 1, undefined, "k2"),
-      yeniOge("hizli-islemler", 4, 1, { secili: ["personel", "puantaj", "normKadro", "izin"] }, "k3"),
-      yeniOge("puantaj-isi-haritasi", 6, 2, undefined, "k4"),
-      yeniOge("pdks-canli", 6, 2, undefined, "k5"),
-      yeniOge("norm-kadro", 4, 2, { filtre: "Eksik" }, "k6"),
-      yeniOge("eksik-evrak", 4, 2, undefined, "k7"),
-      yeniOge("demografi-kadro", 4, 2, undefined, "k8"),
-      yeniOge("hareketler", 4, 2, undefined, "k9"),
-      yeniOge("deneme-suresi", 4, 2, undefined, "k10"),
-      yeniOge("kutlamalar", 4, 2, undefined, "k11"),
+      profilOgesi("kpi-personel", 4, 1, undefined, "k1"),
+      profilOgesi("kpi-devir", 4, 1, undefined, "k2"),
+      profilOgesi("hizli-islemler", 4, 1, { secili: ["personel", "puantaj", "normKadro", "izin"] }, "k3"),
+      profilOgesi("puantaj-isi-haritasi", 6, 2, undefined, "k4"),
+      profilOgesi("pdks-canli", 6, 2, undefined, "k5"),
+      profilOgesi("norm-kadro", 4, 2, { filtre: "Eksik" }, "k6"),
+      profilOgesi("eksik-evrak", 4, 2, undefined, "k7"),
+      profilOgesi("demografi-kadro", 4, 2, undefined, "k8"),
+      profilOgesi("hareketler", 4, 2, undefined, "k9"),
+      profilOgesi("deneme-suresi", 4, 2, undefined, "k10"),
+      profilOgesi("kutlamalar", 4, 2, undefined, "k11"),
     ],
   },
   {
@@ -414,16 +427,16 @@ export const ROL_PROFILLERI: readonly RolProfili[] = [
     ad: "Finans & Yan Haklar",
     aciklama: "Maliyet/ciro, ücret bantları, ödeme takvimi, yan hak ve taşeron",
     ogeler: [
-      yeniOge("kpi-maliyet", 4, 1, { baslik: "Net Ödenecek", gosterim: "net" }, "f1"),
-      yeniOge("kpi-personel", 4, 1, undefined, "f2"),
-      yeniOge("kpi-kilit", 4, 1, undefined, "f3"),
-      yeniOge("magaza-reel-maliyet", 6, 2, undefined, "f4"),
-      yeniOge("ucret-bant", 6, 2, undefined, "f5"),
-      yeniOge("odeme-takvimi", 4, 2, undefined, "f6"),
-      yeniOge("kidem-yuku", 4, 2, undefined, "f7"),
-      yeniOge("multinet-yanhak", 4, 2, undefined, "f8"),
-      yeniOge("taseron-mutabakat", 6, 2, undefined, "f9"),
-      yeniOge("kariyer-yedekleme", 6, 2, undefined, "f10"),
+      profilOgesi("kpi-maliyet", 4, 1, { baslik: "Net Ödenecek", gosterim: "net" }, "f1"),
+      profilOgesi("kpi-personel", 4, 1, undefined, "f2"),
+      profilOgesi("kpi-kilit", 4, 1, undefined, "f3"),
+      profilOgesi("magaza-reel-maliyet", 6, 2, undefined, "f4"),
+      profilOgesi("ucret-bant", 6, 2, undefined, "f5"),
+      profilOgesi("odeme-takvimi", 4, 2, undefined, "f6"),
+      profilOgesi("kidem-yuku", 4, 2, undefined, "f7"),
+      profilOgesi("multinet-yanhak", 4, 2, undefined, "f8"),
+      profilOgesi("taseron-mutabakat", 6, 2, undefined, "f9"),
+      profilOgesi("kariyer-yedekleme", 6, 2, undefined, "f10"),
     ],
   },
   {
@@ -431,21 +444,21 @@ export const ROL_PROFILLERI: readonly RolProfili[] = [
     ad: "Ofis & Sistem",
     aciklama: "Sunucu/yedek nabzı, Belge Stüdyosu, görevler, notlar ve AI",
     ogeler: [
-      yeniOge("sunucu-kaynaklar", 6, 2, undefined, "s1"),
-      yeniOge("belge-studyosu", 6, 2, undefined, "s2"),
-      yeniOge("persis-ai", 4, 2, undefined, "s3"),
-      yeniOge("gorevlerim", 4, 2, undefined, "s4"),
-      yeniOge("hizli-not", 4, 2, undefined, "s5"),
-      yeniOge("takvim-yasal", 4, 2, undefined, "s6"),
-      yeniOge("veri-modeli-kart", 4, 2, undefined, "s7"),
-      yeniOge("son-degisiklikler", 4, 2, undefined, "s8"),
+      profilOgesi("sunucu-kaynaklar", 6, 2, undefined, "s1"),
+      profilOgesi("belge-studyosu", 6, 2, undefined, "s2"),
+      profilOgesi("persis-ai", 4, 2, undefined, "s3"),
+      profilOgesi("gorevlerim", 4, 2, undefined, "s4"),
+      profilOgesi("hizli-not", 4, 2, undefined, "s5"),
+      profilOgesi("takvim-yasal", 4, 2, undefined, "s6"),
+      profilOgesi("veri-modeli-kart", 4, 2, undefined, "s7"),
+      profilOgesi("son-degisiklikler", 4, 2, undefined, "s8"),
     ],
   },
   {
     id: "vitrin",
     ad: "Vitrin (40)",
     aciklama: "Erişiminizin olduğu tüm widget türlerini tek ekranda görün",
-    ogeler: WIDGET_KATALOGU.map((t, i) => yeniOge(t.id, undefined, undefined, undefined, `v${i + 1}`)),
+    ogeler: WIDGET_KATALOGU.filter((t) => t.id !== "tasarim").map((t, i) => profilOgesi(t.id, undefined, undefined, undefined, `v${i + 1}`)),
   },
 ];
 
