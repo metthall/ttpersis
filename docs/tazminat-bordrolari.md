@@ -57,7 +57,9 @@ Eski sürümden kalan kişiye eşlenmemiş kısmi toplu maaş hareketi oransal t
 
 ## Teknik sınır
 
-Göç `0106_tazminat_bordrosu.sql` yalnız ekler. Eski çıkış kayıtları veri güncellemesiyle dönüştürülmez. Yeni tablolar: `tazminat_bordrosu`, `finans_maas_esleme`, `maas_donem_bloke`. Para tam sayı kuruştur; trigger'a iş kuralı eklenmez.
+Göç `0106_tazminat_bordrosu.sql` yalnız ekler. İlk uygulanmış içeriği korunur; kişi/ay tekillik indeksi `0107_tazminat_kisi_ay_tekilligi.sql` ile eklenir. Eski çıkış kayıtları veri güncellemesiyle dönüştürülmez. Yeni tablolar: `tazminat_bordrosu`, `finans_maas_esleme`, `maas_donem_bloke`. Para tam sayı kuruştur; trigger'a iş kuralı eklenmez.
+
+106 sağlama uyuşmazlığı düzeltmesinde özgün dosyanın sağlama değeri uygulanmış kayıtla birebir eşleştirildi. `sema_surumu` kaydı değiştirilmedi; yalnız 107 uygulandı. Önce/sonra ilgili tabloların kayıt sayıları eşit kaldı ve ikinci göç çalıştırması değişiklik yapmadan tamamlandı. Geçici kümedeki ek test, dolu tabloda 106 sağlama kaydının ve kayıt içeriğinin korunduğunu, 107'nin tekrar çalışabilirliğini ve ay tekilliğini doğrular.
 
 ## Geliştirme doğrulaması
 

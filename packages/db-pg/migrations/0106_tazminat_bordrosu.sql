@@ -17,8 +17,6 @@ CREATE TABLE IF NOT EXISTS tazminat_bordrosu (
   UNIQUE (personel_id, cikis_tarihi)
 );
 CREATE INDEX IF NOT EXISTS tazminat_bordrosu_donem ON tazminat_bordrosu (cikis_tarihi, durum);
-CREATE UNIQUE INDEX IF NOT EXISTS tazminat_bordrosu_kisi_ay ON tazminat_bordrosu
-  (personel_id,(date_trunc('month',cikis_tarihi::timestamp)));
 ALTER TABLE finans_hareket ADD COLUMN IF NOT EXISTS odeme_kanali TEXT NOT NULL DEFAULT 'FINANS_TALIMATI'
   CHECK (odeme_kanali IN ('FINANS_TALIMATI','IK_MAAS_HESABI'));
 CREATE TABLE IF NOT EXISTS finans_maas_esleme (

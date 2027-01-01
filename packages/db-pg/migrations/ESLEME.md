@@ -266,3 +266,7 @@ Yalnız PG. `prim_ay_yalitim`: çalışma başına aylık parametre ve dış kay
 ## 0106 — Bağımsız tazminat ve ödeme karşılığı
 
 Yalnız PG. `tazminat_bordrosu`: kişi/ayda tek, sürümlü taslak/kesin çalışma ve hesap anlık görüntüsü. `cikis_kaydi.tazminat_oneri` eski kayıtta false kalır; uygulama yeni çıkışı öneri olarak yazar. `finans_hareket.odeme_kanali`, `finans_maas_esleme` ve `maas_donem_bloke` ödeme kanalı, kişi karşılığı ve sütundan bağımsız bloke içindir. Eski veri değiştirilmez. Ayrıntı: `docs/tazminat-bordrolari.md`.
+
+## 0107 — Tazminat kişi/ay tekilliği
+
+İlk uygulanmış 0106 içeriği ve sağlama kaydı korunur. Sonradan eklenen kişi/ay tekillik indeksi ayrı göçte `IF NOT EXISTS` ile oluşturulur. Mevcut çift kayıt varsa göç veri silmeden durur.

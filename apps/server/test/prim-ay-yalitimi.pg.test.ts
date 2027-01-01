@@ -47,7 +47,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("prim ayı yalıtımı", () => {
     const kisi = async (ad: string, sicil: string, gorev: string, lokId: number | null) => (await db.query("INSERT INTO personel(firma_id,sube_id,lokasyon_id,ad,soyad,sicil_no,gorev,ucret_kurus,ise_giris) VALUES ($1,$2,$3,$4,'Örnek',$5,$6,$7,'2025-01-01') RETURNING id", [firma, sube, lokId, ad, sicil, gorev, tl(40_000)])).rows[0].id as number;
     p1 = await kisi("Personel A", "901", "Mağaza Müdürü", l1); pr = await kisi("Personel R", "902", "Bölge Müdürü", null);
     await db.query("INSERT INTO prim_calisma(yil,ay,olusturan) VALUES (2025,12,'test')");
-    expect(await migrasyonUygula(db)).toEqual([105,106]);
+    expect(await migrasyonUygula(db)).toEqual([105,106,107]);
     expect((await db.query("SELECT count(*)::int AS n FROM prim_calisma WHERE yil=2025")).rows[0].n).toBe(1);
     const tip = (await db.query("INSERT INTO lokasyon_tipi(kod,ad,gruplamali) VALUES ('BOLGE_MUDURU','Bölge Müdürü',1) RETURNING id")).rows[0].id;
     grup = (await db.query("INSERT INTO lokasyon_grup(tip_id,kod,ad) VALUES ($1,'R','Personel R Örnek') RETURNING id", [tip])).rows[0].id;
