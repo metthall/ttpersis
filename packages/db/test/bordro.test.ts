@@ -115,9 +115,9 @@ describe("aylık bordro", () => {
     const [s] = puantajKaydet(vt, firma, 2026, 11, [{ personelId: id, puantaj: puantaj({ odemeler: { "KASA TAZMİNATI": 350000 } }) }]);
     expect(s!.devirKaynagi).toBe("personel kartı (işe giriş devri)");
     expect(s!.sonuc!.aylikBrut).toBe("36237.29");
-    expect(s!.sonuc!.netOdenecek).toBe("31575.99");
+    expect(s!.sonuc!.netOdenecek).toBe("31576");
     const kayit = vt.tek<{ net_odenecek_kurus: number }>("SELECT net_odenecek_kurus FROM bordro_satiri")!;
-    expect(kayit.net_odenecek_kurus).toBe(3157599);
+    expect(kayit.net_odenecek_kurus).toBe(3157600);
     expect(sonuc(2026, 11, id).kayitli).toBe(true);
   });
 

@@ -1,8 +1,8 @@
-"""Gelir vergisi, asgari ücret GV istisnası ve damga vergisi (yuvarlanmamış Decimal döner)."""
+"""GV/istisna ham Decimal, damga vergisi ayrı kuruşlanmış Decimal döner."""
 from decimal import Decimal
 
 from .parametreler import ParametreSeti
-from .yuvarlama import SIFIR, D
+from .yuvarlama import SIFIR, D, r2
 
 
 def gelir_vergisi(devir, matrah, dilimler) -> Decimal:
@@ -33,5 +33,5 @@ def asgari_gv_istisnasi(au_devir, gv, p: ParametreSeti) -> Decimal:
 
 
 def damga_vergisi(brut_toplam, p: ParametreSeti) -> Decimal:
-    """Asgari brütü aşan kısım x damga oranı; ay toplam brütü üzerinden tek seferde."""
-    return max(D(brut_toplam) - p.asgari_brut, SIFIR) * p.damga_orani
+    """Zirve: toplamın vergisi ve asgari istisnası ayrı kuruşlanır, sonra çıkarılır."""
+    return max(r2(D(brut_toplam) * p.damga_orani) - r2(p.asgari_brut * p.damga_orani), SIFIR)

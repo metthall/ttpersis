@@ -54,7 +54,7 @@ describe("Zirve aktarımı", () => {
     const [s] = puantajKaydet(vt, firma, 2026, 11, [{ personelId: id, puantaj: {
       primGunu: 30, fm1Saat: "0", fm2Saat: "0", odemeler: { "KASA TAZMİNATI": 350000 }, kesintiler: {} } }]);
     expect(s!.devirKaynagi).toBe("Zirve aktarımı (2026-11)");
-    expect(s!.sonuc!.netOdenecek).toBe("31575.99");
+    expect(s!.sonuc!.netOdenecek).toBe("31576");
     // Aralık: Kasım satırından devam eder
     const aralik = bordroGetir(vt, firma, 2026, 12).satirlar.find((x) => x.personelId === id)!;
     expect(aralik.devirKaynagi).toBe("11. ay bordrosu (kilitsiz)");

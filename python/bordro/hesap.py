@@ -41,6 +41,15 @@ class Odeme:
     gv_istisna: Optional[Decimal] = None
     damga_istisna: Optional[Decimal] = None
     gv_istisna_maas_orani: Optional[Decimal] = None
+    sgk_devir_uygun: bool = False
+
+
+@dataclass(frozen=True)
+class SgkDevirKalemi:
+    """Kaynak yıl/ay ve TL tutarı korunmuş SGK bakiyesi."""
+    yil: int
+    ay: int
+    tutar: Decimal
 
 
 @dataclass(frozen=True)
@@ -76,6 +85,8 @@ class BordroGirdi:
     sgk_matrah_indirimi: Decimal = SIFIR
     gv_matrah_indirimi: Decimal = SIFIR
     damga_matrah_indirimi: Decimal = SIFIR
+    sgk_devir: Sequence[SgkDevirKalemi] = ()
+    sgk_devir_ara_satir: bool = False
 
 
 @dataclass(frozen=True)
@@ -121,6 +132,10 @@ class BordroSonuc:
     devir_matrah_sonra: Decimal
     au_devir_matrah_sonra: Decimal
 
+    sgk_devir_kullanilan: Decimal = SIFIR
+    sgk_devir_yeni: Decimal = SIFIR
+    sgk_devir_kalan: tuple[SgkDevirKalemi, ...] = ()
+
     @property
     def odenecek_gv(self) -> Decimal:
         return self.gelir_vergisi - self.asgari_istisna
@@ -134,6 +149,7 @@ class _Baglam:
     devir: Decimal
     istisna_potansiyeli: Decimal
     sabit_matrah: Optional[Decimal] = None
+    sgk_devir_matrahi: Decimal = SIFIR
 
 
 @dataclass(frozen=True)
@@ -151,19 +167,21 @@ class _Toplam:
 
 def _ay_neti(t: _Toplam, b: _Baglam) -> Decimal:
     """Ayın toplam neti (vergi indirimi ve matrah indiren kesintiler yok sayılır)."""
-    sm = b.sabit_matrah if b.sabit_matrah is not None else min(t.S, b.tavan)
+    sm = b.sabit_matrah if b.sabit_matrah is not None else min(t.S + b.sgk_devir_matrahi, b.tavan)
     sgk, iss = r2(sm * b.oran.isci_sgk), r2(sm * b.oran.isci_issizlik)
-    gv = gelir_vergisi(b.devir, max(t.X - t.Gh - sgk - iss, SIFIR), b.p.gv_dilimleri) if b.oran.gv_var else SIFIR
-    ist = min(b.istisna_potansiyeli, gv)
+    gv = r2(gelir_vergisi(b.devir, max(t.X - t.Gh - sgk - iss, SIFIR), b.p.gv_dilimleri)) if b.oran.gv_var else SIFIR
+    ist = min(r2(b.istisna_potansiyeli), gv)
     damga = damga_vergisi(t.X - t.Dh, b.p) if b.oran.damga_var else SIFIR
     return t.X - sgk - iss - gv + ist - damga
 
 
 def _brutlestir(t: _Toplam, net: Decimal, b: _Baglam, sgk_li: bool = True, gv_li: bool = True, damga_li: bool = True) -> Decimal:
-    """NET(t + x) - NET(t) = net denklemini x için çözer (net(x) artandır)."""
+    """Hedef nete en yakın, eşit net seçeneklerinde küçük kuruş brütünü seçer."""
+    net = r2(net)
     if net <= 0:
         return SIFIR
-    taban = _ay_neti(t, b)
+    # İlk net kazanç geçmiş prim yükünü de karşılar; sonraki kalemler artışla çözülür.
+    taban = SIFIR if b.sgk_devir_matrahi > 0 and t.X == 0 else _ay_neti(t, b)
 
     def artis(x: Decimal) -> Decimal:
         return _ay_neti(t.ekle(x, sgk_li, gv_li, damga_li), b) - taban
@@ -177,7 +195,17 @@ def _brutlestir(t: _Toplam, net: Decimal, b: _Baglam, sgk_li: bool = True, gv_li
             lo = mid
         else:
             hi = mid
-    return r2((lo + hi) / 2)
+    merkez = brut = r2((lo + hi) / 2)
+    fark = abs(artis(brut) - net)
+    # Kesintilerin kuruş basamakları kısa yerel geri adımlar oluşturabilir.
+    # Komşu 10 kuruşta hedefe en yakın sonucu, eşitlikte en küçük brütü al.
+    for kayma in range(-10, 11):
+        aday = merkez + D(kayma) / 100
+        if aday >= 0:
+            aday_farki = abs(artis(aday) - net)
+            if aday_farki < fark or (aday_farki == fark and aday < brut):
+                brut, fark = aday, aday_farki
+    return brut
 
 
 def isveren_istisnasi(g: BordroGirdi, p: ParametreSeti, oran: GrupOrani, matrah: Decimal, isv: Decimal) -> Decimal:
@@ -198,16 +226,42 @@ def isveren_istisnasi(g: BordroGirdi, p: ParametreSeti, oran: GrupOrani, matrah:
     return r2(matrah * sube)
 
 
+def _sgk_devrini_hesapla(g: BordroGirdi, matrah: Decimal, tavan: Decimal, yeni: Decimal):
+    bu_ay = g.yil * 12 + g.ay
+    for k in g.sgk_devir:
+        if not isinstance(k.yil, int) or isinstance(k.yil, bool) or k.yil < 1 or not isinstance(k.ay, int) or isinstance(k.ay, bool) or not 1 <= k.ay <= 12 or not D(k.tutar).is_finite() or D(k.tutar) < 0 or k.yil * 12 + k.ay > bu_ay:
+            raise ValueError("Geçersiz SGK devir kaydı")
+    kapasite = max(r2(tavan) - matrah, SIFIR)
+    kullanilan = SIFIR
+    kalan = []
+    for k in sorted(g.sgk_devir, key=lambda k: k.yil * 12 + k.ay):
+        yas = bu_ay - (k.yil * 12 + k.ay)
+        if yas > 2:
+            continue
+        tutar = r2(D(k.tutar))
+        kullan = min(tutar, kapasite) if yas > 0 else SIFIR
+        kullanilan += kullan
+        kapasite -= kullan
+        if (yas < 2 or g.sgk_devir_ara_satir) and tutar > kullan:
+            kalan.append(SgkDevirKalemi(k.yil, k.ay, tutar - kullan))
+    if yeni > 0:
+        kalan.append(SgkDevirKalemi(g.yil, g.ay, yeni))
+    return kullanilan, tuple(kalan)
+
+
 def hesapla(g: BordroGirdi, p: Optional[ParametreSeti] = None) -> BordroSonuc:
     p = p or parametre(g.yil, g.ay)
     oran = p.gruplar[g.grup]
     gun = D(g.prim_gunu)
     ucret = D(g.ucret)
     au_devir = D(g.au_devir_matrah)
+    tavan = p.sgk_tavan * gun / 30
+    sabit_matrah = r2(p.asgari_brut * oran.sabit_matrah_orani * gun / 30) if oran.sabit_matrah_orani is not None else None
+    devir_matrahi, _ = _sgk_devrini_hesapla(g, SIFIR, tavan if sabit_matrah is None else SIFIR, SIFIR)
     b = _Baglam(
         p=p, oran=oran, tavan=p.sgk_tavan * gun / 30, devir=D(g.devir_matrah),
         istisna_potansiyeli=(min(asgari_istisna_potansiyeli(au_devir, p), g.asgari_istisna_tavani) if g.asgari_istisna_tavani is not None else asgari_istisna_potansiyeli(au_devir, p)) if g.asgari_istisna_uygula and oran.gv_var else SIFIR,
-        sabit_matrah=r2(p.asgari_brut * oran.sabit_matrah_orani * gun / 30) if oran.sabit_matrah_orani is not None else None,
+        sabit_matrah=sabit_matrah, sgk_devir_matrahi=devir_matrahi,
     )
 
     # 1) Maaş: eksik günde hedef net = ücret x gün / 30 (günlük ücretlide ücret x gün)
@@ -241,6 +295,7 @@ def hesapla(g: BordroGirdi, p: Optional[ParametreSeti] = None) -> BordroSonuc:
     # 3) Ek ödemeler, Zirve sırasıyla (bilinmeyen adlar sona, verildiği sırayla)
     sira = {ad: i for i, ad in enumerate(ODEME_SIRASI)}
     sair = SIFIR
+    devir_uygun_brut = SIFIR
     for o in sorted(g.odemeler, key=lambda o: sira.get(o.ad, len(sira))):
         tutar = D(o.tutar)
         if tutar <= 0:
@@ -264,9 +319,11 @@ def hesapla(g: BordroGirdi, p: Optional[ParametreSeti] = None) -> BordroSonuc:
                 px = r2(kalan) if o.brut_mu else _brutlestir(t, kalan, b, *bay)
             else:
                 genislik = ust - alt
-                kazanc = genislik if o.brut_mu else _ay_neti(t.ekle(genislik, *bay), b) - _ay_neti(t, b)
+                ilk_devir_yuku = b.sgk_devir_matrahi > 0 and t.X == 0
+                taban = SIFIR if ilk_devir_yuku else _ay_neti(t, b)
+                kazanc = genislik if o.brut_mu else _ay_neti(t.ekle(genislik, *bay), b) - taban
                 if kazanc >= kalan:
-                    px = r2(kalan) if o.brut_mu or not any(bay) else _brutlestir(t, kalan, b, *bay)
+                    px = r2(kalan) if o.brut_mu or (not any(bay) and not ilk_devir_yuku) else _brutlestir(t, kalan, b, *bay)
                     ust = None
                 else:
                     px = genislik
@@ -280,17 +337,27 @@ def hesapla(g: BordroGirdi, p: Optional[ParametreSeti] = None) -> BordroSonuc:
             kalan -= kazanc
             alt = ust
         sair += x
+        if o.sgk_devir_uygun and o.sgk_li:
+            devir_uygun_brut += max(x - disi[0], SIFIR)
         kalemler.append(Kalem(o.ad, tutar, x, o.sgk_li, o.gv_li, o.damga_li, *disi))
 
     # 4) Toplamlar ve kesintiler (matrah indiren kesintiler burada düşülür)
     X = t.X
-    sgk_matrahi = b.sabit_matrah if b.sabit_matrah is not None else r2(min(max(t.S - D(g.sgk_matrah_indirimi), SIFIR), b.tavan))
+    donem_sgk_brutu = max(t.S - D(g.sgk_matrah_indirimi), SIFIR)
+    donem_sgk_matrahi = b.sabit_matrah if b.sabit_matrah is not None else r2(min(donem_sgk_brutu, b.tavan))
+    devir_tavani = b.sabit_matrah if b.sabit_matrah is not None else b.tavan
+    sgk_devir_yeni = SIFIR if b.sabit_matrah is not None else r2(min(devir_uygun_brut, max(donem_sgk_brutu - r2(devir_tavani), SIFIR)))
+    devir_kullanilan, devir_kalan = _sgk_devrini_hesapla(g, donem_sgk_matrahi, devir_tavani, sgk_devir_yeni)
+    sgk_matrahi = donem_sgk_matrahi + devir_kullanilan
     isci_sgk = r2(sgk_matrahi * oran.isci_sgk)
     isci_iss = r2(sgk_matrahi * oran.isci_issizlik)
     vergi_oncesi = max(X - t.Gh - D(g.gv_matrah_indirimi) - isci_sgk - isci_iss, SIFIR)
     indirim = SIFIR
     if g.engelli_derece:
-        indirim = min(p.engelli_indirim[g.engelli_derece], vergi_oncesi)
+        # Zirve uyumu (kullanıcı kararı): asgari istisna açıkken yalnız aşan matrah.
+        # AÇIK: sınırın mevzuat yorumu docs/bordro-kurallari.md'de izlenir.
+        indirim_tabani = p.asgari_gv_matrahi if g.asgari_istisna_uygula else SIFIR
+        indirim = min(p.engelli_indirim[g.engelli_derece], max(vergi_oncesi - indirim_tabani, SIFIR))
     gv_matrahi = vergi_oncesi - indirim
     if not oran.gv_var:
         indirim, gv_matrahi = SIFIR, SIFIR
@@ -316,6 +383,7 @@ def hesapla(g: BordroGirdi, p: Optional[ParametreSeti] = None) -> BordroSonuc:
         net_odenecek_sgk_primi=toplam_prim - isv_ist, toplam_maliyet=X + isv + isv_iss - isv_ist,
         tahakkuk_toplami=X + isv + isv_iss,
         odenecekler_toplami=net + (gv - ist) + damga + toplam_prim + sair_kes,
+        sgk_devir_kullanilan=devir_kullanilan, sgk_devir_yeni=sgk_devir_yeni, sgk_devir_kalan=devir_kalan,
         devir_matrah_sonra=b.devir + gv_matrahi,
         # Zirve: prim günü 0 olan ayda A.Ü. matrahı artmaz (TZ2026 Ocak-Kasım: 25 kişi-ay)
         au_devir_matrah_sonra=au_devir + (p.asgari_gv_matrahi if g.asgari_istisna_uygula and g.prim_gunu != 0 else SIFIR),
