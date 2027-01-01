@@ -11,7 +11,7 @@ import type { Yapan } from "../bordro/modul-onerisi.js";
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi } from "../kimlik.js";
 import { gecmiseYaz, gecmistenOku, type GecmisDosyasi } from "../satis/gecmis.js";
-import { calismaDuzenle, kisiler, sayimBakiyesi, sayimHareketi, sicilBul, sicilHaritasi } from "./servis.js";
+import { ayKaynakKopyasi, calismaDuzenle, kisiler, sayimBakiyesi, sayimHareketi, sicilBul, sicilHaritasi } from "./servis.js";
 
 export interface PrimDosyasi extends Pick<GecmisDosyasi, "gunluk" | "satisBelgeleri"> {
   okunan: string[]; taninmayan: string[];
@@ -48,10 +48,12 @@ class MagazaDefteri {
     for (const m of onceki) for (const a of [...m.adlar, m.kod]) { const k = sade(a); if (k && !this.onceki.has(k)) this.onceki.set(k, m); }
   }
   static async ac(q: Istemci, calismaId: number, yil: number, ay: number): Promise<MagazaDefteri> {
+    const kopya = await ayKaynakKopyasi(q, calismaId);
     const say = (m: Magaza): Magaza => ({ ...m, id: Number(m.id), lokasyon_id: m.lokasyon_id == null ? null : Number(m.lokasyon_id), ciro_kurus: Number(m.ciro_kurus), kota_kurus: Number(m.kota_kurus) });
-    const onceki = (await q.query<Magaza>(
-      "SELECT DISTINCT ON (m.ad) m.* FROM prim_magaza m JOIN prim_calisma c ON c.id = m.calisma_id WHERE c.yil * 12 + c.ay < $1 ORDER BY m.ad, c.yil DESC, c.ay DESC", [yil * 12 + ay])).rows.map(say).sort((a, b) => b.id - a.id);
-    const lok = new Map<string, number>();
+    const onceki = (kopya?.oncekiMagazalar ?? (await q.query<Magaza>(
+      "SELECT DISTINCT ON (m.ad) m.* FROM prim_magaza m JOIN prim_calisma c ON c.id = m.calisma_id WHERE c.yil * 12 + c.ay < $1 ORDER BY m.ad, c.yil DESC, c.ay DESC", [yil * 12 + ay])).rows).map(say).sort((a, b) => b.id - a.id);
+    const lok = new Map<string, number>(kopya?.lokasyonAdlari ?? []);
+    if (!kopya) {
     const ekleLok = (ad: string, id: number) => { const k = sade(ad); if (k && !lok.has(k)) lok.set(k, id); };
     const eslesmeRows = (await q.query<{ lokasyon_id: number; harici_ad: string; kaynak_ad: string }>(
       `SELECT e.lokasyon_id, e.harici_ad, k.ad AS kaynak_ad
@@ -64,6 +66,7 @@ class MagazaDefteri {
     for (const e of korgunRows) for (const parca of e.harici_ad.split(/[;,\n]+/)) ekleLok(parca, Number(e.lokasyon_id));
     for (const l of (await q.query<{ id: number; kod: string; ad: string }>("SELECT id, kod, ad FROM lokasyon ORDER BY aktif DESC, id DESC")).rows) { ekleLok(l.ad, Number(l.id)); ekleLok(l.kod, Number(l.id)); }
     for (const e of digerEslesmeRows) for (const parca of e.harici_ad.split(/[;,\n]+/)) ekleLok(parca, Number(e.lokasyon_id));
+    }
     const d = new MagazaDefteri(q, calismaId, onceki, lok);
     for (const m of (await q.query<Magaza>("SELECT * FROM prim_magaza WHERE calisma_id = $1 ORDER BY id", [calismaId])).rows.map(say)) { d.kat(m); d.ilk.set(m.id, d.iz(m)); }
     return d;
@@ -196,10 +199,12 @@ export async function dosyaYaz(q: Istemci, yil: number, ay: number, d: PrimDosya
   const bolgesiz = [...defter.yeniler].filter((m) => !m.bolge).map((m) => m.ad);
   if (bolgesiz.length && !d.bolgeler) uyarilar.push(`Bölgesi bilinmeyen yeni mağaza; Mağazalar sekmesinden seçin: ${bolgesiz.slice(0, 10).join(", ")}${bolgesiz.length > 10 ? ` ve ${bolgesiz.length - 10} mağaza daha` : ""}`);
 
-  const herkes = await kisiler(q, yil, ay), sicil = sicilHaritasi(herkes);
+  const kopya = await ayKaynakKopyasi(q, c.id);
+  const herkes = kopya?.herkes ?? await kisiler(q, yil, ay), sicil = sicilHaritasi(herkes);
   // Önceki aylarda elle kişiye bağlanmış sicil+ad: kişinin o ayki kaydına taşınır
   const oncekiEsleme = new Map<string, number>();
-  for (const t of ["prim_satis", "prim_kota", "prim_online"])
+  if (kopya) for (const r of kopya.oncekiEslemeler) oncekiEsleme.set(`${r.sicil}\u0000${r.ad}`, Number(r.personel_id));
+  else for (const t of ["prim_satis", "prim_kota", "prim_online"])
     for (const r of (await q.query<{ sicil: string; ad: string; personel_id: number }>(`SELECT DISTINCT ON (sicil, ad) sicil, ad, personel_id FROM ${t} WHERE personel_id IS NOT NULL AND sicil <> '' ORDER BY sicil, ad, calisma_id DESC`)).rows) oncekiEsleme.set(`${r.sicil}\u0000${r.ad}`, Number(r.personel_id));
   const kayit = new Map(herkes.map((k) => [k.id, k]));
   const personelBul = (s: Satir): number | null => {
