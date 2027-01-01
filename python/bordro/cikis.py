@@ -87,3 +87,10 @@ def ihbar_tazminati(sure: HizmetSuresi, giydirilmis_brut: Decimal, gun: int | No
 def izin_ucreti(aylik: Decimal, gun: Decimal) -> Decimal:
     """Kullanılmayan yıllık izin ücreti: aylık / 30 × gün (aylık NET ise net, BRÜT ise brüt tutar)."""
     return r2(D(aylik) / 30 * D(gun)) if gun > 0 else SIFIR
+
+
+def tazminat_ucret_bilesenleri(aylik: Decimal, yemek: Decimal, primler: list[tuple[Decimal, bool]], satis: bool) -> dict:
+    """Şirket kuralı: yalnız seçili ve 1.000 TL üzerindeki ayların brüt ortalaması."""
+    uygun = [D(t) for t, dahil in primler if satis and dahil and D(t) > D('1000')]
+    ortalama = r2(sum(uygun, SIFIR) / len(uygun)) if uygun else SIFIR
+    return {'ay_sayisi': len(uygun), 'ortalama': ortalama, 'giydirilmis': r2(D(aylik) + D(yemek) + ortalama)}

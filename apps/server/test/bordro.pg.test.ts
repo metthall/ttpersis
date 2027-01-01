@@ -772,7 +772,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Aylık Bordro — gerçek PostgreS
       const r = await rpc(admin, "cikis:kaydet", px, girdi);
       expect(r.durum, JSON.stringify(r.json)).toBe(200);
       const ys = sqliteCikis(vt, sp, girdi as any);
-      const ps = r.json.sonuc;
+      // Eski sürümün kesin çıkış tahakkuku için SQLite uyumluluğu. Yeni öneriler tazminat-bordrosu testindedir.
+      await sql('UPDATE cikis_kaydi SET tazminat_oneri=FALSE WHERE personel_id=$1',[px]);
+      const ps = (await rpc(admin,'cikis:getir',px)).json.sonuc;
       for (const alan of ["hizmet", "kidem", "ihbar", "izin", "toplamOdenecek", "bordro"]) expect(ps[alan], `çıkış ${alan}`).toEqual((ys as any)[alan]);
       expect(ps.girdi).toEqual(ys.girdi);
       expect(ps.ihbar).not.toBeNull(); expect(ps.kidem).not.toBeNull();
@@ -839,7 +841,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Aylık Bordro — gerçek PostgreS
     const cikis = async (g: Record<string, unknown>) => {
       const r = await rpc(admin, "cikis:kaydet", p, { cikisTarihi: "2026-03-20", cikisKodu: "04", izinGun: "5", ...g });
       expect(r.durum, JSON.stringify(r.json)).toBe(200);
-      return r.json.sonuc;
+      // Önceki sürümden devralınmış tahakkukun istisna/elle düzeltme uyumluluğu.
+      await sql('UPDATE cikis_kaydi SET tazminat_oneri=FALSE WHERE personel_id=$1',[p]);
+      return (await rpc(admin,'cikis:getir',p)).json.sonuc;
     };
     const IHBAR = "İHBAR TAZMİNATI", IZIN = "YILLIK İZİN ÜCRETİ";
     const adlar = async () => Object.keys((await satir()).puantaj.odemeler).sort();
@@ -899,7 +903,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Aylık Bordro — gerçek PostgreS
     const sT = (await sql("INSERT INTO sube (firma_id, kod, ad) VALUES ($1,'01','Merkez T') RETURNING id", [fT]))[0].id;
     const kisiEkle = async (ad: string, giris: string) => (await sql("INSERT INTO personel (firma_id, sube_id, ad, soyad, ise_giris, ucret_kurus) VALUES ($1,$2,$3,'Örnek',$4,4500000) RETURNING id", [fT, sT, ad, giris]))[0].id;
     expect((await kilitAl(admin, fT, 2026, 3)).durum).toBe(200);
-    const cikis = async (p: number, g: Record<string, unknown> = {}) => { const r = await rpc(admin, "cikis:kaydet", p, { cikisTarihi: "2026-03-20", cikisKodu: "04", ...g }); expect(r.durum, JSON.stringify(r.json)).toBe(200); return r.json.sonuc; };
+    // Bu test eski kesin çıkış kayıtlarının ödeme planı ve arşiv uyumluluğunu korur.
+    const cikis = async (p: number, g: Record<string, unknown> = {}) => { const r = await rpc(admin, "cikis:kaydet", p, { cikisTarihi: "2026-03-20", cikisKodu: "04", ...g }); expect(r.durum, JSON.stringify(r.json)).toBe(200); await sql('UPDATE cikis_kaydi SET tazminat_oneri=FALSE WHERE personel_id=$1',[p]); return (await rpc(admin,'cikis:getir',p)).json.sonuc; };
     const plan = async (p: number) => {
       const r = await rpc(admin, "finans:senkronize", fT, 2026, 3);
       expect(r.durum, JSON.stringify(r.json)).toBe(200);

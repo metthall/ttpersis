@@ -18,6 +18,7 @@
     "./bordro-kodu": "./src/bordro-kodu.ts",
     "./maas-odeme-saf": "./src/maas-odeme-saf.ts",
     "./tazminat-saf": "./src/tazminat-saf.ts",
+    "./tazminat-tipler": "./src/tazminat-tipler.ts",
     "./izin": "./src/izin.ts",
     "./para": "./src/para.ts",
     "./beyanname-saf": "./src/beyanname-saf.ts",

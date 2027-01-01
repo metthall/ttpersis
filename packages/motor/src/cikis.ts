@@ -72,3 +72,10 @@ export function ihbarTazminati(sure: HizmetSuresi, giydirilmisBrut: Sayi, gun?: 
 export function izinUcreti(aylik: Sayi, gun: Sayi): Decimal {
   return D(gun).gt(0) ? r2(D(aylik).div(30).times(D(gun))) : SIFIR;
 }
+
+/** Şirket kuralı; Python cikis.tazminat_ucret_bilesenleri ile eşit. */
+export function tazminatUcretBilesenleri(aylik: Sayi, yemek: Sayi, primler: ReadonlyArray<{ brut: Sayi; dahil: boolean }>, satis: boolean) {
+  const uygun = primler.filter(p => satis && p.dahil && D(p.brut).gt(1000));
+  const ortalama = uygun.length ? r2(uygun.reduce((t, p) => t.plus(p.brut), D(0)).div(uygun.length)) : D(0);
+  return { aySayisi: uygun.length, ortalama, giydirilmis: r2(D(aylik).plus(yemek).plus(ortalama)) };
+}

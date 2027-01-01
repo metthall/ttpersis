@@ -196,14 +196,19 @@ export function FinansHareketModal({
   const [dekontNo, setDekontNo] = useState("");
   const [aciklama, setAciklama] = useState("");
   const [mesgul, setMesgul] = useState(false);
+  const [odemeKanali,setOdemeKanali]=useState<'FINANS_TALIMATI'|'IK_MAAS_HESABI'>('FINANS_TALIMATI');
 
+  const [dagilim,setDagilim]=useState<Array<{personelId:number;personelAd:string;kalanKurus:number;metin:string}>>([]);
+  const [dagilimHatasi,setDagilimHatasi]=useState<string|null>(null);
+  useEffect(()=>{let etkin=true;window.api['finans:maasDagilimi'](odeme.id).then(x=>{if(etkin)setDagilim(x.map(p=>({...p,metin:kurustanMetin(p.kalanKurus)})));}).catch(e=>{if(etkin)setDagilimHatasi(hataMesaji(e));});return()=>{etkin=false;};},[odeme.id]);
   const ekle = async () => {
     setMesgul(true);
     try {
       const tutarKurus = metindenKurus(tutar || "0");
       if (tutarKurus <= 0) return void toast.error("Ödeme tutarı 0'dan büyük olmalı");
       await window.api["finans:hareketEkle"](odeme.id, {
-        tarih,
+        tarih, odemeKanali,
+        maasDagilimi:dagilim.map(p=>({personelId:p.personelId,tutarKurus:metindenKurus(p.metin||"0")})).filter(p=>p.tutarKurus>0),
         tutarKurus,
         banka: banka.trim() || null,
         dekontNo: dekontNo.trim() || null,
@@ -255,6 +260,8 @@ export function FinansHareketModal({
               <Input className="h-8 text-right tabular" value={tutar} onChange={(e) => setTutar(e.target.value)} />
             </div>
             <div className="grid gap-1">
+              <Label className="text-xs">Ödeme kanalı</Label>
+              <Secim deger={odemeKanali} degisti={v=>setOdemeKanali(v as typeof odemeKanali)} secenekler={[{deger:'FINANS_TALIMATI',etiket:'Finans Talimatı'},{deger:'IK_MAAS_HESABI',etiket:'İK Maaş Hesabı'}]}/>
               <Label className="text-xs">Banka / hesap</Label>
               <Input className="h-8" placeholder="Örn. Garanti TL, Akbank…" value={banka} onChange={(e) => setBanka(e.target.value)} />
             </div>
@@ -266,6 +273,8 @@ export function FinansHareketModal({
               <Label className="text-xs">Açıklama</Label>
               <Input className="h-8" value={aciklama} onChange={(e) => setAciklama(e.target.value)} />
             </div>
+            {dagilimHatasi&&<p role="alert" className="text-destructive sm:col-span-2">{dagilimHatasi}</p>}
+            {!!dagilim.length&&<div className="max-h-48 overflow-auto space-y-2 sm:col-span-2"><p className="text-xs">Maaş ödemesini kişiyle eşleyin. Kısmi ödemede yalnız ödenen kişi tutarlarını girin.</p>{dagilim.map((p,i)=><label key={p.personelId} className="flex items-center gap-2 text-xs"><span className="flex-1">{p.personelAd} · Kalan {kurusTl(p.kalanKurus)}</span><Input className="h-8 w-32" aria-label={`${p.personelAd} ödenen tutar`} value={p.metin} onChange={e=>setDagilim(l=>l.map((x,j)=>i===j?{...x,metin:e.target.value}:x))}/></label>)}</div>}
             <div className="flex justify-end sm:col-span-2">
               <Button size="sm" disabled={mesgul} onClick={() => void ekle()}>Ödeme kaydet</Button>
             </div>
@@ -292,7 +301,7 @@ export function FinansHareketModal({
                     <tr key={h.id} className="border-b last:border-b-0">
                       <td className="px-2.5 py-1.5 tabular">{trTarih(h.tarih)}</td>
                       <td className="px-2.5 py-1.5">
-                        <div>{[h.banka, h.dekontNo].filter(Boolean).join(" · ") || "—"}</div>
+                        <div className="text-[11px]">{h.odemeKanali==='IK_MAAS_HESABI'?'İK Maaş Hesabı':'Finans Talimatı'}</div><div>{[h.banka, h.dekontNo].filter(Boolean).join(" · ") || "—"}</div>
                         {h.aciklama && <div className="text-[11px] text-muted-foreground">{h.aciklama}</div>}
                       </td>
                       <td className="px-2.5 py-1.5 text-right font-semibold tabular">{kurusTl(h.tutarKurus)} TL</td>
@@ -333,12 +342,13 @@ export function FinansTopluOdeModal({
   const [dekontNo, setDekontNo] = useState("");
   const [aciklama, setAciklama] = useState("");
   const [mesgul, setMesgul] = useState(false);
+  const [odemeKanali,setOdemeKanali]=useState<'FINANS_TALIMATI'|'IK_MAAS_HESABI'>('FINANS_TALIMATI');
 
   const onayla = async () => {
     setMesgul(true);
     try {
       const n = await window.api["finans:topluOde"](idler, {
-        tarih,
+        tarih, odemeKanali,
         banka: banka.trim() || null,
         dekontNo: dekontNo.trim() || null,
         aciklama: aciklama.trim() || null,
@@ -364,7 +374,7 @@ export function FinansTopluOdeModal({
         </DialogHeader>
         <div className="grid gap-3">
           <div className="grid gap-1"><Label className="text-xs">Ödeme tarihi</Label><Input type="date" className="h-8" value={tarih} onChange={(e) => setTarih(e.target.value)} /></div>
-          <div className="grid gap-1"><Label className="text-xs">Banka / hesap</Label><Input className="h-8" value={banka} onChange={(e) => setBanka(e.target.value)} /></div>
+          <div className="grid gap-1"><Label className="text-xs">Ödeme kanalı</Label><Secim deger={odemeKanali} degisti={v=>setOdemeKanali(v as typeof odemeKanali)} secenekler={[{deger:'FINANS_TALIMATI',etiket:'Finans Talimatı'},{deger:'IK_MAAS_HESABI',etiket:'İK Maaş Hesabı'}]}/><Label className="text-xs">Banka / hesap</Label><Input className="h-8" value={banka} onChange={(e) => setBanka(e.target.value)} /></div>
           <div className="grid gap-1"><Label className="text-xs">Dekont / referans</Label><Input className="h-8" value={dekontNo} onChange={(e) => setDekontNo(e.target.value)} /></div>
           <div className="grid gap-1"><Label className="text-xs">Açıklama</Label><Input className="h-8" value={aciklama} onChange={(e) => setAciklama(e.target.value)} /></div>
         </div>

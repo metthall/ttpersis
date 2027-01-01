@@ -18,6 +18,7 @@ import { D, parametre, r2, type BordroSonuc, type IcraDosyasi } from "@bordro/mo
 import { denetimYaz, denetimYazCoklu, type DenetimKaydi } from "../denetim.js";
 import { odemeKilitKontrol } from "./odeme.js";
 import { HttpHatasi } from "../kimlik.js";
+import { kesinTazminatImzalari, kesinTazminatKaynakKontrol } from './tazminat-kaynak.js';
 import {
   ayIciOnceki, bosGirdi, satirAnahtari, satirHesapla, type AyIciOnceki, type Baglam, type KayitliGirdi, type KesintiTanim, type OdemeTanim, type OncekiSatir, type PersonelSatiri,
 } from "./cekirdek.js";
@@ -52,6 +53,7 @@ export async function tanimlar<T extends { ad: string }>(q: Sorgulayici, tablo: 
 /** Kaydedilmemiş çıkışın bordroya etkisi (önizleme): kişinin satırı bu değerlerle hesaplanır, hiçbir şey yazılmaz. */
 export interface CikisDenemesi {
   personelId: number; cikisTarihi: string; cikisNedeni: string; kayit: CikisTutarlari; puantaj: (p: PuantajGirdi) => PuantajGirdi;
+  yalnizTazminat?: boolean;
 }
 
 async function baglamKur(q: Sorgulayici, firmaId: number, yil: number, ay: number): Promise<Baglam> {
@@ -238,7 +240,14 @@ const zamanMetni = (d: Date | null): string | null => (d ? d.toISOString() : nul
  */
 export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, ay: number, kisi?: number, deneme?: CikisDenemesi): Promise<BordroCikti> {
   const b = await baglamKur(q, firmaId, yil, ay);
-  if (deneme) b.cikislar.set(deneme.personelId, [{ ...deneme.kayit, istihdam_id: null, cikis_tarihi: deneme.cikisTarihi }, ...(b.cikislar.get(deneme.personelId) ?? []).filter((x) => x.istihdam_id != null)]);
+  let denemeIstihdamId:number|null=null;
+  if (deneme) {
+    const eski=b.cikislar.get(deneme.personelId)??[];
+    const mevcut=(deneme.yalnizTazminat?eski.find(x=>x.cikis_tarihi===deneme.cikisTarihi):undefined)??eski.find(x=>x.istihdam_id==null);
+    denemeIstihdamId=mevcut?.istihdam_id==null?null:Number(mevcut.istihdam_id);
+    const kayit=deneme.yalnizTazminat&&mevcut?{...mevcut,ihbar_kurus:deneme.kayit.ihbar_kurus,ihbar_bordroya_yaz:false}:deneme.kayit;
+    b.cikislar.set(deneme.personelId,[{...kayit,istihdam_id:denemeIstihdamId,cikis_tarihi:deneme.cikisTarihi},...eski.filter(x=>x.istihdam_id!==denemeIstihdamId)]);
+  }
   const dl = await donemler(q, firmaId, yil, ay);
   const kilitli = dl.some((d) => d.durum === "KİLİTLİ");
   const kayitli = await kayitliSatirlar(q, firmaId, yil, ay);
@@ -278,8 +287,8 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
     let onceki = null as { id: number; kisiId: number | null; subeId: number; ayIci: AyIciOnceki | null } | null;
     let islenen = 0;
     for (const kart of ps) {
-      const denenen = !!deneme && kart.id === deneme.personelId && kart.istihdam_id === null;
-      const p: PersonelSatiri = denenen ? { ...kart, isten_cikis: deneme.cikisTarihi, cikis_nedeni: deneme.cikisNedeni } : kart;
+      const denenen = !!deneme && kart.id === deneme.personelId && (deneme.yalnizTazminat?(kart.isten_cikis===deneme.cikisTarihi||kart.istihdam_id===denemeIstihdamId):kart.istihdam_id===null);
+      const p: PersonelSatiri = denenen && !deneme.yalnizTazminat ? { ...kart, isten_cikis: deneme.cikisTarihi, cikis_nedeni: deneme.cikisNedeni } : kart;
       // Hesap tek iş parçacığında koşar: her 25 satırda olay döngüsüne nefes aldırılır ki ağır bir bordro okuması
       // sırasında hafif istekler (giriş, özet, liste) saniyelerce beklemesin (ölçüm: docs/arsiv/faz-notlari.md)
       if (++islenen % 25 === 0) await new Promise<void>((coz) => setImmediate(coz));
@@ -304,7 +313,7 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
         continue;
       }
       const puantaj = kayitliPuantaj(p, k, yil, ay);
-      const { satir, sonuc } = satirHesapla(b, p, denenen ? deneme.puantaj(puantaj) : puantaj, !!k, ayIci);
+      const { satir, sonuc } = satirHesapla(b, p, denenen && !deneme.yalnizTazminat ? deneme.puantaj(puantaj) : puantaj, !!k, ayIci);
       satirlar.push({ ...satir, kilitli: kisiKilitli.has(p.id), kayitSurum: k ? Number(k.surum) : null });
       onceki = { id: p.id, kisiId: p.kisi_id ?? null, subeId: p.sube_id, ayIci: ayIciOnceki(sonuc, satir, yil, ay, ayIci) };
     }
@@ -325,6 +334,10 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
     }
   }
   const kullanilan = (sec: (p: PuantajGirdi) => Record<string, number>) => [...new Set(satirlar.flatMap((s) => Object.keys(sec(s.puantaj))))];
+  if(!deneme) {
+    const imzalar=await kesinTazminatImzalari(q,firmaId,yil,ay);
+    for(const s of satirlar) kesinTazminatKaynakKontrol(imzalar,s);
+  }
   return {
     firmaId, yil, ay, durum: kilitli ? "KİLİTLİ" : "TASLAK",
     kilitZamani: zamanMetni(dl.find((d) => d.kilit_zamani)?.kilit_zamani ?? null),
@@ -516,6 +529,7 @@ export interface PuantajYazKaydi extends PuantajKaydi { surum?: number | null }
 
 export async function puantajYaz(q: Sorgulayici, kullanici: string, ip: string | null, firmaId: number, yil: number, ay: number, kayitlar: ReadonlyArray<PuantajYazKaydi>, surumKontrolu: boolean): Promise<SatirCikti[]> {
   await q.query("SELECT pg_advisory_xact_lock($1,$2)", [firmaId, yil * 12 + ay]);
+  const tazminatImzalari=await kesinTazminatImzalari(q,firmaId,yil,ay);
   if ((await donemler(q, firmaId, yil, ay)).some((d) => d.durum === "KİLİTLİ")) throw new HttpHatasi(409, "ay-kilitli", `${ay}/${yil} bordrosu kilitli; değişiklik için önce kilidi açın.`);
   const kk = new Set(await kisiKilitleri(q, firmaId, yil, ay));
   const kilitliKisi = kayitlar.find((k) => kk.has(k.personelId));
@@ -570,6 +584,7 @@ export async function puantajYaz(q: Sorgulayici, kullanici: string, ip: string |
       if (kp.zirveIstisnaKurus != null && puantaj.zirveIstisnaKurus == null) puantaj = { ...puantaj, zirveIstisnaKurus: kp.zirveIstisnaKurus };
     }
     const { satir, sonuc: s } = satirHesapla(b, p, puantaj, !!eski, ayIci);
+    kesinTazminatKaynakKontrol(tazminatImzalari,satir);
     satir.kayitli = true;
     const yaz: boolean = !!yeni || ((p.ay_ici_onceki || ayniKisiFarkliKayit) && !!onceki?.yazildi && (!!eski || !!ayIci?.sgkKalan.length));
     let yeniSurum = eski ? Number(eski.surum) : null;

@@ -124,7 +124,7 @@ export function IstenCikis({ acik, kapat = () => {}, personel: secili, saltOkunu
       const istisna = !!h.ihbar && !!h.girdi.ihbarBordroyaYaz;
       const tazminat = [h.kidem && "Kıdem", h.ihbar && !istisna && (h.kidem ? "ihbar" : "İhbar")].filter(Boolean).join(" ve ");
       const ucret = [h.izin && "İzin ücreti", istisna && (h.izin ? "ihbar" : "İhbar")].filter(Boolean).join(" ve ");
-      toast.success(["Çıkış kaydedildi.", tazminat && `${tazminat} Tazminat Bordrosu'na girdi.`, ucret && `${ucret} ücret bordrosuna girdi.`].filter(Boolean).join(" "));
+      toast.success(["Çıkış kaydedildi.", tazminat && `${tazminat} öneridir; Tazminat bölümünde bordroyu hazırlayıp kesinleştirin.`, ucret && `${ucret} ücret bordrosuna girdi.`].filter(Boolean).join(" "));
       degisti();
     } catch (e) {
       toast.error(hataMesaji(e));

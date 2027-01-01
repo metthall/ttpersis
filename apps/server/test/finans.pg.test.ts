@@ -79,7 +79,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Finans kanalları — gerçek Post
   it("ÖDEME: kısmi ödeme KISMI yapar, kalan toplu ödenir, hareket silinince geri döner; denetim yazılır", async () => {
     const maas = (await ozet()).satirlar.find((s: any) => s.tur === "MAAS_1");
     const yarim = Math.floor(maas.tutarKurus / 2);
-    const h = await rpc(admin, "finans:hareketEkle", maas.id, { tarih: gunEkle(-1), tutarKurus: yarim, banka: "Örnek Banka", dekontNo: "D1" });
+    const h = await rpc(admin, "finans:hareketEkle", maas.id, { tarih: gunEkle(-1), tutarKurus: yarim, banka: "Örnek Banka", dekontNo: "D1",maasDagilimi:[{personelId:pA,tutarKurus:yarim}] });
     expect(h.durum, JSON.stringify(h.json)).toBe(200);
     let m = (await ozet()).satirlar.find((s: any) => s.id === maas.id);
     expect(m).toMatchObject({ durum: "KISMI", odenenKurus: yarim, kalanKurus: maas.tutarKurus - yarim, hareketSayisi: 1, banka: "Örnek Banka" });
@@ -132,10 +132,16 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Finans kanalları — gerçek Post
   });
 
   it("ARABULUCULUK BAĞI: vade planlanır; vade ödenince hukuk kaydı vadeyi işaretler ve kapanır; maaş listesinden düşer", async () => {
+    // Hakediş artık elle arabulucuya eklenmez; önce bağımsız tazminat bordrosu kesinleşir.
+    const girdi={personelId:pA,cikis:{cikisTarihi:'2026-10-31',cikisKodu:'04',kidemHak:true,ihbarHak:false},aylikBrutKurus:4000000,yemekKurus:0,hesapAyiDahil:false};
+    const taslak=await rpc(admin,'tazminat:kaydet',girdi,null,null);expect(taslak.durum,JSON.stringify(taslak.json)).toBe(200);
+    const kesin=await rpc(admin,'tazminat:durum',taslak.json.sonuc.id,taslak.json.sonuc.surum,'KESINLESEN');expect(kesin.durum,JSON.stringify(kesin.json)).toBe(200);
+    const oner=(await rpc(admin,'hukuk:arabuluculukOner',fA,pA,'2026-10')).json.sonuc;
+    const toplam=oner.kalemler.reduce((t:number,x:any)=>t+(x.yon==='HAKEDİŞ'?x.tutarKurus:-x.tutarKurus),0),ilk=Math.floor(toplam/2);
     const k = await rpc(admin, "hukuk:arabuluculukKaydet", fA, {
       personelId: pA, basvurucu: null, basvuruTarihi: gunEkle(-20), arabulucu: "Örnek Arabulucu", buroDosyaNo: "AB-9", toplantiTarihi: null, durum: "ANLAŞMA", anlasmaTarihi: gunEkle(-5),
       anlasmaTutarKurus: null, odemeVadesi: null, odemeTarihi: null, bordroDonemi: "2026-10", arabulucuUcretPayi: "ORTAK", arabulucuUcretKurus: 100000, aciklama: null,
-      kalemler: [{ yon: "HAKEDİŞ", tur: "KIDEM", ad: "Kıdem", kaynak: "EK", tutarKurus: 600000 }], vadeler: [{ vadeTarihi: gunEkle(5), tutarKurus: 300000 }, { vadeTarihi: gunEkle(35), tutarKurus: 300000 }],
+      kalemler: oner.kalemler, vadeler: [{ vadeTarihi: gunEkle(5), tutarKurus: ilk }, { vadeTarihi: gunEkle(35), tutarKurus: toplam-ilk }],
     });
     expect(k.durum, JSON.stringify(k.json)).toBe(200);
     expect((await rpc(admin, "finans:senkronize", fA, 2026, 10)).json.sonuc.eklenen).toBe(3); // 2 vade + arabulucu ücreti (1/2)

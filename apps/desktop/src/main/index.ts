@@ -86,6 +86,7 @@ const SIRALI_YAZMALAR: ReadonlySet<Kanal> = new Set([
   "aktarim:eslesmeKaydet", "aktarim:eslesmeSil",
   "zirve:puantajAktar", "personel:yenidenGiris", "kisi:kaydet", "kisi:sil", "kisi:ozlukEkle", "personel:iseGiris", "personel:nakil", "personel:gecmisEkle", "personel:gecmisSil",
   "uygulama:geriYukle", "cikis:kaydet", "cikis:sil",
+  "tazminat:kaydet", "tazminat:durum",
   "ice:uygula", "ice:eslesmeKaydet", "ice:eslesmeSil", "marka:kaydet", "marka:logoSil",
   "pdks:uygula", "pdks:aktarimSil", "pdks:eslestir", "pdks:eslesmeKaydet", "pdks:eslesmeSil", "pdks:kadroTasi", "puantaj:normKadroAta", "puantaj:kadroKarar",
   "norm:hedefKaydet", "norm:donemKopyala", "norm:gorevKaydet", "norm:gorevSil", "norm:talepKaydet", "norm:talepSil", "norm:excelUygula",
@@ -191,6 +192,13 @@ type Isleyiciler = {
 const sunucuyaOzgu = (ad: string): never => { throw new Error(`${ad} yalnız sunucu sürümünde kullanılabilir.`); };
 
 const isleyiciler: Isleyiciler = {
+  "maasOdeme:donemBloke": () => sunucuyaOzgu('Dönem maaş blokesi'),
+  "finans:maasDagilimi": () => sunucuyaOzgu('Kişi bazında finans eşlemesi'),
+  "tazminat:onizle": () => sunucuyaOzgu('Tazminat bordrosu'),
+  "tazminat:liste": () => sunucuyaOzgu('Tazminat bordrosu'),
+  "tazminat:getir": () => sunucuyaOzgu('Tazminat bordrosu'),
+  "tazminat:kaydet": () => sunucuyaOzgu('Tazminat bordrosu'),
+  "tazminat:durum": () => sunucuyaOzgu('Tazminat bordrosu'),
   ...belgeIsleyicileri(() => vt, python, () => ayarlar.mod !== "goruntule"),
   ...markaIsleyicileri(() => vt),
   ...iceIsleyicileri(() => vt, python, async () => (await yedekAl(vt, yedekKlasoru(), ayarlar.yedekSayisi)).dosya),

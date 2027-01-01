@@ -7,6 +7,8 @@ import { type Havuz, type Istemci, islem } from "@bordro/db-pg";
 import { hukukBaglamiUygula, hukukOzetiBirlestir, type HukukKisiBaglami } from "@bordro/db/hukuk-saf";
 import { kurusa } from "@bordro/db/para";
 import { tazminatSonucu } from "@bordro/db/bordro-saf";
+import { CIKISLAR_PG } from '@bordro/db/tazminat-saf';
+import { maasGerceklesen, ONCEKI_ODEME_KALEMI } from '../bordro/odeme-mutabakat.js';
 import type {
   ArabulucuUcretPayi, ArabuluculukBordroMutabakat, ArabuluculukDurumu, ArabuluculukKalem, ArabuluculukKalemKaynagi, ArabuluculukKalemTuru,
   ArabuluculukKalemYonu, ArabuluculukKayitGirdi, ArabuluculukOneri, ArabuluculukSatiri, ArabuluculukVade, HukukOzeti, HukukSuresi, IcraDurumu, IcraTakipSatiri,
@@ -68,14 +70,15 @@ async function oner(db: Havuz | Istemci, firmaId: number, personelId: number, bo
   const p = (await db.query<{ id: number; firma_id: number; isten_cikis: string | null }>("SELECT id, firma_id, isten_cikis FROM personel WHERE id = $1", [personelId])).rows[0];
   if (!p || Number(p.firma_id) !== firmaId) throw new HttpHatasi(404, "bulunamadi", "Personel bu firmada bulunamadı");
   const cikisHam = (await db.query<{ cikis_tarihi: string; kidem_brut_kurus: number; kidem_damga_kurus: number; ihbar_kurus: number; ihbar_gun: number | null; izin_kurus: number; izin_gun: string; ihbar_bordroya_yaz: boolean }>(
-    "SELECT ihbar_bordroya_yaz, cikis_tarihi, kidem_brut_kurus, kidem_damga_kurus, ihbar_kurus, ihbar_gun, izin_kurus, izin_gun FROM cikis_kaydi WHERE personel_id = $1", [personelId])).rows[0];
+    `SELECT c.ihbar_bordroya_yaz,c.cikis_tarihi,c.kidem_brut_kurus,c.kidem_damga_kurus,c.ihbar_kurus,c.ihbar_gun,c.izin_kurus,'0' AS izin_gun FROM ${CIKISLAR_PG} c
+      WHERE c.personel_id=$1 AND ($2::text IS NULL OR to_char(c.cikis_tarihi,'YYYY-MM')=$2) ORDER BY c.cikis_tarihi DESC LIMIT 1`, [personelId,bordroDonemi?.trim()||null])).rows[0];
   const cikis = cikisHam ? sayilar(cikisHam, ["kidem_brut_kurus", "kidem_damga_kurus", "ihbar_kurus", "ihbar_gun", "izin_kurus"]) : undefined;
   const hedefDonem = bordroDonemi?.trim() || cikis?.cikis_tarihi.slice(0, 7) || p.isten_cikis?.slice(0, 7) || null;
   if (hedefDonem && !DONEM_DESENI.test(hedefDonem)) throw hata422("Bordro dönemi YYYY-AA biçiminde olmalı");
   const kalemler: ArabuluculukKalem[] = [];
   const uyarilar: string[] = [];
   let sira = 1;
-  if (cikis && cikis.kidem_brut_kurus > 0) {
+  if (cikis && cikis.kidem_brut_kurus > 0 && cikis.cikis_tarihi.slice(0,7)===hedefDonem) {
     const netKidem = Math.max(0, cikis.kidem_brut_kurus - cikis.kidem_damga_kurus);
     kalemler.push({ yon: "HAKEDİŞ", tur: "KIDEM", ad: "Kıdem Tazminatı", kaynak: "KIDEM", tutarKurus: netKidem, aciklama: `Net kıdem (${cikis.cikis_tarihi.slice(0, 10).split("-").reverse().join(".")})`, sira: sira++ });
   }
@@ -116,6 +119,10 @@ async function oner(db: Havuz | Istemci, firmaId: number, personelId: number, bo
         if (cikis.izin_kurus > 0) kalemler.push({ yon: "HAKEDİŞ", tur: "YILLIK_IZIN", ad: "Yıllık İzin Ücreti", kaynak: "EK", tutarKurus: cikis.izin_kurus, aciklama: `${cikis.izin_gun} gün`, sira: sira++ });
       }
     }
+  }
+  if(hedefDonem) {
+    const odenen=(await maasGerceklesen(db,firmaId,hedefDonem)).get(personelId)??0;
+    if(odenen>0) kalemler.push({yon:'KESİNTİ',tur:'DIGER',ad:ONCEKI_ODEME_KALEMI,kaynak:'EK',tutarKurus:odenen,aciklama:'Finans hareketlerinde kişiyle eşlenmiş maaş ödemesi; ikinci kez ödenmez',sira:sira++});
   }
   return { bordroDonemi: hedefDonem, kalemler, bordroNetKurus, uyarilar };
 }
@@ -200,6 +207,38 @@ export const hukukKanallari = {
     const mevcutId = girdi.id ? Number(girdi.id) : null;
     return islem(db, async (q) => {
       await arabuluculukKontrol(q, veri, mevcutId);
+      const eskiKayit=mevcutId?(await q.query<{personel_id:number|null;bordro_donemi:string|null;firma_id:number}>('SELECT personel_id,bordro_donemi,firma_id FROM arabuluculuk WHERE id=$1',[mevcutId])).rows[0]:null;
+      for(const d of [...new Set([girdi.bordroDonemi,eskiKayit?.bordro_donemi].filter((x):x is string=>!!x))].sort()) {
+        const [y,a]=d.split('-').map(Number); await q.query('SELECT pg_advisory_xact_lock($1,$2)',[firmaId,y!*12+a!]);
+      }
+      for(const pid of [...new Set([girdi.personelId,eskiKayit?.personel_id].filter((x):x is number=>x!=null))].sort((a,b)=>a-b)) await q.query('SELECT id FROM personel WHERE id=$1 FOR UPDATE',[pid]);
+      if(mevcutId) {
+        const eskiVadeler=(await q.query<{id:number}>('SELECT id FROM arabuluculuk_vade WHERE arabuluculuk_id=$1',[mevcutId])).rows;
+        const anahtarlar=[`ARABULUCULUK:tek:${mevcutId}`,`ARABULUCU_UCRET:arab:${mevcutId}`,...eskiVadeler.map(v=>`ARABULUCULUK:vade:${v.id}`)];
+        const planlar=(await q.query<{id:number;durum:string;odenen_kurus:number}>(`SELECT id,durum,odenen_kurus FROM finans_odeme WHERE firma_id=$1 AND kaynak_anahtar=ANY($2::text[]) FOR UPDATE`,[firmaId,anahtarlar])).rows;
+        if(planlar.some(p=>p.odenen_kurus>0)||(await q.query('SELECT 1 FROM finans_hareket WHERE odeme_id=ANY($1::bigint[])',[planlar.map(p=>p.id)])).rowCount) throw new HttpHatasi(409,'odeme-var','Bu arabulucu anlaşmasında gerçekleşen ödeme var. Ödeme hareketleri düzeltilmeden anlaşma veya taksitler değiştirilemez.');
+        for(const p of planlar.filter(p=>p.durum!=='IPTAL')) {
+          await q.query(`UPDATE finans_odeme SET durum='IPTAL',aciklama='Arabulucu anlaşması yeniden düzenlendi; ödeme planını yeniden aktarın',guncelleme=now() WHERE id=$1`,[p.id]);
+          await denetimYaz(q,{kullanici:k.kullaniciAdi,tablo:'finans_odeme',kayitId:p.id,islem:'GÜNCELLE',eski:{durum:p.durum},yeni:{durum:'IPTAL'},ip});
+        }
+      }
+      if(girdi.personelId && girdi.bordroDonemi && ['ANLAŞMA','KAPANDI'].includes(girdi.durum)) {
+        const onerilen=await oner(q,firmaId,girdi.personelId,girdi.bordroDonemi);
+        const onceki=onerilen.kalemler.filter(x=>x.ad===ONCEKI_ODEME_KALEMI).reduce((t,x)=>t+x.tutarKurus,0);
+        const mahsup=kalemler.filter(x=>x.ad===ONCEKI_ODEME_KALEMI);
+        if(mahsup.reduce((t,x)=>t+x.tutarKurus,0)!==onceki || mahsup.some(x=>x.yon!=='KESİNTİ'||x.kaynak!=='EK')) throw hata422('Önceki maaş ödemesi mahsubu Finans kayıtlarıyla eşleşmeli; bordrodan öneriyi yenileyin');
+        for(const tur of ['KIDEM','IHBAR'] as const) {
+          const beklenen=onerilen.kalemler.filter(x=>x.yon==='HAKEDİŞ'&&x.tur===tur).reduce((t,x)=>t+x.tutarKurus,0);
+          const verilen=kalemler.filter(x=>x.yon==='HAKEDİŞ'&&x.tur===tur).reduce((t,x)=>t+x.tutarKurus,0);
+          if(beklenen!==verilen) throw hata422(`${tur==='KIDEM'?'Kıdem':'İhbar'} tutarı kesinleşmiş tazminat bordrosuyla eşleşmeli; önce Tazminat bölümünü düzenleyin`);
+        }
+        const net=kalemler.filter(x=>x.kaynak==='BORDRO').reduce((t,x)=>t+(x.yon==='HAKEDİŞ'?x.tutarKurus:-x.tutarKurus),0);
+        if(net!==(onerilen.bordroNetKurus??0)) throw hata422('Ücret hakedişi bordro netiyle eşleşmeli; bütün hakedişler bordrodan gelmelidir');
+        if(kalemler.some(x=>x.yon==='HAKEDİŞ'&&x.kaynak!=='BORDRO'&&!['KIDEM','IHBAR'].includes(x.tur))) throw hata422('Ek hakedişleri önce ücret bordrosuna işleyin');
+        if(vadeler.length && vadeler.reduce((t,v)=>t+v.tutarKurus,0)!==anlasmaTutarKurus) throw hata422('Taksitlerin toplamı anlaşmanın net tutarına eşit olmalı');
+        if(kesinti>hakedis) throw hata422('Kesintiler hakediş toplamını aşamaz');
+        if((await q.query(`SELECT 1 FROM arabuluculuk WHERE personel_id=$1 AND bordro_donemi=$2 AND durum IN ('ANLAŞMA','KAPANDI') AND ($3::bigint IS NULL OR id<>$3)`,[girdi.personelId,girdi.bordroDonemi,mevcutId])).rowCount) throw hata422('Aynı dönem için başka kesin arabulucu anlaşması var');
+      }
       let kayitId: number;
       const kolonlar = Object.keys(veri).filter((x) => x !== "firma_id");
       if (mevcutId) {

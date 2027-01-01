@@ -8,6 +8,13 @@ export interface KanalIzni { gerek: readonly string[]; dinamik?: boolean }
 const G = (...gerek: string[]): KanalIzni => ({ gerek });
 
 export const KANAL_IZIN: Record<string, KanalIzni> = {
+  "maasOdeme:donemBloke": G('finans.yaz'),
+  "finans:maasDagilimi": G('finans.oku','alan.ucret'),
+  "tazminat:onizle": G("cikis.oku","bordro.oku","alan.ucret"),
+  "tazminat:liste": G("cikis.oku","bordro.oku","alan.ucret"),
+  "tazminat:getir": G("cikis.oku","bordro.oku","alan.ucret"),
+  "tazminat:kaydet": G("cikis.yaz","bordro.yaz","alan.ucret.degistir"),
+  "tazminat:durum": G("cikis.yaz","bordro.yaz","alan.ucret.degistir"),
   "kayit:liste": { gerek: [], dinamik: true }, "kayit:getir": { gerek: [], dinamik: true },
   "kayit:ekle": { gerek: [], dinamik: true }, "kayit:guncelle": { gerek: [], dinamik: true }, "kayit:sil": { gerek: [], dinamik: true },
   "puantaj:ay": G("puantaj.oku"), "puantaj:donemler": G("puantaj.oku"), "pdks:aktarimlar": G("puantaj.oku"),

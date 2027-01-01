@@ -32,14 +32,30 @@ const cikislarSql = (vt: "pg" | "sqlite") => {
  * Bütün çıkışlar (FROM içinde kullanılır): kartın çıkış kaydı + yeniden işe girişte `istihdam_gecmisi`ne arşivlenenler (`istihdam_id` dolu).
  * Kişi geri dönünce tazminatı, vergisi ve ödemesi kaybolmasın. Alanı olmayan eski arşivde ihbar ücret bordrosundadır.
  */
-export const CIKISLAR_PG = cikislarSql("pg");
+export const CIKISLAR_HAM_PG = cikislarSql("pg");
+/** Taslaklar tahakkuk üretmez; izin ücretinin kaynağı çıkış kaydı olarak kalır. */
+export const CIKISLAR_PG = `(SELECT c.id, c.personel_id, c.istihdam_id, c.cikis_tarihi, c.cikis_kodu, c.kidem_baslangic,
+  CASE WHEN b.id IS NOT NULL THEN CASE WHEN b.durum='KESINLESEN' THEN b.kidem_brut_kurus ELSE 0 END WHEN o.oneri THEN 0 ELSE c.kidem_brut_kurus END AS kidem_brut_kurus,
+  CASE WHEN b.id IS NOT NULL THEN CASE WHEN b.durum='KESINLESEN' THEN b.kidem_damga_kurus ELSE 0 END WHEN o.oneri THEN 0 ELSE c.kidem_damga_kurus END AS kidem_damga_kurus,
+  CASE WHEN b.id IS NOT NULL THEN CASE WHEN b.durum='KESINLESEN' THEN b.ihbar_kurus ELSE 0 END WHEN o.oneri THEN 0 ELSE c.ihbar_kurus END AS ihbar_kurus,
+  c.ihbar_gun, c.izin_kurus, c.izin_tanimi, CASE WHEN b.id IS NOT NULL THEN FALSE ELSE c.ihbar_bordroya_yaz END AS ihbar_bordroya_yaz
+  FROM ${CIKISLAR_HAM_PG} c
+  LEFT JOIN tazminat_bordrosu b ON b.personel_id=c.personel_id AND b.cikis_tarihi=c.cikis_tarihi
+  LEFT JOIN LATERAL (SELECT CASE WHEN c.istihdam_id IS NULL THEN
+    (SELECT ck.tazminat_oneri FROM cikis_kaydi ck WHERE ck.id=c.id)
+    ELSE (SELECT COALESCE((g.cikis_kaydi->>'tazminat_oneri')::boolean,FALSE) FROM istihdam_gecmisi g WHERE g.id=c.istihdam_id) END AS oneri) o ON TRUE
+  UNION ALL SELECT b.id,b.personel_id,NULL::bigint,b.cikis_tarihi,b.girdi->'cikis'->>'cikisKodu',
+    (b.hesap->'cikis'->'girdi'->>'kidemBaslangic')::date,b.kidem_brut_kurus,b.kidem_damga_kurus,b.ihbar_kurus,
+    (b.hesap->'cikis'->'ihbar'->>'gun')::int,0::bigint,NULL::text,FALSE
+  FROM tazminat_bordrosu b WHERE b.durum='KESINLESEN' AND NOT EXISTS
+    (SELECT 1 FROM ${CIKISLAR_HAM_PG} c WHERE c.personel_id=b.personel_id AND c.cikis_tarihi=b.cikis_tarihi))`;
 export const CIKISLAR_SQLITE = cikislarSql("sqlite");
 
 /** Bir firmanın bir aydaki tazminat kayıtları. `f` ve `d` sorgu değişkenlerinin adı. */
 export const tazminatKaydiSql = (f: string, d: string, vt: "pg" | "sqlite") => {
   const ay = vt === "pg" ? "to_char(c.cikis_tarihi, 'YYYY-MM')" : "substr(c.cikis_tarihi, 1, 7)";
   const arab = (tur: string) => `EXISTS (SELECT 1 FROM arabuluculuk a JOIN arabuluculuk_kalem k ON k.arabuluculuk_id = a.id
-    WHERE a.personel_id = c.personel_id AND a.firma_id = p.firma_id AND a.durum IN ('ANLAŞMA', 'KAPANDI') AND k.yon = 'HAKEDİŞ' AND k.tur = '${tur}' AND k.tutar_kurus > 0)`;
+    WHERE a.personel_id = c.personel_id AND a.firma_id = p.firma_id AND COALESCE(a.bordro_donemi, ${vt === 'pg' ? "to_char(COALESCE(a.anlasma_tarihi,a.basvuru_tarihi),'YYYY-MM')" : "substr(COALESCE(a.anlasma_tarihi,a.basvuru_tarihi),1,7)"}) = ${ay} AND a.durum IN ('ANLAŞMA', 'KAPANDI') AND k.yon = 'HAKEDİŞ' AND k.tur = '${tur}' AND k.tutar_kurus > 0)`;
   return `SELECT c.personel_id, c.istihdam_id, p.sicil_no, p.ad, p.soyad, s.ad AS sube, p.lokasyon_id, c.cikis_tarihi, c.cikis_kodu, c.kidem_baslangic,
       c.kidem_brut_kurus, c.kidem_damga_kurus, c.ihbar_kurus, c.ihbar_gun, c.izin_kurus, c.izin_tanimi, c.ihbar_bordroya_yaz,
       ${arab("KIDEM")} AS arab_kidem, ${arab("IHBAR")} AS arab_ihbar,

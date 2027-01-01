@@ -1693,6 +1693,7 @@ export type FinansOdemeDurumu = "PLANLANDI" | "ONAYLANDI" | "KISMI" | "ODENDI" |
 export type FinansKaynakTuru = "ELLE" | "BORDRO" | "CIKIS" | "ARABULUCULUK" | "ICRA";
 
 export interface FinansHareketSatiri {
+  odemeKanali?: 'FINANS_TALIMATI' | 'IK_MAAS_HESABI';
   id: number;
   odemeId: number;
   firmaId: number;
@@ -1807,6 +1808,8 @@ export interface FinansOdemeGirdi {
 }
 
 export interface FinansHareketGirdi {
+  odemeKanali?: 'FINANS_TALIMATI' | 'IK_MAAS_HESABI';
+  maasDagilimi?: Array<{personelId:number;tutarKurus:number}>;
   tarih: string;
   tutarKurus: number;
   banka?: string | null;
@@ -1951,6 +1954,10 @@ export interface MaasOdemeHucre {
 }
 
 export interface MaasOdemeSatiri {
+  donemBlokesi?: boolean;
+  mutabakat?: {
+    tazminatKurus:number; ekMahsupKurus:number; gerceklesenKurus:number; farkKurus:number;
+  };
   personelId: number;
   sicilNo: string;
   adSoyad: string;

@@ -412,9 +412,14 @@ export default function MaasListesi() {
       },
       { headerName: "Kök Maaş", field: "kokMaasNetKurus", width: 112, ...SAYI_KOLONU, valueFormatter: (p) => kurusTl(p.value as number) },
       { headerName: "Bordro Net", field: "bordroNetKurus", width: 116, ...SAYI_KOLONU, cellClass: "font-medium", valueFormatter: (p) => kurusTl(p.value as number) },
+      { headerName:'Dönem blokesi',field:'donemBlokesi',width:135,valueFormatter:p=>p.value?'Tam bloke':'Yok' },
+      { headerName:'Net tazminat',colId:'tazminatMutabakat',width:130,...SAYI_KOLONU,valueGetter:p=>p.data?.mutabakat?.tazminatKurus??0,valueFormatter:p=>kurusTl(p.value) },
+      { headerName:'Ek mahsup',colId:'ekMahsup',width:120,...SAYI_KOLONU,valueGetter:p=>p.data?.mutabakat?.ekMahsupKurus??0,valueFormatter:p=>kurusTl(p.value) },
+      { headerName:'Gerçekleşen ödeme',colId:'gerceklesen',width:155,...SAYI_KOLONU,valueGetter:p=>p.data?.mutabakat?.gerceklesenKurus??0,valueFormatter:p=>kurusTl(p.value) },
+      { headerName:'Tahakkuk / ödeme farkı',colId:'mutabakatFarki',width:175,...SAYI_KOLONU,valueGetter:p=>p.data?.mutabakat?.farkKurus??null,valueFormatter:p=>p.value===null?'Eşleme yok':kurusTl(p.value),cellClassRules:{'text-destructive font-semibold':p=>p.value!==null&&p.value!==0,'text-emerald-700 font-semibold':p=>p.value===0} },
       ...dinamik,
       ...(sutunlar.length > 0 ? [
-        { headerName: "Toplam Ödeme", field: "toplamOdemeKurus" as const, width: 120, ...SAYI_KOLONU, cellClass: "font-semibold text-emerald-700 dark:text-emerald-400", valueFormatter: (p: { value: unknown }) => kurusTl(p.value as number) },
+        { headerName: "Planlanan ödeme", field: "toplamOdemeKurus" as const, width: 135, ...SAYI_KOLONU, cellClass: "font-semibold", valueFormatter: (p: { value: unknown }) => kurusTl(p.value as number) },
         { headerName: "Kalan Net", field: "kalanNetKurus" as const, width: 116, ...SAYI_KOLONU, cellClass: "font-medium", valueFormatter: (p: { value: unknown }) => kurusTl(p.value as number) },
       ] : []),
       ...(bankaDuzenle ? [{
@@ -681,6 +686,9 @@ export default function MaasListesi() {
             overlayNoRowsTemplate="Bu dönem için bordro satırı yok"
             satirMenusu={({ satir, seciliSatirlar, colId }) => {
               const ogeler = [];
+              if(finansYaz) ogeler.push({etiket:satir.donemBlokesi?'Dönem maaş blokesini kaldır':'Dönem maaşını bloke et',ikon:Ban,onClick:async()=>{
+                try {await window.api['maasOdeme:donemBloke'](satir.firmaId,donem.yil,donem.ay,satir.personelId,!satir.donemBlokesi);await yukle();toast.success('Dönem blokesi güncellendi');}catch(e){toast.error(hataMesaji(e));}
+              }});
               if (colId.startsWith("odeme:")) {
                 const sutunId = Number(colId.slice(6));
                 const st = sutunlar.find((x) => x.id === sutunId);

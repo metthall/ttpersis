@@ -48,6 +48,7 @@ function HareketIcerik({ s, v }: { s?: FinansOdemeSatiri; v: FinansOzeti | null 
   return <>{h.map((x) => (
     <div key={x.id} className="space-y-0.5 border-b border-dotted pb-2 last:border-0">
       <Satir a={trTarih(x.tarih)} b={kurusTl(x.tutarKurus)} kalin />
+      <Bos>{x.odemeKanali==='IK_MAAS_HESABI'?'İK Maaş Hesabı':'Finans Talimatı'}</Bos>
       {(x.banka || x.dekontNo) && <Bos>{[x.banka, x.dekontNo].filter(Boolean).join(" · ")}</Bos>}
       <Bos>{x.kullanici}{x.aciklama ? ` · ${x.aciklama}` : ""}</Bos>
     </div>

@@ -19,6 +19,22 @@ export function gelirVergisi(devir: Sayi, matrah: Sayi, dilimler: ParametreSeti[
   return vergi;
 }
 
+/** Hesap dökümü; mevcut vergi dilimleri değişmeden gösterilir. */
+export function gelirVergisiDokumu(devir: Sayi, matrah: Sayi, dilimler: ParametreSeti['gvDilimleri']) {
+  let kalan = D(matrah), konum = D(devir), alt = D(0);
+  const sonuc: Array<{ alt: string; ust: string; oran: string; matrah: string; vergi: string }> = [];
+  for (const [ust, oran] of dilimler) {
+    if (kalan.lte(0)) break;
+    if (konum.lt(ust)) {
+      const pay = min(ust.minus(konum), kalan);
+      sonuc.push({ alt: alt.toFixed(2), ust: ust.toFixed(2), oran: oran.times(100).toString(), matrah: pay.toFixed(2), vergi: pay.times(oran).toFixed(2) });
+      konum = konum.plus(pay); kalan = kalan.minus(pay);
+    }
+    alt = ust;
+  }
+  return sonuc;
+}
+
 /** Asgari ücret matrahının, ayrı tutulan asgari kümülatifine göre vergisi. */
 export function asgariIstisnaPotansiyeli(auDevir: Sayi, p: ParametreSeti): Decimal {
   return gelirVergisi(auDevir, p.asgariGvMatrahi, p.gvDilimleri);

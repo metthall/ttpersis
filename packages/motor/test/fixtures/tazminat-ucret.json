@@ -1,0 +1,1202 @@
+[
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "1000",
+        "dahil": true
+      },
+      {
+        "brut": "999.99",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "40000.03"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "1000",
+        "dahil": true
+      },
+      {
+        "brut": "999.99",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "45000.04"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": false
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "40000.03"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": false
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "45000.04"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "40000.03"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "45000.04"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": true
+      },
+      {
+        "brut": "2000.04",
+        "dahil": true
+      },
+      {
+        "brut": "2000.05",
+        "dahil": true
+      },
+      {
+        "brut": "2000.06",
+        "dahil": true
+      },
+      {
+        "brut": "2000.07",
+        "dahil": true
+      },
+      {
+        "brut": "2000.08",
+        "dahil": true
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "40000.03"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": true
+      },
+      {
+        "brut": "2000.04",
+        "dahil": true
+      },
+      {
+        "brut": "2000.05",
+        "dahil": true
+      },
+      {
+        "brut": "2000.06",
+        "dahil": true
+      },
+      {
+        "brut": "2000.07",
+        "dahil": true
+      },
+      {
+        "brut": "2000.08",
+        "dahil": true
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "45000.04"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": true
+      },
+      {
+        "brut": "2000.04",
+        "dahil": true
+      },
+      {
+        "brut": "2000.05",
+        "dahil": true
+      },
+      {
+        "brut": "2000.06",
+        "dahil": true
+      },
+      {
+        "brut": "2000.07",
+        "dahil": true
+      },
+      {
+        "brut": "2000.08",
+        "dahil": true
+      },
+      {
+        "brut": "2000.09",
+        "dahil": true
+      },
+      {
+        "brut": "2000.10",
+        "dahil": true
+      },
+      {
+        "brut": "2000.11",
+        "dahil": true
+      },
+      {
+        "brut": "2000.12",
+        "dahil": true
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "40000.03"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": false,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": true
+      },
+      {
+        "brut": "2000.04",
+        "dahil": true
+      },
+      {
+        "brut": "2000.05",
+        "dahil": true
+      },
+      {
+        "brut": "2000.06",
+        "dahil": true
+      },
+      {
+        "brut": "2000.07",
+        "dahil": true
+      },
+      {
+        "brut": "2000.08",
+        "dahil": true
+      },
+      {
+        "brut": "2000.09",
+        "dahil": true
+      },
+      {
+        "brut": "2000.10",
+        "dahil": true
+      },
+      {
+        "brut": "2000.11",
+        "dahil": true
+      },
+      {
+        "brut": "2000.12",
+        "dahil": true
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "45000.04"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "1000",
+        "dahil": true
+      },
+      {
+        "brut": "999.99",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "40000.03"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "1000",
+        "dahil": true
+      },
+      {
+        "brut": "999.99",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 0,
+      "ortalama": "0.00",
+      "giydirilmis": "45000.04"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": false
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 1,
+      "ortalama": "2000.01",
+      "giydirilmis": "42000.04"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": false
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 1,
+      "ortalama": "2000.01",
+      "giydirilmis": "47000.05"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 2,
+      "ortalama": "2000.02",
+      "giydirilmis": "42000.05"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": false
+      },
+      {
+        "brut": "2000.04",
+        "dahil": false
+      },
+      {
+        "brut": "2000.05",
+        "dahil": false
+      },
+      {
+        "brut": "2000.06",
+        "dahil": false
+      },
+      {
+        "brut": "2000.07",
+        "dahil": false
+      },
+      {
+        "brut": "2000.08",
+        "dahil": false
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 2,
+      "ortalama": "2000.02",
+      "giydirilmis": "47000.06"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": true
+      },
+      {
+        "brut": "2000.04",
+        "dahil": true
+      },
+      {
+        "brut": "2000.05",
+        "dahil": true
+      },
+      {
+        "brut": "2000.06",
+        "dahil": true
+      },
+      {
+        "brut": "2000.07",
+        "dahil": true
+      },
+      {
+        "brut": "2000.08",
+        "dahil": true
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 8,
+      "ortalama": "2000.05",
+      "giydirilmis": "42000.08"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": true
+      },
+      {
+        "brut": "2000.04",
+        "dahil": true
+      },
+      {
+        "brut": "2000.05",
+        "dahil": true
+      },
+      {
+        "brut": "2000.06",
+        "dahil": true
+      },
+      {
+        "brut": "2000.07",
+        "dahil": true
+      },
+      {
+        "brut": "2000.08",
+        "dahil": true
+      },
+      {
+        "brut": "2000.09",
+        "dahil": false
+      },
+      {
+        "brut": "2000.10",
+        "dahil": false
+      },
+      {
+        "brut": "2000.11",
+        "dahil": false
+      },
+      {
+        "brut": "2000.12",
+        "dahil": false
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 8,
+      "ortalama": "2000.05",
+      "giydirilmis": "47000.09"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "0",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": true
+      },
+      {
+        "brut": "2000.04",
+        "dahil": true
+      },
+      {
+        "brut": "2000.05",
+        "dahil": true
+      },
+      {
+        "brut": "2000.06",
+        "dahil": true
+      },
+      {
+        "brut": "2000.07",
+        "dahil": true
+      },
+      {
+        "brut": "2000.08",
+        "dahil": true
+      },
+      {
+        "brut": "2000.09",
+        "dahil": true
+      },
+      {
+        "brut": "2000.10",
+        "dahil": true
+      },
+      {
+        "brut": "2000.11",
+        "dahil": true
+      },
+      {
+        "brut": "2000.12",
+        "dahil": true
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 12,
+      "ortalama": "2000.07",
+      "giydirilmis": "42000.10"
+    }
+  },
+  {
+    "aylik": "40000.03",
+    "yemek": "5000.01",
+    "satis": true,
+    "primler": [
+      {
+        "brut": "2000.01",
+        "dahil": true
+      },
+      {
+        "brut": "2000.02",
+        "dahil": true
+      },
+      {
+        "brut": "2000.03",
+        "dahil": true
+      },
+      {
+        "brut": "2000.04",
+        "dahil": true
+      },
+      {
+        "brut": "2000.05",
+        "dahil": true
+      },
+      {
+        "brut": "2000.06",
+        "dahil": true
+      },
+      {
+        "brut": "2000.07",
+        "dahil": true
+      },
+      {
+        "brut": "2000.08",
+        "dahil": true
+      },
+      {
+        "brut": "2000.09",
+        "dahil": true
+      },
+      {
+        "brut": "2000.10",
+        "dahil": true
+      },
+      {
+        "brut": "2000.11",
+        "dahil": true
+      },
+      {
+        "brut": "2000.12",
+        "dahil": true
+      }
+    ],
+    "beklenen": {
+      "aySayisi": 12,
+      "ortalama": "2000.07",
+      "giydirilmis": "47000.11"
+    }
+  }
+]

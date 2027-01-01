@@ -10,6 +10,7 @@ import { CIKIS_ODEMELERI, IHBAR_TAZMINATI, cikisOdemeleri, cikisSatiriniEsitle, 
 import { kurusa, kurustan } from "@bordro/db/para";
 import { CIKIS_KODLARI, type CikisGirdi, type CikisHesabi } from "@bordro/db/tipler";
 import { D, hesapla, hizmetSuresi, ihbarGunu, ihbarTazminati, izinUcreti, kidemTazminati, type Decimal } from "@bordro/motor";
+import { tazminatUcretHesabi } from './tazminat-ucret.js';
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi } from "../kimlik.js";
 import { oncekiKartlarinIzni } from "../rpc/firma-gecisi.js";
@@ -27,6 +28,7 @@ interface Personel {
 interface CikisKaydi extends CikisTutarlari {
   id: number; personel_id: number; cikis_tarihi: string; cikis_kodu: string; kidem_baslangic: string; giydirilmis_brut_kurus: number;
   kidem_hak: boolean; ihbar_hak: boolean; ihbar_gun: number | null; izin_gun: string; aciklama: string | null; ihbar_bordroya_yaz: boolean;
+  tazminat_oneri: boolean;
 }
 
 const tarihMi = (t: string) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t);
@@ -35,11 +37,16 @@ const gecersiz = (m: string) => new HttpHatasi(422, "gecersiz-girdi", m);
 const PERSONEL = `id, firma_id, to_char(ise_giris,'YYYY-MM-DD') ise_giris, to_char(isten_cikis,'YYYY-MM-DD') isten_cikis, cikis_nedeni,
   to_char(kidem_baslangic,'YYYY-MM-DD') kidem_baslangic, ucret_kurus::float8 ucret_kurus, ucret_sekli, tahakkuk_sekli, grup, engelli_derece`;
 const KAYIT = `id, personel_id, to_char(cikis_tarihi,'YYYY-MM-DD') cikis_tarihi, cikis_kodu, to_char(kidem_baslangic,'YYYY-MM-DD') kidem_baslangic,
-  giydirilmis_brut_kurus::float8 giydirilmis_brut_kurus, kidem_hak, ihbar_hak, ihbar_gun, izin_gun, aciklama, ihbar_bordroya_yaz, ihbar_kurus::float8 ihbar_kurus, izin_kurus::float8 izin_kurus, izin_tanimi`;
+  giydirilmis_brut_kurus::float8 giydirilmis_brut_kurus, kidem_hak, ihbar_hak, ihbar_gun, izin_gun, aciklama, ihbar_bordroya_yaz, ihbar_kurus::float8 ihbar_kurus, izin_kurus::float8 izin_kurus, izin_tanimi, tazminat_oneri`;
 
-async function personelGetir(q: Sorgulayici, id: number): Promise<Personel> {
+async function personelGetir(q: Sorgulayici, id: number, tarih?:string): Promise<Personel> {
   const p = (await q.query<Personel>(`SELECT ${PERSONEL} FROM personel WHERE id = $1`, [id])).rows[0];
   if (!p) throw new HttpHatasi(404, "bulunamadi", "Personel bulunamadı");
+  if(tarih&&p.ise_giris>tarih) {
+    const g=(await q.query<{ise_giris:string;isten_cikis:string;ucret_kurus:number|null;ucret_sekli:Personel['ucret_sekli']|null;grup:string|null}>(`SELECT ise_giris::text,isten_cikis::text,ucret_kurus,ucret_sekli,grup FROM istihdam_gecmisi
+      WHERE personel_id=$1 AND ise_giris<=$2::date AND isten_cikis>=$2::date ORDER BY ise_giris DESC LIMIT 1`,[id,tarih])).rows[0];
+    if(g)return {...p,ise_giris:g.ise_giris,isten_cikis:g.isten_cikis,ucret_kurus:g.ucret_kurus??p.ucret_kurus,ucret_sekli:g.ucret_sekli??p.ucret_sekli,grup:g.grup??p.grup};
+  }
   return p;
 }
 const kayitGetir = async (q: Sorgulayici, personelId: number) =>
@@ -66,26 +73,8 @@ async function izinKalan(q: Sorgulayici, p: Personel, tarih: string): Promise<nu
 }
 
 async function giydirilmisBrutTahmini(q: Sorgulayici, p: Personel, cikis: string): Promise<{ kurus: number; kaynak: string }> {
-  const [y, a] = [Number(cikis.slice(0, 4)), Number(cikis.slice(5, 7))];
-  const son = (await q.query<{ girdi: { puantaj?: { primGunu?: number } }; sonuc: { aylikBrut: string; kalemler?: { ad: string; brut: string }[] } | null; yil: number; ay: number }>(
-    `SELECT b.girdi, b.sonuc, d.yil, d.ay FROM bordro_satiri b JOIN bordro_donemi d ON d.id = b.donem_id
-      WHERE b.personel_id = $1 AND d.puantaj_no = 1 AND d.yil * 100 + d.ay < $2 AND b.sonuc IS NOT NULL
-      ORDER BY d.yil * 100 + d.ay DESC, b.id DESC LIMIT 1`, [p.id, y * 100 + a])).rows[0];
-  if (son?.sonuc) {
-    const gun = son.girdi.puantaj?.primGunu ?? 30;
-    const tekrar = new Set((await q.query<{ ad: string }>("SELECT ad FROM odeme_tanimi WHERE tekrar AND (firma_id IS NULL OR firma_id = $1)", [p.firma_id])).rows.map((r) => r.ad));
-    let brut = gun > 0 ? D(son.sonuc.aylikBrut).times(30).div(gun) : D(son.sonuc.aylikBrut);
-    for (const k of son.sonuc.kalemler ?? []) if (tekrar.has(k.ad)) brut = brut.plus(k.brut);
-    return { kurus: kurusa(brut.toFixed(2)), kaynak: `${son.yil}-${String(son.ay).padStart(2, "0")} bordrosu (aylık brüt × 30 / ${gun} gün + her ay tekrarlanan ödemeler)` };
-  }
-  if (p.tahakkuk_sekli === "BRÜT") {
-    return { kurus: p.ucret_sekli === "GÜNLÜK" ? p.ucret_kurus * 30 : p.ucret_kurus, kaynak: "personel kartındaki brüt ücret" };
-  }
-  const r = hesapla({
-    yil: y, ay: a, ucret: kurustan(p.ucret_kurus), grup: p.grup, ucretSekli: p.ucret_sekli, tahakkukSekli: p.tahakkuk_sekli,
-    primGunu: 30, engelliDerece: p.grup === "ENGELLİ" ? p.engelli_derece : null,
-  });
-  return { kurus: kurusa(r.aylikBrut.toFixed(2)), kaynak: "karttaki net ücretten tahmini brüt (devir 0; kontrol edin)" };
+  const h=await tazminatUcretHesabi(q,{personelId:p.id,cikis:{cikisTarihi:cikis,cikisKodu:'04'},hesapAyiDahil:false});
+  return {kurus:kurusa(h.u.giydirilmis.toFixed(2)),kaynak:`Aylık brüt + yemek + ${h.u.aySayisi} uygun ay teşvik ortalaması (öneri; Tazminat bölümünde düzenlenir)`};
 }
 
 async function girdiTamamla(q: Sorgulayici, p: Personel, g: CikisGirdi, uyarilar: string[]): Promise<{ girdi: Required<CikisGirdi>; brutKaynagi: string; kalanKayit: number }> {
@@ -159,7 +148,7 @@ const kayitTutarlari = (g: Required<CikisGirdi>, t: Tutarlar): CikisTutarlari =>
   ihbar_kurus: kurusYaz(t.ihbar?.tutar), izin_kurus: kurusYaz(t.izin?.tutar), izin_tanimi: t.izin?.tanim ?? null, ihbar_bordroya_yaz: !!g.ihbarBordroyaYaz,
 });
 
-async function hesapKur(q: Sorgulayici, p: Personel, girdi: CikisGirdi, kayitli: boolean, eski?: CikisKaydi): Promise<CikisHesabi> {
+async function hesapKur(q: Sorgulayici, p: Personel, girdi: CikisGirdi, kayitli: boolean, eski?: CikisKaydi, yalnizTazminat = false): Promise<CikisHesabi> {
   const uyarilar: string[] = [];
   const { girdi: g, brutKaynagi, kalanKayit } = await girdiTamamla(q, p, girdi, uyarilar);
   const t = tutarlar(p, g, uyarilar);
@@ -173,6 +162,7 @@ async function hesapKur(q: Sorgulayici, p: Personel, girdi: CikisGirdi, kayitli:
   const kayitliylaAyni = !!eski && eski.cikis_tarihi.slice(0, 10) === g.cikisTarihi && Number(eski.ihbar_kurus) === yeni.ihbar_kurus && Number(eski.izin_kurus) === yeni.izin_kurus
     && (eski.izin_tanimi ?? null) === yeni.izin_tanimi && !!eski.ihbar_bordroya_yaz === yeni.ihbar_bordroya_yaz;
   const deneme: CikisDenemesi | undefined = kayitli ? undefined : {
+    yalnizTazminat,
     personelId: p.id, cikisTarihi: g.cikisTarihi, cikisNedeni: g.cikisKodu, kayit: yeni,
     puantaj: (x) => cikisSatiriniEsitle(x, eski?.cikis_tarihi.slice(0, 7) === ay ? eski : null, yeni, girdi.ihbarBordroyaYaz === true && !eski?.ihbar_bordroya_yaz) ?? x,
   };
@@ -218,12 +208,14 @@ const kayittanGirdi = (k: CikisKaydi): CikisGirdi => ({
 export async function cikisGetir(q: Sorgulayici, personelId: number): Promise<CikisHesabi | null> {
   const p = await personelGetir(q, personelId);
   const k = await kayitGetir(q, personelId);
-  return k ? hesapKur(q, p, kayittanGirdi(k), true) : null;
+  if(!k)return null;
+  const h=await hesapKur(q,p,kayittanGirdi(k),!k.tazminat_oneri,k);
+  return {...h,kayitli:true};
 }
 
-export async function cikisOnizle(q: Sorgulayici, personelId: number, girdi: CikisGirdi): Promise<CikisHesabi> {
+export async function cikisOnizle(q: Sorgulayici, personelId: number, girdi: CikisGirdi, yalnizTazminat = false): Promise<CikisHesabi> {
   const eski = await kayitGetir(q, personelId);
-  return hesapKur(q, await personelGetir(q, personelId), { ...girdi, ihbarBordroyaYaz: girdi.ihbarBordroyaYaz ?? eski?.ihbar_bordroya_yaz }, false, eski);
+  return hesapKur(q, await personelGetir(q, personelId,yalnizTazminat?girdi.cikisTarihi:undefined), { ...girdi, ihbarBordroyaYaz: girdi.ihbarBordroyaYaz ?? eski?.ihbar_bordroya_yaz }, false, eski, yalnizTazminat);
 }
 
 async function ayKilitliMi(q: Sorgulayici, firmaId: number, tarih: string): Promise<boolean> {
@@ -260,7 +252,7 @@ export function cikisKaydet(havuz: Havuz, kullanici: string, ip: string | null, 
     const satir = {
       cikis_tarihi: g.cikisTarihi, cikis_kodu: g.cikisKodu, kidem_baslangic: g.kidemBaslangic, giydirilmis_brut_kurus: g.giydirilmisBrutKurus,
       kidem_hak: g.kidemHak, ihbar_hak: g.ihbarHak, ihbar_gun: g.ihbarGun, izin_gun: g.izinGun, kidem_brut_kurus: kurusYaz(t.kidem?.brut),
-      kidem_damga_kurus: kurusYaz(t.kidem?.damga), ihbar_kurus: kurusYaz(t.ihbar?.tutar), izin_kurus: kurusYaz(t.izin?.tutar), izin_tanimi: t.izin?.tanim ?? null, aciklama: g.aciklama, ihbar_bordroya_yaz: g.ihbarBordroyaYaz,
+      kidem_damga_kurus: kurusYaz(t.kidem?.damga), ihbar_kurus: kurusYaz(t.ihbar?.tutar), izin_kurus: kurusYaz(t.izin?.tutar), izin_tanimi: t.izin?.tanim ?? null, aciklama: g.aciklama, ihbar_bordroya_yaz: g.ihbarBordroyaYaz, tazminat_oneri: true,
     };
     const alanlar = Object.keys(satir);
     const degerler = Object.values(satir);

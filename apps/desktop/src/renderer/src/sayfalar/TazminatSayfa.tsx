@@ -8,8 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColDef } from "ag-grid-community";
 import { FileSpreadsheet, FileText, HandCoins, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import type { Personel, RaporIstegi, RaporTablosu } from "../../../shared/api";
-import { Secim } from "@/components/Secim";
+import type { TazminatBordrosu, RaporIstegi, RaporTablosu } from "../../../shared/api";
+
 import { VeriTablosu } from "@/components/VeriTablosu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,7 @@ import { ORTA_KOLON, SAYI_KOLONU } from "@/lib/grid";
 import { tazminatDosyalari } from "@/lib/tazminat-cikti";
 import { useVeriTazele } from "@/lib/tazele";
 import { useCalisma } from "../calisma";
-import { IstenCikis } from "./personel/IstenCikis";
+import { TazminatCalisma, TazminatBordrolari } from "./tazminat/TazminatCalisma";
 import { BilgiSeridi, FiltreCubugu, KpiKart, SayfaBaslik } from "./yanhaklar/YanHaklarOrtak";
 
 const bugun = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
@@ -30,23 +30,29 @@ export default function TazminatSayfa() {
   const { firma } = useCalisma();
   const hesapAcik = islemIzni("cikis.oku") && islemIzni("personel.oku");
   const [sekme, setSekme] = useState("bordro");
+  const [kayit, setKayit] = useState<TazminatBordrosu | null>(null);
+  const [yeniNo, setYeniNo] = useState(0);
+  const [kirli,setKirli] = useState(false);
+  const ayrilabilir=()=>!kirli||confirm("Kaydedilmemiş hesap değişiklikleri var. Çalışma bırakılsın mı?");
   const [ay, setAy] = useState(() => bugun().slice(0, 7));
   const [tarih, setTarih] = useState(bugun);
   return (
-    <div className="flex h-full flex-col gap-3 overflow-auto p-6">
+    <div className="flex h-full min-w-0 flex-col gap-3 overflow-auto p-6">
       <SayfaBaslik ikon={HandCoins} baslik="Tazminat" donem={firma ? firma.kod : "Tüm firmalar"} onizleme={false}
-        aciklama="Kıdem ve ihbar ücret bordrosuna değil Tazminat Bordrosu'na girer. Kullanılmayan izin ücreti ücret bordrosundadır." />
-      <Tabs value={sekme} onValueChange={setSekme} className="flex flex-1 flex-col gap-3">
-        <TabsList className="w-fit">
+        aciklama="Planlanan veya gerçekleşen çıkışlar için düzenlenebilir kıdem ve ihbar bordroları. Taslak hazırlayın, kontrol edip kesinleştirin." />
+      <Tabs value={sekme} onValueChange={setSekme} className="flex min-w-0 flex-1 flex-col gap-3">
+        <TabsList className="max-w-full w-fit justify-start overflow-x-auto overflow-y-hidden">
           {hesapAcik && <TabsTrigger value="hesap">Tazminat Hesabı</TabsTrigger>}
-          <TabsTrigger value="bordro">Tazminat Bordrosu</TabsTrigger>
+          <TabsTrigger value="bordro">Tazminat Bordroları</TabsTrigger>
+          <TabsTrigger value="tahakkuk">Kesin tahakkuk dökümü</TabsTrigger>
           <TabsTrigger value="yuk">Tazminat Yükü</TabsTrigger>
         </TabsList>
-        {hesapAcik && <TabsContent value="hesap" className="flex flex-1 flex-col gap-3"><Hesap /></TabsContent>}
-        <TabsContent value="bordro" className="flex flex-1 flex-col gap-3">
+        {hesapAcik && <TabsContent forceMount value="hesap" className="flex flex-1 flex-col gap-3 data-[state=inactive]:hidden"><TazminatCalisma key={`${kayit?.id ?? "yeni"}-${kayit?.surum ?? yeniNo}`} kirliDegisti={setKirli} kayit={kayit} yeni={() => { if(!ayrilabilir())return;setKirli(false);setKayit(null);setYeniNo(n=>n+1); }} kaydedildi={b=>{setKirli(false);setKayit(b);setAy(b.cikisTarihi.slice(0,7));}} /></TabsContent>}
+        <TabsContent value="bordro" className="flex flex-1 flex-col gap-3"><TazminatBordrolari donem={ay} donemDegisti={setAy} ac={b=>{if(!ayrilabilir())return;setKirli(false);setKayit(b);setSekme("hesap");}} /></TabsContent>
+        <TabsContent value="tahakkuk" className="flex flex-1 flex-col gap-3">
           <RaporGorunumu istek={ay ? { tur: "tazminat", yil: Number(ay.slice(0, 4)), ay: Number(ay.slice(5, 7)) } : null} bos="Bu ay kıdem ya da ihbar tazminatı doğan çıkış yok."
             secim={<><span className="text-muted-foreground">Çıkış ayı</span><Input type="month" aria-label="Çıkış ayı" className="h-8 w-44" value={ay} onChange={(e) => setAy(e.target.value)} /></>} />
-          <BilgiSeridi>Liste, Personel &gt; İşten çıkış penceresinde kaydedilen çıkışlardan kendiliğinden dolar. Vergiler MuhSGK'ya (muhtasar) katılır; net tutar Ödemeler &gt; Finans'ta "Bordro &amp; Hukuktan Çek" deyince tazminat ödemesi olur.</BilgiSeridi>
+          <BilgiSeridi>Yalnız kesinleşen tazminat bordroları ile önceki sürümde kaydedilmiş tahakkuklar gösterilir. Yeni çıkış hesapları öneridir. Vergiler MuhSGK'ya (muhtasar) katılır; net tutar Ödemeler &gt; Finans'ta "Bordro &amp; Hukuktan Çek" deyince tazminat ödemesi olur.</BilgiSeridi>
         </TabsContent>
         <TabsContent value="yuk" className="flex flex-1 flex-col gap-3">
           <RaporGorunumu istek={tarih ? { tur: "karsilik", tarih } : null} bos="Bu tarihte çalışan yok."
@@ -54,27 +60,6 @@ export default function TazminatSayfa() {
         </TabsContent>
       </Tabs>
     </div>
-  );
-}
-
-function Hesap() {
-  const { firma, firmalar } = useCalisma();
-  const [liste, setListe] = useState<Personel[] | null>(null);
-  const [secili, setSecili] = useState<string | null>(null);
-  const yukle = useCallback(async () => setListe(await window.api["kayit:liste"]("personel", firma ? { firma_id: firma.id } : {}, ["ad", "soyad"])), [firma]);
-  useEffect(() => { yukle().catch((e) => toast.error(hataMesaji(e))); }, [yukle]);
-  const secenekler = useMemo(() => {
-    const kod = new Map(firmalar.map((f) => [f.id, f.kod]));
-    return (liste ?? []).filter((p) => !p.isten_cikis || p.isten_cikis >= bugun()).map((p) => ({ deger: String(p.id), etiket: `${p.ad} ${p.soyad} · ${kod.get(p.firma_id) ?? ""}${p.sicil_no ? ` · ${p.sicil_no}` : ""}` }));
-  }, [liste, firmalar]);
-  const personel = liste?.find((p) => String(p.id) === secili) ?? null;
-  return (
-    <>
-      <FiltreCubugu><span className="text-muted-foreground">Personel</span><Secim etiket="Personel" className="w-96" aramali deger={secili} degisti={setSecili} yerTutucu={liste ? "Personel seçin" : "Yükleniyor…"} secenekler={secenekler} /></FiltreCubugu>
-      {personel
-        ? <IstenCikis key={personel.id} acik yalnizHesap personel={personel} saltOkunur={false} />
-        : <BilgiSeridi>Kişiyi, olası çıkış tarihini ve SGK çıkış kodunu seçin; kıdem, ihbar ve izin ücreti hesaplanır. Bu ekran hiçbir şey kaydetmez, kişi işten çıkmış olmaz.</BilgiSeridi>}
-    </>
   );
 }
 

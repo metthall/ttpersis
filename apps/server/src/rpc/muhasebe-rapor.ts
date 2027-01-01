@@ -169,16 +169,16 @@ async function tazminatlariTopla(q: Sorgulayici, firmalar: FirmaRow[], yil: numb
   const donemDeger = ay === null ? String(yil) : `${yil}-${iki(ay)}`;
 
   const arabKalemler = new Set((await q.query<{ k: string }>(
-    `SELECT DISTINCT k.tur || ':' || a.personel_id AS k FROM arabuluculuk a JOIN arabuluculuk_kalem k ON k.arabuluculuk_id = a.id
+    `SELECT DISTINCT k.tur || ':' || a.personel_id || ':' || COALESCE(a.bordro_donemi,to_char(COALESCE(a.anlasma_tarihi,a.basvuru_tarihi),'YYYY-MM')) AS k FROM arabuluculuk a JOIN arabuluculuk_kalem k ON k.arabuluculuk_id = a.id
       WHERE a.firma_id = ANY($1::bigint[]) AND a.personel_id IS NOT NULL AND a.durum IN ('ANLAŞMA', 'KAPANDI')
         AND k.yon = 'HAKEDİŞ' AND k.tur IN ('KIDEM', 'IHBAR') AND k.tutar_kurus > 0`, [firmaIdler])).rows.map((r) => r.k));
 
   const sonuc: TazminatDokumSatiri[] = [];
   const arablar = (await q.query<{ id: number; firma_id: number; personel_id: number | null; kisi_ad: string; donem: string; durum: string; arabulucu_ucret_payi: string | null; arabulucu_ucret_kurus: number | null }>(
     `SELECT a.id, a.firma_id, a.personel_id, COALESCE(p.ad || ' ' || p.soyad, a.basvurucu, 'Başvurucu') AS kisi_ad,
-            to_char(COALESCE(a.anlasma_tarihi, a.basvuru_tarihi), 'YYYY-MM') AS donem, a.durum, a.arabulucu_ucret_payi, a.arabulucu_ucret_kurus
+            COALESCE(a.bordro_donemi,to_char(COALESCE(a.anlasma_tarihi, a.basvuru_tarihi), 'YYYY-MM')) AS donem, a.durum, a.arabulucu_ucret_payi, a.arabulucu_ucret_kurus
        FROM arabuluculuk a LEFT JOIN personel p ON p.id = a.personel_id
-      WHERE a.firma_id = ANY($1::bigint[]) AND a.durum IN ('ANLAŞMA', 'KAPANDI') AND ${donemSql("COALESCE(a.anlasma_tarihi, a.basvuru_tarihi)")}`, [firmaIdler, donemDeger])).rows;
+      WHERE a.firma_id = ANY($1::bigint[]) AND a.durum IN ('ANLAŞMA', 'KAPANDI') AND ${donemSql("COALESCE((a.bordro_donemi || '-01')::date,a.anlasma_tarihi,a.basvuru_tarihi)")}`, [firmaIdler, donemDeger])).rows;
 
   for (const a of arablar) {
     const firmaId = Number(a.firma_id);
@@ -218,16 +218,20 @@ async function tazminatlariTopla(q: Sorgulayici, firmalar: FirmaRow[], yil: numb
     const y = Number(c.donem.slice(0, 4));
     const m = Number(c.donem.slice(5, 7));
     const kidemBrut = num(c.kidem_brut_kurus), kidemDamga = num(c.kidem_damga_kurus), ihbar = num(c.ihbar_kurus);
-    if (kidemBrut > 0 && !arabKalemler.has(`KIDEM:${personelId}`)) {
+    if (kidemBrut > 0 && !arabKalemler.has(`KIDEM:${personelId}:${c.donem}`)) {
       sonuc.push({
         kaynak: "CIKIS", kaynakId: Number(c.id), yil: y, ay: m, donem: c.donem, firmaId, firmaKod: fKod, personelId, adSoyad: c.kisi_ad,
         neden: `İşten Çıkış (${c.cikis_kodu})`, tur: "KIDEM", bordroyaDahil: false, netKurus: Math.max(0, kidemBrut - kidemDamga), damgaKurus: kidemDamga, gvKurus: 0, toplamKurus: kidemBrut,
       });
     }
+    if(kidemBrut>0 && kidemDamga>0 && arabKalemler.has(`KIDEM:${personelId}:${c.donem}`)) {
+      sonuc.push({kaynak:'CIKIS',kaynakId:Number(c.id),yil:y,ay:m,donem:c.donem,firmaId,firmaKod:fKod,personelId,adSoyad:c.kisi_ad,
+        neden:'Kıdem damga vergisi (neti arabuluculukta)',tur:'KIDEM',bordroyaDahil:false,netKurus:0,damgaKurus:kidemDamga,gvKurus:0,toplamKurus:kidemDamga});
+    }
     // Tazminat Bordrosu'ndaki ihbar vergisiyle gider sayılır; arabuluculukta ihbar kalemi varsa neti oradan sayılmıştır, burada yalnız vergisi
     const kayit = ihbarlar.get(`${firmaId}:${c.donem}:${personelId}`);
     const tz = c.ihbar_bordroya_yaz ? null : kayit?.tazminat;
-    if (ihbar > 0 && (c.ihbar_bordroya_yaz || !arabKalemler.has(`IHBAR:${personelId}`))) {
+    if (ihbar > 0 && (c.ihbar_bordroya_yaz || !arabKalemler.has(`IHBAR:${personelId}:${c.donem}`))) {
       sonuc.push({
         kaynak: "CIKIS", kaynakId: Number(c.id), yil: y, ay: m, donem: c.donem, firmaId, firmaKod: fKod, personelId, adSoyad: c.kisi_ad,
         neden: `İşten Çıkış (${c.cikis_kodu})`, tur: "IHBAR", bordroyaDahil: c.ihbar_bordroya_yaz && !!kayit?.bordroda,

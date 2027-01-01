@@ -34,6 +34,7 @@ import { bordroGetir, type BordroCikti } from "../bordro/servis.js";
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi, firmaErisimi, izinVar, type Kimlik } from "../kimlik.js";
 import { arabuluculukBordroDahilKisiler } from "./hukuk.js";
+import { odemeMutabakatlari } from '../bordro/odeme-mutabakat.js';
 
 const TARIH_DESENI = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const ODEME_KODU_DESENI = /^[A-Z0-9_-]{1,16}$/;
@@ -174,6 +175,8 @@ async function donemHesapla(
   // Tekil işlem bağlantısında (pg.PoolClient) paralel query() çağrısı olmaması için sıralı çalışır
   const bordro = hazirBordro ?? (await bordroGetir(q, firmaId, yil, ay));
   const arabDahil = await arabuluculukBordroDahilKisiler(q, firmaId, yil, ay);
+  const donemBlokeleri=new Map((await q.query<{personel_id:number;bloke:boolean}>('SELECT b.personel_id,b.bloke FROM maas_donem_bloke b JOIN personel p ON p.id=b.personel_id WHERE p.firma_id=$1 AND b.yil=$2 AND b.ay=$3',[firmaId,yil,ay])).rows.map(x=>[Number(x.personel_id),x.bloke]));
+  const mutabakat=await odemeMutabakatlari(q,firmaId,`${yil}-${iki(ay)}`);
   const personelRes = await q.query<PersonelHam>(
     `SELECT p.id, p.sicil_no, p.tc_kimlik_no, p.banka_adi, p.banka_sube_kodu, p.banka_hesap_no, p.iban,
             p.departman, to_char(p.isten_cikis, 'YYYY-MM-DD') AS isten_cikis, p.cikis_nedeni,
@@ -264,6 +267,7 @@ async function donemHesapla(
     const son = grup.find((x) => x.istihdamId === null) ?? grup.at(-1)!;
     const p = personelMap.get(personelId);
     const arabuluculuk = arabDahil.has(personelId);
+    const donemBlokesi=donemBlokeleri.get(personelId)??Boolean(p?.isten_cikis?.startsWith(`${yil}-${iki(ay)}`)&&!nakilCikisiMi(p?.cikis_nedeni));
 
     const sonNetKurus = grup.reduce((t, s) => t + (s.sonuc ? kurusa(String(s.sonuc.netOdenecek)) : 0), 0);
     let ekOdemeNetKurus = 0;
@@ -289,7 +293,7 @@ async function donemHesapla(
           sutunId: st.id,
           kaynak: st.kaynak,
           kilitli: st.kilitli,
-          bloke: kl?.bloke ?? "YOK",
+          bloke: !st.kilitli&&donemBlokesi?'TAM':kl?.bloke ?? "YOK",
           kayitliTutarKurus: Number(kl?.tutar_kurus ?? 0),
         };
       }),
@@ -327,10 +331,10 @@ async function donemHesapla(
     const istenCikis = p?.isten_cikis ?? son.istenCikis ?? null;
     const cikisNedeni = p?.cikis_nedeni ?? son.cikisNedeni ?? null;
 
+    toplamBordroNetKurus += sonNetKurus;
     if (arabuluculuk) {
       arabuluculukHaricKisi++;
     } else {
-      toplamBordroNetKurus += bordroNetKurus;
       toplamOdemeKurus += hesap.toplamOdemeKurus;
       toplamKalanNetKurus += hesap.kalanNetKurus;
       if (bankaSorunlu && (bordroNetKurus > 0 || hesap.toplamOdemeKurus > 0)) {
@@ -348,6 +352,7 @@ async function donemHesapla(
 
     const satir: MaasOdemeSatiri = {
       personelId,
+      donemBlokesi,
       sicilNo: (son.sicilNo || p?.sicil_no || "").trim(),
       adSoyad: `${son.ad} ${son.soyad}`.trim(),
       ad: son.ad,
@@ -370,9 +375,15 @@ async function donemHesapla(
       ibanUretildi: banka.ibanUretildi,
       bankaDurum: banka.durum,
       bankaNotu: arabuluculuk ? "Arabuluculuk anlaşmasına dahil (ödemeye çıkmaz)" : banka.not,
-      bordroNetKurus,
+      bordroNetKurus: sonNetKurus,
       kokMaasNetKurus,
       ekOdemeNetKurus: arabuluculuk ? 0 : ekOdemeNetKurus,
+      mutabakat: {
+        tazminatKurus:mutabakat.tazminat.get(personelId)??0,
+        ekMahsupKurus:mutabakat.mahsup.get(personelId)??0,
+        gerceklesenKurus:(mutabakat.maas.get(personelId)??0)+(mutabakat.odeme.get(personelId)??0),
+        farkKurus:sonNetKurus+(mutabakat.tazminat.get(personelId)??0)-(mutabakat.mahsup.get(personelId)??0)-(mutabakat.maas.get(personelId)??0)-(mutabakat.odeme.get(personelId)??0),
+      },
       toplamOdemeKurus: hesap.toplamOdemeKurus,
       kalanNetKurus: hesap.kalanNetKurus,
       hucreler,
@@ -409,6 +420,8 @@ async function donemHesapla(
     b.bordroNetKurus - a.bordroNetKurus || a.ad.localeCompare(b.ad, "tr");
 
   const uyarilar: string[] = [];
+  const farkli=satirlar.filter(s=>s.mutabakat?.farkKurus!==0).length;
+  if(farkli) uyarilar.push(`${farkli} kişinin tahakkuku ile gerçekleşen ödeme/mahsup karşılığı eşit değil. Planlanan ödeme, gerçekleşmiş sayılmaz.`);
   if (bordro.durum !== "KİLİTLİ") uyarilar.push("Bordro kilitli değil; tutarlar taslak bordrodan hesaplandı.");
   if (sutunlar.length === 0) uyarilar.push("Bu dönem için henüz ödeme sütunu eklenmedi. Üstteki \"Ödeme Ekle\" düğmesiyle ödeme sütunu oluşturun.");
   if (bankaEksikKisi > 0) uyarilar.push(`${bankaEksikKisi} kişinin banka hesap bilgileri eksik veya hatalı.`);
@@ -467,6 +480,19 @@ async function sutunBul(q: Sorgulayici, k: Kimlik, sutunId: number, kilitle = fa
 }
 
 export const maasOdemeKanallari = {
+  async donemBloke(db:Havuz,k:Kimlik,a:unknown[],ip:string|null) {
+    const [firma,yil,ay,pid,bloke]=dogrula(z.tuple([idT,yilT,ayT,idT,z.boolean()]),a);
+    if(!firmaErisimi(k,firma)) throw new HttpHatasi(403,'firma-izni-yok');
+    return islem(db,async q=>{
+      await q.query('SELECT pg_advisory_xact_lock($1,$2)',[firma,yil*12+ay]);
+      if(!(await q.query('SELECT 1 FROM personel WHERE id=$1 AND firma_id=$2',[pid,firma])).rowCount) throw new HttpHatasi(404,'bulunamadi');
+      if((await q.query(`SELECT 1 FROM maas_odeme_sutunu s JOIN maas_odeme_kalemi x ON x.sutun_id=s.id WHERE s.firma_id=$1 AND s.yil=$2 AND s.ay=$3 AND x.personel_id=$4 AND s.kilitli AND x.tutar_kurus>0`,[firma,yil,ay,pid])).rowCount) throw new HttpHatasi(409,'sutun-kilitli','Önce kişiye tutar ayrılmış ödeme sütununun kilidini açın');
+      const eski=(await q.query('SELECT bloke FROM maas_donem_bloke WHERE personel_id=$1 AND yil=$2 AND ay=$3',[pid,yil,ay])).rows[0];
+      await q.query('INSERT INTO maas_donem_bloke(personel_id,yil,ay,bloke) VALUES($1,$2,$3,$4) ON CONFLICT(personel_id,yil,ay) DO UPDATE SET bloke=excluded.bloke',[pid,yil,ay,bloke]);
+      await denetimYaz(q,{kullanici:k.kullaniciAdi,tablo:'maas_donem_bloke',kayitId:pid,islem:eski?'GÜNCELLE':'EKLE',eski,yeni:{yil,ay,bloke},ip});
+      return null;
+    });
+  },
   async kodListe(db: Havuz): Promise<OdemeKoduSatiri[]> {
     const r = await db.query<OdemeKoduHam>(
       "SELECT id, kod, ad, banka_islem_tipi, varsayilan, aktif, sira, aciklama FROM odeme_kodu ORDER BY sira ASC, kod ASC",

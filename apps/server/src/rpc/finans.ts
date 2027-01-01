@@ -203,9 +203,9 @@ async function firmaSenkronizeEt(c: Ctx, firmaId: number, yil: number, ay: numbe
   // Tazminat ödemesi: Tazminat Bordrosu'ndaki net kıdem + net ihbar (arabuluculuk anlaşmasında kalemi olan hariç; o oradan ödenir).
   // Anlaşması olup ihbar kalemi yazılmamış kişinin ihbarı kendiliğinden eklenmez (çift ödeme olmasın), uyarı verilir.
   const arabKalemler = new Set((await tum<{ k: string }>(q,
-    `SELECT DISTINCT k.tur || ':' || a.personel_id AS k FROM arabuluculuk a JOIN arabuluculuk_kalem k ON k.arabuluculuk_id = a.id
+    `SELECT DISTINCT k.tur || ':' || a.personel_id || ':' || COALESCE(a.bordro_donemi,to_char(COALESCE(a.anlasma_tarihi,a.basvuru_tarihi),'YYYY-MM')) AS k FROM arabuluculuk a JOIN arabuluculuk_kalem k ON k.arabuluculuk_id = a.id
       WHERE a.firma_id = :f AND a.personel_id IS NOT NULL AND a.durum IN ('ANLAŞMA', 'KAPANDI') AND k.tur IN ('KIDEM', 'IHBAR') AND k.tutar_kurus > 0
-     UNION SELECT 'ANLASMA:' || personel_id FROM arabuluculuk WHERE firma_id = :f AND personel_id IS NOT NULL AND durum IN ('ANLAŞMA', 'KAPANDI')`, { f: firmaId })).map((r) => r.k));
+     UNION SELECT 'ANLASMA:' || personel_id || ':' || COALESCE(bordro_donemi,to_char(COALESCE(anlasma_tarihi,basvuru_tarihi),'YYYY-MM')) FROM arabuluculuk WHERE firma_id = :f AND personel_id IS NOT NULL AND durum IN ('ANLAŞMA', 'KAPANDI')`, { f: firmaId })).map((r) => r.k));
   const cikislar = await tum<{ id: number; personel_id: number; istihdam_id: number | null; cikis_tarihi: string; kidem_brut_kurus: number; kidem_damga_kurus: number; personel_ad: string; iban: string | null; ihbar_var: boolean; ihbar_net: string | null }>(q,
     `SELECT c.id, c.personel_id, c.istihdam_id, c.cikis_tarihi, c.kidem_brut_kurus, c.kidem_damga_kurus, p.ad || ' ' || p.soyad AS personel_ad, p.iban,
             (NOT c.ihbar_bordroya_yaz AND c.ihbar_kurus > 0) AS ihbar_var,
@@ -228,11 +228,11 @@ async function firmaSenkronizeEt(c: Ctx, firmaId: number, yil: number, ay: numbe
     }
     // Yeniden işe girişte arşivlenen eski çıkış: yalnız kendi ayında planlanır, planı varsa güncel tutulur
     if (ck.istihdam_id != null && !plan && cikisAyi !== donem) continue;
-    const kidem = arabKalemler.has(`KIDEM:${pid}`) ? 0 : Math.max(0, Number(ck.kidem_brut_kurus) - Number(ck.kidem_damga_kurus));
+    const kidem = arabKalemler.has(`KIDEM:${pid}:${cikisAyi}`) ? 0 : Math.max(0, Number(ck.kidem_brut_kurus) - Number(ck.kidem_damga_kurus));
     let ihbar = 0;
-    if (ck.ihbar_var && arabKalemler.has(`ANLASMA:${pid}`) && !arabKalemler.has(`IHBAR:${pid}`)) {
+    if (ck.ihbar_var && arabKalemler.has(`ANLASMA:${pid}:${cikisAyi}`) && !arabKalemler.has(`IHBAR:${pid}:${cikisAyi}`)) {
       sonuc.farkUyarilari.push(`${ck.personel_ad}: arabuluculuk anlaşması var ama ihbar kalemi yok; Tazminat Bordrosu'ndaki ihbar ödemeye eklenmedi, kontrol edin.`);
-    } else if (ck.ihbar_var && !arabKalemler.has(`IHBAR:${pid}`)) {
+    } else if (ck.ihbar_var && !arabKalemler.has(`IHBAR:${pid}:${cikisAyi}`)) {
       let net = ck.ihbar_net;
       if (net == null) {
         const [cy, ca] = cikisAyi.split("-").map(Number) as [number, number];
@@ -351,7 +351,7 @@ async function ozet(q: Sorgulayici, k: Kimlik, filtre: FinansFiltre): Promise<Fi
   }
   const hareketler = await tum<FinansHareketSatiri>(q,
     `SELECT h.id, h.odeme_id AS "odemeId", o.firma_id AS "firmaId", f.kod AS "firmaAd", o.baslik AS "odemeBaslik", o.tur AS "odemeTur", h.tarih, h.tutar_kurus AS "tutarKurus",
-            h.banka, h.dekont_no AS "dekontNo", h.aciklama, h.kullanici, to_char(h.zaman, 'YYYY-MM-DD HH24:MI:SS') AS zaman
+            h.banka, h.odeme_kanali AS "odemeKanali", h.dekont_no AS "dekontNo", h.aciklama, h.kullanici, to_char(h.zaman, 'YYYY-MM-DD HH24:MI:SS') AS zaman
        FROM finans_hareket h JOIN finans_odeme o ON o.id = h.odeme_id JOIN firma f ON f.id = o.firma_id
        ${where} ORDER BY h.tarih DESC, h.id DESC LIMIT 500`, p);
   const uyarilar: string[] = [];
@@ -406,14 +406,30 @@ async function hareketindenGuncelle(q: Sorgulayici, odeme: OdemeHam): Promise<vo
 }
 
 async function hareketEkle(c: Ctx, odemeId: number, g: FinansHareketGirdi): Promise<number> {
+  const ilk=await odemeBul(c.q,c.k,odemeId);
+  if(ilk.donem) {const [y,a]=ilk.donem.split('-').map(Number);await c.q.query('SELECT pg_advisory_xact_lock($1,$2)',[ilk.firma_id,y!*12+a!]);}
+  await c.q.query('SELECT id FROM finans_odeme WHERE id=$1 FOR UPDATE',[odemeId]);
   if (!tarihGecerliMi(g.tarih)) throw hata422("Ödeme tarihi geçersiz (YYYY-AA-GG)");
   if (!Number.isInteger(g.tutarKurus) || g.tutarKurus <= 0) throw hata422("Ödeme tutarı 0'dan büyük olmalı");
   const odeme = await odemeBul(c.q, c.k, odemeId);
   if (odeme.durum === "IPTAL") throw new HttpHatasi(409, "iptal", "İptal edilmiş ödemeye hareket eklenemez");
-  const id = await ekleId(c.q, "INSERT INTO finans_hareket (odeme_id, tarih, tutar_kurus, banka, dekont_no, aciklama, kullanici) VALUES (:o, :t, :kr, :b, :d, :a, :u)",
-    { o: odemeId, t: g.tarih, kr: g.tutarKurus, b: g.banka?.trim() || null, d: g.dekontNo?.trim() || null, a: g.aciklama?.trim() || null, u: c.k.kullaniciAdi });
+  if(odeme.personel_id!=null&&odeme.donem&&['TAZMINAT','ARABULUCULUK'].includes(odeme.tur)) {
+    const [y,a]=odeme.donem.split('-').map(Number) as [number,number];
+    await bordroGetir(c.q,odeme.firma_id,y,a,odeme.personel_id);
+  }
+  if(g.tutarKurus>odeme.tutar_kurus-odeme.odenen_kurus) throw hata422('Ödeme kalan borcu aşamaz');
+  const dagilim=await maasDagilimi(c.q,odemeId);
+  let esleme=g.maasDagilimi??[];
+  if(dagilim.length) {
+    if(!esleme.length && g.tutarKurus===dagilim.reduce((t,x)=>t+x.kalanKurus,0)) esleme=dagilim.filter(x=>x.kalanKurus>0).map(x=>({personelId:x.personelId,tutarKurus:x.kalanKurus}));
+    if(new Set(esleme.map(x=>x.personelId)).size!==esleme.length||esleme.reduce((t,x)=>t+x.tutarKurus,0)!==g.tutarKurus) throw hata422('Kısmi maaş ödemesinde kişi tutarlarının toplamı ödeme tutarına eşit olmalı');
+    for(const x of esleme) if(!Number.isSafeInteger(x.tutarKurus)||x.tutarKurus<=0||x.tutarKurus>(dagilim.find(d=>d.personelId===x.personelId)?.kalanKurus??0)) throw hata422('Maaş dağılımı kişinin kalan tutarını aşamaz');
+  } else if(esleme.length) throw hata422('Bu ödeme maaş sütununa bağlı değil');
+  const id = await ekleId(c.q, "INSERT INTO finans_hareket (odeme_id, tarih, tutar_kurus, banka, dekont_no, aciklama, kullanici,odeme_kanali) VALUES (:o, :t, :kr, :b, :d, :a, :u,:kanal)",
+    { o: odemeId, t: g.tarih, kr: g.tutarKurus, b: g.banka?.trim() || null, d: g.dekontNo?.trim() || null, a: g.aciklama?.trim() || null, u: c.k.kullaniciAdi,kanal:g.odemeKanali??'FINANS_TALIMATI' });
+  if(esleme.length) await c.q.query(`INSERT INTO finans_maas_esleme(hareket_id,personel_id,tutar_kurus) SELECT $1,p,t FROM unnest($2::bigint[],$3::bigint[]) AS u(p,t)`,[id,esleme.map(x=>x.personelId),esleme.map(x=>x.tutarKurus)]);
   await hareketindenGuncelle(c.q, odeme);
-  await den(c, "finans_hareket", id, "EKLE", undefined, { odeme_id: odemeId, tarih: g.tarih, tutar_kurus: g.tutarKurus });
+  await den(c, "finans_hareket", id, "EKLE", undefined, { odeme_id: odemeId, tarih: g.tarih, tutar_kurus: g.tutarKurus,odeme_kanali:g.odemeKanali??'FINANS_TALIMATI',maasDagilimi:esleme });
   return id;
 }
 
@@ -431,10 +447,29 @@ const filtreT = z.object({ firmaId: idT.nullable(), baslangic: tarihT.nullish(),
 const odemeGirdiT = z.object({ id: idT.optional(), firmaId: idT, personelId: idT.nullish(), tur: turT, donem: z.string().nullish(), baslik: z.string().max(300), alici: z.string().max(300).nullish(),
   aliciIban: z.string().max(60).nullish(), vadeTarihi: z.string(), tutarKurus: z.number().int(), durum: durumT.optional(), banka: z.string().max(100).nullish(), dekontNo: z.string().max(100).nullish(),
   aciklama: z.string().max(1000).nullish() }) as unknown as z.ZodType<FinansOdemeGirdi>;
-const hareketT = z.object({ tarih: z.string(), tutarKurus: z.number().int(), banka: z.string().max(100).nullish(), dekontNo: z.string().max(100).nullish(), aciklama: z.string().max(1000).nullish() }) as unknown as z.ZodType<FinansHareketGirdi>;
+const hareketT = z.object({ tarih: z.string(), tutarKurus: z.number().int().positive().max(1e13), banka: z.string().max(100).nullish(), dekontNo: z.string().max(100).nullish(), aciklama: z.string().max(1000).nullish(),odemeKanali:z.enum(['FINANS_TALIMATI','IK_MAAS_HESABI']).optional(),maasDagilimi:z.array(z.object({personelId:z.number().int().positive(),tutarKurus:z.number().int().positive().max(1e13)})).max(5000).optional() }) as unknown as z.ZodType<FinansHareketGirdi>;
 const hedefDurumT = z.enum(["PLANLANDI", "ONAYLANDI", "IPTAL"]);
 
+export async function maasDagilimi(q:Sorgulayici,odemeId:number):Promise<Array<{personelId:number;personelAd:string;kalanKurus:number}>> {
+  const sutun=(await q.query<{personelId:number;personelAd:string;kalanKurus:number}>(`SELECT k.personel_id AS "personelId",p.ad||' '||p.soyad AS "personelAd",
+    k.tutar_kurus-COALESCE(e.tutar,0)::bigint AS "kalanKurus"
+    FROM maas_odeme_sutunu s JOIN maas_odeme_kalemi k ON k.sutun_id=s.id JOIN personel p ON p.id=k.personel_id
+    LEFT JOIN (SELECT x.personel_id,h.odeme_id,SUM(x.tutar_kurus) AS tutar FROM finans_maas_esleme x JOIN finans_hareket h ON h.id=x.hareket_id GROUP BY x.personel_id,h.odeme_id) e
+      ON e.personel_id=k.personel_id AND e.odeme_id=s.finans_odeme_id
+    WHERE s.finans_odeme_id=$1 AND k.tutar_kurus>0 ORDER BY p.ad,p.soyad`,[odemeId])).rows;
+  if(sutun.length)return sutun;
+  const o=(await q.query<OdemeHam>('SELECT * FROM finans_odeme WHERE id=$1',[odemeId])).rows[0];
+  if(!o||o.personel_id!=null||!o.donem||!/^MAAS_[12]:\d{4}-\d{2}$/.test(o.kaynak_anahtar??''))return [];
+  const [y,a]=o.donem.split('-').map(Number) as [number,number];
+  const ay=await odemeAyi(q,o.firma_id,y,a),arab=await arabuluculukBordroDahilKisiler(q,o.firma_id,y,a);
+  const onceki=new Map((await q.query<{personel_id:number;tutar:number}>(`SELECT e.personel_id,SUM(e.tutar_kurus)::bigint AS tutar FROM finans_maas_esleme e JOIN finans_hareket h ON h.id=e.hareket_id WHERE h.odeme_id=$1 GROUP BY e.personel_id`,[odemeId])).rows.map(x=>[Number(x.personel_id),Number(x.tutar)]));
+  const kisiler=ay.satirlar.filter(s=>!arab.has(s.personelId)).map(s=>({personelId:s.personelId,personelAd:s.ad,kalanKurus:(o.tur==='MAAS_1'?(s.birinciKurus??s.onerilenBirinciKurus):s.ikinciKurus)-(onceki.get(s.personelId)??0)})).filter(s=>s.kalanKurus>0);
+  if(kisiler.reduce((t,x)=>t+x.kalanKurus,0)!==o.tutar_kurus-o.odenen_kurus) throw hata422('Maaş planı güncel kişi tutarlarıyla eşleşmiyor. Bordro ve ödeme planını kontrol edip Finans aktarımını yenileyin.');
+  return kisiler;
+}
+
 export const finansKanallari = {
+  async maasDagilimi(db:Havuz,k:Kimlik,a:unknown[]) { const id=dogrula(idT,a[0]); await odemeBul(db,k,id); return maasDagilimi(db,id); },
   ozet: async (db: Havuz, k: Kimlik, a: unknown[]): Promise<FinansOzeti> => ozet(db, k, dogrula(z.tuple([filtreT]), a)[0]),
 
   async senkronize(db: Havuz, k: Kimlik, a: unknown[], ip: string | null): Promise<FinansSenkronSonucu> {
@@ -472,8 +507,10 @@ export const finansKanallari = {
       const ortak = { p: g.personelId ?? null, tur: g.tur, donem: g.donem ?? null, baslik, alici: g.alici?.trim() || null, iban, vade: g.vadeTarihi, tutar: g.tutarKurus,
         banka: g.banka?.trim() || null, dekont: g.dekontNo?.trim() || null, aciklama: g.aciklama?.trim() || null };
       if (g.id) {
-        const eski = await tek<OdemeHam>(q, "SELECT * FROM finans_odeme WHERE id = :id", { id: g.id });
+        const eski = await tek<OdemeHam>(q, "SELECT * FROM finans_odeme WHERE id = :id FOR UPDATE", { id: g.id });
         if (!eski || Number(eski.firma_id) !== g.firmaId) throw new HttpHatasi(404, "bulunamadi", "Finans ödemesi bulunamadı");
+        if(eski.kaynak_turu!=='ELLE'&&(g.tutarKurus!==eski.tutar_kurus||(g.personelId??null)!==eski.personel_id||(g.donem??null)!==eski.donem||g.tur!==eski.tur)) throw hata422('Kaynağa bağlı ödeme tutarı, personeli ve dönemi burada değiştirilemez; ilgili bordro veya arabulucu kaydını düzenleyin');
+        if(eski.odenen_kurus>0&&(g.durum==='IPTAL'||g.tutarKurus<eski.odenen_kurus)) throw new HttpHatasi(409,'odeme-var','Önce gerçekleşen ödeme hareketlerini düzeltin');
         let durum = g.durum ?? eski.durum;
         if (eski.odenen_kurus > 0 && durum !== "IPTAL") durum = eski.odenen_kurus >= g.tutarKurus && g.tutarKurus > 0 ? "ODENDI" : "KISMI";
         await calistir(q, `UPDATE finans_odeme SET personel_id = :p, tur = :tur, donem = :donem, baslik = :baslik, alici = :alici, alici_iban = :iban, vade_tarihi = :vade, tutar_kurus = :tutar,
@@ -493,6 +530,7 @@ export const finansKanallari = {
     const [id] = dogrula(z.tuple([idT]), a);
     await islem(db, async (q) => {
       const eski = await odemeBul(q, k, id);
+      if(eski.odenen_kurus>0) throw new HttpHatasi(409,'odeme-var','Ödeme hareketi olan plan silinemez; önce hareketleri düzeltin');
       await calistir(q, "DELETE FROM finans_odeme WHERE id = :id", { id });
       await den({ q, k, ip }, "finans_odeme", id, "SİL", eski, undefined);
     });
@@ -505,6 +543,7 @@ export const finansKanallari = {
       for (const id of idler) {
         const m = await tek<OdemeHam>(q, "SELECT * FROM finans_odeme WHERE id = :id", { id });
         if (!m || !firmaErisimi(k, Number(m.firma_id))) continue;
+        if(durum==='IPTAL'&&m.odenen_kurus>0) throw new HttpHatasi(409,'odeme-var','Gerçekleşen ödeme varken plan iptal edilemez; önce hareketleri düzeltin');
         if (durum !== "IPTAL" && m.odenen_kurus > 0) continue;
         await calistir(q, "UPDATE finans_odeme SET durum = :d, guncelleme = now() WHERE id = :id", { d: durum, id });
         await den({ q, k, ip }, "finans_odeme", id, "GÜNCELLE", { durum: m.durum }, { durum });
@@ -532,7 +571,7 @@ export const finansKanallari = {
   },
 
   async topluOde(db: Havuz, k: Kimlik, a: unknown[], ip: string | null): Promise<number> {
-    const [idler, g] = dogrula(z.tuple([z.array(idT).max(2000), z.object({ tarih: z.string(), banka: z.string().max(100).nullish(), dekontNo: z.string().max(100).nullish(), aciklama: z.string().max(1000).nullish() })]), a);
+    const [idler, g] = dogrula(z.tuple([z.array(idT).max(2000), z.object({ tarih: z.string(), banka: z.string().max(100).nullish(), dekontNo: z.string().max(100).nullish(), aciklama: z.string().max(1000).nullish(),odemeKanali:z.enum(['FINANS_TALIMATI','IK_MAAS_HESABI']).optional() })]), a);
     if (!tarihGecerliMi(g.tarih)) throw hata422("Ödeme tarihi geçersiz (YYYY-AA-GG)");
     return islem(db, async (q) => {
       let adet = 0;
@@ -541,7 +580,7 @@ export const finansKanallari = {
         if (!m || !firmaErisimi(k, Number(m.firma_id)) || m.durum === "IPTAL" || m.durum === "ODENDI") continue;
         const kalan = Math.max(0, m.tutar_kurus - m.odenen_kurus);
         if (kalan <= 0) continue;
-        await hareketEkle({ q, k, ip }, id, { tarih: g.tarih, tutarKurus: kalan, banka: g.banka, dekontNo: g.dekontNo, aciklama: g.aciklama });
+        await hareketEkle({ q, k, ip }, id, { tarih: g.tarih, tutarKurus: kalan, banka: g.banka, dekontNo: g.dekontNo, aciklama: g.aciklama,odemeKanali:g.odemeKanali });
         adet++;
       }
       return adet;

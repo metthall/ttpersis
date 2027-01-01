@@ -164,7 +164,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Esnek Maaş Ödeme Listesi — ger
     for (const kd of kodlar) expect(kd).toMatch(/^FNS-335-[A-Z0-9]+-\d{4}$/);
 
     const cikis = v.satirlar.find((s: any) => s.personelId === pCikisNormal);
-    expect(cikis.hucreler[sutun1Id]).toMatchObject({ bloke: "KISMI", etkinBloke: "KISMI", otomatikBloke: true, tutarKurus: 0 });
+    expect(cikis.donemBlokesi).toBe(true);
+    expect(cikis.hucreler[sutun1Id]).toMatchObject({ bloke: "KISMI", etkinBloke: "TAM", otomatikBloke: true, tutarKurus: 0 });
 
     const nakil = v.satirlar.find((s: any) => s.personelId === pCikisNakil);
     expect(nakil.nakilMi).toBe(true);
@@ -177,6 +178,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Esnek Maaş Ödeme Listesi — ger
   });
 
   it("2. sütun (Bordro Net): kısmi bloke devreder, Tam Bloke sonraki sütunları sıfırlar", async () => {
+    // Yeni dönem blokesi kaldırılınca eski sütun bazlı kısmi bloke/devretme akışı sürer.
+    expect((await rpc(admin,'maasOdeme:donemBloke',fA,2026,12,pCikisNormal,false)).durum).toBe(200);
     const v1 = (await rpc(admin, "maasOdeme:donem", fA, 2026, 12)).json.sonuc;
     const s1Id = v1.sutunlar[0].id;
 

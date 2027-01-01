@@ -14,6 +14,7 @@ import { HttpHatasi, izinVar } from "../kimlik.js";
 import { KANAL_IZIN } from "../yetki/kanal-izin.js";
 import { ciktiKanallari } from "./cikti.js";
 import { bordroKanallari } from "../rpc/bordro.js";
+import { tazminatKanallari } from "../rpc/tazminat.js";
 import { personelOzelKanallari } from "../rpc/personel-ozel.js";
 import { personelGecisKanali } from "../rpc/firma-gecisi.js";
 import { izinOzelKanallari } from "../rpc/izin-ozel.js";
@@ -363,6 +364,7 @@ export const KANALLAR: Record<string, Kanal> = {
   "icra:gecmisExcelOnizle": (c, a) => icraGecmisKanallari.gecmisExcelOnizle(c, a),
   "icra:gecmisExcelUygula": (c, a) => icraGecmisKanallari.gecmisExcelUygula(c, a),
   "finans:ozet": (c, a) => finansKanallari.ozet(c.db, c.kimlik!, a),
+  "finans:maasDagilimi": (c,a) => finansKanallari.maasDagilimi(c.db,c.kimlik!,a),
   "finans:senkronize": (c, a) => finansKanallari.senkronize(c.db, c.kimlik!, a, c.ip),
   "finans:kaydet": (c, a) => finansKanallari.kaydet(c.db, c.kimlik!, a, c.ip),
   "finans:sil": (c, a) => finansKanallari.sil(c.db, c.kimlik!, a, c.ip),
@@ -378,6 +380,7 @@ export const KANALLAR: Record<string, Kanal> = {
   "maasOdeme:sutunEkle": (c, a) => maasOdemeKanallari.sutunEkle(c.db, c.kimlik!, a, c.ip),
   "maasOdeme:sutunSil": (c, a) => maasOdemeKanallari.sutunSil(c.db, c.kimlik!, a, c.ip),
   "maasOdeme:bloke": (c, a) => maasOdemeKanallari.bloke(c.db, c.kimlik!, a, c.ip),
+  "maasOdeme:donemBloke": (c,a) => maasOdemeKanallari.donemBloke(c.db,c.kimlik!,a,c.ip),
   "maasOdeme:kilitle": (c, a) => maasOdemeKanallari.kilitle(c.db, c.kimlik!, a, c.ip),
   "maasOdeme:kilidiAc": (c, a) => maasOdemeKanallari.kilidiAc(c.db, c.kimlik!, a, c.ip),
   "maasOdeme:finansaGonder": (c, a) => maasOdemeKanallari.finansaGonder(c.db, c.kimlik!, a, c.ip),
@@ -478,6 +481,11 @@ export const KANALLAR: Record<string, Kanal> = {
   "odeme:birinciSabitle": (c, a) => bordroKanallari.odemeBirinciSabitle(c.db, c.kimlik!, a, c.ip),
   "odeme:birinciAc": (c, a) => bordroKanallari.odemeBirinciAc(c.db, c.kimlik!, a, c.ip),
   "cikis:getir": (c, a) => bordroKanallari.cikisGetir(c.db, c.kimlik!, a),
+  "tazminat:onizle": (c,a) => tazminatKanallari.onizle(c.db,c.kimlik!,a),
+  "tazminat:liste": (c,a) => tazminatKanallari.liste(c.db,c.kimlik!,a),
+  "tazminat:getir": (c,a) => tazminatKanallari.getir(c.db,c.kimlik!,a),
+  "tazminat:kaydet": (c,a) => tazminatKanallari.kaydet(c.db,c.kimlik!,a,c.ip),
+  "tazminat:durum": (c,a) => tazminatKanallari.durum(c.db,c.kimlik!,a,c.ip),
   "cikis:onizle": (c, a) => bordroKanallari.cikisOnizle(c.db, c.kimlik!, a),
   "cikis:kaydet": (c, a) => bordroKanallari.cikisKaydet(c.db, c.kimlik!, a, c.ip),
   "cikis:sil": (c, a) => bordroKanallari.cikisSil(c.db, c.kimlik!, a, c.ip),

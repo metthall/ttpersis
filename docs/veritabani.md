@@ -1,11 +1,13 @@
 # Veritabanı
 
+Göç **0106** bağımsız `tazminat_bordrosu`, kişi bazında gerçekleşen maaş eşlemesi `finans_maas_esleme` ve sütundan bağımsız `maas_donem_bloke` tablolarını ekler. Eski çıkışlar değiştirilmez; yeni çıkışlar öneri olarak işaretlenir. Finans hareketi ödeme kanalı saklar. Kişi/ay tekilliği ve para/durum kısıtları veritabanındadır; durum geçişi ve mutabakat uygulamadadır. Ayrıntı: `tazminat-bordrolari.md`.
+
 Göç **0104**, `belge_okuma_sablonu.ad` için Türkçe harf eşitliği ve NFC normalizasyonu kullanan ek UNIQUE indeks getirir. Kurulumun `locale=C` olması ad tekilliğini bozmaz. Yayımlanmış göç, eski indeks ve kayıtlar değiştirilmez. Yeni kurala göre önceden çift ad varsa göç durur; otomatik veri düzeltmesi yapmaz. Ayrıntı: `belge-okuyucu.md`.
 
 Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) eski masaüstü sürümünün katmanıdır; kodu korunur ve SQLite→PostgreSQL taşıma aracı ona dayanır.
 
 ## Göç (migration) kuralları
-- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0104_belge_sablonu_turkce_ad.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v53). Numara atlanmaz, yeniden kullanılmaz.
+- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0106_tazminat_bordrosu.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v53). Numara atlanmaz, yeniden kullanılmaz.
 - **Yayımlanmış göç değiştirilmez.** Yorum ve boşluk dahil tek karakter bile değişse dosyanın sağlaması (sha256) bozulur ve o göçün uygulandığı her veritabanı "uygulandıktan sonra değiştirilmiş" hatasıyla açılmaz. Toplu "ad değiştir" işlemlerinde `migrations/` hariç tutulur.
 - **Yalnız ekleme:** yeni tablo/sütun/indeks, `IF NOT EXISTS`. Sütun/tablo silme, yeniden adlandırma, veri değiştirme/silme yok; gerekirse önce ekle, sonra ayrı sürümde (Metin onayıyla) temizle.
 - Gerçek veride çalışacak göç, **dolu bir veritabanında** (uydurma veriyle) denenmeden birleşmez; geri dönüş yolu (yedek) PR açıklamasına yazılır. Eski sürüm yeni sütunu yok sayabilmelidir.

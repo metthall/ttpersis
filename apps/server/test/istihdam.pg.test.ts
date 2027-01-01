@@ -93,6 +93,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yeniden işe giriş — masaüstü
     // Çıkış (ihbar/kıdem hesabı) iki tarafta
     const girdi = { cikisTarihi: "2026-03-10", cikisKodu: "04" };
     expect((await rpc(admin, "cikis:kaydet", pP, girdi)).durum).toBe(200);
+    // Eski sürümde kesin tahakkuk oluşturmuş çıkışın arşiv uyumluluğu. Yeni öneri akışı ayrı testtedir.
+    await sql('UPDATE cikis_kaydi SET tazminat_oneri=FALSE WHERE personel_id=$1',[pP]);
     sqliteCikis(vt, pS, girdi);
     expect((await sql("SELECT count(*)::int n FROM cikis_kaydi WHERE personel_id = $1", [pP]))[0].n).toBe(1);
     expect(vt.tek<{ n: number }>("SELECT count(*) n FROM cikis_kaydi WHERE personel_id = :p", { p: pS })!.n).toBe(1);

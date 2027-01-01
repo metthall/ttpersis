@@ -6,6 +6,7 @@ Bu dizin **güncel** belgeleri içerir. Geçmiş, faz notları ve eski kararlar 
 |---|---|
 | `mimari.md` | Katmanlar, klasörler, çekirdek ve modül ilkesi, istek yolu |
 | `moduller.md` | Sol menüdeki modüller ve her birinin durumu |
+| `tazminat-bordrolari.md` | Bağımsız taslak/kesin tazminat, arabulucu dönemi ve gerçekleşen ödeme mutabakatı |
 | `yol-haritasi.md` | 10 bölümlü yol haritası, kısa durum tablosu |
 | `bordro-kurallari.md` | Bordro motorunun kuralları, 2026 parametreleri, doğrulama durumu |
 | `veritabani.md` | Göç kuralları, veritabanı/uygulama ayrımı, zaman damgaları, ölçek |
