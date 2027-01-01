@@ -10,6 +10,10 @@ const d = (tur: string, ayar: Record<string, unknown>, id = "x"): AkisDugum => (
 const calis = (tur: string, ayar: Record<string, unknown>, o: Oge[]) => { const h: string[] = []; return { c: safCalistir(d(tur, ayar), o, "2026-12-29", (_o, m) => h.push(m))!, h }; };
 
 describe("formül", () => {
+  it("2027 kıdem tavanı boş, 2026 tavanı korunur", () => {
+    expect(hesap('KIDEM_TAVANI("2026-12")')).toBe("73729.87");
+    expect(hesap('KIDEM_TAVANI("2027-01")')).toBeNull();
+  });
   it("ondalık hesap tamdır, sayı ve metin program verisinden okunur", () => {
     expect(hesap("{a} + {b}", { a: "0.1", b: "0.2" })).toBe("0.3");
     expect(hesap("YUVARLA({u} / 30; 2)", { u: "28075.50" })).toBe("935.85");

@@ -157,7 +157,7 @@ export const tanimlar: Ekran = {
           ...s.gvDilimleri.map(([u, o], i): [string, string, string] => [s.baslangic, `${i + 1}. vergi dilimi ${Number(u) > 1e12 || !Number.isFinite(Number(u)) ? "(üstü)" : `(${tl(u)} TL'ye kadar)`}`, yuzde(o)]),
           ...Object.entries(s.engelliIndirim).map(([d, t]): [string, string, string] => [s.baslangic, `Engelli indirimi ${d}. derece`, tl(t)]),
           ...Object.entries(s.gruplar).map(([g, o]): [string, string, string] => [s.baslangic, `${g}: işçi SGK / işsizlik / işveren SGK / işsizlik`, [o.isciSgk, o.isciIssizlik, o.isverenSgk, o.isverenIssizlik].map(yuzde).join(" / ")]),
-        ]).concat(p.kidemTavani.map(([d, t]) => [d, "Kıdem tazminatı tavanı", tl(t)])) };
+        ]).concat(p.kidemTavani.map(([d, t]) => [d, "Kıdem tazminatı tavanı", (t === null ? "Açıklanmadı" : tl(t))])) };
       },
       kolonlar: [{ b: "Geçerlilik", d: (r) => r[0] }, { b: "Parametre", d: (r) => r[1], g: 64 }, { b: "Değer", d: (r) => r[2] }],
     }),

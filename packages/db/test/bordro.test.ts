@@ -30,6 +30,20 @@ const personel = (alanlar: Record<string, string | number | null> = {}) =>
 const puantaj = (p: Partial<PuantajGirdi> = {}): PuantajGirdi => ({ primGunu: 30, fm1Saat: "0", fm2Saat: "0", odemeler: {}, kesintiler: {}, ...p });
 const sonuc = (yil: number, ay: number, id: number) => bordroGetir(vt, firma, yil, ay).satirlar.find((s) => s.personelId === id)!;
 
+describe("2027 eksik parametre", () => {
+  it("eksik istisnalı personel diğer bordro satırlarını durdurmaz", () => {
+    const hatali = personel({ ad: "Personel", soyad: "A", ise_giris: "2027-01-01" });
+    const saglam = personel({ ad: "Personel", soyad: "B", ise_giris: "2027-01-01" });
+    const tanim = ekle(vt, "odeme_tanimi", { ad: "TEST YEMEK 2027", baslangic: "2027-01" });
+    puantajKaydet(vt, firma, 2027, 1, [{ personelId: hatali, puantaj: puantaj({ istisnaGunu: 20, odemeler: { "TEST YEMEK 2027": 100000 } }) }]);
+    vt.db.prepare("UPDATE odeme_tanimi SET istisna_turu = 'YEMEK' WHERE id = ?").run(tanim);
+    const r = bordroGetir(vt, firma, 2027, 1);
+    expect(r.satirlar.find((s) => s.personelId === hatali)?.hata).toContain("doğrulanmadı");
+    expect(r.satirlar.find((s) => s.personelId === saglam)?.hata).toBeNull();
+    expect(r.satirlar.find((s) => s.personelId === saglam)?.sonuc).not.toBeNull();
+  });
+});
+
 describe("Yıllık kilit ve birden fazla işyeri", () => {
   it("kayıtlı ayları sırayla kilitler ve ters sırayla açar", () => {
     const id = personel();

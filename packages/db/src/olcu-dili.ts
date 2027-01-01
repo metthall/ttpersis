@@ -319,7 +319,7 @@ export const FONKSIYONLAR: FonksiyonTanimi[] = [
   f("SGK_TAVANI", "Bordro", "skaler", ["dönem"], "O dönemin SGK prime esas kazanç üst sınırı.", 'SAY_EĞER([bordro.brut] > SGK_TAVANI([bordro.donem]))',
     ([t]) => parametreCase(t!, PARAMETRE_SETLERI.map((p) => [p.baslangic, p.sgkTavan.toString()] as const))),
   f("KIDEM_TAVANI", "Bordro", "skaler", ["dönem"], "O dönemin kıdem tazminatı tavanı.", "KIDEM_TAVANI([bordro.donem])",
-    ([t]) => parametreCase(t!, KIDEM_TAVANI.map(([b, v]) => [b, v.toString()] as const))),
+    ([t]) => parametreCase(t!, KIDEM_TAVANI.map(([b, v]) => [b, v?.toString() ?? "NULL"] as const))),
 ];
 
 const FONKSIYON = new Map(FONKSIYONLAR.map((x) => [x.ad, x]));

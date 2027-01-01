@@ -22,7 +22,7 @@ Zirve Müşavir yalnız **hesap davranışı** için referanstır. Hesap dışı
 | İşveren SGK | %21,75 (EMEKLİ %24,75; 2025'te %20,75) + işveren işsizlik %2 |
 | İşveren SGK istisnası | şube bazlı (2026: %2 veya %5) |
 
-2025 dilimleri: 158.000 / 330.000 / 1.200.000 / 4.300.000 (329 Seri No.lu GVGT). Ocak 2027 parametreleri açıklanınca yeni set eklenir (önce Python, sonra TS, eşitlik testi).
+2025 dilimleri: 158.000 / 330.000 / 1.200.000 / 4.300.000 (329 Seri No.lu GVGT). 2027 seti 01.01.2027 itibarıyla eklendi; ayrıntı: [2027 yasal parametreleri](parametreler-2027.md).
 
 ## Kurallar
 - **Asgari GV istisnası** = min(vergi(A.Ü. devir matrahı, 28.075,50), GV). Ayrı kümülatif A.Ü. matrahı tutulur.

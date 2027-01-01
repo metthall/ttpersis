@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
+import { Veritabani } from "../src/veritabani.js";
 import { FONKSIYONLAR, cozumle, imzaKonumu } from "../src/olcu-dili.js";
 import {
   ModelHatasi, OlcuHatasi, gorunurModelTablolari, ifadeDerle, kullanilabilirAlanlar, pivotla, sayfaSuzgecleri, sorguDerle,
 } from "../src/veri-modeli.js";
 
 describe("ölçü dili (saf)", () => {
+  it("kıdem SQL ifadesi 2027 için NULL, 2026 için mevcut tavanı döndürür", () => {
+    const vt = new Veritabani(":memory:", { kullanici: "test" });
+    try {
+      for (const [donem, beklenen] of [["2026-12", 73729.87], ["2027-01", null]] as const) {
+        const d = ifadeDerle(`KIDEM_TAVANI("${donem}")`, "bordro");
+        expect(vt.tek<{ v: number | null }>(`SELECT ${d.sql} AS v`, d.parametreler)?.v).toBe(beklenen);
+      }
+    } finally { vt.kapat(); }
+  });
   it("katalog: 70+ fonksiyon, adlar tekil, her örnek ayrıştırılır", () => {
     expect(FONKSIYONLAR.length).toBeGreaterThanOrEqual(70);
     expect(new Set(FONKSIYONLAR.map((f) => f.ad)).size).toBe(FONKSIYONLAR.length);

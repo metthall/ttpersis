@@ -259,7 +259,6 @@ export function satirHesapla(b: Baglam, p: PersonelSatiri, girilen: PuantajGirdi
       gvIstisnaMaasOrani: lim.gvMaasOrani ?? null,
     };
   };
-  for (const [ad, kurus] of Object.entries(puantaj.odemeler)) if (kurus) odemeler.push(odemeKur(ad, kurus));
   // İcra/nafaka dosyası varsa HACİZ / NAFAKA KESİNTİSİ otomatik (elle girilmedikçe)
   const icraDosyalari = sonSatir ? (b.icra.get(p.id) ?? []) : [];
   const icraOtomatik = icraDosyalari.length > 0 && !puantaj.icraElle;
@@ -306,6 +305,7 @@ export function satirHesapla(b: Baglam, p: PersonelSatiri, girilen: PuantajGirdi
   let sonuc: TazminatliSonuc | null = null;
   let hata: string | null = null;
   try {
+    for (const [ad, kurus] of Object.entries(puantaj.odemeler)) if (kurus) odemeler.push(odemeKur(ad, kurus));
     sonuc = hesaplaBellekli(girdi);
     if (besOtomatik && besUygulanir(p, b.yil, b.ay)) {
       if (!b.firmaBesAktif) {

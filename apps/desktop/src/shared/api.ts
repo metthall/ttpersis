@@ -186,7 +186,7 @@ export interface Api {
   "ayar:oku": () => Ayarlar;
   "ayar:kaydet": (ayar: Ayarlar) => void;
   "motor:hesapla": (girdi: GirdiJson) => SonucJson;
-  "motor:parametreler": () => { setler: ParametreJson[]; kidemTavani: Array<[string, string]> };
+  "motor:parametreler": () => { setler: ParametreJson[]; kidemTavani: Array<[string, string | null]> };
   "kayit:liste": <T extends TabloAdi>(tablo: T, filtre?: Filtre, sira?: string[]) => KayitTablolari[T][];
   "bordro:getir": (firmaId: number, yil: number, ay: number) => BordroDonemi;
   "bordro:gecmis": (personelId: number) => PersonelBordroOzeti[];

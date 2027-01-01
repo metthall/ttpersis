@@ -19,7 +19,6 @@ import { useCalisma } from "../calisma";
 import { useSaltOkunur } from "../uygulama";
 import { LokasyonParametreleri } from "./parametreler/LokasyonParametreleri";
 import { OdemeKodlari } from "./parametreler/OdemeKodlari";
-import { Onizleme2027 } from "./parametreler/Onizleme2027";
 import { TanimListesi, YasalParametreler } from "./Tanimlar";
 
 export default function ParametrelerSayfasi() {
@@ -92,7 +91,6 @@ function SgkVeYasal() {
   return (
     <div className="space-y-4 pt-2">
       <YasalParametreler />
-      <Onizleme2027 />
       <Card className="gap-2 py-4">
         <CardHeader className="px-4">
           <CardTitle className="text-base">Şube SGK Teşvik / İşveren İstisna Oranları ({subeler.length} işyeri)</CardTitle>

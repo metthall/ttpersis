@@ -265,7 +265,8 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("İkramiye ve Merkez – Depo prim 
     expect(maliyet.ozet.toplamIsverenMaliyetFarkKurus).toBeGreaterThan(maliyet.ozet.toplamBrutFarkKurus);
     expect(maliyet.ozet.maliyetCarpani).toBeGreaterThan(1);
     expect(maliyet.kiyas).toMatchObject({ yil: 2027, ay: 1, toplamNetKurus: 1_000_000 });
-    expect(maliyet.uyarilar.some((u: string) => u.includes("2027"))).toBe(true);
+    // 2027 seti tanımlı; önceki yıla düşme uyarısı çıkmamalı.
+    expect(maliyet.uyarilar.some((u: string) => u.includes("2027"))).toBe(false);
     expect(maliyet.kirilim.firma.length).toBe(1);
 
     const bId = await tamam(admin, "prim:calismaKopyala", aId, { ad: "Maliyet B", yil: 2026, ay: 12, senaryo: true, kisileriKopyala: true, elleTutarlariKopyala: false });
