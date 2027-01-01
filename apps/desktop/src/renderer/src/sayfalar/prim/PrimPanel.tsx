@@ -121,7 +121,7 @@ function KuralIcerik({ veri, t, git }: { veri: PrimAyi; t: PrimTaslagi; git: (s:
   );
   return (
     <>
-      <Satir a="Geçerli dönem" b={veri.parametreDonemi} />
+      <Satir a="Hesabın ait olduğu ay" b={donemAdi(`${veri.yil}-${String(veri.ay).padStart(2, "0")}`)} />
       {!acik && <p className="text-muted-foreground">Bu değerleri değiştirme yetkiniz yok; yalnız Simülasyon için deneyebilirsiniz.</p>}
       <Baslik>Satış çarpanı (başarıya göre, %)</Baslik>
       {p.basamaklar.map((b, i) => <Alan key={b.esik} etiket={i === 0 ? "En düşük" : `${yuzde(b.esik)}${i === p.basamaklar.length - 1 ? " ve üstü" : ""}`} deger={b.satis} tur="oran" taslak={!!t.taslak} kaydet={(v) => degis((x) => { x.basamaklar[i]!.satis = String(v); })} />)}

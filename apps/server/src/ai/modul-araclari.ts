@@ -140,12 +140,13 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
   }),
   prim_ayi: arac({
     modul: "Prim / İkramiye", etiket: "Prim ayı", sayfa: "prim",
-    girdi: z.object({ yil, ay, ne: z.enum(["ozet", "kisiler", "magazalar", "bolgeler", "odeme", "eslesmeyenler"]), ...daralt }),
-    aciklama: "Bir ayın mağaza primi. ozet: durum, toplamlar, kontroller, müdürsüz mağazalar. kisiler: kişi başına satış, kota, başarı, prim; personelId ya da ada göre tek kişi seçilirse primin nasıl oluştuğu satır satır gelir. magazalar: ciro, kota, başarı yüzdesi. bolgeler: bölge müdürü primi. odeme: ödenecek ve sayım kesintisi. eslesmeyenler: dosyada olup kişisi ya da mağazası bulunamayanlar. Hak kazanılan prim net tutardır.",
+    girdi: z.object({ yil, ay, ne: z.enum(["ozet", "kisiler", "magazalar", "bolgeler", "odeme", "eslesmeyenler", "kurallar"]), ...daralt }),
+    aciklama: "Bir ayın mağaza primi. kurallar: yalnız seçili ayın kaydedilmiş hesap parametreleri. ozet: durum, toplamlar, kontroller, müdürsüz mağazalar. kisiler: kişi başına satış, kota, başarı, prim; personelId ya da ada göre tek kişi seçilirse primin nasıl oluştuğu satır satır gelir. magazalar: ciro, kota, başarı yüzdesi. bolgeler: bölge müdürü primi. odeme: ödenecek ve sayım kesintisi. eslesmeyenler: dosyada olup kişisi ya da mağazası bulunamayanlar. Hak kazanılan prim net tutardır.",
     async yurut(c, g) {
       const v = await kanal<PrimAyi>(c, "prim:ay", g.yil, g.ay);
       const ust = { donem: donemi(v.yil, v.ay), durum: v.ozet.durum };
-      if (g.ne === "ozet") return { ...ust, ozet: v.ozet, mudursuzMagazalar: v.mudursuzMagazalar, eslesmeyenSayisi: v.eslesmeyenler.length };
+      if (g.ne === "kurallar") return { ...ust, ayModu: v.ayModu, parametre: v.parametre };
+      if (g.ne === "ozet") return { ...ust, ayModu: v.ayModu, ozet: v.ozet, mudursuzMagazalar: v.mudursuzMagazalar, eslesmeyenSayisi: v.eslesmeyenler.length };
       if (g.ne === "magazalar") return { ...ust, magazalar: liste(v.magazalar.map((m) => atla(m, "adlar", "elleYuzdeKaydeden")), g) };
       if (g.ne === "bolgeler") return { ...ust, bolgeler: suz(v.bolgeler, g).map((b) => ({ ...b, reelMagazalar: liste(b.reelMagazalar), destekMagazalar: liste(b.destekMagazalar) })) };
       if (g.ne === "odeme") return { ...ust, odeme: liste(v.odemeTablosu.map((o) => ({ ...o, hedefler: o.hedefler.map((h) => `${h.firmaAd} ${h.subeAd} ${tl(h.tutarKurus)} TL${h.oneriDurumu ? ` (${h.oneriDurumu})` : ""}`).join("; ") })), g) };
@@ -255,7 +256,7 @@ export const MODUL_ARACLARI: Record<string, Arac> = {
   }),
   prim_kurallari: arac({
     modul: "Prim / İkramiye", etiket: "Prim kuralları ve sayım", sayfa: "prim", girdi: z.object({ ne: z.enum(["kurallar", "sayim", "durum"]), ...daralt }),
-    aciklama: "kurallar: prim basamakları, çarpanlar ve eşikler (geçerlilik dönemleriyle). sayim: sayım açığı borcu olan kişiler ve hareketleri. durum: mağaza primi, ikramiye ve merkez/depo priminde son çalışılan ay ve toplamlar.",
+    aciklama: "kurallar: yeni ay için başlangıç şablonları (geçerlilik dönemleriyle); seçili ayın kendi kuralları için prim_ayi aracında ne=kurallar kullanın. sayim: sayım açığı borcu olan kişiler ve hareketleri. durum: mağaza primi, ikramiye ve merkez/depo priminde son çalışılan ay ve toplamlar.",
     async yurut(c, g) {
       if (g.ne === "durum") return kanal(c, "prim:ozetler");
       if (g.ne === "sayim") return derle(await kanal(c, "prim:sayim"), g);

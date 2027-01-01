@@ -3092,7 +3092,15 @@ export interface PrimOdemeSatiri {
   farkKurus: number;
   hedefler: PrimOdemeHedefi[];
 }
+export type PrimDuzenlemeAlani = "veriler" | "parametreler" | "gonderim";
+export interface PrimAyModu {
+  yalitilmis: boolean; acikAlanlar: PrimDuzenlemeAlani[]; surum: number;
+  kaynakZamani: string | null; kilitZamani: string | null; kilitleyen: string | null;
+}
+export interface PrimBolgeGrubu { id: number; ad: string; uyeSayisi: number }
+export interface PrimBolgeAktarimSonucu { grup: number; magaza: number; mudur: number; uyarilar: string[] }
 export interface PrimAyi {
+  ayModu: PrimAyModu;
   yil: number; ay: number; ozet: PrimOzeti; parametreDonemi: string; parametre: PrimParametre; magazalar: PrimMagazaSatiri[]; bolgeler: PrimBolgeSatiri[]; kisiler: PrimKisiSatiri[];
   odemeTablosu: PrimOdemeSatiri[];
   lokasyonGruplari: PrimLokasyonGrubu[];
