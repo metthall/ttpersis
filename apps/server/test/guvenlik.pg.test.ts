@@ -68,6 +68,9 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Güvenlik testleri — gerçek Pos
     await sql("INSERT INTO rol (kod, ad, sistem) VALUES ('YOKIZIN','İzinsiz',FALSE) ON CONFLICT DO NOTHING");
     const yok = await kullanici("gvn.yok", "YOKIZIN", [fX]);
     const gor = await kullanici("gvn.gor", "FIRMA_GORUNTULEYICI", [fX]);
+    // Kişisel tercihler için modül izni gerekmez; başka kullanıcının düzeni görünmemeli.
+    expect((await rpc(admin, "ozet:duzenKaydet", { profil: "yonetici", duzen: [], notMetin: "Yalnız yöneticiye ait örnek not" })).durum).toBe(200);
+    expect((await rpc(admin, "ozet:duzenGetir")).json.sonuc.notMetin).toBe("Yalnız yöneticiye ait örnek not");
     const sorunlar: string[] = [];
     for (const kanal of kanallar) {
       for (const args of [[], [fX, 2026, 1], [1]] as unknown[][]) {
@@ -76,6 +79,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Güvenlik testleri — gerçek Pos
         const y = await rpc(yok, kanal, ...args);
         // cikti:liste yalnız ÇAĞIRANIN kendi işlerini döner (kimlik süzgeçli); izni olmayan kullanıcı için boş olmalı
         if (kanal === "cikti:liste") { if (y.durum !== 200 || (y.json.sonuc as unknown[]).length !== 0) sorunlar.push("cikti:liste izinsiz kullanıcıda boş değil"); continue; }
+        if (kanal === "ozet:duzenGetir") { if (y.durum !== 200 || y.json.sonuc !== null) sorunlar.push("ozet:duzenGetir başka kullanıcının tercihini döndürdü"); continue; }
         if (y.durum === 200) sorunlar.push(`izinsiz rol ${kanal}(${JSON.stringify(args)}) → 200`);
       }
       if (YAZMA.test(kanal) && kanal !== "bordro:kisiKilitleri") { // kisiKilitleri yalnız okur (bordro.oku)

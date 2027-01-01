@@ -22,7 +22,7 @@ export const KISAYOL_GRUPLARI: readonly KisayolGrubu[] = [
   { baslik: "ÖDEMELER", kisayollar: [k("f", "finans"), k("F", "maasListesi"), k("a", "tahakkuk"), k("m", "konsolide"), k("R", "reelMaliyet")] },
   { baslik: "YAN HAKLAR", kisayollar: [k("y", "yhMultinet"), k("Y", "yhYolYakit"), k("G", "yhSaglik"), k("h", "yhHediye"), k("v", "yhAracGsm"), k("V", "yhOzet"), k("K", "yhKurallar")] },
   { baslik: "OFİS ARAÇLARI", kisayollar: [k("D", "dokuman"), k("B", "ofisTakvim"), k("L", "belgeStudyosu")] },
-  { baslik: "AI", kisayollar: [k("1", "aiAgentlar"), k("2", "aiSkiller"), k("3", "aiAraclar"), k("Q", "otomasyon"), k("4", "aiBaglantilar"), k("c", "aiModeller")] },
+  { baslik: "AI", kisayollar: [k("1", "aiAgentlar"), k("2", "aiSkiller"), k("3", "aiAraclar"), k("8", "aiSablonlar"), k("Q", "otomasyon"), k("4", "aiBaglantilar"), k("c", "aiModeller")] },
   { baslik: "RAPOR · BELGE", kisayollar: [k("r", "rapor"), k("d", "belge")] },
   { baslik: "VERİ", kisayollar: [k("w", "veriKaynaklari"), k("6", "belgeOkuyucu"), k("X", "sgkRapor"), k("x", "iceaktar"), k("z", "aktarim"), k("Z", "karsilastirma"), k("q", "db")] },
   { baslik: "YÖNETİM", kisayollar: [k(",", "ayarlar"), k("W", "parametreler"), k("U", "kullaniciYetki"), k("I", "disApi"), k("E", "yardim")] },

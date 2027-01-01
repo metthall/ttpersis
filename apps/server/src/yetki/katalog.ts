@@ -21,6 +21,10 @@ function alan(modul: string, ekranAdi: string, kod: string, ad: string, aciklama
   maddeler.push({ kod: `${kod}.degistir`, ad: `${ad} değiştirme`, aciklama: `${aciklama} (değiştirme; görme izni olmadan geçerli sayılmaz)`, modul, ekran: ekranAdi, gerektirir: kod, ima: degistirIma });
 }
 
+ekran("Ana Sayfa", "Kişisel widget kütüphanesi", [
+  ["anasayfa.widgetSil", "Kişisel widget tasarımını silme", "Yalnız kendi widget tasarımını kütüphaneden ve bütün kişisel tuvallerinden tamamen siler."],
+]);
+
 // ── Firmalar ─────────────────────────────────────────────────────────────
 ekran("Firmalar", "Firma ve şube", [
   ["firma.oku", "Firma / şube / lokasyonları görme", "Firma, şube ve çalışma lokasyonu listelerini görür (modül düzeyi)."],

@@ -95,8 +95,13 @@ export interface SgkDevirOzeti {
   sonSatir: boolean;
 }
 
+/** Kapsam sunucuda çözülür; firma/şube işlemi kişi listesi sınırına takılmaz. */
+export type BordroKilitHedefi = readonly number[] | { kapsam: "FIRMA" } | { kapsam: "SUBE"; subeId: number };
+
 export interface BordroSatiri {
   personelId: number;
+  /** Kapsamdan bağımsız bordro kilidi: kayıtlı hesap korunur ve satır düzenlenemez. */
+  kilitli?: boolean;
   /** Gerçek sicil numarası (Kişi Kartı); yoksa null. Dahili `personelId` ekranda sicil diye gösterilmez. */
   sicilNo?: string | null;
   /**
@@ -3457,3 +3462,13 @@ export type BordroCiktiTasarimi =
   | "detayli_yatay"
   | "kisi_bordro_dikey"
   | "nokta_vuruslu";
+
+/** PostgreSQL kullanıcıya özel adlandırılmış ana ekran satırı (göç 0101). */
+export interface KullaniciAnaTuval {
+  kullanici_id: number;
+  id: string;
+  ad: string;
+  duzen: unknown[];
+  not_metin: string;
+  guncelleme: string | Date;
+}

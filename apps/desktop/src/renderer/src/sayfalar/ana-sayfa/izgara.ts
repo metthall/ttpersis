@@ -1,13 +1,14 @@
 /**
- * Ana Sayfa 12 sütunlu serbest 2D ızgara motoru (saf TypeScript, harici bağımlılık yok).
+ * Ana Sayfa 24 sütunlu serbest 2D ızgara motoru (saf TypeScript, harici bağımlılık yok).
  * - Kullanıcı kartı herhangi bir (x, y) hücresine bırakabilir; diğer kartlar asla sola/yukarı sıkıştırılmaz.
  * - Çakışan kartlar yalnızca aktif kartın altına (kendi x değerini koruyarak) itilir.
  */
 
-export const IZGARA_SUTUN = 12;
+export const IZGARA_SUTUN = 24;
 export const IZGARA_BOSLUK_PX = 12;
-export const IZGARA_SATIR_PX = 136;
-export const IZGARA_MAX_SATIR = 200;
+export const IZGARA_SATIR_PX = 25;
+export const IZGARA_MAX_SATIR = 3200;
+export const IZGARA_MAX_YUKSEKLIK = 40;
 
 export interface IzgaraOgesi {
   oid: string;
@@ -41,9 +42,9 @@ export function ilkBosKonum(
   baslangicY = 1,
 ): { x: number; y: number } {
   const gen = sinirla(w, 1, IZGARA_SUTUN);
-  const yuk = sinirla(h, 1, 3);
+  const yuk = sinirla(h, 1, IZGARA_MAX_YUKSEKLIK);
   const maxX = IZGARA_SUTUN - gen + 1;
-  for (let y = sinirla(baslangicY, 1, IZGARA_MAX_SATIR); y <= IZGARA_MAX_SATIR; y++) {
+  for (let y = sinirla(baslangicY, 1, IZGARA_MAX_SATIR); y <= IZGARA_MAX_SATIR - yuk + 1; y++) {
     for (let x = 1; x <= maxX; x++) {
       const aday = { x, y, w: gen, h: yuk };
       if (!yerlesikler.some((m) => cakisiyorMu(aday, m))) {
@@ -51,7 +52,7 @@ export function ilkBosKonum(
       }
     }
   }
-  return { x: 1, y: IZGARA_MAX_SATIR };
+  throw new Error("Izgarada bu boyutta boş yer yok. Kartı küçültün veya bazı kartları kaldırın.");
 }
 
 function gecerliKoordinat(o: IzgaraOgesi): boolean {
@@ -71,13 +72,13 @@ export function yerlesimiTamamla<T extends IzgaraOgesi>(ogeler: readonly T[]): Y
 
   for (const oge of ogeler) {
     if (gecerliKoordinat(oge)) {
-      const aday: YerlesikOge<T> = { ...oge, x: oge.x!, y: oge.y! };
+      const aday: YerlesikOge<T> = { ...oge, x: oge.x!, y: Math.min(oge.y!, IZGARA_MAX_SATIR - oge.h + 1) };
       const maksY = IZGARA_MAX_SATIR - aday.h + 1;
       let deneme = 0;
       while (sabitler.some((m) => cakisiyorMu(aday, m)) && deneme < IZGARA_MAX_SATIR) {
         const engel = sabitler.find((m) => cakisiyorMu(aday, m))!;
         const yeniY = sinirla(engel.y + engel.h, 1, maksY);
-        if (yeniY <= aday.y) break;
+        if (yeniY <= aday.y) { Object.assign(aday, ilkBosKonum(sabitler, aday.w, aday.h)); break; }
         aday.y = yeniY;
         deneme++;
       }
@@ -109,11 +110,11 @@ export function cakismaCoz<T extends IzgaraOgesi>(
   if (!aktif) return liste;
 
   const yeniW = sinirla(Math.round(hedef.w ?? aktif.w), 1, IZGARA_SUTUN);
-  const yeniH = sinirla(Math.round(hedef.h ?? aktif.h), 1, 3);
+  const yeniH = sinirla(Math.round(hedef.h ?? aktif.h), 1, IZGARA_MAX_YUKSEKLIK);
   aktif.w = yeniW;
   aktif.h = yeniH;
   aktif.x = sinirla(Math.round(hedef.x ?? aktif.x), 1, IZGARA_SUTUN - yeniW + 1);
-  aktif.y = sinirla(Math.round(hedef.y ?? aktif.y), 1, IZGARA_MAX_SATIR);
+  aktif.y = sinirla(Math.round(hedef.y ?? aktif.y), 1, IZGARA_MAX_SATIR - yeniH + 1);
 
   const kuyruk: YerlesikOge<T>[] = [aktif];
   let adim = 0;
@@ -127,8 +128,10 @@ export function cakismaCoz<T extends IzgaraOgesi>(
         const yeniY = sinirla(kaynak.y + kaynak.h, 1, maksY);
         if (yeniY > diger.y) {
           diger.y = yeniY;
-          kuyruk.push(diger);
+        } else {
+          Object.assign(diger, ilkBosKonum(liste.filter((o) => o.oid !== diger.oid), diger.w, diger.h));
         }
+        kuyruk.push(diger);
       }
     }
   }
@@ -209,6 +212,15 @@ export function boyutHesapla(
   const colStride = Math.max(1, colW + olcu.sutunBoslukPx);
   const rowStride = Math.max(1, olcu.satirPx + olcu.satirBoslukPx);
   const w = sinirla(Math.round((clientX - cardLeft + olcu.sutunBoslukPx) / colStride), minW, IZGARA_SUTUN - x + 1);
-  const h = sinirla(Math.round((clientY - cardTop + olcu.satirBoslukPx) / rowStride), minH, 3);
+  const h = sinirla(Math.round((clientY - cardTop + olcu.satirBoslukPx) / rowStride), minH, IZGARA_MAX_YUKSEKLIK);
   return { w, h };
+}
+
+/** Eski 12 sütun/136 px kayıtları bir kez çevirir; ayar işareti tekrar büyümeyi önler. */
+export function izgaraGoc<T extends IzgaraOgesi & { ayar: Record<string, unknown> }>(o: T): T {
+  if (o.ayar.izgaraSurumu === 2) return o;
+  return { ...o, w: o.w * 2, h: o.h * 4,
+    ...(o.x === undefined ? {} : { x: (o.x - 1) * 2 + 1 }),
+    ...(o.y === undefined ? {} : { y: (o.y - 1) * 4 + 1 }),
+    ayar: { ...o.ayar, izgaraSurumu: 2 } };
 }

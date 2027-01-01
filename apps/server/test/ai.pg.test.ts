@@ -6,6 +6,7 @@ import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz }
 import { PythonIsci, type Isci } from "../src/cikti/isci.js";
 import { ilkYoneticiOlustur, VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
 import { ARAC_KATALOGU } from "../src/ai/araclar.js";
+import { PAKET_ARACLARI } from "../src/ai/paketler/index.js";
 import { sessizLog } from "../src/log.js";
 import { sunucuOlustur } from "../src/sunucu.js";
 
@@ -208,9 +209,16 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Yapay zekâ asistanı", () => {
     model.adimlar = [["arac", arac("veritabani_semasi", {}), arac("sql_sorgula", { sql: "SELECT 1" }), arac("sql_sorgula", { sql: "SELECT substr(tc_kimlik_no, 1, 6) AS x FROM personel" }), arac("taseron", { ne: "donem" })], ["bitti", metin("ok")]];
     await sor(admin, { metin: "sql" });
     expect(sonuclar().map((x) => x.slice(0, 24))).toEqual(["Database ekranı kapalı: ", "Database ekranı kapalı: ", "TC, IBAN, SGK sicil ve k", "Bu bölüm için iliskiId g"]);
-    // Her araç bu iki sınamadan birinde gerçekten çağrıldı; ekranlarda gösterilecek adı ve modülü var.
-    const cagrilan = new Set([...cagrilar.map(([ad]) => ad), "veritabani_semasi", "sql_sorgula", "firmalar", "personel_ara", "personel_karti", "ay_ozeti", "bordro_ayi", "rapor", "izin_durumu", "izin_kayitlari", "avans_kayitlari", "hizli_hesap", "yasal_parametreler", "cikis_onizle", "veri_modeli", "veri_sorgula", "veri_kontrol", "skill_oku", "grafik_goster", "gorsel_rapor", "veri_modeli_hazirla"]);
-    expect(ARAC_KATALOGU.filter((a) => !cagrilan.has(a.ad)).map((a) => a.ad)).toEqual([]);
+    // Dinamik katalog da gerçek sohbet yolundan çalışır; hedefin okuma kapsamı ve süzgeci korunur.
+    model.adimlar = [["arac", arac("arac_ara", { sorgu: "firmalar", limit: 5 }), arac("arac_calistir", { ad: "firmalar", girdi: {} })], ["bitti", metin("ok")]];
+    await sor(admin, { metin: "katalog" });
+    const dinamik = sonuclar();
+    expect(JSON.parse(dinamik[0]!).sonuclar.some((x: { ad: string }) => x.ad === "firmalar")).toBe(true);
+    expect(dinamik[1]).toContain("KX");
+    expect(dinamik.join("")).not.toMatch(new RegExp(`${TC}|${IBAN}`));
+    // Temel/modül okuma araçlarının tamamı çağrıldı. Uzman paketler ai-katalog.test.ts ile ayrıca sınanır.
+    const cagrilan = new Set([...cagrilar.map(([ad]) => ad), "veritabani_semasi", "sql_sorgula", "firmalar", "personel_ara", "personel_karti", "ay_ozeti", "bordro_ayi", "rapor", "izin_durumu", "izin_kayitlari", "avans_kayitlari", "hizli_hesap", "yasal_parametreler", "cikis_onizle", "veri_modeli", "veri_sorgula", "veri_kontrol", "skill_oku", "grafik_goster", "gorsel_rapor", "veri_modeli_hazirla", "arac_ara", "arac_calistir"]);
+    expect(ARAC_KATALOGU.filter((a) => !(a.ad in PAKET_ARACLARI) && !cagrilan.has(a.ad)).map((a) => a.ad)).toEqual([]);
     expect(ARAC_KATALOGU.every((a) => a.modul && a.etiket && a.aciklama)).toBe(true);
   }, 60_000);
 

@@ -105,6 +105,23 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("Belge Okuyucu", () => {
     expect((await tamam<GelenBelge[]>(admin, "liste", false))[0]).toMatchObject({ id: b.id, durum: "HAZIR", sablon: "İzin listesi", hedef: "izin", satirSayisi: 3 });
   }, 60_000);
 
+  it("şablon adları Türkçe harflerle veritabanında tekildir; güncelleme ve eşzamanlı kayıtta da korunur", async () => {
+    const kaydet = (ad: string, id: number | null = null) => rpc(admin, "sablonKaydet", { id, ad, tanim: IZIN_SABLONU, aktif: false });
+    for (const [ilk, ayni] of [["ÇIĞ ŞÖLEN", "çığ şölen"], ["İZİN ÖRNEĞİ", "izin örneği"]]) {
+      expect((await kaydet(ilk!)).durum).toBe(200);
+      expect((await kaydet(ayni!)).durum).toBe(409);
+    }
+    await expect(havuz.query("INSERT INTO belge_okuma_sablonu (ad, hedef, tanim, aktif, olusturan) VALUES ($1,'izin',$2,FALSE,'test')", ["  izin örneği  ", JSON.stringify(IZIN_SABLONU)])).rejects.toMatchObject({ code: "23505" });
+    const diger = await kaydet("Bağımsız şablon");
+    expect(diger.durum).toBe(200);
+    expect((await kaydet("çığ şölen", diger.json.sonuc.id)).durum).toBe(409);
+    expect((await havuz.query("SELECT ad FROM belge_okuma_sablonu WHERE id=$1", [diger.json.sonuc.id])).rows[0].ad).toBe("Bağımsız şablon");
+    const yarisan = await Promise.all([kaydet("ÖĞE DENEMESİ"), kaydet("öğe denemesi")]);
+    expect(yarisan.map((r) => r.durum).sort()).toEqual([200, 409]);
+    const goc = readFileSync(new URL("../../../packages/db-pg/migrations/0104_belge_sablonu_turkce_ad.sql", import.meta.url), "utf8");
+    await havuz.query(goc); // Göçün tekrarı mevcut kayıtları değiştirmez.
+  });
+
   it("önizleme kişiyi sicille bulur, uymayan adı uyarır, bulunamayanı reddeder; onay yalnız seçileni bir kez yazar", async () => {
     const b = (await tamam<GelenBelge[]>(admin, "liste", false))[0]!, d = await tamam<BelgeDenetimi>(admin, "denetle", b.id, null, {});
     expect(d.genelHatalar).toEqual([]);

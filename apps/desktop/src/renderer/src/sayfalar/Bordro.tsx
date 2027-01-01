@@ -206,13 +206,10 @@ export default function Bordro() {
   const [ekOdemeler, setEkOdemeler] = useState<string[]>([]);
   const [ekKesintiler, setEkKesintiler] = useState<string[]>([]);
   const [onay, setOnay] = useState<KilitIsi | null>(null);
-  // Toplu kilitte işlenecek firmalar: varsayılan hepsi, onay penceresinde tek tek çıkarılabilir
-  const [kilitFirmalari, setKilitFirmalari] = useState<Set<number>>(new Set());
-  useEffect(() => { if (onay?.startsWith("tum")) setKilitFirmalari(new Set(firmalar.map((f) => f.id))); }, [onay, firmalar]);
+  const [kilitSubesi, setKilitSubesi] = useState<number | null>(null);
   const [secili, setSecili] = useState<number[]>([]);
   const panel = useSagPanel("bordro", "hesap", false, true);
   const [odakAnahtar, setOdakAnahtar] = useState<string | null>(null);
-  const [kisiKilitli, setKisiKilitli] = useState<number[]>([]);
   /** Firma bazlı dönem durumu: Tüm firmalar'da kilitli firmanın satırı düzenlenmez, açık firmanınki düzenlenir */
   const [firmaDurum, setFirmaDurum] = useState<Record<number, string>>({});
   const [uretiliyor, setUretiliyor] = useState(false);
@@ -227,6 +224,7 @@ export default function Bordro() {
   } | null>(null);
   const istekNo = useRef(0);
   const gridRef = useRef<AgGridReact<BordroSatiri>>(null);
+  useEffect(() => { setSecili([]); setKilitSubesi(null); setOnay(null); }, [firma?.id, donem.yil, donem.ay]);
 
   const bordroGorunumuSec = (g: "tablo" | "kart") => {
     setBordroGorunumu(g);
@@ -242,9 +240,6 @@ export default function Bordro() {
       const yeni = firma ? l[0]!.veri : birlestir(l);
       if (no === istekNo.current) setFirmaDurum(Object.fromEntries(l.map((x) => [x.firma.id, x.veri.durum])));
       if (no === istekNo.current) setVeri(yeni);
-      // Kişi kilitleri firma bazlıdır; Tüm firmalar görünümünde listelenmez
-      const kk = firma ? await window.api["bordro:kisiKilitleri"](firma.id, donem.yil, donem.ay).catch(() => [] as number[]) : [];
-      if (no === istekNo.current) setKisiKilitli(kk);
     } catch (e) {
       if (no !== istekNo.current) return;
       setVeri(null);
@@ -265,7 +260,7 @@ export default function Bordro() {
   // Hesap sürerken ekran yanıt verir; eldeki tablo seçili firma/aya ait değilse düzenlenemez ve işlem yapılamaz
   const guncel = !!veri && veri.firmaId === (firma?.id ?? TUM_FIRMALAR) && veri.yil === donem.yil && veri.ay === donem.ay;
   const kilitli = veri?.durum === "KİLİTLİ";
-  // Lokasyon süzgeci yalnız görünümü ve seçimsiz çıktıyı daraltır; kilitleme ve kayıt her zaman firmanın tamamıdır
+  // Lokasyon süzgeci görünümü daraltır; kilit kapsamı menüde ayrıca seçilir.
   const { gecer, secili: seciliYerler, secici: yerSecici } = useYerSuzgeci(useMemo(() => (veri?.satirlar ?? []).map(satirYeri), [veri]));
   const gorunen = useMemo(() => (veri && seciliYerler.length ? { ...veri, satirlar: veri.satirlar.filter((s) => gecer(satirYeri(s))) } : veri), [veri, gecer, seciliYerler]);
   useEffect(() => { setSecili([]); gridRef.current?.api?.deselectAll(); }, [gecer]);
@@ -273,7 +268,7 @@ export default function Bordro() {
   const duzenlenebilir = !saltOkunur && guncel && (firma ? !kilitli : Object.values(firmaDurum).some((d) => d !== "KİLİTLİ"));
   /** Satır kendi firmasına yazılır; o firmanın dönemi kilitliyse satır düzenlenmez */
   const satirDuzenlenebilir = useCallback((s: BordroSatiri | undefined | null) => {
-    if (!s || !duzenlenebilir) return false;
+    if (!s || !duzenlenebilir || s.kilitli) return false;
     const f = satirFirmaId(s);
     return f !== null && firmaDurum[f] !== "KİLİTLİ";
   }, [duzenlenebilir, satirFirmaId, firmaDurum]);
@@ -549,7 +544,11 @@ export default function Bordro() {
       { colId: "sicil", field: "sicilNo", headerName: "Sicil", width: 58, pinned: "left", ...ORTA_KOLON, valueFormatter: (p) => (p.value as string) || "—" },
       {
         colId: "adSoyad", headerName: "Ad Soyad", width: 155, pinned: "left",
-        valueGetter: (p) => (p.data ? (p.node?.rowPinned ? "TOPLAM" : `${kisiKilitli.includes(p.data.personelId) ? "🔒 " : ""}${p.data.ad} ${p.data.soyad}`) : ""),
+        valueGetter: (p) => (p.data ? (p.node?.rowPinned ? "TOPLAM" : `${p.data.ad} ${p.data.soyad}`) : ""),
+        cellRenderer: (p: { data?: BordroSatiri; value?: string; node?: { rowPinned?: string | null } }) => <span className="flex h-full min-w-0 items-center gap-1.5">
+          {!p.node?.rowPinned && p.data?.kilitli && <Lock aria-label="Kilitli bordro" className="size-3.5 shrink-0 text-amber-700" />}
+          <span className="truncate" title={p.value}>{p.value}</span>
+        </span>,
         cellClass: (p) => (p.data?.hata ? "text-destructive" : undefined),
         tooltipValueGetter: (p) => p.data?.hata ?? `Devir: ${p.data?.devirKaynagi ?? ""}`,
       },
@@ -625,7 +624,7 @@ export default function Bordro() {
         children: SONUC_SUTUNLARI.map(sonucKolon),
       },
     ];
-  }, [satirDuzenlenebilir, odemeSutunlari, kesintiSutunlari, veri, tekrar, firma, kisiKilitli]);
+  }, [satirDuzenlenebilir, odemeSutunlari, kesintiSutunlari, veri, tekrar, firma]);
 
   const toplam = useMemo<BordroSatiri[]>(() => {
     if (!gorunen?.satirlar.length) return [];
@@ -720,52 +719,39 @@ export default function Bordro() {
     setDonem({ yil: Math.floor(t / 12), ay: (t % 12) + 1 });
   };
 
-  const kisiKilitIslemi = async (kilitle: boolean) => {
-    if (!firma || !secili.length) return;
-    try {
-      await window.api["bordro:kisiKilidi"](firma.id, donem.yil, donem.ay, secili, kilitle);
-      toast.success(`${secili.length} kişi ${kilitle ? "kilitlendi" : "kilidi açıldı"}.`);
-      await yukle();
-    } catch (e) {
-      toast.error(hataMesaji(e));
-    }
-  };
+  const kilitSeciliIdler = [...new Set(secili.length ? secili : bordroGorunumu === "kart" && kartSeciliAnahtar
+    ? (veri?.satirlar ?? []).filter((s) => s.anahtar === kartSeciliAnahtar).map((s) => s.personelId) : [])];
+  const kilitSubeleri = [...new Map((veri?.satirlar ?? []).map((s) => [s.subeId, {
+    id: s.subeId, ad: `${firma ? "" : `${(s as BordroSatiri & Partial<FirmaBilgisi>).firmaKod ?? ""} · `}${s.subeAdi}`,
+  }])).values()].sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
+  const kilitKapsamAdi = onay?.startsWith("tum") ? "Tüm firmalar" : onay?.startsWith("firma") ? firma?.unvan ?? "Firma"
+    : onay?.startsWith("sube") ? kilitSubeleri.find((s) => s.id === kilitSubesi)?.ad ?? "Şube" : `Seçili ${kilitSeciliIdler.length} kişi`;
 
   const kilitIslemi = async () => {
+    if (!onay || !veri || !guncel) return;
+    const kilitle = onay.endsWith("Kilitle");
+    const tum = onay.startsWith("tum");
+    const kapsamSatirlari = veri.satirlar.filter((s) => onay.startsWith("sube") ? s.subeId === kilitSubesi
+      : onay.startsWith("kisi") ? kilitSeciliIdler.includes(s.personelId) : true);
+    const hedefFirmalar = tum ? firmalar : hedefler.filter((f) => kapsamSatirlari.some((s) => satirFirmaId(s) === f.id));
+    let kisiSayisi = 0;
+    const hatalar: string[] = [];
     try {
-      if (onay === "tumKilitle" || onay === "tumAc" || onay === "tumYilKilitle" || onay === "tumYilAc") {
-        // Her firma kendi başına işlenir; biri başarısız olursa diğerleri sürer, sonunda özet verilir
-        const yilMi = onay === "tumYilKilitle" || onay === "tumYilAc";
-        const kilitle = onay === "tumKilitle" || onay === "tumYilKilitle";
-        let tamam = 0;
-        const hatalar: string[] = [];
-        for (const f of firmalar.filter((x) => kilitFirmalari.has(x.id))) {
-          try {
-            if (yilMi) await window.api["bordro:yilKilidi"](f.id, donem.yil, kilitle);
-            else if (kilitle) await window.api["bordro:kilitle"](f.id, donem.yil, donem.ay);
-            else await window.api["bordro:kilidiAc"](f.id, donem.yil, donem.ay);
-            tamam++;
-          } catch (e) { hatalar.push(`${f.kod}: ${hataMesaji(e)}`); }
-        }
-        if (tamam) toast.success(`${tamam} firmada ${yilMi ? `${donem.yil} yılı` : donemEtiketi} ${kilitle ? "kilitlendi" : "açıldı"}.`);
-        if (hatalar.length) toast.error(`${hatalar.length} firmada işlem yapılamadı`, { description: hatalar.slice(0, 5).join("\n") });
-        await yukle();
-        return;
+      for (const f of hedefFirmalar) {
+        try {
+          const satirlar = tum ? (await window.api["bordro:getir"](f.id, donem.yil, donem.ay)).satirlar
+            : kapsamSatirlari.filter((s) => satirFirmaId(s) === f.id);
+          const idler = [...new Set(satirlar.map((s) => s.personelId))];
+          if (!idler.length) continue;
+          await window.api["bordro:kisiKilidi"](f.id, donem.yil, donem.ay,
+            onay.startsWith("kisi") ? idler : onay.startsWith("sube") ? { kapsam: "SUBE", subeId: kilitSubesi! } : { kapsam: "FIRMA" }, kilitle);
+          kisiSayisi += idler.length;
+        } catch (e) { hatalar.push(`${f.kod}: ${hataMesaji(e)}`); }
       }
-      if (!firma) return;
-      if (onay === "yilKilitle" || onay === "yilAc") {
-        const aylar = await window.api["bordro:yilKilidi"](firma.id, donem.yil, onay === "yilKilitle");
-        toast.success(`${donem.yil} yılında ${aylar.length} ay ${onay === "yilKilitle" ? "kilitlendi" : "açıldı"}.`);
-        await yukle();
-        return;
-      }
-      if (onay === "kilitle") await window.api["bordro:kilitle"](firma.id, donem.yil, donem.ay);
-      else await window.api["bordro:kilidiAc"](firma.id, donem.yil, donem.ay);
-      toast.success(onay === "kilitle" ? `${AYLAR[donem.ay - 1]} ${donem.yil} bordrosu kilitlendi` : "Kilit açıldı");
-      await yukle();
-    } catch (e) {
-      toast.error(hataMesaji(e));
-    }
+      if (kisiSayisi) toast.success(`${kisiSayisi} kişinin ${donemEtiketi} bordrosu ${kilitle ? "kilitlendi" : "düzenlemeye açıldı"}.`);
+      if (hatalar.length) toast.error(`${hatalar.length} firmada işlem yapılamadı`, { description: hatalar.join("\n") });
+      if (!kisiSayisi && !hatalar.length) toast.info("Bu kapsamda bordro bulunamadı.");
+    } finally { await yukle(); }
   };
 
   if (!firmalar.length) {
@@ -806,8 +792,9 @@ export default function Bordro() {
         ...(izinli("cikti.pusula") ? [cikOge("c-pusula", "Pusula", Receipt, "pusula")] : []),
         cikOge("c-excel", "Excel", FileSpreadsheet, "excel"),
       ] }] : []),
-      ...(!saltOkunur && izinli("bordro.kilitle") && veri && guncel ? [{ ad: "Kilit", ogeler: [{ id: "kilit", ad: "Kilit", ozel: <KilitMenusu donemEtiketi={donemEtiketi} yil={donem.yil} firmaVar={!!firma} kilitli={kilitli} aySatirVar={!!veri.satirlar.length} sec={setOnay}
-        seciliKisi={firma ? secili.length : 0} kilitliKisi={kisiKilitli.length} kisiKilidi={(k) => void kisiKilitIslemi(k)} /> }] }] : []),
+      ...(!saltOkunur && izinli("bordro.kilitle") && veri && guncel ? [{ ad: "Kilit", ogeler: [{ id: "kilit", ad: "Kilit", ozel: <KilitMenusu donemEtiketi={donemEtiketi} firmaVar={!!firma} kilitli={kilitli} aySatirVar={!!veri.satirlar.length} sec={setOnay}
+        seciliKisi={kilitSeciliIdler.length} kilitliKisi={new Set(veri.satirlar.filter((s) => s.kilitli).map((s) => s.personelId)).size}
+        subeler={kilitSubeleri} subeId={kilitSubeleri.some((s) => s.id === kilitSubesi) ? kilitSubesi : null} subeSec={setKilitSubesi} /> }] }] : []),
     ] },
     { id: "gorunum", ad: "Görünüm", gruplar: [
       { ad: "Tablo", ogeler: [{ id: "grup", ad: gruplarAcik ? "Grupları daralt" : "Grupları aç", ikon: ChevronsDownUp, devreDisi: gorunum !== "bordro" || bordroGorunumu !== "tablo", onClick: gruplariDegistir }] },
@@ -845,7 +832,8 @@ export default function Bordro() {
           {hedefler.map((f) => (
             <div key={f.id} className="space-y-1">
               {!firma && <h3 className="text-sm font-semibold">{f.kod} — {f.unvan}</h3>}
-              <OdemeTakibi firmaId={f.id} yil={donem.yil} ay={donem.ay} donemEtiketi={donemEtiketi} saltOkunur={saltOkunur} bordroYenile={yukle} />
+              <OdemeTakibi firmaId={f.id} yil={donem.yil} ay={donem.ay} donemEtiketi={donemEtiketi} saltOkunur={saltOkunur} bordroYenile={yukle}
+                kilitliKisiler={(veri?.satirlar ?? []).filter((s) => s.kilitli && satirFirmaId(s) === f.id).map((s) => s.personelId)} />
             </div>
           ))}
         </div>
@@ -995,30 +983,14 @@ export default function Bordro() {
       <Onay
         acik={!!onay}
         kapat={() => setOnay(null)}
-        baslik={onay?.startsWith("tum") ? (onay === "tumKilitle" ? `Tüm firmalarda ${donemEtiketi} kilitlensin mi?` : onay === "tumAc" ? `Tüm firmalarda ${donemEtiketi} kilidi açılsın mı?` : onay === "tumYilKilitle" ? `Tüm firmalarda ${donem.yil} yılı kilitlensin mi?` : `Tüm firmalarda ${donem.yil} yıl kilitleri açılsın mı?`)
-          : onay === "yilKilitle" ? `${donem.yil} yılının kayıtlı ayları kilitlensin mi?`
-          : onay === "yilAc" ? `${donem.yil} yılının tüm ay kilitleri açılsın mı?` : onay === "kilitle" ? `${donemEtiketi} bordrosu kilitlensin mi?` : "Kilit açılsın mı?"}
-        aciklama={onay?.startsWith("tum") ? "İşlenecek firmaları aşağıdan işaretleyin. Kilitlenemeyen firma (ör. önceki ay açık) atlanır ve sonunda listelenir. Açma işleminde bordrolar güncel kartlarla yeniden hesaplanır."
-          : onay === "yilKilitle"
-          ? "Önce yedek alınır. Kayıtlı taslak bulunan her ay tüm çalışanlar için yeniden hesaplanıp sırayla kilitlenir. Eksik satırlar varsayılan puantajla tamamlanır. Kayıtsız aylar atlanır."
-          : onay === "yilAc" ? "Önce yedek alınır. Bu firmanın seçili yıldaki tüm kilitli ayları son aydan başlayarak düzenlemeye açılır. Kart değişiklikleri bordrolara yansır."
-          : onay === "kilitle"
-          ? "Tüm personelin bordrosu güncel kart bilgileriyle son kez hesaplanıp dondurulur. Sonraki ayın devreden matrahları bu aydan alınır."
-          : "Bordro yeniden düzenlenebilir hale gelir ve personel kartındaki değişiklikler yansır. İşlem denetim izine yazılır."}
-        onayMetni={onay?.startsWith("tum") ? (onay === "tumKilitle" || onay === "tumYilKilitle" ? "Kilitle" : "Kilidi aç") : onay === "yilKilitle" ? "Yılı kilitle" : onay === "yilAc" ? "Yıl kilitlerini aç" : onay === "kilitle" ? "Kilitle" : "Kilidi aç"}
+        baslik={`${kilitKapsamAdi} · ${donemEtiketi} bordro kilidi ${onay?.endsWith("Kilitle") ? "uygulansın" : "açılsın"} mı?`}
+        aciklama={onay?.endsWith("Kilitle")
+          ? "Yalnız bu kapsamdaki açık bordrolar hesaplanıp kilitlenir. Kilitli bordroların kayıtlı hesapları korunur."
+          : "Yalnız seçilen kapsam düzenlemeye açılır. Diğer kişilerin ve sonraki ayların kilitleri ile kayıtlı hesapları korunur. Geçmiş ay değişirse sonraki ayların devreden matrahlarını kontrol edin."}
+        onayMetni={onay?.endsWith("Kilitle") ? "Kilitle" : "Kilidi aç"}
         onayla={kilitIslemi}
-        onayDevreDisi={!!onay?.startsWith("tum") && kilitFirmalari.size === 0}
-        govde={onay?.startsWith("tum") ? (
-          <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2 text-sm" data-kilit-firmalari>
-            {firmalar.map((f) => (
-              <label key={f.id} className="flex items-center gap-2">
-                <input type="checkbox" checked={kilitFirmalari.has(f.id)} onChange={(e) => setKilitFirmalari((o) => { const y = new Set(o); if (e.target.checked) y.add(f.id); else y.delete(f.id); return y; })} />
-                <b>{f.kod}</b><span className="truncate text-muted-foreground">{f.unvan}</span>
-                <span className="ml-auto text-xs text-muted-foreground">{firmaDurum[f.id] === "KİLİTLİ" ? "şu an kilitli" : "taslak"}</span>
-              </label>
-            ))}
-          </div>
-        ) : undefined}
+        onayDevreDisi={!guncel || (!!onay?.startsWith("kisi") && !kilitSeciliIdler.length) || (!!onay?.startsWith("sube") && !kilitSubeleri.some((s) => s.id === kilitSubesi))}
+
       />
     </div>
     </PanelKabuk>

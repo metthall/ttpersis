@@ -27,3 +27,14 @@ export async function denetimYaz(q: Sorgulayici, d: DenetimKaydi): Promise<void>
       d.eski === undefined ? null : JSON.stringify(arindir(d.eski)), d.yeni === undefined ? null : JSON.stringify(arindir(d.yeni)), d.ip ?? null],
   );
 }
+
+/** Toplu kapsam işlemlerinde her kaydın izini tek SQL çağrısıyla, aynı arındırmayla yazar. */
+export async function denetimYazCoklu(q: Sorgulayici, kayitlar: readonly DenetimKaydi[]): Promise<void> {
+  if (!kayitlar.length) return;
+  const veriler = kayitlar.map((d) => ({ kullanici: d.kullanici, tablo: d.tablo, kayit_id: d.kayitId ?? 0,
+    islem: d.islem ?? "EKLE", olay: d.olay ?? null, eski: d.eski === undefined ? null : arindir(d.eski),
+    yeni: d.yeni === undefined ? null : arindir(d.yeni), ip: d.ip ?? null }));
+  await q.query(`INSERT INTO denetim_izi(kullanici,tablo,kayit_id,islem,olay,eski,yeni,ip)
+    SELECT kullanici,tablo,kayit_id,islem,olay,eski,yeni,ip FROM jsonb_to_recordset($1::jsonb)
+    AS x(kullanici text,tablo text,kayit_id bigint,islem text,olay text,eski jsonb,yeni jsonb,ip text)`, [JSON.stringify(veriler)]);
+}

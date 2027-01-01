@@ -1,4 +1,5 @@
 /** 40 Widget ID → React bileşen eşleme tablosu. */
+import { TasarimWidget } from "../TasarimWidget";
 import type { ReactNode } from "react";
 import type { AnaWidgetOgesi } from "../../../../../shared/api";
 import type { WidgetBaglami, WidgetId } from "../tipler";
@@ -11,6 +12,7 @@ import { BelgeStudyo, Gorevlerim, HizliIslemler, HizliNot, PersisAiHizli, SonDeg
 
 export function widgetIcerik(oge: AnaWidgetOgesi, b: WidgetBaglami): ReactNode {
   switch (oge.wid as WidgetId) {
+    case "tasarim": return <TasarimWidget oge={oge} b={b} />;
     case "kpi-personel": return <KpiPersonel oge={oge} b={b} />;
     case "kpi-maliyet": return <KpiMaliyet oge={oge} b={b} />;
     case "kpi-kilit": return <KpiKilit b={b} />;

@@ -310,6 +310,12 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("kimlik ve yetki — gerçek Postgr
     expect(kapat.durum).toBe(200);
     expect((await istek("PUT", `/api/bordro-donemleri/${donemA}`, { bearer: admin, govde: { surum: donem.surum, durum: "TASLAK" } })).durum).toBe(409);
     expect((await sql("SELECT count(*)::int n FROM denetim_izi WHERE olay='AY_KILITLENDI'"))[0].n).toBe(1);
+    // Eski HTTP ucu da aynı kilidi açmalı; yalnız dönem etiketini değiştirmek yeterli değildir.
+    expect((await sql("SELECT count(*)::int n FROM bordro_kisi_kilidi k JOIN personel p ON p.id=k.personel_id WHERE p.firma_id=$1 AND k.yil=2026 AND k.ay=1", [firmaA]))[0].n).toBeGreaterThan(0);
+    const ac = await istek("PUT", `/api/bordro-donemleri/${donemA}`, { bearer: admin, govde: { surum: kapat.json.surum, durum: "TASLAK" } });
+    expect(ac.durum).toBe(200);
+    expect((await sql("SELECT count(*)::int n FROM bordro_kisi_kilidi k JOIN personel p ON p.id=k.personel_id WHERE p.firma_id=$1 AND k.yil=2026 AND k.ay=1", [firmaA]))[0].n).toBe(0);
+    expect((await istek("PUT", `/api/bordro-donemleri/${donemA}`, { bearer: admin, govde: { surum: ac.json.surum, durum: "KİLİTLİ" } })).durum).toBe(200);
   });
 
   it("kilit modeli ayarlanabilir: desteklenmeyen model 501, süre ayardan okunur", async () => {

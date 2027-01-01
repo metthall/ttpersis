@@ -20,11 +20,14 @@ Durum etiketleri: **TAMAM** · **SÜRÜYOR** · **ÖNİZLEME** (yalnız ekran) �
 
 Ayrıca Ana Sayfa, Firmalar ve Çalışma Alanları vardır.
 
+Aylık Bordro'da **tek bordro kilidi** vardır: tüm firmalar, seçili firma, şube veya seçili kişiler. Kilitli kişinin yanında tablo, kart, SGK devri, ödeme takibi ve terminal görünümünde kilit simgesi bulunur. Kilitli hesaplar yeniden hesaplanmaz; yalnız açılan kapsam düzenlenebilir. Ayrıntı: [Bordro kilitleri](bordro-kilitleri.md).
+
 ## Durum özeti
 | Modül | Durum | Not |
 |---|---|---|
-| Ana Sayfa (Widget Bento Sistemi) | TAMAM | 12 sütunlu tam genişlik yoğun Bento ızgara, 7 kategoride 40 interaktif widget, 6 rol profili (Vitrin 40 dahil), sürükle-bırak, izinli boyut presetleri, `⚙️` karta özel ayarlar, PostgreSQL kullanıcı bazlı kayıt (`kullanici_ana_duzen`), tembel ve izin duyarlı `ozet:widgetVeri` RPC |
-| Aylık bordro, çift bordro, çıktılar, ikinci ödeme | TAMAM | Net→brüt motor, dönem kilidi, PDF/Excel çıktı |
+| Ana Sayfa (Widget Bento Sistemi) | TAMAM | 24 sütunlu tam genişlik yoğun Bento ızgara (25 px satır, 12 px boşluk; eski 12 sütunlu kayıtlar bir kez dönüştürülür), 7 kategoride 40 interaktif widget, 6 rol profili (Vitrin 40 dahil), Yeni tuval ile boş başlangıç ve adlandırılmış en fazla 12 kişisel ana ekran (yeniden adlandırma, tuval geçişlerinde widget ve notların korunması), sürükle-bırak (1200 px ve üzerinde serbest konum; orta ekran boyut kuralları masaüstü koordinatlarını ezmez), izinli boyut presetleri, `⚙️` karta özel ayarlar, PostgreSQL kullanıcı bazlı kayıt (`kullanici_ana_duzen`), tembel ve izin duyarlı `ozet:widgetVeri` RPC |
+| Widget Editörü | TAMAM | Ana Sayfa > Widget oluştur; ayrı tam ekran editör, 13 şablon ailesi ve 15 yetkili özet kaynağı; parçalı tasarımda sekme başına 12×12 iç ızgara, 24 bağımsız parça (değer, oran, halka, çubuk, rozet, mini grafik, metin), sürükleme/boyutlandırma ve klavye yerleşimi; parça başına veri, renk, yazı boyutu ve hizalama; Kilitlenen Firma ve Giriş/Çıkış örnekleri; sekmeler ve canlı önizleme; 2–24 sütun ve 3–40 dış yükseklik adımı; bağımsız kopya; Widget’larım kütüphanesinden doğrudan düzenleme, bütün kişisel tuval kullanımlarına yansıma, tekrar ekleme ve kalıcı silme. Ayrıntı: [Widget Editörü](widget-editoru.md) |
+| Aylık bordro, çift bordro, çıktılar, ikinci ödeme | TAMAM | Net→brüt motor, dönem kilidi, PDF/Excel çıktı. Excel: ödeme özeti + bordro ayrıntısı; net/brüt ödeme girişleri ve kesinti kalemleri ayrı sütunlarda, net ödenecek motor sonucundan. Web ve masaüstü ortak şablon: `packages/db/src/cikti-bordro-excel.ts`. Seçilen kişiler ve çift bordro satırları korunur; firmalar ayrı dosyalanır. Sabit başlık/sicil-ad, filtreye göre toplam ve TL biçimi vardır. |
 | Personel, Kişi Kartı, istihdam geçmişi | TAMAM | TC ile tekil Kişi Kartı; aynı kişi farklı SGK işyerinde eşzamanlı olabilir |
 | İzin, avans, BES, işten çıkış | TAMAM | Kıdem/ihbar varsayılanları AÇIK |
 | Tazminat (Hesap, Bordro, Yük) | TAMAM | Kıdem ve ihbar ücret bordrosundan ayrı; muhtasar ve finansa bağlı. Asgari istisna, icra kesintisi AÇIK |

@@ -7,6 +7,8 @@ import { jsonYanit, sayiParam } from "../http.js";
 import { firmaSuzgeci, HttpHatasi, izinVar, type Kimlik } from "../kimlik.js";
 import type { Rota } from "../sunucu.js";
 import { kilitSahibiMi, kilitYokHatasi } from "./kilit.js";
+import { islem } from "@bordro/db-pg";
+import { bordroGetir, kisiKilidiYaz } from "../bordro/servis.js";
 
 type Satir = Record<string, unknown>;
 
@@ -123,18 +125,24 @@ export const veriRotalari: Rota[] = [
       const g = await c.govde<{ surum?: number; durum?: string }>();
       if (!Number.isSafeInteger(g.surum)) throw new HttpHatasi(400, "surum-gerekli", "surum gerekli");
       if (g.durum !== "TASLAK" && g.durum !== "KİLİTLİ") throw new HttpHatasi(422, "gecersiz-durum", "durum TASLAK veya KİLİTLİ olmalı");
-      const d = (await c.db.query("SELECT d.id, s.firma_id, d.yil, d.ay, d.durum FROM bordro_donemi d JOIN sube s ON s.id=d.sube_id WHERE d.id=$1", [id])).rows[0];
+      const d = (await c.db.query("SELECT d.id, s.firma_id, d.sube_id, d.yil, d.ay, d.durum FROM bordro_donemi d JOIN sube s ON s.id=d.sube_id WHERE d.id=$1", [id])).rows[0];
       if (!d) throw new HttpHatasi(404, "bulunamadi");
       c.firmaKontrol(Number(d.firma_id));
       if (!(await kilitSahibiMi(c.db, c.kimlik!, Number(d.firma_id), d.yil, d.ay))) throw kilitYokHatasi(Number(d.firma_id), [[d.yil, d.ay]], "Önce dönem düzenleme kilidini alın");
-      const r = await c.db.query(
-        "UPDATE bordro_donemi SET durum=$3, kilit_zamani = CASE WHEN $3='KİLİTLİ' THEN now() ELSE NULL END WHERE id=$1 AND surum=$2 RETURNING surum", [id, g.surum, g.durum]);
-      if (!r.rowCount) {
-        const guncel = (await c.db.query("SELECT surum FROM bordro_donemi WHERE id=$1", [id])).rows[0]?.surum;
-        throw new HttpHatasi(409, "surum-cakismasi", "Kayıt başkası tarafından değiştirilmiş", { guncelSurum: guncel });
-      }
-      await denetimYaz(c.db, { kullanici: c.kimlik!.kullaniciAdi, tablo: "bordro_donemi", kayitId: id, islem: "GÜNCELLE", olay: g.durum === "KİLİTLİ" ? "AY_KILITLENDI" : "AY_ACILDI", eski: { durum: d.durum }, yeni: { durum: g.durum }, ip: c.ip });
-      jsonYanit(c.yanit, 200, { surum: r.rows[0].surum });
+      const surum = await islem(c.db, async (q) => {
+        await q.query("SELECT pg_advisory_xact_lock($1,$2)", [Number(d.firma_id), d.yil * 12 + d.ay]);
+        const eski = (await q.query("SELECT surum,durum FROM bordro_donemi WHERE id=$1 FOR UPDATE", [id])).rows[0];
+        if (!eski || Number(eski.surum) !== g.surum) throw new HttpHatasi(409, "surum-cakismasi", "Kayıt başkası tarafından değiştirilmiş", { guncelSurum: eski?.surum });
+        const satirlar = (await bordroGetir(q, Number(d.firma_id), d.yil, d.ay)).satirlar.filter((s) => s.subeId === Number(d.sube_id));
+        const idler = [...new Set(satirlar.map((s) => s.personelId))];
+        if (!idler.length) throw new HttpHatasi(422, "personel-yok", "Bu dönemde kilit uygulanacak bordro yok");
+        await kisiKilidiYaz(q, c.kimlik!.kullaniciAdi, c.ip, Number(d.firma_id), d.yil, d.ay, idler, g.durum === "KİLİTLİ");
+        // Kişi işaretleri değişse de eski HTTP sözleşmesinin sürüm sayacı ilerler.
+        const yeni = (await q.query("UPDATE bordro_donemi SET kilit_zamani=kilit_zamani WHERE id=$1 RETURNING surum", [id])).rows[0];
+        await denetimYaz(q, { kullanici: c.kimlik!.kullaniciAdi, tablo: "bordro_donemi", kayitId: id, islem: "GÜNCELLE", olay: g.durum === "KİLİTLİ" ? "AY_KILITLENDI" : "AY_ACILDI", eski: { durum: eski.durum }, yeni: { durum: g.durum, firmaId: Number(d.firma_id), yil: d.yil, ay: d.ay, personelIdler: idler }, ip: c.ip });
+        return yeni.surum;
+      });
+      jsonYanit(c.yanit, 200, { surum });
     },
   },
 ];

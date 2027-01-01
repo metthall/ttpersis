@@ -11,6 +11,7 @@
 - **Açmak / kapatmak:** menü 9 > 11 / 9 > 12 (yönetici; `IK GENEL` oturumu ve Drive uygulaması açıkken). Drive klasörü kendiliğinden bulunur; farklı bir yer için `TT_DRIVE_KLASOR` (`config.md`).
 - **Sınır:** görev dosyayı Drive klasörüne koyar, buluta yüklemeyi Drive uygulaması yapar; yüklemenin bittiği buradan ölçülemez. İlk açılışta drive.google.com'dan gözle denetlenir.
 - **Durum:** `backups\drive-durum.json`. Kopya 48 saat yenilenmezse menü 1 ve programdaki genel durum uyarır.
+- **Yerel test:** `apps/server/test/drive-kopya.test.ts`, uydurma dosyaları geçici klasörler arasında Windows PowerShell 5.1 ile kopyalar. Alt süreç `PSModulePath` değerini kendi varsayılanından oluşturur; PowerShell 7 modülleri miras alınarak `Get-FileHash` komutunun gizlenmesi engellenir. Gerçek Drive'a ve sunucu ayarlarına başvurulmaz.
 - NAS kopyası ertelendi. Yedek, NAS'taki İK/işe alım paylaşımlarına **konmaz**; ayrı paylaşım ve ayrı yedek kullanıcısı gerekirse sonra açılır.
 - Uyarı: son yedek çok eskiyse uyarı **yalnız ekranda** (menü 1 Durum, yönetim sayfası > Sunucu ve Genel durum) görünür; e-posta/Telegram sonra (`baglantilar.md`).
 

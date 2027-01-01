@@ -13,8 +13,9 @@ import { CIKISLAR_PG } from "@bordro/db/tazminat-saf";
 import { sgkAnahtari } from "@bordro/db/sgk-devir";
 import { kurusa, kurustan } from "@bordro/db/para";
 import type { BordroDonemi, BordroSatiri, DonemDurumu, PuantajGirdi, PuantajKaydi, SgkBakiye, SgkDevirOzeti } from "@bordro/db/tipler";
+import type { BordroKilitHedefi } from "@bordro/db/tipler";
 import { D, parametre, r2, type BordroSonuc, type IcraDosyasi } from "@bordro/motor";
-import { denetimYaz } from "../denetim.js";
+import { denetimYaz, denetimYazCoklu, type DenetimKaydi } from "../denetim.js";
 import { odemeKilitKontrol } from "./odeme.js";
 import { HttpHatasi } from "../kimlik.js";
 import {
@@ -241,6 +242,7 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
   const dl = await donemler(q, firmaId, yil, ay);
   const kilitli = dl.some((d) => d.durum === "KİLİTLİ");
   const kayitli = await kayitliSatirlar(q, firmaId, yil, ay);
+  const kisiKilitli = new Set(await kisiKilitleri(q, firmaId, yil, ay));
   let ps = await personeller(q, firmaId, yil, ay, [...[...kayitli.values()].map((k) => k.personel_id), ...(deneme ? [deneme.personelId] : [])]);
   if (kisi !== undefined) {
     const kisiId = b.kisiler.get(kisi)?.kisi_id ?? null;
@@ -249,18 +251,19 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
     for (const [a, k] of kayitli) if (!ilgili(Number(k.personel_id))) kayitli.delete(a);
   }
   const satirlar: SatirCikti[] = [];
-  if (kilitli) {
+  if (kilitli || kisiKilitli.size) {
     const anahtarla = new Map(ps.map((p) => [satirAnahtari(p.id, p.istihdam_id), p]));
     for (const [anahtar, k] of kayitli) {
+      if (!kilitli && !kisiKilitli.has(Number(k.personel_id))) continue;
       const p = anahtarla.get(anahtar) ?? ps.find((x) => x.id === Number(k.personel_id))!;
       const g = k.girdi;
       const subeId = dl.find((d) => d.id === k.donem_id)?.sube_id ?? p.sube_id;
       const sube = b.subeler.get(subeId);
       const lok = g.lokasyonId !== undefined ? g.lokasyonId : (p.lokasyon_id ?? null);
       satirlar.push({
-        personelId: p.id, sicilNo: p.sicil_no ?? null, istihdamId: k.istihdam_id == null ? null : Number(k.istihdam_id), anahtar, ad: p.ad, soyad: p.soyad, subeId, subeKodu: sube?.kod ?? "", subeAdi: sube ? sube.ad : "",
+        personelId: p.id, kilitli: true, sicilNo: p.sicil_no ?? null, istihdamId: k.istihdam_id == null ? null : Number(k.istihdam_id), anahtar, ad: p.ad, soyad: p.soyad, subeId, subeKodu: sube?.kod ?? "", subeAdi: sube ? sube.ad : "",
         lokasyonId: lok, lokasyonAdi: lok ? (b.lokasyonlar.get(lok) ?? "") : "",
-        grup: g.grup ?? p.grup, ucretKurus: g.puantaj.ucretKurus ?? p.ucret_kurus, tahakkukSekli: p.tahakkuk_sekli, ucretSekli: g.puantaj.ucretSekli ?? p.ucret_sekli,
+        grup: g.grup ?? p.grup, ucretKurus: g.ucretKurus ?? g.puantaj.ucretKurus ?? p.ucret_kurus, tahakkukSekli: g.tahakkukSekli ?? p.tahakkuk_sekli, ucretSekli: g.ucretSekli ?? g.puantaj.ucretSekli ?? p.ucret_sekli,
         iseGiris: p.ise_giris, istenCikis: p.isten_cikis, cikisNedeni: p.cikis_nedeni, puantaj: g.puantaj, kayitli: true,
         devirMatrah: g.devirMatrah, auDevirMatrah: g.auDevirMatrah, devirKaynagi: g.devirKaynagi,
         sgkDevir: k.sgk_devir ?? undefined,
@@ -269,7 +272,9 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
         sonuc: maliyetiTazele(k.sonuc), hata: null, kayitSurum: Number(k.surum),
       });
     }
-  } else {
+  }
+  if (!kilitli) {
+    const donmus = new Map(satirlar.map((s) => [s.anahtar, s]));
     let onceki = null as { id: number; kisiId: number | null; subeId: number; ayIci: AyIciOnceki | null } | null;
     let islenen = 0;
     for (const kart of ps) {
@@ -281,6 +286,18 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
       const ayniKisiFarkliKayit: boolean = p.kisi_id != null && onceki?.kisiId === p.kisi_id && onceki.id !== p.id && onceki.subeId === p.sube_id;
       const ayIci = (p.ay_ici_onceki && onceki?.id === p.id) || ayniKisiFarkliKayit ? onceki!.ayIci : null;
       const k = kayitli.get(satirAnahtari(p.id, p.istihdam_id));
+      const sabit = donmus.get(satirAnahtari(p.id, p.istihdam_id));
+      if (sabit) {
+        const s = sabit.sonuc!;
+        onceki = { id: p.id, kisiId: p.kisi_id ?? null, subeId: p.sube_id, ayIci: ayIciOnceki({ asgariIstisna: s.asgariIstisna, devirMatrahSonra: s.devirMatrahSonra, tazminat: s.tazminat }, sabit, yil, ay, ayIci) };
+        continue;
+      }
+      if (kisiKilitli.has(p.id) && !k) {
+        const { satir } = satirHesapla(b, p, kayitliPuantaj(p, k, yil, ay), false, ayIci);
+        satirlar.push({ ...satir, kilitli: true, sonuc: null, hata: "Kilitli bordronun kayıtlı hesabı yok. Bordro kilidini yeniden uygulayın.", kayitSurum: null });
+        onceki = null;
+        continue;
+      }
       if (p.ay_ici_onceki && !ayIci) {
         const { satir } = satirHesapla(b, { ...p, ay_ici_onceki: false }, kayitliPuantaj(p, k, yil, ay), !!k);
         satirlar.push({ ...satir, sonuc: null, hata: "Aynı ayın önceki dönem satırı hesaplanamadı; önce onu düzeltin.", kayitSurum: k ? Number(k.surum) : null });
@@ -288,7 +305,7 @@ export async function bordroGetir(q: Sorgulayici, firmaId: number, yil: number, 
       }
       const puantaj = kayitliPuantaj(p, k, yil, ay);
       const { satir, sonuc } = satirHesapla(b, p, denenen ? deneme.puantaj(puantaj) : puantaj, !!k, ayIci);
-      satirlar.push({ ...satir, kayitSurum: k ? Number(k.surum) : null });
+      satirlar.push({ ...satir, kilitli: kisiKilitli.has(p.id), kayitSurum: k ? Number(k.surum) : null });
       onceki = { id: p.id, kisiId: p.kisi_id ?? null, subeId: p.sube_id, ayIci: ayIciOnceki(sonuc, satir, yil, ay, ayIci) };
     }
     if (!b.subeler.size) b.uyarilar.add("Firmanın şubesi yok.");
@@ -396,6 +413,7 @@ async function satirYaz(q: Sorgulayici, kullanici: string, ip: string | null, es
   if (eski && eski.donem_id !== donemId) await q.query("DELETE FROM bordro_satiri WHERE id = $1", [eski.id]);
   const girdi: KayitliGirdi = {
     puantaj: satir.puantaj, devirMatrah: satir.devirMatrah, auDevirMatrah: satir.auDevirMatrah, devirKaynagi: satir.devirKaynagi,
+    ucretKurus: satir.ucretKurus, ucretSekli: satir.ucretSekli, tahakkukSekli: satir.tahakkukSekli,
     izin: satir.izin, otomatikGun: satir.otomatikGun, avansKurus: satir.avansKurus, tekrar: satir.tekrar, icra: satir.icra ?? {},
     istisnaGunu: satir.istisnaGunu, lokasyonId: satir.lokasyonId, grup: satir.grup,
   };
@@ -434,25 +452,70 @@ async function satirYaz(q: Sorgulayici, kullanici: string, ip: string | null, es
 export async function kisiKilitleri(q: Sorgulayici, firmaId: number, yil: number, ay: number): Promise<number[]> {
   return (await q.query<{ personel_id: string | number }>(
     `SELECT k.personel_id FROM bordro_kisi_kilidi k JOIN personel p ON p.id = k.personel_id JOIN sube s ON s.id = p.sube_id
-      WHERE s.firma_id = $1 AND k.yil = $2 AND k.ay = $3 ORDER BY k.personel_id`, [firmaId, yil, ay])).rows.map((r) => Number(r.personel_id));
+      WHERE s.firma_id = $1 AND k.yil = $2 AND k.ay = $3
+      UNION SELECT b.personel_id FROM bordro_satiri b JOIN bordro_donemi d ON d.id=b.donem_id JOIN sube s ON s.id=d.sube_id
+      WHERE s.firma_id=$1 AND d.yil=$2 AND d.ay=$3 AND d.puantaj_no=1 AND d.durum='KİLİTLİ' ORDER BY personel_id`, [firmaId, yil, ay])).rows.map((r) => Number(r.personel_id));
 }
 
-/** Seçili kişileri bu ay için kilitler / açar (ay kilidinden bağımsız; yalnız o kişinin puantaj yazımını kapatır). */
-export function kisiKilidi(havuz: Havuz, kullanici: string, ip: string | null, firmaId: number, yil: number, ay: number, personelIdler: readonly number[], kilitle: boolean): Promise<void> {
-  return islem(havuz, async (q) => {
-    for (const id of new Set(personelIdler)) {
-      const var_ = (await q.query("SELECT 1 FROM personel p JOIN sube s ON s.id = p.sube_id WHERE p.id = $1 AND s.firma_id = $2", [id, firmaId])).rows[0];
-      if (!var_) throw new HttpHatasi(404, "bulunamadi", `Personel #${id} bu firmada yok`);
-      if (kilitle) await q.query("INSERT INTO bordro_kisi_kilidi (personel_id, yil, ay, kullanici) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [id, yil, ay, kullanici]);
-      else await q.query("DELETE FROM bordro_kisi_kilidi WHERE personel_id = $1 AND yil = $2 AND ay = $3", [id, yil, ay]);
-      await denetimYaz(q, { kullanici, tablo: "bordro_kisi_kilidi", kayitId: id, islem: "GÜNCELLE", olay: kilitle ? "KISI_KILITLENDI" : "KISI_KILIDI_ACILDI", eski: { kilitli: !kilitle }, yeni: { kilitli: kilitle, yil, ay }, ip });
+/** Tüm kapsamlar aynı kişi-ay bordro kilidini kullanır; dar kapsam açılırken diğer kayıtlar dondurulmuş kalır. */
+export function kisiKilidi(havuz: Havuz, kullanici: string, ip: string | null, firmaId: number, yil: number, ay: number, personelIdler: BordroKilitHedefi, kilitle: boolean): Promise<void> {
+  return islem(havuz, (q) => kisiKilidiYaz(q, kullanici, ip, firmaId, yil, ay, personelIdler, kilitle)).catch(hataCevir);
+}
+
+/** Çağıran işlemin içinde, dönem sürüm kontrolü yapan eski HTTP ucu da aynı motoru kullanır. */
+export async function kisiKilidiYaz(q: Sorgulayici, kullanici: string, ip: string | null, firmaId: number, yil: number, ay: number, personelIdler: BordroKilitHedefi, kilitle: boolean): Promise<void> {
+    await q.query("SELECT pg_advisory_xact_lock($1,$2)", [firmaId, yil * 12 + ay]);
+    const once = await bordroGetir(q, firmaId, yil, ay);
+    const kapsam = "kapsam" in personelIdler ? personelIdler : null;
+    if (kapsam?.kapsam === "SUBE" && !(await q.query("SELECT 1 FROM sube WHERE id=$1 AND firma_id=$2", [kapsam.subeId, firmaId])).rowCount) throw new HttpHatasi(404, "bulunamadi", "Şube bu firmada bulunamadı");
+    const idler = [...new Set(kapsam ? once.satirlar.filter((s) => kapsam.kapsam === "FIRMA" || s.subeId === kapsam.subeId).map((s) => s.personelId) : personelIdler as readonly number[])];
+    if (!idler.length) throw new HttpHatasi(422, "personel-yok", "Bu kapsamda kilit uygulanacak bordro yok");
+    const kartlar = (await q.query("SELECT id FROM personel WHERE firma_id=$1 AND id=ANY($2::bigint[])", [firmaId, idler])).rows;
+    if (kartlar.length !== idler.length) throw new HttpHatasi(404, "bulunamadi", "Seçili kişiler bu firmada bulunamadı");
+    const onceHesaplar = await kayitliSatirlar(q, firmaId, yil, ay);
+    if (idler.some((id) => !once.satirlar.some((s) => s.personelId === id))) throw new HttpHatasi(404, "bulunamadi", "Seçili kişinin bu ay bordrosu yok");
+    const eskiKilitler = new Set(await kisiKilitleri(q, firmaId, yil, ay));
+    if (idler.every((id) => eskiKilitler.has(id) === kilitle) && (!kilitle || once.satirlar.filter((s) => idler.includes(s.personelId)).every((s) => s.kayitli))) return;
+    // Firma kilidinden tek kişi/şube açılırsa üst kilidi kişi kilitlerine ayır; hesaplara dokunma.
+    if ((await donemler(q, firmaId, yil, ay)).some((d) => d.durum === "KİLİTLİ")) {
+      await q.query("INSERT INTO bordro_kisi_kilidi (personel_id,yil,ay,kullanici) SELECT id,$2,$3,$4 FROM unnest($1::bigint[]) id ON CONFLICT DO NOTHING", [[...eskiKilitler], yil, ay, kullanici]);
+      for (const d of await donemler(q, firmaId, yil, ay)) {
+        if (d.durum !== "KİLİTLİ") continue;
+        await q.query("UPDATE bordro_donemi SET durum='TASLAK',kilit_zamani=NULL WHERE id=$1", [d.id]);
+        await denetimYaz(q, { kullanici, tablo: "bordro_donemi", kayitId: d.id, islem: "GÜNCELLE", olay: "KILIT_KAPSAMI_AYRILDI", eski: { durum: d.durum }, yeni: { durum: "TASLAK", yil, ay }, ip });
+      }
     }
-  }).catch(hataCevir);
+    if (kilitle) {
+      await odemeKilitKontrol(q, firmaId, yil, ay, idler);
+      const yazilacak = once.satirlar.filter((s) => idler.includes(s.personelId) && (!s.kilitli || !s.kayitli));
+      if (yazilacak.some((s) => s.hata && (!s.kilitli || s.kayitli))) throw new HttpHatasi(422, "hesap-hatasi", "Seçili bordrolarda hesap hatası var; önce düzeltin");
+      const onar = [...new Set(yazilacak.map((s) => s.personelId))];
+      if (onar.length) await q.query("DELETE FROM bordro_kisi_kilidi WHERE yil=$1 AND ay=$2 AND personel_id=ANY($3::bigint[])", [yil, ay, onar]);
+      if (yazilacak.length) await puantajYaz(q, kullanici, ip, firmaId, yil, ay, yazilacak.map((s) => ({ personelId: s.personelId, istihdamId: s.istihdamId, puantaj: s.puantaj, surum: s.kayitSurum })), true);
+    }
+    const sonraHesaplar = await kayitliSatirlar(q, firmaId, yil, ay);
+    if (kilitle) await q.query("INSERT INTO bordro_kisi_kilidi (personel_id,yil,ay,kullanici) SELECT id,$2,$3,$4 FROM unnest($1::bigint[]) id ON CONFLICT DO NOTHING", [idler, yil, ay, kullanici]);
+    else await q.query("DELETE FROM bordro_kisi_kilidi WHERE personel_id=ANY($1::bigint[]) AND yil=$2 AND ay=$3", [idler, yil, ay]);
+    const izler: DenetimKaydi[] = [];
+    for (const id of idler) {
+      if (eskiKilitler.has(id) === kilitle) continue;
+      izler.push({ kullanici, tablo: "bordro_kisi_kilidi", kayitId: id, islem: "GÜNCELLE", olay: kilitle ? "BORDRO_KILITLENDI" : "BORDRO_KILIDI_ACILDI",
+        eski: { firmaId, kilitli: eskiKilitler.has(id), hesaplar: [...onceHesaplar.values()].filter((s) => Number(s.personel_id) === id).map((s) => ({ girdi: s.girdi, sonuc: s.sonuc })) },
+        yeni: { firmaId, kilitli: kilitle, yil, ay, hesaplar: [...sonraHesaplar.values()].filter((s) => Number(s.personel_id) === id).map((s) => ({ girdi: s.girdi, sonuc: s.sonuc })) }, ip });
+    }
+    await denetimYazCoklu(q, izler);
+    const kalan = new Set(await kisiKilitleri(q, firmaId, yil, ay));
+    const hepsiKilitli = once.satirlar.length > 0 && once.satirlar.every((s) => kalan.has(s.personelId));
+    if (hepsiKilitli) for (const d of await donemler(q, firmaId, yil, ay)) {
+      await q.query("UPDATE bordro_donemi SET durum='KİLİTLİ',kilit_zamani=COALESCE(kilit_zamani,now()) WHERE id=$1", [d.id]);
+      await denetimYaz(q, { kullanici, tablo: "bordro_donemi", kayitId: d.id, islem: "GÜNCELLE", olay: "BORDRO_TAMAMI_KILITLI", eski: { durum: d.durum }, yeni: { durum: "KİLİTLİ", yil, ay }, ip });
+    }
 }
 
 export interface PuantajYazKaydi extends PuantajKaydi { surum?: number | null }
 
 export async function puantajYaz(q: Sorgulayici, kullanici: string, ip: string | null, firmaId: number, yil: number, ay: number, kayitlar: ReadonlyArray<PuantajYazKaydi>, surumKontrolu: boolean): Promise<SatirCikti[]> {
+  await q.query("SELECT pg_advisory_xact_lock($1,$2)", [firmaId, yil * 12 + ay]);
   if ((await donemler(q, firmaId, yil, ay)).some((d) => d.durum === "KİLİTLİ")) throw new HttpHatasi(409, "ay-kilitli", `${ay}/${yil} bordrosu kilitli; değişiklik için önce kilidi açın.`);
   const kk = new Set(await kisiKilitleri(q, firmaId, yil, ay));
   const kilitliKisi = kayitlar.find((k) => kk.has(k.personelId));
@@ -475,6 +538,7 @@ export async function puantajYaz(q: Sorgulayici, kullanici: string, ip: string |
   const kisiler = new Set(kayitlar.map((k) => k.personelId));
   const girilenKisiIdler = new Set(ps.filter((p) => kisiler.has(p.id) && p.kisi_id != null).map((p) => p.kisi_id!));
   for (const p of ps) if (p.kisi_id != null && girilenKisiIdler.has(p.kisi_id)) kisiler.add(p.id);
+  const donmus = kk.size ? new Map((await bordroGetir(q, firmaId, yil, ay)).satirlar.filter((s) => s.kilitli).map((s) => [s.anahtar, s])) : new Map<string, SatirCikti>();
   const sonuc = new Map<string, SatirCikti>();
   let onceki = null as { id: number; kisiId: number | null; subeId: number; ayIci: AyIciOnceki | null; yazildi: boolean } | null;
   for (const p of ps) {
@@ -484,6 +548,14 @@ export async function puantajYaz(q: Sorgulayici, kullanici: string, ip: string |
     const ayIci: AyIciOnceki | null = (p.ay_ici_onceki && onceki?.id === p.id) || ayniKisiFarkliKayit ? onceki!.ayIci : null;
     const yeni = girilen.get(anahtar);
     const eski = kayitli.get(anahtar);
+    if (!yeni && kk.has(p.id) && eski) {
+      if ((p.ay_ici_onceki || ayniKisiFarkliKayit) && onceki?.yazildi) throw new HttpHatasi(409, "kisi-kilitli", "Bağlı bordro satırı kilitli; önce kilidini açın.");
+      const sabit = donmus.get(anahtar);
+      if (!sabit?.sonuc) throw new HttpHatasi(409, "kisi-kilitli", "Kilitli bordronun kayıtlı hesabı bulunamadı");
+      const s = sabit.sonuc;
+      onceki = { id: p.id, kisiId: p.kisi_id ?? null, subeId: p.sube_id, ayIci: ayIciOnceki({ asgariIstisna: s.asgariIstisna, devirMatrahSonra: s.devirMatrahSonra, tazminat: s.tazminat }, sabit, yil, ay, ayIci), yazildi: false };
+      continue;
+    }
     let beklenen: number | null = null;
     if (yeni && eski && surumKontrolu) {
       if (!Number.isSafeInteger(yeni.surum)) throw new HttpHatasi(400, "surum-gerekli", "Kayıtlı satırı güncellemek için surum gerekli");
@@ -502,6 +574,7 @@ export async function puantajYaz(q: Sorgulayici, kullanici: string, ip: string |
     const yaz: boolean = !!yeni || ((p.ay_ici_onceki || ayniKisiFarkliKayit) && !!onceki?.yazildi && (!!eski || !!ayIci?.sgkKalan.length));
     let yeniSurum = eski ? Number(eski.surum) : null;
     if (yaz) {
+        if (kk.has(p.id)) throw new HttpHatasi(409, "kisi-kilitli", "Bağlı bordro satırı kilitli; önce kilidini açın.");
       if (!s) throw new HttpHatasi(422, "hesap-hatasi", `${p.ad} ${p.soyad}: ${satir.hata}`);
       yeniSurum = await satirYaz(q, kullanici, ip, eski, satir, s, yil, ay, yeni ? beklenen : null);
     }
@@ -520,6 +593,7 @@ export function puantajKaydet(havuz: Havuz, kullanici: string, ip: string | null
 /** Ayı kilitler: sırayla (önceki aylar kilitli olmalı); satırlar güncel haliyle yeniden hesaplanıp yazılır. */
 export async function donemKilitle(havuz: Havuz, kullanici: string, ip: string | null, firmaId: number, yil: number, ay: number): Promise<void> {
   await islem(havuz, async (q) => {
+    await q.query("SELECT pg_advisory_xact_lock($1,$2)", [firmaId, yil * 12 + ay]);
     if ((await donemler(q, firmaId, yil, ay)).some((d) => d.durum === "KİLİTLİ")) throw new HttpHatasi(409, "ay-kilitli", "Bu ay zaten kilitli");
     const once = (await q.query<{ yil: number; ay: number }>(
       `SELECT d.yil, d.ay FROM bordro_donemi d JOIN sube s ON s.id = d.sube_id
@@ -530,7 +604,8 @@ export async function donemKilitle(havuz: Havuz, kullanici: string, ip: string |
     if (!g.satirlar.length) throw new HttpHatasi(422, "personel-yok", "Bu ayda bordrosu hesaplanacak personel yok");
     const hatali = g.satirlar.find((s) => s.hata);
     if (hatali) throw new HttpHatasi(422, "hesap-hatasi", `${hatali.ad} ${hatali.soyad}: ${hatali.hata}`);
-    await puantajYaz(q, kullanici, ip, firmaId, yil, ay, g.satirlar.map((s) => ({ personelId: s.personelId, istihdamId: s.istihdamId, puantaj: s.puantaj })), false);
+    const acik = g.satirlar.filter((s) => !s.kilitli);
+    if (acik.length) await puantajYaz(q, kullanici, ip, firmaId, yil, ay, acik.map((s) => ({ personelId: s.personelId, istihdamId: s.istihdamId, puantaj: s.puantaj })), false);
     for (const d of await donemler(q, firmaId, yil, ay)) {
       await q.query("UPDATE bordro_donemi SET durum = 'KİLİTLİ', kilit_zamani = now() WHERE id = $1", [d.id]);
       await denetimYaz(q, { kullanici, tablo: "bordro_donemi", kayitId: d.id, islem: "GÜNCELLE", olay: "AY_KILITLENDI", eski: { durum: "TASLAK" }, yeni: { durum: "KİLİTLİ", yil, ay }, ip });
@@ -540,6 +615,7 @@ export async function donemKilitle(havuz: Havuz, kullanici: string, ip: string |
 
 export async function donemKilidiAc(havuz: Havuz, kullanici: string, ip: string | null, firmaId: number, yil: number, ay: number): Promise<void> {
   await islem(havuz, async (q) => {
+    await q.query("SELECT pg_advisory_xact_lock($1,$2)", [firmaId, yil * 12 + ay]);
     const sonra = (await q.query<{ yil: number; ay: number }>(
       `SELECT d.yil, d.ay FROM bordro_donemi d JOIN sube s ON s.id = d.sube_id
         WHERE s.firma_id = $1 AND d.durum = 'KİLİTLİ' AND d.yil * 100 + d.ay > $2 ORDER BY d.yil DESC, d.ay DESC LIMIT 1`, [firmaId, yil * 100 + ay])).rows[0];
@@ -550,6 +626,9 @@ export async function donemKilidiAc(havuz: Havuz, kullanici: string, ip: string 
       await q.query("UPDATE bordro_donemi SET durum = 'TASLAK', kilit_zamani = NULL WHERE id = $1", [d.id]);
       await denetimYaz(q, { kullanici, tablo: "bordro_donemi", kayitId: d.id, islem: "GÜNCELLE", olay: "AY_KILIDI_ACILDI", eski: { durum: "KİLİTLİ" }, yeni: { durum: "TASLAK", yil, ay }, ip });
     }
+    const kisiler = await kisiKilitleri(q, firmaId, yil, ay);
+    await q.query("DELETE FROM bordro_kisi_kilidi WHERE yil=$1 AND ay=$2 AND personel_id=ANY($3::bigint[])", [yil, ay, kisiler]);
+    for (const id of kisiler) await denetimYaz(q, { kullanici, tablo: "bordro_kisi_kilidi", kayitId: id, islem: "GÜNCELLE", olay: "BORDRO_KILIDI_ACILDI", eski: { kilitli: true }, yeni: { kilitli: false, yil, ay }, ip });
   }).catch(hataCevir);
 }
 

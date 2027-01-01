@@ -163,7 +163,7 @@ export function Pano({ ekran, b, odakta, gorunur, geri, odakAl, genelIslemler }:
   const zincir = useRef<Promise<unknown>>(Promise.resolve());
   const duzBasla = (metin?: string) => {
     const k = kolonlar[kol];
-    if (!k?.duz || !satir || b.salt) return false;
+    if (!k?.duz || !satir || b.salt || k.duzAcik?.(satir) === false) return false;
     setDuzen(metin ?? k.duzMetin?.(satir) ?? hucreMetni(k.d(satir), k.t).replace(/^-$/, ""));
     return true;
   };
@@ -177,7 +177,7 @@ export function Pano({ ekran, b, odakta, gorunur, geri, odakAl, genelIslemler }:
       const v = veriRef.current;
       const r = v?.satirlar.find((x) => s.anahtar(x) === anahtar);
       const k = (typeof s.kolonlar === "function" ? s.kolonlar(v?.ek, v?.satirlar ?? []) : s.kolonlar).find((x) => x.b === ad);
-      if (!r || !k?.duz) return;
+      if (!r || !k?.duz || k.duzAcik?.(r) === false) return;
       setMesgul(true);
       try { await k.duz(r, metin.trim()); await yukle(); b.arac.ileti(`${ad} kaydedildi.`, "iyi"); } catch (e) { b.arac.ileti(hataMesaji(e), "hata"); await yukle(); } finally { setMesgul(false); }
     });
@@ -321,7 +321,7 @@ export function Pano({ ekran, b, odakta, gorunur, geri, odakAl, genelIslemler }:
                     const k = kolonlar[c]!;
                     const stil = { width: `${gen[c]}ch`, textAlign: sagaYasli(k.t) ? "right" : "left" } as const;
                     if (im && c === kol && duzen !== null) return <Giris key={c} stil={stil} ilk={duzen} />;
-                    return <span key={c} role="gridcell" style={stil} data-renk={k.renk?.(r)} data-kol={(im && c === kol) || undefined} data-duz={(k.duz && !b.salt) || undefined} onMouseDown={() => setKolon(c)}>{hucreler[ri]![c]}</span>;
+                    return <span key={c} role="gridcell" style={stil} data-renk={k.renk?.(r)} data-kol={(im && c === kol) || undefined} data-duz={(k.duz && !b.salt && k.duzAcik?.(r) !== false) || undefined} onMouseDown={() => setKolon(c)}>{hucreler[ri]![c]}</span>;
                   })}
                 </div>
               );

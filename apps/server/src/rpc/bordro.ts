@@ -98,7 +98,7 @@ export const bordroKanallari = {
 
   async kisiKilidi(db: Havuz, k: Kimlik, args: unknown[], ip: string | null) {
     const { firmaId, yil, ay } = dogrula(donemSema, { firmaId: args[0], yil: args[1], ay: args[2] });
-    const idler = dogrula(z.array(z.number().int().positive()).min(1).max(2000), args[3]);
+    const idler = dogrula(z.union([z.array(z.number().int().positive()).min(1).max(2000), z.object({ kapsam: z.literal("FIRMA") }).strict(), z.object({ kapsam: z.literal("SUBE"), subeId: z.number().int().positive() }).strict()]), args[3]);
     const kilitle = dogrula(z.boolean(), args[4]);
     yetki(k, "bordro.kilitle", firmaId);
     await kilitGerekli(db, k, firmaId, yil, ay);

@@ -246,3 +246,15 @@ Yalnız PG. Persis AI merkezi şablon kütüphanesi: `ai_sablon` tablosu (6 biç
 
 ## 0100 ana_sayfa_duzen
 Yalnız PG. Kullanıcıya özel Ana Sayfa widget düzeni: `kullanici_ana_duzen` tablosu (profil, `JSONB` widget dizisi ≤ 64 KB, kişisel yapışkan not ≤ 4000 kr., salt okunur SQL rolüne kapalı). Kullanan: `apps/server/src/rpc/ana-widget.ts`, `apps/desktop/src/renderer/src/sayfalar/AnaSayfa.tsx`.
+
+## 0102 — Widget Kütüphanesi
+
+Yalnız PG. `kullanici_widget_tasarimi`: kullanıcıya özel kalıcı widget tasarımları; mevcut özel kartları kaybetmeden kopyalama, kalıcı silmede içeriği temizleme ve eski sekmeden yeniden kaydı engelleme. Kanal: `ozet:widgetTamamenSil`; mevcut düzen kayıtları aynı işlem kilidini kullanır.
+
+## 0103 — Widget tasarım kısıtları
+
+0102 özeti korunarak ek CHECK: başlık kırpılmış olmalı, sekme sayısı 1–8. Tekrar çalıştırılabilir ADD CONSTRAINT; mevcut tasarım içeriği değiştirilmez.
+
+## 0104 — Belge şablonu Türkçe ad tekilliği
+
+Yalnız PG. `belge_okuma_sablonu.ad` üzerinde NFC/kırpma ve Türkçe harf eşitliğini `locale=C` altında da sağlayan ek UNIQUE indeks. Eski indeks ve kayıtlar değişmez. Mevcut çift adlar varsa göç veri değiştirmeden durur; adların kullanıcı kararıyla ayrıştırılması gerekir.

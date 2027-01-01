@@ -11,6 +11,8 @@ import { KATALOG_KODLARI, katalogEsitle } from "../src/yetki/katalog.js";
 import { hazirRoller, hazirRolleriKur } from "../src/yetki/hazir-roller.js";
 import { TABLOLAR } from "../src/rpc/kayit.js";
 import { YAZMA_KANALLARI } from "../../desktop/src/shared/api.js";
+import { yeniTasarim } from "../../desktop/src/shared/widget-tasarim.js";
+import { rolIzinleri } from "./yetki-yardimci.js";
 
 envYukle(new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const AYAR = { ...VARSAYILAN_AYAR, scryptN: 1024, ipLimit: 100000 };
@@ -58,6 +60,10 @@ describe("hazır roller (veritabanı gerekmez)", () => {
   });
   it("performans notu ve yedekleme planı yalnız personeli yöneten hazır rollerde", () => {
     for (const r of roller) for (const i of ["kariyer.oku", "kariyer.yaz"]) expect(r.izinler.includes(i), `${r.kod} ${i}`).toBe(["HAZIR_MUDUR", "HAZIR_BORDRO_GIRISI"].includes(r.kod));
+  });
+  it("widget silme ayrı bir yazma iznidir; salt okunur rollere verilmez", () => {
+    expect(KANAL_IZIN["ozet:widgetTamamenSil"]?.gerek).toEqual(["anasayfa.widgetSil"]);
+    for (const r of roller) expect(r.izinler.includes("anasayfa.widgetSil"), r.kod).toBe(!r.kod.startsWith("HAZIR_YALNIZ_GORUNTULE"));
   });
   it("maaşlar gizli rolü ücret/IBAN/finans/bordro verisini taşıyan izinleri içermez", () => {
     const k = new Set(roller.find((r) => r.kod === "HAZIR_YALNIZ_GORUNTULE_GIZLI")!.izinler);
@@ -159,6 +165,25 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("hazır roller ve Multinet izinleri
     expect(var_("HAZIR_MUHASEBE")).toBe(true);
     expect(var_("HAZIR_YALNIZ_GORUNTULE")).toBe(false);
     expect(var_("HAZIR_YALNIZ_GORUNTULE_GIZLI")).toBe(false);
+  });
+
+  it("widget silme: izinsiz kullanıcının kendi tasarımı da korunur; izinli kişi yalnız kendininkini silebilir", async () => {
+    const okur = await kullanici("widget.okur", "HAZIR_YALNIZ_GORUNTULE");
+    const kayit = (id: string) => ({ profil: "yonetici", duzen: [{ oid: id, wid: "tasarim", w: 6, h: 4, ayar: { izgaraSurumu: 2, tasarimId: id, tasarim: yeniTasarim() } }], notMetin: "" });
+    const olusan = await rpc(okur, "ozet:duzenKaydet", kayit("okurun-widgeti"));
+    expect(olusan.durum, JSON.stringify(olusan.json)).toBe(200);
+    const once = (await rpc(okur, "ozet:duzenGetir")).json.sonuc;
+    for (const id of ["okurun-widgeti", "baskasinin-widgeti"]) expect((await rpc(okur, "ozet:widgetTamamenSil", id)).durum).toBe(403);
+    expect((await rpc(okur, "ozet:duzenGetir")).json.sonuc).toEqual(once);
+    await sql("INSERT INTO rol (kod, ad, sistem) VALUES ('WIDGET_SIL_TEST', 'Widget silme denemesi', FALSE)");
+    await rolIzinleri(havuz, "WIDGET_SIL_TEST", ["anasayfa.widgetSil"]);
+    const yazan = await kullanici("widget.yazan", "WIDGET_SIL_TEST");
+    expect((await rpc(yazan, "ozet:duzenKaydet", kayit("yazanin-widgeti"))).durum).toBe(200);
+    expect((await rpc(yazan, "ozet:widgetTamamenSil", "okurun-widgeti")).durum).toBe(404);
+    expect((await rpc(yazan, "ozet:widgetTamamenSil", "yazanin-widgeti")).durum).toBe(200);
+    expect((await rpc(yazan, "ozet:duzenGetir")).json.sonuc.kutuphane).toEqual([]);
+    expect((await rpc(okur, "ozet:duzenGetir")).json.sonuc).toEqual(once);
+    expect((await sql("SELECT count(*)::int n FROM denetim_izi WHERE olay='WIDGET_TAMAMEN_SIL' AND kullanici='widget.yazan'"))[0].n).toBe(1);
   });
 
   it("MULTİNET: yeni üç izin, muhasebe.oku/yaz sahibi her gruba (ve yalnız onlara) verilmiştir; önceki etkin yetki değişmez", async () => {

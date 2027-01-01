@@ -24,6 +24,7 @@
     "./aphb-xml": "./src/aphb-xml.ts",
     "./beyanname-karsilastir": "./src/beyanname-karsilastir.ts",
     "./cikti-ortak": "./src/cikti-ortak.ts",
+    "./cikti-bordro-excel": "./src/cikti-bordro-excel.ts",
     "./cikti-sablon": "./src/cikti-sablon.ts",
     "./cikti-cikis": "./src/cikti-cikis.ts",
     "./tatil": "./src/tatil.ts",
@@ -59,6 +60,7 @@
   },
   "dependencies": {
     "@bordro/motor": "^0.1.0",
-    "decimal.js": "^10.6.0"
+    "decimal.js": "^10.6.0",
+    "exceljs": "^4.4.0"
   }
 }

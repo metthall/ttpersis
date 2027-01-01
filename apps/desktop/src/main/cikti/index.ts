@@ -5,11 +5,11 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { BordroSatiri, Veritabani } from "@bordro/db";
+import type { Veritabani } from "@bordro/db";
 import { BrowserWindow, dialog, shell } from "electron";
-import ExcelJS from "exceljs";
+import { bordroExcelUret } from "@bordro/db/cikti-bordro-excel";
 import type { BordroCiktiTasarimi } from "../../shared/api";
-import { AYLAR, k, kacis, type CiktiVerisi } from "@bordro/db/cikti-ortak";
+import { AYLAR, kacis, type CiktiVerisi } from "@bordro/db/cikti-ortak";
 import { bordroTasarimHtml, ucretPusulalariHtml } from "@bordro/db/cikti-sablon";
 import { ciktiVerisi } from "./veri";
 
@@ -57,62 +57,8 @@ async function pdfBas(html: string, yatay: boolean, altBilgi: string): Promise<B
   }
 }
 
-const EXCEL_SUTUNLARI: Array<[string, (s: BordroSatiri) => number | string, number?]> = [
-  ["Sicil", (s) => s.personelId, 8],
-  ["Ad", (s) => s.ad, 14], ["Soyad", (s) => s.soyad, 14],
-  ["Şube", (s) => s.subeAdi, 14],
-  ["Gün", (s) => s.puantaj.primGunu, 6],
-  ["FM1 saat", (s) => Number(s.puantaj.fm1Saat), 8], ["FM2 saat", (s) => Number(s.puantaj.fm2Saat), 8],
-];
-const EXCEL_TUTARLAR: Array<[string, string[]]> = [
-  ["Maaş brüt", ["aylikBrut"]], ["F.Mesai brüt", ["fazlaMesaiBrut"]], ["Diğer ödeme brüt", ["sairOdemeBrut"]],
-  ["Brüt toplam", ["brutToplam"]], ["SGK matrahı", ["sgkMatrahi"]], ["İşçi SGK", ["isciSgk"]], ["İşçi işsizlik", ["isciIssizlik"]],
-  ["GV matrahı", ["gvMatrahi"]], ["Küm. GV matrahı", ["devirMatrahSonra"]], ["Gelir vergisi", ["gelirVergisi"]],
-  ["A.Ü. GV istisnası", ["asgariIstisna"]], ["Ödenecek GV", ["odenecekGv"]], ["Damga", ["damga"]], ["Kesintiler", ["sairKesinti"]],
-  ["Net ödenecek", ["netOdenecek"]], ["İşveren SGK", ["isverenSgk"]], ["İşveren işsizlik", ["isverenIssizlik"]],
-  ["İşveren istisnası", ["isverenIstisna"]], ["Ödenecek SGK primi", ["netOdenecekSgkPrimi"]], ["Toplam maliyet", ["toplamMaliyet"]],
-];
-
-export async function excelUret(v: CiktiVerisi): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = "Bordro Modülü";
-  const ws = wb.addWorksheet(`Bordro ${v.baslik}`, { views: [{ state: "frozen", xSplit: 3, ySplit: 3 }] });
-  ws.addRow([`${v.firma.unvan} — ${v.baslik} ücret bordrosu`]).font = { bold: true, size: 12 };
-  ws.addRow([v.donem.durum === "KİLİTLİ" ? `Kilitli: ${v.donem.kilitZamani?.slice(0, 16).replace("T", " ")}` : "TASLAK — kesinleşmemiş"]);
-  const odemeler = [...new Set(v.donem.satirlar.flatMap((s) => Object.keys(s.puantaj.odemeler)))];
-  const kesintiler = [...new Set(v.donem.satirlar.flatMap((s) => Object.keys(s.puantaj.kesintiler)))];
-  const basliklar = [
-    ...EXCEL_SUTUNLARI.map(([b]) => b), ...odemeler.map((o) => `${o} (net)`), ...kesintiler.map((x) => `${x} (kesinti)`),
-    ...EXCEL_TUTARLAR.map(([b]) => b),
-  ];
-  const baslikSatiri = ws.addRow(basliklar);
-  baslikSatiri.font = { bold: true };
-  baslikSatiri.alignment = { wrapText: true, vertical: "bottom" };
-  baslikSatiri.height = 30;
-
-  for (const s of v.donem.satirlar) {
-    ws.addRow([
-      ...EXCEL_SUTUNLARI.map(([, f]) => f(s)),
-      ...odemeler.map((o) => (s.puantaj.odemeler[o] ?? 0) / 100),
-      ...kesintiler.map((x) => (s.puantaj.kesintiler[x] ?? 0) / 100),
-      ...EXCEL_TUTARLAR.map(([, a]) => k(s, ...a) / 100),
-    ]);
-  }
-  const ilk = 4;
-  const son = ws.rowCount;
-  const toplam = ws.addRow(["TOPLAM"]);
-  toplam.font = { bold: true };
-  const paraIlk = EXCEL_SUTUNLARI.length + 1;
-  for (let c = 5; c <= basliklar.length; c++) {
-    const harf = ws.getColumn(c).letter;
-    toplam.getCell(c).value = { formula: `SUM(${harf}${ilk}:${harf}${son})` };
-    if (c >= paraIlk) ws.getColumn(c).numFmt = "#,##0.00";
-    ws.getColumn(c).width = c >= paraIlk ? 14 : (EXCEL_SUTUNLARI[c - 1]?.[2] ?? 10);
-  }
-  EXCEL_SUTUNLARI.slice(0, 4).forEach(([, , g], i) => { ws.getColumn(i + 1).width = g ?? 10; });
-  toplam.eachCell((c) => { c.border = { top: { style: "thin" } }; });
-  return Buffer.from(await wb.xlsx.writeBuffer());
-}
+/** Her iki uygulama aynı içerik ve tasarımı kullanır. */
+export const excelUret = bordroExcelUret;
 
 const dosyaAdi = (
   v: CiktiVerisi,

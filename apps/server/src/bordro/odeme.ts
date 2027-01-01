@@ -133,11 +133,11 @@ export function eksiGeriAl(havuz: Havuz, kullanici: string, ip: string | null, f
 }
 
 /** Ay kilitlemeden önce: 1. ödemesi sabitlenmiş aylarda çözülmemiş eksi fark varsa reddeder. */
-export async function odemeKilitKontrol(q: Sorgulayici, firmaId: number, yil: number, ay: number): Promise<void> {
+export async function odemeKilitKontrol(q: Sorgulayici, firmaId: number, yil: number, ay: number, personelIdler?: readonly number[]): Promise<void> {
   const var_ = (await q.query(
     `SELECT 1 FROM bordro_odeme o JOIN personel p ON p.id = o.personel_id WHERE p.firma_id = $1 AND o.yil = $2 AND o.ay = $3 AND o.birinci_kurus IS NOT NULL LIMIT 1`, [firmaId, yil, ay])).rows.length;
   if (!var_) return;
-  const sorunlu = (await odemeAyi(q, firmaId, yil, ay)).satirlar.filter((s) => s.cozulmemisEksi);
+  const sorunlu = (await odemeAyi(q, firmaId, yil, ay)).satirlar.filter((s) => s.cozulmemisEksi && (!personelIdler || personelIdler.includes(s.personelId)));
   if (sorunlu.length) throw new HttpHatasi(409, "odeme-eksi-fark", `${sorunlu[0]!.ad}${sorunlu.length > 1 ? ` ve ${sorunlu.length - 1} kişi` : ""}: 2. ödeme farkı eksi; kilitlemeden önce 196 avans ya da ek ödemeyle tamamlama seçin.`);
 }
 

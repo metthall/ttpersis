@@ -1,9 +1,10 @@
 /**
  * Sunucu çıktılarının VERİSİ (PDF/Excel/XML'in içeriği): bordro dökümü, ücret pusulası, icmal (SGK / muhtasar / maliyet),
  * banka listesi, çıkış dökümü ve beyannameler. Bordro dökümü, pusula ve çıkış dökümü PDF'i masaüstüyle AYNI HTML şablonlarından
- * (`@bordro/db/cikti-sablon`) basılır; Excel, icmal ve banka listesinde yalnız veri hazırlanır, biçimlendirmeyi Python işçisi yapar.
+ * (`@bordro/db/cikti-sablon`) basılır; bordro Excel'i ortak ExcelJS şablonundan, icmal ve banka listesi Python işçisinden üretilir.
  * Beyanname hesabı `@bordro/db/beyanname-saf` ile masaüstüyle AYNI koddur (iki yolun çıktısı aynıdır).
  */
+import { bordroExcelUret } from "@bordro/db/cikti-bordro-excel";
 import type { Sorgulayici } from "@bordro/db-pg";
 import { aphbVerisiG, aphbXml, iso88599, muhsgkVerisiG, muhsgkXmlG, type BeyannameGirdisi, type PersonelEk } from "@bordro/db/beyanname-saf";
 import { cikisDokumuHtml, type CikisBilgi } from "@bordro/db/cikti-cikis";
@@ -186,17 +187,13 @@ export async function uret(q: Sorgulayici, tur: CiktiTuru, firmaId: number, yil:
   }
 
   if (tur === "dokum") {
-    const bolumler = sb.map((s) => {
-      const ss = sat.filter((x) => x.subeId === s.id);
-      return { s, ss };
-    }).filter((x) => x.ss.length).map(({ s, ss }) => ({
-      baslik: `Şube ${s.kod} — ${s.ad}`, toplam: true,
-      kolonlar: [kolon("Sicil", "sayi"), kolon("Ad Soyad"), kolon("Grup"), kolon("Gün", "sayi"), kolon("Aylık brüt", "para"), kolon("F.Mesai brüt", "para"), kolon("Diğer brüt", "para"), kolon("Brüt toplam", "para"),
-        kolon("SGK+İşsizlik", "para"), kolon("GV matrahı", "para"), kolon("Ödenecek GV", "para"), kolon("Damga", "para"), kolon("Sair kesinti", "para"), kolon("Net ödenecek", "para")],
-      satirlar: ss.map((x) => [x.personelId, `${x.ad} ${x.soyad}`, x.grup, x.puantaj.primGunu, str(r(x).aylikBrut), str(r(x).fazlaMesaiBrut), str(r(x).sairOdemeBrut), str(r(x).brutToplam),
-        D(str(r(x).isciSgk)).plus(str(r(x).isciIssizlik)).toFixed(2), str(r(x).gvMatrahi), str(r(x).odenecekGv), str(r(x).damga), str(r(x).sairKesinti), str(r(x).netOdenecek)]),
-    }));
-    return { ...dosya("BordroDokumu"), belge: belge("Bordro dökümü", bolumler) };
+    const odemeler = await tanimlar<{ ad: string; net_mi: number }>(q, "odeme_tanimi", firmaId, `${yil}-${String(ay).padStart(2, "0")}`);
+    const bayt = await bordroExcelUret({
+      firma: f, baslik: donemAdi, donem: { ...donem, satirlar: sat },
+      brutOdemeler: new Set([...odemeler.values()].filter((o) => Number(o.net_mi) === 0).map((o) => o.ad)),
+    });
+    return { ...dosya("BordroDokumu"), dosyaAdi: ad(secim ? `BordroDokumu_secili-${secim.size}-kisi` : "BordroDokumu", "xlsx"),
+      mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", belge: null, bayt };
   }
 
   if (tur === "icmal-sgk") {

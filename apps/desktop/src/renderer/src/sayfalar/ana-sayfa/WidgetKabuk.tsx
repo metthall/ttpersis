@@ -1,6 +1,6 @@
 /** Ortak Widget Çerçevesi: Hata sınırı (ErrorBoundary), başlık, kapsam rozeti, ⚙️ ayarlar ve Düzenle modu kontrolleri. */
 import { Component, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical, Settings2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical, Settings2, Trash2, X } from "lucide-react";
 import type { AnaWidgetOgesi } from "../../../../shared/api";
 import { cn } from "@/lib/utils";
 import { IZGARA_MAX_SATIR, IZGARA_SUTUN } from "./izgara";
@@ -71,7 +71,7 @@ export function WidgetKabuk({
 }) {
   const Ikon = tanim.ikon;
   const baslik = typeof oge.ayar.baslik === "string" && oge.ayar.baslik.trim() ? oge.ayar.baslik : tanim.ad;
-  const mdW = oge.w >= 9 ? 8 : 4;
+  const mdW = oge.w >= 18 ? 8 : 4;
   const presetVarMi = tanim.boyutlar.some(([bw, bh]) => bw === oge.w && bh === oge.h);
 
   const izgaraStil = {
@@ -79,6 +79,8 @@ export function WidgetKabuk({
     "--gy": y,
     "--gw": oge.w,
     "--gh": oge.h,
+    "--mh": Math.max(1, Math.ceil(oge.h / 4)),
+    "--mobile-h": `${oge.h * 37 - 12}px`,
     ...(suruklemeOfset ? { transform: `translate3d(${suruklemeOfset.dx}px, ${suruklemeOfset.dy}px, 0)` } : {}),
   } as CSSProperties;
 
@@ -257,6 +259,7 @@ export function WidgetKabuk({
               <Settings2 className="size-3.5" />
             </button>
           )}
+          {!duzenleModu && <button type="button" onClick={onSil} className="rounded p-1 text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive" title="Widget’ı kaldır" aria-label={`${baslik} widget’ını kaldır`}><Trash2 className="size-3.5" /></button>}
         </div>
       </div>
 

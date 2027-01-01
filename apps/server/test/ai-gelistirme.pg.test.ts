@@ -5,6 +5,7 @@ import type { AiAgentGirdisi, AiCalismasi, AiGelistirme, AracTarifi } from "@bor
 import { varsayilanAyar, type AkisCizimi, type AkisOnerisi, type DenemeSonucu, type Oge } from "@bordro/db/akis";
 import { envYukle, havuzOlustur, migrasyonUygula, pgYapilandirmasi, type Havuz } from "@bordro/db-pg";
 import { ARACLAR } from "../src/ai/araclar.js";
+import { hedefKumesi } from "../src/ai/arac-kumesi.js";
 import type { Isci } from "../src/cikti/isci.js";
 import { DENEME_PAROLASI, denemeVerisiYukle } from "../src/deneme-veri.js";
 import { VARSAYILAN_AYAR } from "../src/kimlik-servisi.js";
@@ -167,7 +168,7 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI geliştirme ekranları", () => 
     expect(c).toMatchObject({ durum: "BİTTİ", sonuc: "İki iş var", baslatan: "elle", model: "sahte-model" });
     expect(c.isler.map((x) => [x.tur, x.durum]).sort()).toEqual([["gorev", "onayda"], ["odeme", "onayda"]]);
     expect(c.adimlar).toHaveLength(3); expect(await gorev()).toBe(0);
-    expect(verilen().sort()).toEqual(["ay_ozeti", "gorev_ac", "odeme_oner", "skill_oku"]);
+    expect(verilen().sort()).toEqual(["arac_ara", "arac_calistir", "ay_ozeti", "gorev_ac", "odeme_oner", "skill_oku"]);
     expect(model.istekler.at(-1)!.sistem).toContain("Eksikleri bul."); expect(model.istekler.at(-1)!.sistem).toContain("- bordro-denetimi:"); expect(model.istekler.at(-1)!.sistem).not.toContain("- izin-durumu:");
     // Onay kutusundan onaylanınca yapılır
     const o = (await rpc<AkisOnerisi[]>("otomasyon:oneriler", true)).find((x) => x.eylem.tur === "gorev")!;
@@ -186,6 +187,18 @@ describe.skipIf(!process.env.TT_DB_PASSWORD)("AI geliştirme ekranları", () => 
     // Çalışmayı başkası göremez
     const y = await kullanici("baska.yonetici", ["ai.yonet", "ai.kullan"], [fA]);
     expect((await http("GET", `/api/ai/calismalar/${c.id}`, y)).durum).toBe(404);
+  });
+
+  it("agentın dinamik araçları seçili araç listesini aşamaz", async () => {
+    const kume = await hedefKumesi(havuz, AGENT.araclar, [], null);
+    expect(kume.bul("ay_ozeti")).toBeDefined();
+    expect(kume.bul("personel_ara")).toBeUndefined();
+    const arama = await kume.yurut({} as never, { ad: "arac_ara", girdi: { sorgu: "personel_ara", limit: 30 } });
+    expect(arama.hata).toBe(false);
+    expect(JSON.parse(arama.metin).sonuclar.some((a: { ad: string }) => a.ad === "personel_ara")).toBe(false);
+    const sonuc = await kume.yurut({} as never, { ad: "arac_calistir", girdi: { ad: "personel_ara", girdi: {} } });
+    expect(sonuc.hata).toBe(true);
+    expect(sonuc.metin).toContain("bu hedefe kapalı");
   });
 
   it("agentla asistan panelinden konuşulur; herkese açık değilse başkası konuşamaz", async () => {

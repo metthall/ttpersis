@@ -27,6 +27,7 @@ import { sgkAcilislari, sgkAnahtari, sgkOzeti } from "./sgk-devir.js";
 import type { SgkBakiye } from "./tipler.js";
 import type Decimal from "decimal.js";
 import type { BordroDonemi, BordroSatiri, DonemDurumu, PersonelBordroOzeti, PuantajGirdi, PuantajKaydi, SatirIzni, TekrarDegeri } from "./tipler.js";
+import type { BordroKilitHedefi } from "./tipler.js";
 import type { Veritabani } from "./veritabani.js";
 
 interface PersonelSatiri {
@@ -114,6 +115,9 @@ interface KayitliSatir {
 
 interface KayitliGirdi {
   puantaj: PuantajGirdi;
+  ucretKurus?: number;
+  ucretSekli?: BordroSatiri["ucretSekli"];
+  tahakkukSekli?: BordroSatiri["tahakkukSekli"];
   devirMatrah: string;
   auDevirMatrah: string;
   devirKaynagi: string;
@@ -610,12 +614,12 @@ function personeller(vt: Veritabani, firmaId: number, yil: number, ay: number, d
   });
 }
 
-const ayIciOnceki = (sonuc: TazminatliSonuc | null, satir: BordroSatiri, yil: number, ay: number, onceki: AyIciOnceki | null): AyIciOnceki | null => {
+const ayIciOnceki = (sonuc: { asgariIstisna: unknown; devirMatrahSonra: unknown; tazminat?: unknown } | null, satir: BordroSatiri, yil: number, ay: number, onceki: AyIciOnceki | null): AyIciOnceki | null => {
   if (!sonuc) return null;
   const pot = asgariIstisnaPotansiyeli(D(satir.auDevirMatrah), parametre(yil, ay));
   const tavan = onceki ? (pot.lt(onceki.istisnaKalan) ? pot : onceki.istisnaKalan) : pot;
   const fark = tavan.minus(D(String(sonuc.asgariIstisna))).minus(tazminatSonucu(sonuc)?.asgariIstisna ?? 0);
-  return { devirSonra: sonuc.devirMatrahSonra, auDevir: D(satir.auDevirMatrah), sgkKalan: satir.sgkDevir!.kalan, istisnaKalan: fark.lt(0) ? D(0) : fark };
+  return { devirSonra: D(String(sonuc.devirMatrahSonra)), auDevir: D(satir.auDevirMatrah), sgkKalan: satir.sgkDevir?.kalan ?? [], istisnaKalan: fark.lt(0) ? D(0) : fark };
 };
 
 /** Kayıtlı satırın girdisi; yoksa varsayılan puantaj. */
@@ -631,22 +635,24 @@ export function bordroGetir(vt: Veritabani, firmaId: number, yil: number, ay: nu
   const kilitli = dl.some((d) => d.durum === "KİLİTLİ");
   const kayitli = kayitliSatirlar(vt, firmaId, yil, ay);
   const kayitliKisiler = [...kayitli.values()].map((k) => k.personel_id);
+  const kisiKilitli = new Set(kisiKilitleri(vt, firmaId, yil, ay));
   const satirlar: BordroSatiri[] = [];
 
-  if (kilitli) {
+  if (kilitli || kisiKilitli.size) {
     const ps = personeller(vt, firmaId, yil, ay, kayitliKisiler);
     const anahtarla = new Map(ps.map((p) => [satirAnahtari(p.id, p.istihdam_id), p]));
     for (const [anahtar, k] of kayitli) {
+      if (!kilitli && !kisiKilitli.has(k.personel_id)) continue;
       const p = anahtarla.get(anahtar) ?? ps.find((x) => x.id === k.personel_id)!;
       const g = JSON.parse(k.girdi) as KayitliGirdi;
       const subeId = dl.find((d) => d.id === k.donem_id)?.sube_id ?? p.sube_id;
       const sube = b.subeler.get(subeId);
       const lok = g.lokasyonId !== undefined ? g.lokasyonId : (p.lokasyon_id ?? null);
       satirlar.push({
-        personelId: p.id, sicilNo: p.sicil_no ?? null, istihdamId: k.istihdam_id, anahtar, ad: p.ad, soyad: p.soyad, subeId, subeKodu: sube?.kod ?? "", subeAdi: sube ? sube.ad : "",
+        personelId: p.id, kilitli: true, sicilNo: p.sicil_no ?? null, istihdamId: k.istihdam_id, anahtar, ad: p.ad, soyad: p.soyad, subeId, subeKodu: sube?.kod ?? "", subeAdi: sube ? sube.ad : "",
         lokasyonId: lok, lokasyonAdi: lok ? (b.lokasyonlar.get(lok) ?? "") : "",
-        grup: g.grup ?? p.grup, ucretKurus: g.puantaj.ucretKurus ?? p.ucret_kurus, tahakkukSekli: p.tahakkuk_sekli,
-        ucretSekli: g.puantaj.ucretSekli ?? p.ucret_sekli,
+        grup: g.grup ?? p.grup, ucretKurus: g.ucretKurus ?? g.puantaj.ucretKurus ?? p.ucret_kurus, tahakkukSekli: g.tahakkukSekli ?? p.tahakkuk_sekli,
+        ucretSekli: g.ucretSekli ?? g.puantaj.ucretSekli ?? p.ucret_sekli,
         iseGiris: p.ise_giris, istenCikis: p.isten_cikis, cikisNedeni: p.cikis_nedeni, puantaj: g.puantaj, kayitli: true,
         devirMatrah: g.devirMatrah, auDevirMatrah: g.auDevirMatrah, devirKaynagi: g.devirKaynagi,
         sgkDevir: k.sgk_devir ? JSON.parse(k.sgk_devir) : undefined,
@@ -662,7 +668,9 @@ export function bordroGetir(vt: Veritabani, firmaId: number, yil: number, ay: nu
     // Aynı kişinin satırları giriş sırasıyla (önceki dönem önce)
     satirlar.sort((x, y) => x.ad.localeCompare(y.ad, "tr") || x.soyad.localeCompare(y.soyad, "tr") || x.personelId - y.personelId
       || x.iseGiris.localeCompare(y.iseGiris));
-  } else {
+  }
+  if (!kilitli) {
+    const donmus = new Map(satirlar.map((s) => [s.anahtar, s]));
     let onceki = null as { id: number; kisiId: number | null; subeId: number; ayIci: AyIciOnceki | null } | null;
     for (const kart of personeller(vt, firmaId, yil, ay, deneme ? [...kayitliKisiler, deneme.personelId] : kayitliKisiler)) {
       const denenen = !!deneme && kart.id === deneme.personelId && kart.istihdam_id === null;
@@ -670,6 +678,18 @@ export function bordroGetir(vt: Veritabani, firmaId: number, yil: number, ay: nu
       const ayniKisiFarkliKayit = p.kisi_id != null && onceki?.kisiId === p.kisi_id && onceki.id !== p.id && onceki.subeId === p.sube_id;
       const ayIci = (p.ay_ici_onceki && onceki?.id === p.id) || ayniKisiFarkliKayit ? onceki!.ayIci : null;
       const k = kayitli.get(satirAnahtari(p.id, p.istihdam_id));
+      const sabit = donmus.get(satirAnahtari(p.id, p.istihdam_id));
+      if (sabit) {
+        const s = sabit.sonuc!;
+        onceki = { id: p.id, kisiId: p.kisi_id ?? null, subeId: p.sube_id, ayIci: ayIciOnceki({ asgariIstisna: s.asgariIstisna, devirMatrahSonra: s.devirMatrahSonra, tazminat: s.tazminat }, sabit, yil, ay, ayIci) };
+        continue;
+      }
+      if (kisiKilitli.has(p.id) && !k) {
+        const { satir } = satirHesapla(vt, b, p, satirPuantaji(p, k, yil, ay), false, ayIci);
+        satirlar.push({ ...satir, kilitli: true, sonuc: null, hata: "Kilitli bordronun kayıtlı hesabı yok. Bordro kilidini yeniden uygulayın." });
+        onceki = null;
+        continue;
+      }
       if (p.ay_ici_onceki && !ayIci) {
         satirlar.push({ ...satirHesapla(vt, b, { ...p, ay_ici_onceki: false }, satirPuantaji(p, k, yil, ay), !!k).satir,
           sonuc: null, hata: "Aynı ayın önceki dönem satırı hesaplanamadı; önce onu düzeltin." });
@@ -677,7 +697,7 @@ export function bordroGetir(vt: Veritabani, firmaId: number, yil: number, ay: nu
       }
       const puantaj = satirPuantaji(p, k, yil, ay);
       const { satir, sonuc } = satirHesapla(vt, b, p, denenen ? deneme.puantaj(puantaj) : puantaj, !!k, ayIci);
-      satirlar.push(satir);
+      satirlar.push({ ...satir, kilitli: kisiKilitli.has(p.id) });
       onceki = { id: p.id, kisiId: p.kisi_id ?? null, subeId: p.sube_id, ayIci: ayIciOnceki(sonuc, satir, yil, ay, ayIci) };
     }
     if (!b.subeler.size) b.uyarilar.add("Firmanın şubesi yok.");
@@ -759,6 +779,7 @@ function satirYaz(vt: Veritabani, eski: KayitliSatir | undefined, satir: BordroS
   if (eski && eski.donem_id !== donemId) vt.calistir("DELETE FROM bordro_satiri WHERE id = :id", { id: eski.id });
   const girdi: KayitliGirdi = {
     puantaj: satir.puantaj, devirMatrah: satir.devirMatrah, auDevirMatrah: satir.auDevirMatrah, devirKaynagi: satir.devirKaynagi,
+    ucretKurus: satir.ucretKurus, ucretSekli: satir.ucretSekli, tahakkukSekli: satir.tahakkukSekli,
     izin: satir.izin, otomatikGun: satir.otomatikGun, avansKurus: satir.avansKurus, tekrar: satir.tekrar,
     icra: satir.icra ?? {}, istisnaGunu: satir.istisnaGunu, lokasyonId: satir.lokasyonId, grup: satir.grup,
   };
@@ -818,6 +839,7 @@ export function puantajKaydet(vt: Veritabani, firmaId: number, yil: number, ay: 
     const kisiler = new Set(kayitlar.map((k) => k.personelId));
     const girilenKisiIdler = new Set(ps.filter((p) => kisiler.has(p.id) && p.kisi_id != null).map((p) => p.kisi_id!));
     for (const p of ps) if (p.kisi_id != null && girilenKisiIdler.has(p.kisi_id)) kisiler.add(p.id);
+    const donmus = kk.size ? new Map(bordroGetir(vt, firmaId, yil, ay).satirlar.filter((s) => s.kilitli).map((s) => [s.anahtar, s])) : new Map<string, BordroSatiri>();
     const kayitli = kayitliSatirlar(vt, firmaId, yil, ay);
     const sonuc = new Map<string, BordroSatiri>();
     let onceki = null as { id: number; kisiId: number | null; subeId: number; ayIci: AyIciOnceki | null; yazildi: boolean } | null;
@@ -830,6 +852,14 @@ export function puantajKaydet(vt: Veritabani, firmaId: number, yil: number, ay: 
       // değiştiyse yeniden yazılır (devri değişir)
       const yeni = girilen.get(anahtar);
       const k = kayitli.get(anahtar);
+      if (!yeni && kk.has(p.id) && k) {
+        if ((p.ay_ici_onceki || ayniKisiFarkliKayit) && onceki?.yazildi) throw new Error("Bağlı bordro satırı kilitli; önce kilidini açın.");
+        const sabit = donmus.get(anahtar);
+        if (!sabit?.sonuc) throw new Error("Kilitli bordronun kayıtlı hesabı bulunamadı");
+        const s = sabit.sonuc;
+        onceki = { id: p.id, kisiId: p.kisi_id ?? null, subeId: p.sube_id, ayIci: ayIciOnceki({ asgariIstisna: s.asgariIstisna, devirMatrahSonra: s.devirMatrahSonra, tazminat: s.tazminat }, sabit, yil, ay, ayIci), yazildi: false };
+        continue;
+      }
       const puantaj = yeni ?? satirPuantaji(p, k, yil, ay);
       if (yeni) {
         // Dönem açılışı yalnızca içe aktarma sırasında eklenir. Elle düzenleme kayıtlı kaynağı korur.
@@ -842,6 +872,7 @@ export function puantajKaydet(vt: Veritabani, firmaId: number, yil: number, ay: 
       const yaz: boolean = !!yeni || ((p.ay_ici_onceki || ayniKisiFarkliKayit) && !!onceki?.yazildi
         && (!!k || !!ayIci?.sgkKalan.length));
       if (yaz) {
+        if (kk.has(p.id)) throw new Error("Bağlı bordro satırı kilitli; önce kilidini açın.");
         if (!s) throw new Error(`${p.ad} ${p.soyad}: ${satir.hata}`);
         satirYaz(vt, k, satir, s, yil, ay);
       }
@@ -866,7 +897,8 @@ export function donemKilitle(vt: Veritabani, firmaId: number, yil: number, ay: n
     const hatali = g.satirlar.find((s) => s.hata);
     if (hatali) throw new Error(`${hatali.ad} ${hatali.soyad}: ${hatali.hata}`);
     odemeKilitKontrol(vt, firmaId, yil, ay);
-    puantajKaydet(vt, firmaId, yil, ay, g.satirlar.map((s) => ({ personelId: s.personelId, istihdamId: s.istihdamId, puantaj: s.puantaj })));
+    const acik = g.satirlar.filter((s) => !s.kilitli);
+    if (acik.length) puantajKaydet(vt, firmaId, yil, ay, acik.map((s) => ({ personelId: s.personelId, istihdamId: s.istihdamId, puantaj: s.puantaj })));
     for (const d of donemler(vt, firmaId, yil, ay)) {
       vt.calistir("UPDATE bordro_donemi SET durum = 'KİLİTLİ', kilit_zamani = strftime('%Y-%m-%dT%H:%M:%f', 'now', 'localtime') WHERE id = :id", { id: d.id });
       denetle(vt, "bordro_donemi", d.id, "GÜNCELLE", { durum: "TASLAK" }, { durum: "KİLİTLİ", yil, ay });
@@ -876,21 +908,63 @@ export function donemKilitle(vt: Veritabani, firmaId: number, yil: number, ay: n
 
 /** Bu firmada, bu ay için kilitli kişilerin (personel) kimlikleri. */
 export function kisiKilitleri(vt: Veritabani, firmaId: number, yil: number, ay: number): number[] {
+  // Eski şema yükseltme sınamaları kişi-kilit tablosundan önceki sürümü de okur.
+  if (!vt.tek("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bordro_kisi_kilidi'")) {
+    return vt.tum<{ personel_id: number }>(`SELECT DISTINCT b.personel_id FROM bordro_satiri b JOIN bordro_donemi d ON d.id=b.donem_id JOIN sube s ON s.id=d.sube_id
+      WHERE s.firma_id=:f AND d.yil=:y AND d.ay=:a AND d.puantaj_no=1 AND d.durum='KİLİTLİ' ORDER BY b.personel_id`, { f: firmaId, y: yil, a: ay }).map((r) => r.personel_id);
+  }
   return vt.tum<{ personel_id: number }>(
     `SELECT k.personel_id FROM bordro_kisi_kilidi k JOIN personel p ON p.id = k.personel_id JOIN sube s ON s.id = p.sube_id
-      WHERE s.firma_id = :f AND k.yil = :y AND k.ay = :a ORDER BY k.personel_id`, { f: firmaId, y: yil, a: ay }).map((r) => r.personel_id);
+      WHERE s.firma_id = :f AND k.yil = :y AND k.ay = :a
+      UNION SELECT b.personel_id FROM bordro_satiri b JOIN bordro_donemi d ON d.id=b.donem_id JOIN sube s ON s.id=d.sube_id
+      WHERE s.firma_id=:f AND d.yil=:y AND d.ay=:a AND d.puantaj_no=1 AND d.durum='KİLİTLİ' ORDER BY personel_id`, { f: firmaId, y: yil, a: ay }).map((r) => r.personel_id);
 }
 
-/** Seçili kişileri bu ay için kilitler / açar (ay kilidinden bağımsızdır; yalnız o kişinin puantaj yazımını kapatır). */
-export function kisiKilidi(vt: Veritabani, firmaId: number, yil: number, ay: number, personelIdler: readonly number[], kilitle: boolean): void {
-  if (!Number.isInteger(yil) || !Number.isInteger(ay) || ay < 1 || ay > 12 || typeof kilitle !== "boolean" || !personelIdler.length) throw new Error("Geçersiz kişi kilidi isteği");
+/** Tüm kapsamlar aynı kişi-ay bordro kilidini kullanır; dar kapsam açılırken diğer hesaplar korunur. */
+export function kisiKilidi(vt: Veritabani, firmaId: number, yil: number, ay: number, personelIdler: BordroKilitHedefi, kilitle: boolean): void {
+  if (!Number.isInteger(yil) || !Number.isInteger(ay) || ay < 1 || ay > 12 || typeof kilitle !== "boolean" || !personelIdler) throw new Error("Geçersiz kişi kilidi isteği");
   vt.islem(() => {
-    for (const id of new Set(personelIdler)) {
+    const once = bordroGetir(vt, firmaId, yil, ay);
+    const kapsam = "kapsam" in personelIdler ? personelIdler : null;
+    if (kapsam?.kapsam === "SUBE" && !vt.tek("SELECT 1 FROM sube WHERE id=:id AND firma_id=:f", { id: kapsam.subeId, f: firmaId })) throw new Error("Şube bu firmada bulunamadı");
+    const idler = [...new Set(kapsam ? once.satirlar.filter((s) => kapsam.kapsam === "FIRMA" || s.subeId === kapsam.subeId).map((s) => s.personelId) : personelIdler as readonly number[])];
+    if (!idler.length) throw new Error("Bu kapsamda kilit uygulanacak bordro yok");
+    for (const id of idler) {
       const var_ = vt.tek<{ n: number }>("SELECT 1 AS n FROM personel p JOIN sube s ON s.id = p.sube_id WHERE p.id = :id AND s.firma_id = :f", { id, f: firmaId });
       if (!var_) throw new Error(`Personel #${id} bu firmada yok`);
+    }
+    const onceHesaplar = kayitliSatirlar(vt, firmaId, yil, ay);
+    if (idler.some((id) => !once.satirlar.some((s) => s.personelId === id))) throw new Error("Seçili kişinin bu ay bordrosu yok");
+    const eskiKilitler = new Set(kisiKilitleri(vt, firmaId, yil, ay));
+    if (idler.every((id) => eskiKilitler.has(id) === kilitle) && (!kilitle || once.satirlar.filter((s) => idler.includes(s.personelId)).every((s) => s.kayitli))) return;
+    if (kilitliMi(vt, firmaId, yil, ay)) {
+      for (const id of eskiKilitler) vt.calistir("INSERT OR IGNORE INTO bordro_kisi_kilidi (personel_id,yil,ay) VALUES (:id,:y,:a)", { id, y: yil, a: ay });
+      for (const d of donemler(vt, firmaId, yil, ay).filter((d) => d.durum === "KİLİTLİ")) {
+        vt.calistir("UPDATE bordro_donemi SET durum='TASLAK',kilit_zamani=NULL WHERE id=:id", { id: d.id });
+        denetle(vt, "bordro_donemi", d.id, "GÜNCELLE", { durum: d.durum }, { durum: "TASLAK", yil, ay });
+      }
+    }
+    if (kilitle) {
+      odemeKilitKontrol(vt, firmaId, yil, ay, idler);
+      const yazilacak = once.satirlar.filter((s) => idler.includes(s.personelId) && (!s.kilitli || !s.kayitli));
+      if (yazilacak.some((s) => s.hata && (!s.kilitli || s.kayitli))) throw new Error("Seçili bordrolarda hesap hatası var; önce düzeltin");
+      for (const id of new Set(yazilacak.map((s) => s.personelId))) vt.calistir("DELETE FROM bordro_kisi_kilidi WHERE personel_id=:id AND yil=:y AND ay=:a", { id, y: yil, a: ay });
+      if (yazilacak.length) puantajKaydet(vt, firmaId, yil, ay, yazilacak.map((s) => ({ personelId: s.personelId, istihdamId: s.istihdamId, puantaj: s.puantaj })));
+    }
+    const sonraHesaplar = kayitliSatirlar(vt, firmaId, yil, ay);
+    for (const id of idler) {
       if (kilitle) vt.calistir("INSERT OR IGNORE INTO bordro_kisi_kilidi (personel_id, yil, ay) VALUES (:id, :y, :a)", { id, y: yil, a: ay });
       else vt.calistir("DELETE FROM bordro_kisi_kilidi WHERE personel_id = :id AND yil = :y AND ay = :a", { id, y: yil, a: ay });
-      denetle(vt, "bordro_kisi_kilidi", id, "GÜNCELLE", { kilitli: !kilitle }, { kilitli: kilitle, yil, ay });
+      if (eskiKilitler.has(id) !== kilitle) denetle(vt, "bordro_kisi_kilidi", id, "GÜNCELLE",
+        { firmaId, kilitli: eskiKilitler.has(id), hesaplar: [...onceHesaplar.values()].filter((s) => s.personel_id === id).map((s) => ({ girdi: JSON.parse(s.girdi), sonuc: JSON.parse(s.sonuc) })) },
+        { firmaId, kilitli: kilitle, yil, ay, hesaplar: [...sonraHesaplar.values()].filter((s) => s.personel_id === id).map((s) => ({ girdi: JSON.parse(s.girdi), sonuc: JSON.parse(s.sonuc) })) });
+    }
+    const kalan = new Set(kisiKilitleri(vt, firmaId, yil, ay));
+    if (once.satirlar.length && once.satirlar.every((s) => kalan.has(s.personelId))) {
+      for (const d of donemler(vt, firmaId, yil, ay)) {
+        vt.calistir("UPDATE bordro_donemi SET durum='KİLİTLİ',kilit_zamani=COALESCE(kilit_zamani,strftime('%Y-%m-%dT%H:%M:%f','now','localtime')) WHERE id=:id", { id: d.id });
+        denetle(vt, "bordro_donemi", d.id, "GÜNCELLE", { durum: d.durum }, { durum: "KİLİTLİ", yil, ay });
+      }
     }
   });
 }
@@ -924,6 +998,10 @@ export function donemKilidiAc(vt: Veritabani, firmaId: number, yil: number, ay: 
     for (const d of donemler(vt, firmaId, yil, ay).filter((x) => x.durum === "KİLİTLİ")) {
       vt.calistir("UPDATE bordro_donemi SET durum = 'TASLAK', kilit_zamani = NULL WHERE id = :id", { id: d.id });
       denetle(vt, "bordro_donemi", d.id, "GÜNCELLE", { durum: "KİLİTLİ" }, { durum: "TASLAK", yil, ay });
+    }
+    for (const id of kisiKilitleri(vt, firmaId, yil, ay)) {
+      vt.calistir("DELETE FROM bordro_kisi_kilidi WHERE personel_id=:id AND yil=:y AND ay=:a", { id, y: yil, a: ay });
+      denetle(vt, "bordro_kisi_kilidi", id, "GÜNCELLE", { kilitli: true }, { kilitli: false, yil, ay });
     }
   });
 }
