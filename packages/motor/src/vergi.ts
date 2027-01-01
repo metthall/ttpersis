@@ -1,6 +1,6 @@
-/** Gelir vergisi, asgari ücret GV istisnası, damga vergisi (yuvarlanmamış Decimal döner). */
+/** GV/istisna ham Decimal, damga vergisi ayrı kuruşlanmış Decimal döner. */
 import type { ParametreSeti } from "./parametreler.js";
-import { D, SIFIR, max, min, type Decimal, type Sayi } from "./yuvarlama.js";
+import { D, SIFIR, max, min, r2, type Decimal, type Sayi } from "./yuvarlama.js";
 
 /** Kümülatif `devir` matrahının üzerine `matrah` eklenirken dilim geçişli vergi. */
 export function gelirVergisi(devir: Sayi, matrah: Sayi, dilimler: ParametreSeti["gvDilimleri"]): Decimal {
@@ -29,7 +29,7 @@ export function asgariGvIstisnasi(auDevir: Sayi, gv: Sayi, p: ParametreSeti): De
   return min(asgariIstisnaPotansiyeli(auDevir, p), D(gv));
 }
 
-/** Asgari brütü aşan kısım × damga oranı; ay toplam brütü üzerinden tek seferde. */
+/** Zirve: toplamın vergisi ve asgari istisnası ayrı kuruşlanır, sonra çıkarılır. */
 export function damgaVergisi(brutToplam: Sayi, p: ParametreSeti): Decimal {
-  return max(D(brutToplam).minus(p.asgariBrut), SIFIR).times(p.damgaOrani);
+  return max(r2(D(brutToplam).times(p.damgaOrani)).minus(r2(p.asgariBrut.times(p.damgaOrani))), SIFIR);
 }
