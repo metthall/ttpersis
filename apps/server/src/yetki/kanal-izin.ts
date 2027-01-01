@@ -8,6 +8,10 @@ export interface KanalIzni { gerek: readonly string[]; dinamik?: boolean }
 const G = (...gerek: string[]): KanalIzni => ({ gerek });
 
 export const KANAL_IZIN: Record<string, KanalIzni> = {
+  "prim:ayModu": { gerek: ["prim.yaz", "alan.ucret"], dinamik: true },
+  "prim:ayParametreKaydet": G("prim.parametre", "alan.ucret"),
+  "prim:ayBorcYenile": G("prim.yaz", "alan.ucret"),
+  "prim:bolgeGruplarindanAl": G("prim.yaz", "alan.ucret"),
   "kayit:liste": { gerek: [], dinamik: true }, "kayit:getir": { gerek: [], dinamik: true },
   "kayit:ekle": { gerek: [], dinamik: true }, "kayit:guncelle": { gerek: [], dinamik: true }, "kayit:sil": { gerek: [], dinamik: true },
   "puantaj:ay": G("puantaj.oku"), "puantaj:donemler": G("puantaj.oku"), "pdks:aktarimlar": G("puantaj.oku"),

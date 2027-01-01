@@ -258,3 +258,7 @@ Yalnız PG. `kullanici_widget_tasarimi`: kullanıcıya özel kalıcı widget tas
 ## 0104 — Belge şablonu Türkçe ad tekilliği
 
 Yalnız PG. `belge_okuma_sablonu.ad` üzerinde NFC/kırpma ve Türkçe harf eşitliğini `locale=C` altında da sağlayan ek UNIQUE indeks. Eski indeks ve kayıtlar değişmez. Mevcut çift adlar varsa göç veri değiştirmeden durur; adların kullanıcı kararıyla ayrıştırılması gerekir.
+
+## 0105 — Prim ayının yalıtımı
+
+Yalnız PG. `prim_ay_yalitim`: çalışma başına aylık parametre ve dış kaynak kopyası, açık düzenleme bölümleri, sürüm ve kilit bilgisi. PK/FK ve JSON/alan/kilit tutarlılığı CHECK ile korunur; eski kayıtlar göçte değiştirilmez. İlk kullanıcı açma/kilitlemesinde kopyalanır. Salt okunur SQL rolüne kapalıdır. Ayrıntı: `docs/prim-aylari.md`.

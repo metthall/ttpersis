@@ -20,6 +20,7 @@ import { calismaOzeti } from "../rpc/prim-calisma.js";
 import { bordroGetir } from "../bordro/servis.js";
 import { denetimYaz } from "../denetim.js";
 import { HttpHatasi } from "../kimlik.js";
+import type { PrimAyModu, PrimDuzenlemeAlani, PrimBolgeGrubu, PrimBolgeAktarimSonucu } from "@bordro/db/tipler";
 
 type Q = Pick<Istemci, "query">;
 export const PRIM_KALEMI = "TEŞVİK PRİMİ";
@@ -72,7 +73,7 @@ export async function parametreKaydet(q: Istemci, gecerlilik: string, deger: Pri
   await q.query(`INSERT INTO prim_parametre (gecerlilik, deger, guncelleyen) VALUES ($1,$2,$3)
     ON CONFLICT (gecerlilik) DO UPDATE SET deger = EXCLUDED.deger, guncelleyen = EXCLUDED.guncelleyen, guncelleme = now(), surum = prim_parametre.surum + 1`, [gecerlilik, JSON.stringify(deger), y.kullanici]);
   const sonra = await parametreDb(q);
-  const calismalar = (await q.query<{ id: number; yil: number; ay: number; durum: string }>("SELECT id, yil, ay, durum FROM prim_calisma ORDER BY yil, ay")).rows;
+  const calismalar = (await q.query<{ id: number; yil: number; ay: number; durum: string }>("SELECT id, yil, ay, durum FROM prim_calisma c WHERE NOT EXISTS (SELECT 1 FROM prim_ay_yalitim y WHERE y.calisma_id=c.id) ORDER BY yil, ay")).rows;
   const onayli = new Set(await onayliAylar(q)), etkilenen: string[] = [];
   for (const c of calismalar) {
     const d = donemMetni(c.yil, c.ay);
@@ -92,9 +93,12 @@ const calismaBul = async (q: Q, yil: number, ay: number, kilitle = false): Promi
   return r ? { ...r, id: n(r.id), lokasyon_grup_id: nn(r.lokasyon_grup_id) } : null;
 };
 /** Ayın çalışmasını (yoksa açarak) kilitler; gönderilmişse değişiklik yapıldığı için TASLAK'a döndürür. */
-export async function calismaDuzenle(q: Istemci, yil: number, ay: number, y: Yapan): Promise<Calisma> {
+export async function calismaDuzenle(q: Istemci, yil: number, ay: number, y: Yapan, alan: PrimDuzenlemeAlani = "veriler"): Promise<Calisma> {
   await q.query("INSERT INTO prim_calisma (yil, ay, olusturan) VALUES ($1,$2,$3) ON CONFLICT (yil, ay) DO NOTHING", [yil, ay, y.kullanici]);
   const c = (await calismaBul(q, yil, ay, true))!;
+  await ayAlaniAcik(q, c.id, alan);
+  // Aynı ayda RR altında bekleyen ikinci yazarın eski girdilerle devam etmesini önler.
+  await q.query("UPDATE prim_calisma SET durum=durum WHERE id=$1", [c.id]);
   if (c.durum === "GÖNDERİLDİ") { await q.query("UPDATE prim_calisma SET durum = 'TASLAK' WHERE id = $1", [c.id]); c.durum = "TASLAK"; }
   return c;
 }
@@ -148,6 +152,7 @@ export async function kapsamSecimi(q: Istemci, yil: number, ay: number, lokasyon
   if (lokasyonGrupId !== null) await lokasyonGrubuDogrula(q, lokasyonGrupId);
   const c = await calismaDuzenle(q, yil, ay, y);
   await q.query("UPDATE prim_calisma SET lokasyon_grup_id = $2 WHERE id = $1", [c.id, lokasyonGrupId]);
+  await kaynakBaglaminiYenile(q, yil, ay, { ...c, lokasyon_grup_id: lokasyonGrupId }, y);
   await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_calisma", kayitId: c.id, islem: "GÜNCELLE", olay: "PRIM_KAPSAM", eski: { lokasyonGrupId: c.lokasyon_grup_id }, yeni: { lokasyonGrupId }, ip: y.ip });
 }
 
@@ -384,6 +389,9 @@ export async function kadroYenile(q: Istemci, yil: number, ay: number, y: Yapan,
     }
   }
   await q.query("UPDATE prim_calisma SET kadro_zamani = now() WHERE id = $1", [c.id]);
+  await kaynakBaglaminiYenile(q, yil, ay, { ...c, lokasyon_grup_id: hedefGrupId }, y);
+  const ayKopyasi = await yalitimBul(q, c.id);
+  if (ayKopyasi && !ayKopyasi.baglam.bolgeAktarimi && (await bolgeGruplari(q)).length) await bolgeGruplarindanAl(q, yil, ay, y);
   await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_calisma", kayitId: c.id, islem: "GÜNCELLE", olay: "PRIM_KADRO", yeni: { yil, ay, kisi, korunan: elle.size, lokasyonGrupId: hedefGrupId }, ip: y.ip });
   return { kisi, korunan: elle.size, lokasyonGrupId: hedefGrupId };
 }
@@ -551,12 +559,123 @@ async function fiiliCalismaLokasyonlari(q: Q, yil: number, ay: number): Promise<
   return h;
 }
 
+interface PrimAyBaglami {
+  bicim: 1;
+  herkes: AyKisisi[]; lokasyonGruplari: PrimLokasyonGrubu[]; kapsamLokasyonlari: number[] | null;
+  lokasyonAdlari: Array<[string, number]>;
+  fiiliLokasyonlar: Array<[number, Array<{ lokasyonId: number; lokasyonAd: string; gun: number } >]>;
+  hedefler: Array<[string, HedefBaslik[]]>; borclar: Array<[string, number]>;
+  ucretler: Array<[number, { ucretKurus: number; unvan: string }]>;
+  oncekiMagazalar: Array<Omit<MagazaDb, "elle_yuzde" | "elle_yuzde_sebep" | "elle_yuzde_kaydeden">>;
+  oncekiEslemeler: Array<{ sicil: string; ad: string; personel_id: number }>;
+  bolgeAktarimi?: Array<{ id: number; ad: string; lokasyonIdler: number[] }>;
+}
+interface AyYalitimDb {
+  parametre: PrimParametre; parametre_donemi: string; baglam: PrimAyBaglami;
+  acik_alanlar: PrimDuzenlemeAlani[]; surum: number; kaynak_zamani: Date; kilit_zamani: Date | null; kilitleyen: string | null;
+}
+const yalitimBul = async (q: Q, id: number): Promise<AyYalitimDb | null> =>
+  (await q.query<AyYalitimDb>("SELECT * FROM prim_ay_yalitim WHERE calisma_id = $1", [id])).rows[0] ?? null;
+/** Aylık yazma yolları da kişi ve lokasyon eşleşmelerinde aynı kaynak kopyasını kullanır. */
+export const ayKaynakKopyasi = async (q: Q, id: number) => (await yalitimBul(q, id))?.baglam ?? null;
+const ayModu = (r: AyYalitimDb | null): PrimAyModu => ({
+  yalitilmis: !!r, acikAlanlar: r?.acik_alanlar ?? [], surum: r?.surum ?? 0,
+  kaynakZamani: r?.kaynak_zamani.toISOString() ?? null, kilitZamani: r?.kilit_zamani?.toISOString() ?? null, kilitleyen: r?.kilitleyen ?? null,
+});
+async function ayAlaniAcik(q: Q, id: number, alan: PrimDuzenlemeAlani): Promise<void> {
+  const r = await yalitimBul(q, id);
+  // Eski istemciler ve henüz bağımsızlaştırılmamış çalışmalar için geçiş uyumluluğu.
+  if (r && !r.acik_alanlar.includes(alan)) throw new HttpHatasi(409, "prim-ayi-kilitli", "Bu ayın ilgili bölümü kilitli; önce Düzenleme modundan açın");
+}
+
+/** Dış modüllerden tek seferlik aylık kopya. Çağıran, tutarlı okuma için REPEATABLE READ kullanır. */
+async function disBaglamOku(q: Q, yil: number, ay: number, c: Calisma | null): Promise<PrimAyBaglami> {
+  const herkes = await kisiler(q, yil, ay), lokasyonGruplari = await lokasyonGruplariniGetir(q);
+  const kapsam = c?.lokasyon_grup_id != null ? [...await lokasyonGrupUyeleri(q, c.lokasyon_grup_id)] : null;
+  const adlar = new Map<string, number>();
+  const ekle = (ad: string, id: number) => { const k = sade(ad); if (k && !adlar.has(k)) adlar.set(k, n(id)); };
+  const eslesmeler = (await q.query<{ lokasyon_id: number; harici_ad: string; kaynak_ad: string }>(
+    `SELECT e.lokasyon_id, e.harici_ad, k.ad AS kaynak_ad FROM lokasyon_eslesme e JOIN lokasyon_kaynak k ON k.id=e.kaynak_id
+     ORDER BY CASE WHEN lower(k.ad) LIKE 'korg%' THEN 0 ELSE 1 END, k.sira, e.id`)).rows;
+  const ekleEslesme = (korg: boolean) => { for (const e of eslesmeler) if (/^korg/i.test(sade(e.kaynak_ad)) === korg) for (const ad of e.harici_ad.split(/[;,\n]+/)) ekle(ad, e.lokasyon_id); };
+  ekleEslesme(true);
+  for (const l of (await q.query<{ id: number; kod: string; ad: string }>("SELECT id, kod, ad FROM lokasyon ORDER BY aktif DESC, id DESC")).rows) { ekle(l.ad, l.id); ekle(l.kod, l.id); }
+  ekleEslesme(false);
+  const ucretler = (await q.query<{ id: number; ucret_kurus: string; ucret_sekli: string; unvan: string }>(
+    "SELECT p.id,p.ucret_kurus::text,p.ucret_sekli,COALESCE(o.ad,p.gorev,'') AS unvan FROM personel p LEFT JOIN org_gorev o ON o.id=p.org_gorev_id")).rows
+    .map((r): [number, { ucretKurus: number; unvan: string }] => [n(r.id), { ucretKurus: n(r.ucret_kurus) * (r.ucret_sekli === "GÜNLÜK" ? 30 : 1), unvan: r.unvan }]);
+  const oncekiMagazalar = (await q.query<PrimAyBaglami["oncekiMagazalar"][number]>(
+    "SELECT DISTINCT ON (m.ad) m.* FROM prim_magaza m JOIN prim_calisma c ON c.id=m.calisma_id WHERE c.yil*12+c.ay<$1 ORDER BY m.ad,c.yil DESC,c.ay DESC", [yil * 12 + ay])).rows;
+  const oncekiEsleme = new Map<string, PrimAyBaglami["oncekiEslemeler"][number]>();
+  for (const t of ["prim_satis", "prim_kota", "prim_online"]) {
+    const eslemeler = (await q.query<PrimAyBaglami["oncekiEslemeler"][number]>(`SELECT DISTINCT ON (x.sicil,x.ad) x.sicil,x.ad,x.personel_id FROM ${t} x
+      JOIN prim_calisma c ON c.id=x.calisma_id WHERE x.personel_id IS NOT NULL AND x.sicil<>'' AND c.yil*12+c.ay<$1 ORDER BY x.sicil,x.ad,x.calisma_id DESC`, [yil * 12 + ay])).rows;
+    for (const e of eslemeler) oncekiEsleme.set(`${e.sicil}\u0000${e.ad}`, { ...e, personel_id: n(e.personel_id) });
+  }
+  return { bicim: 1, herkes, lokasyonGruplari, kapsamLokasyonlari: kapsam, lokasyonAdlari: [...adlar],
+    ucretler, oncekiMagazalar, oncekiEslemeler: [...oncekiEsleme.values()],
+    fiiliLokasyonlar: [...await fiiliCalismaLokasyonlari(q, yil, ay)], hedefler: [...await aylikBordroHedefleri(q, yil, ay)], borclar: await ayBorclariniOku(q, c?.id ?? 0) };
+}
+async function ayBorclariniOku(q: Q, id: number): Promise<Array<[string, number]>> {
+  return (await q.query<{ anahtar: string; borc: string }>(
+    `SELECT COALESCE('k' || p.kisi_id, 'p' || p.id) AS anahtar, SUM(h.kurus) AS borc FROM sayim_hareket h
+     JOIN personel p ON p.id=h.personel_id WHERE h.calisma_id IS DISTINCT FROM $1 GROUP BY 1`, [id || null])).rows.map(r => [r.anahtar, n(r.borc)]);
+}
+async function kaynakBaglaminiYenile(q: Q, yil: number, ay: number, c: Calisma, y: Yapan): Promise<void> {
+  const r = await yalitimBul(q, c.id);
+  if (!r) return;
+  const b = await disBaglamOku(q, yil, ay, c);
+  b.bolgeAktarimi = r.baglam.bolgeAktarimi;
+  // Borç yenilemenin ayrı bir kullanıcı eylemi vardır; kadro yenileme borç kopyasını değiştirmez.
+  b.borclar = r.baglam.borclar;
+  b.oncekiMagazalar = r.baglam.oncekiMagazalar;
+  b.oncekiEslemeler = r.baglam.oncekiEslemeler;
+  await q.query("UPDATE prim_ay_yalitim SET baglam=$2,kaynak_zamani=now(),surum=surum+1 WHERE calisma_id=$1", [c.id, JSON.stringify(b)]);
+  await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_ay_yalitim", kayitId: c.id, islem: "GÜNCELLE", olay: "PRIM_AY_KAYNAK_YENILE", eski: { hesaplar: r.baglam }, yeni: { yil, ay, hesaplar: b }, ip: y.ip });
+}
+
+/** Açmak kaynakları tazelemez; aynı ayın kopyasıyla düzenlemeye devam edilir. */
+export async function ayModuKaydet(q: Istemci, yil: number, ay: number, alanlar: PrimDuzenlemeAlani[], surum: number, y: Yapan): Promise<void> {
+  await q.query("INSERT INTO prim_calisma (yil, ay, olusturan) VALUES ($1,$2,$3) ON CONFLICT (yil, ay) DO NOTHING", [yil, ay, y.kullanici]);
+  const c = (await calismaBul(q, yil, ay, true))!, eski = await yalitimBul(q, c.id);
+  if ((eski?.surum ?? 0) !== surum) throw new HttpHatasi(409, "surum-cakismasi", "Ayın düzenleme durumu başka kullanıcı tarafından değiştirildi; ekranı yenileyin");
+  // RR'de eski görüntüyle c kilidini bekleyen veri yazarı, mod değişince 40001 ile durmalı.
+  // Gönderim sürümüne dokunmadan MVCC satır sürümünü değiştirir; ilk kopya INSERT yarışı da korunur.
+  await q.query("UPDATE prim_calisma SET durum=durum WHERE id=$1", [c.id]);
+  const prm = eski ? { deger: eski.parametre, gecerlilik: eski.parametre_donemi } : gecerli(await parametreDb(q), donemMetni(yil, ay));
+  const baglam = eski?.baglam ?? await disBaglamOku(q, yil, ay, c);
+  await q.query(`INSERT INTO prim_ay_yalitim (calisma_id,parametre,parametre_donemi,baglam,acik_alanlar,kilit_zamani,kilitleyen)
+    VALUES ($1,$2,$3,$4,$5,CASE WHEN cardinality($5::text[])=0 THEN now() END,CASE WHEN cardinality($5::text[])=0 THEN $6 END)
+    ON CONFLICT (calisma_id) DO UPDATE SET acik_alanlar=EXCLUDED.acik_alanlar,kilit_zamani=EXCLUDED.kilit_zamani,kilitleyen=EXCLUDED.kilitleyen,surum=prim_ay_yalitim.surum+1`,
+    [c.id, JSON.stringify(prm.deger), prm.gecerlilik, JSON.stringify(baglam), alanlar, y.kullanici]);
+  await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_ay_yalitim", kayitId: c.id, islem: eski ? "GÜNCELLE" : "EKLE", olay: alanlar.length ? "PRIM_AY_DUZENLE" : "PRIM_AY_KILITLE", eski: eski ? ayModu(eski) : undefined, yeni: { yil, ay, acikAlanlar: alanlar, surum: surum + 1, ...(!eski ? { hesaplar: baglam } : {}) }, ip: y.ip });
+}
+
+export async function ayParametreKaydet(q: Istemci, yil: number, ay: number, parametre: PrimParametre, surum: number, y: Yapan): Promise<void> {
+  const hata = primParametreHatasi(parametre);
+  if (hata) throw new HttpHatasi(422, "gecersiz-girdi", hata);
+  const c = await calismaDuzenle(q, yil, ay, y, "parametreler"), eski = await yalitimBul(q, c.id);
+  if (!eski || eski.surum !== surum) throw new HttpHatasi(409, "surum-cakismasi", "Ayın parametreleri değişti; ekranı yenileyin ve düzenleme modunu açın");
+  await q.query("UPDATE prim_ay_yalitim SET parametre=$2,surum=surum+1 WHERE calisma_id=$1", [c.id, JSON.stringify(parametre)]);
+  await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_ay_yalitim", kayitId: c.id, islem: "GÜNCELLE", olay: "PRIM_AY_PARAMETRE", eski: { parametre: eski.parametre }, yeni: { yil, ay, parametre }, ip: y.ip });
+}
+
+export async function ayBorcYenile(q: Istemci, yil: number, ay: number, y: Yapan): Promise<void> {
+  const c = await calismaDuzenle(q, yil, ay, y), r = await yalitimBul(q, c.id);
+  if (!r) throw new HttpHatasi(409, "ay-yalitilmamis", "Önce ayın düzenleme modunu açın");
+  const borclar = await ayBorclariniOku(q, c.id);
+  await q.query("UPDATE prim_ay_yalitim SET baglam=jsonb_set(baglam,'{borclar}',$2),surum=surum+1 WHERE calisma_id=$1", [c.id, JSON.stringify(borclar)]);
+  await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_ay_yalitim", kayitId: c.id, islem: "GÜNCELLE", olay: "PRIM_AY_BORC_YENILE", eski: { hesaplar: { borclar: r.baglam.borclar } }, yeni: { yil, ay, hesaplar: { borclar } }, ip: y.ip });
+}
+
 /** `parametreEzme`, `kotaDenemesi`: kaydedilmemiş değerlerle önizleme (simülasyon); hiçbir şey yazılmaz. */
 export async function ayGetir(q: Q, yil: number, ay: number, parametreEzme?: PrimParametre, kotaDenemesi?: PrimKotaDenemesi): Promise<PrimAyi> {
   const donem = donemMetni(yil, ay);
-  const prm0 = gecerli(await parametreDb(q), donem), prm = parametreEzme ? { ...prm0, deger: parametreEzme } : prm0, p = prm.deger;
   const c = await calismaBul(q, yil, ay);
   const id = c?.id ?? 0;
+  const yalitim = await yalitimBul(q, id);
+  const prm0 = yalitim ? { gecerlilik: yalitim.parametre_donemi, deger: yalitim.parametre } : gecerli(await parametreDb(q), donem);
+  const prm = parametreEzme ? { ...prm0, deger: parametreEzme } : prm0, p = prm.deger;
   const tum = async <T extends object>(sql: string) => (await q.query(sql, [id])).rows as T[];
   const magazaDb = await tum<MagazaDb>("SELECT * FROM prim_magaza WHERE calisma_id = $1 ORDER BY ad COLLATE \"C\"");
   const gorevDb = await tum<{ personel_id: number; gorev: PrimGorevi; unvan: string; magaza_id: number | null; lokasyon_id: number | null; bolge: string | null; ucret_kurus: number; prim_gunu: number; prim_yuzdesi: string | number; elle: boolean }>("SELECT * FROM prim_gorev WHERE calisma_id = $1 ORDER BY id");
@@ -571,25 +690,11 @@ export async function ayGetir(q: Q, yil: number, ay: number, parametreEzme?: Pri
   const oneriDb = await tum<{ personel_id: number; istihdam_id: number | null; durum: OneriDurumu; net_kurus: number; kaynak_surum: number; dokum_baglantisi: string }>(
     "SELECT personel_id, istihdam_id, durum, net_kurus, kaynak_surum, dokum_baglantisi FROM modul_onerisi WHERE kaynak_modul = 'prim' AND kaynak_id = $1",
   );
-  const herkes = await kisiler(q, yil, ay);
-  const lokasyonGruplari = await lokasyonGruplariniGetir(q);
-  const kapsamLokasyonlari = c?.lokasyon_grup_id != null ? await lokasyonGrupUyeleri(q, c.lokasyon_grup_id) : null;
-  const lokAdHarita = new Map<string, number>();
-  const ekleLokAd = (ad: string, lokId: number) => { const k = sade(ad); if (k && !lokAdHarita.has(k)) lokAdHarita.set(k, lokId); };
-  const eslesmeSatirlari = (await q.query<{ lokasyon_id: number; harici_ad: string; kaynak_ad: string }>(
-    `SELECT e.lokasyon_id, e.harici_ad, k.ad AS kaynak_ad
-       FROM lokasyon_eslesme e
-       JOIN lokasyon_kaynak k ON k.id = e.kaynak_id
-      ORDER BY CASE WHEN lower(k.ad) LIKE 'korg%' THEN 0 ELSE 1 END, k.sira, e.id`,
-  )).rows;
-  for (const e of eslesmeSatirlari) if (/^korg/i.test(sade(e.kaynak_ad))) for (const parca of e.harici_ad.split(/[;,\n]+/)) ekleLokAd(parca, n(e.lokasyon_id));
-  for (const l of (await q.query<{ id: number; kod: string; ad: string }>("SELECT id, kod, ad FROM lokasyon ORDER BY aktif DESC, id DESC")).rows) { ekleLokAd(l.ad, n(l.id)); ekleLokAd(l.kod, n(l.id)); }
-  for (const e of eslesmeSatirlari) if (!/^korg/i.test(sade(e.kaynak_ad))) for (const parca of e.harici_ad.split(/[;,\n]+/)) ekleLokAd(parca, n(e.lokasyon_id));
-  const fiiliLokMap = await fiiliCalismaLokasyonlari(q, yil, ay);
-  const hedefMap = await aylikBordroHedefleri(q, yil, ay);
-  // Borç, bu çalışmanın kendi kesintisi hariç bakiyedir: onaylı ay yeniden açıldığında aynı sonucu verir
-  const borclar = new Map((await q.query<{ anahtar: string; borc: string }>(
-    `SELECT COALESCE('k' || p.kisi_id, 'p' || p.id) AS anahtar, SUM(h.kurus) AS borc FROM sayim_hareket h JOIN personel p ON p.id = h.personel_id WHERE h.calisma_id IS DISTINCT FROM $1 GROUP BY 1`, [id || null])).rows.map((r) => [r.anahtar, n(r.borc)]));
+  const baglam = yalitim?.baglam ?? await disBaglamOku(q, yil, ay, c);
+  const { herkes, lokasyonGruplari } = baglam;
+  const kapsamLokasyonlari = baglam.kapsamLokasyonlari === null ? null : new Set(baglam.kapsamLokasyonlari);
+  const lokAdHarita = new Map(baglam.lokasyonAdlari), fiiliLokMap = new Map(baglam.fiiliLokasyonlar);
+  const hedefMap = new Map(baglam.hedefler), borclar = new Map(baglam.borclar);
 
   const ayriKota = new Map(kotaDenemesi?.magazalar.map((m) => [m.magazaId, m.yuzde]));
   const denenen = (magazaId: number, kurus: number): number => (kotaDenemesi ? D(kurus).times(D(100).plus(ayriKota.get(magazaId) ?? kotaDenemesi.yuzde)).div(100).round().toNumber() : kurus);
@@ -907,7 +1012,7 @@ export async function ayGetir(q: Q, yil: number, ay: number, parametreEzme?: Pri
       return { magazaId: n(m.id), ad: m.ad, yuzde: gecerliMagazaYuzdesi(s).toString() };
     });
   return {
-    yil, ay, parametreDonemi: prm.gecerlilik, parametre: p, kisiler: satirlar, odemeTablosu, digerKisiler, eslesmeyenler, onlineSatislar, franchiseSatislar, bolgeler, lokasyonGruplari, mudursuzMagazalar, alanMudurleri,
+    yil, ay, ayModu: ayModu(yalitim), parametreDonemi: prm.gecerlilik, parametre: p, kisiler: satirlar, odemeTablosu, digerKisiler, eslesmeyenler, onlineSatislar, franchiseSatislar, bolgeler, lokasyonGruplari, mudursuzMagazalar, alanMudurleri,
     yoksayilan: [...satisDb, ...kotaDb, ...onlineDb].filter((s) => s.yoksay).length,
     magazalar: magazaDb.map((m): PrimMagazaSatiri => {
       const s = magazalar.get(n(m.id))!, my = gecerliMagazaYuzdesi(s), o = belgeOrtalamasi(s), b = basamak(p.basamaklar, my);
@@ -1081,11 +1186,13 @@ export async function gorevYaz(q: Istemci, yil: number, ay: number, personelId: 
 
 /** Bir çalışmanın lokasyon_id -> prim_magaza.id haritasını (Korgün eşleşmeleri dahil) çözer. */
 async function calismaLokMagazaHaritasi(q: Q, calismaId: number): Promise<Map<number, number>> {
+  const kopya = await ayKaynakKopyasi(q, calismaId);
   const magazaRows = (await q.query<{ id: number; kod: string; ad: string; adlar: string[]; lokasyon_id: number | null }>(
     "SELECT id, kod, ad, adlar, lokasyon_id FROM prim_magaza WHERE calisma_id = $1 ORDER BY id",
     [calismaId],
   )).rows;
-  const lokAdHarita = new Map<string, number>();
+  const lokAdHarita = new Map<string, number>(kopya?.lokasyonAdlari ?? []);
+  if (!kopya) {
   const ekleLokAd = (ad: string, lokId: number) => { const k = sade(ad); if (k && !lokAdHarita.has(k)) lokAdHarita.set(k, lokId); };
   const eslesmeSatirlari = (await q.query<{ lokasyon_id: number; harici_ad: string; kaynak_ad: string }>(
     `SELECT e.lokasyon_id, e.harici_ad, k.ad AS kaynak_ad
@@ -1096,6 +1203,7 @@ async function calismaLokMagazaHaritasi(q: Q, calismaId: number): Promise<Map<nu
   for (const e of eslesmeSatirlari) if (/^korg/i.test(sade(e.kaynak_ad))) for (const parca of e.harici_ad.split(/[;,\n]+/)) ekleLokAd(parca, n(e.lokasyon_id));
   for (const l of (await q.query<{ id: number; kod: string; ad: string }>("SELECT id, kod, ad FROM lokasyon ORDER BY aktif DESC, id DESC")).rows) { ekleLokAd(l.ad, n(l.id)); ekleLokAd(l.kod, n(l.id)); }
   for (const e of eslesmeSatirlari) if (!/^korg/i.test(sade(e.kaynak_ad))) for (const parca of e.harici_ad.split(/[;,\n]+/)) ekleLokAd(parca, n(e.lokasyon_id));
+  }
   const lokMagaza = new Map<number, number>();
   const doluLok = new Set<number>();
   for (const m of magazaRows) {
@@ -1114,6 +1222,70 @@ async function calismaLokMagazaHaritasi(q: Q, calismaId: number): Promise<Map<nu
     }
   }
   return lokMagaza;
+}
+
+/** Mağazaya Müdür / Kasa / Depo sorumlusu atar veya prim gününü / kök prim %'sini günceller (yalnız bu ay, elle satır). */
+export async function bolgeGruplari(q: Q): Promise<PrimBolgeGrubu[]> {
+  const r = (await q.query<{ id: number; ad: string; tip_kod: string; tip_ad: string; uye: string }>(
+    `SELECT g.id,g.ad,t.kod AS tip_kod,t.ad AS tip_ad,(SELECT count(*) FROM lokasyon_grup_uye u WHERE u.grup_id=g.id) AS uye
+     FROM lokasyon_grup g JOIN lokasyon_tipi t ON t.id=g.tip_id
+     WHERE g.aktif=1 AND t.aktif=1 AND t.gruplamali=1 ORDER BY t.sira,g.id`)).rows;
+  return r.filter(g => { const ad = sade(`${g.tip_kod} ${g.tip_ad}`).replaceAll("_", " "); return /bolge/.test(ad) && /mudur/.test(ad); })
+    .map(g => ({ id: n(g.id), ad: g.ad, uyeSayisi: n(g.uye) }));
+}
+
+/** Gruplardan okunan üyeler yalnız seçili prim ayına kopyalanır; canlı bağlantı kurulmaz. */
+export async function bolgeGruplarindanAl(q: Istemci, yil: number, ay: number, y: Yapan): Promise<PrimBolgeAktarimSonucu> {
+  const c = await calismaDuzenle(q, yil, ay, y), gruplar = await bolgeGruplari(q);
+  if (!gruplar.length) throw new HttpHatasi(422, "bolge-grubu-yok", "Parametreler > Lokasyonlar gruplamasında Bölge Müdürü tipi ve grupları bulunamadı");
+  if (new Set(gruplar.map(g => sade(g.ad))).size !== gruplar.length) throw new HttpHatasi(422, "bolge-grup-adi-belirsiz", "Aynı adlı birden fazla Bölge Müdürü grubu var; grup adlarını tekilleştirin");
+  const uyeler = (await q.query<{ grup_id: number; lokasyon_id: number; kod: string; ad: string }>(
+    `WITH RECURSIVE alt(kok,id,yol) AS (
+       SELECT id,id,ARRAY[id] FROM lokasyon_grup WHERE id=ANY($1::bigint[])
+       UNION ALL SELECT a.kok,g.id,a.yol||g.id FROM alt a JOIN lokasyon_grup g ON g.ust_id=a.id WHERE g.aktif=1 AND NOT g.id=ANY(a.yol)
+     ) SELECT DISTINCT a.kok AS grup_id,u.lokasyon_id,l.kod,l.ad FROM alt a
+       JOIN lokasyon_grup_uye u ON u.grup_id=a.id JOIN lokasyon l ON l.id=u.lokasyon_id ORDER BY a.kok,u.lokasyon_id`, [gruplar.map(g => g.id)])).rows;
+  const sahipler = new Map<number, number>();
+  for (const u of uyeler) {
+    const onceki = sahipler.get(n(u.lokasyon_id));
+    if (onceki !== undefined && onceki !== n(u.grup_id)) throw new HttpHatasi(422, "bolge-cakismasi", "Bir mağaza birden fazla Bölge Müdürü grubunda; Parametreler'deki üyelikleri düzeltin");
+    sahipler.set(n(u.lokasyon_id), n(u.grup_id));
+  }
+  const mevcutAy = await ayGetir(q, yil, ay), r = await yalitimBul(q, c.id);
+  const kisilerAy = r?.baglam.herkes ?? await kisiler(q, yil, ay);
+  const eslesmeler = gruplar.map(g => ({ g, adaylar: mevcutAy.kisiler.filter(k => k.gorevler.some(x => x.gorev === "BOLGE") && sade(k.adSoyad) === sade(g.ad)) }));
+  if (eslesmeler.some(e => e.adaylar.length > 1)) throw new HttpHatasi(422, "bolge-kisi-belirsiz", "Bir grup adı birden fazla bölge müdürüyle eşleşiyor; kişi ve grup adlarını kontrol edin");
+  const uyarilar = eslesmeler.filter(e => e.adaylar.length === 0).map(e => `${e.g.ad}: kadroda aynı adla bölge müdürü bulunamadı; kadroyu alın veya kişinin bölgesini elle seçin`);
+  const lokMagaza = new Map(mevcutAy.magazalar.filter(m => m.lokasyonId !== null).map(m => [m.lokasyonId!, m.id]));
+  const eksikler = uyeler.filter(u => !lokMagaza.has(n(u.lokasyon_id)));
+  const tekEksik = [...new Map(eksikler.map(u => [n(u.lokasyon_id), u])).values()];
+  if (tekEksik.length) {
+    await q.query(`INSERT INTO prim_magaza (calisma_id,lokasyon_id,kod,ad)
+      SELECT $1,x.lok,x.kod,x.ad FROM unnest($2::bigint[],$3::text[],$4::text[]) AS x(lok,kod,ad)
+      ON CONFLICT (calisma_id,ad) DO NOTHING`, [c.id, tekEksik.map(u => n(u.lokasyon_id)), tekEksik.map(u => u.kod), tekEksik.map(u => u.ad)]);
+  }
+  // Ad eşleşmesiyle çözülmüş lokasyonları da kalıcı aylık eşleşmeye dönüştür.
+  if (lokMagaza.size) await q.query(`UPDATE prim_magaza m SET lokasyon_id=x.lok FROM unnest($2::bigint[],$3::bigint[]) AS x(lok,mid)
+    WHERE m.calisma_id=$1 AND m.id=x.mid AND m.lokasyon_id IS NULL`, [c.id, [...lokMagaza.keys()], [...lokMagaza.values()]]);
+  const tumMag = (await q.query<{ id: number; lokasyon_id: number | null }>("SELECT id,lokasyon_id FROM prim_magaza WHERE calisma_id=$1", [c.id])).rows;
+  if (uyeler.some(u => !tumMag.some(m => nn(m.lokasyon_id) === n(u.lokasyon_id)))) throw new HttpHatasi(422, "magaza-eslesmesi-belirsiz", "Bazı grup mağazaları ayın mağazalarıyla eşleştirilemedi; mağaza/lokasyon eşleşmelerini kontrol edin");
+  const grupAdlari = new Map(gruplar.map(g => [g.id, g.ad]));
+  const yenilenenAdlar = [...new Set([...gruplar.map(g => g.ad), ...(r?.baglam.bolgeAktarimi ?? []).map(g => g.ad)])];
+  await q.query("UPDATE prim_magaza SET bolge=NULL WHERE calisma_id=$1 AND bolge=ANY($2::text[])", [c.id, yenilenenAdlar]);
+  await q.query("UPDATE prim_gorev SET bolge=NULL WHERE calisma_id=$1 AND gorev='BOLGE' AND bolge=ANY($2::text[])", [c.id, yenilenenAdlar]);
+  if (uyeler.length) await q.query(`UPDATE prim_magaza m SET bolge=x.bolge FROM unnest($2::bigint[],$3::text[]) AS x(lok,bolge)
+    WHERE m.calisma_id=$1 AND m.lokasyon_id=x.lok`, [c.id, uyeler.map(u => n(u.lokasyon_id)), uyeler.map(u => grupAdlari.get(n(u.grup_id))!)]);
+  const pidler: number[] = [], bolgeler: string[] = [];
+  for (const e of eslesmeler) if (e.adaylar[0] && kisilerAy.some(k => k.id === e.adaylar[0]!.personelId)) { pidler.push(e.adaylar[0].personelId); bolgeler.push(e.g.ad); }
+  if (pidler.length) await q.query(`UPDATE prim_gorev g SET bolge=x.bolge FROM unnest($2::bigint[],$3::text[]) AS x(pid,bolge)
+    WHERE g.calisma_id=$1 AND g.personel_id=x.pid AND g.gorev='BOLGE'`, [c.id, pidler, bolgeler]);
+  if (r) await q.query("UPDATE prim_ay_yalitim SET baglam=jsonb_set(baglam,'{bolgeAktarimi}',$2),surum=surum+1 WHERE calisma_id=$1", [c.id, JSON.stringify(gruplar.map(g => ({ id: g.id, ad: g.ad, lokasyonIdler: uyeler.filter(u => n(u.grup_id) === g.id).map(u => n(u.lokasyon_id)) })))]);
+  const sonMagazalar = (await q.query("SELECT id,bolge FROM prim_magaza WHERE calisma_id=$1 ORDER BY id", [c.id])).rows;
+  const sonGorevler = (await q.query("SELECT personel_id,bolge FROM prim_gorev WHERE calisma_id=$1 AND gorev='BOLGE' ORDER BY id", [c.id])).rows;
+  await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_calisma", kayitId: c.id, islem: "GÜNCELLE", olay: "PRIM_BOLGE_GRUP_AKTAR",
+    eski: { hesaplar: { magazalar: mevcutAy.magazalar.map(m => ({ id: m.id, bolge: m.bolge })), gorevler: mevcutAy.kisiler.flatMap(k => k.gorevler.filter(g => g.gorev === "BOLGE").map(g => ({ personel_id: k.personelId, bolge: g.bolge }))) } },
+    yeni: { yil, ay, grupIdler: gruplar.map(g => g.id), magaza: sahipler.size, mudur: pidler.length, hesaplar: { magazalar: sonMagazalar, gorevler: sonGorevler } }, ip: y.ip });
+  return { grup: gruplar.length, magaza: sahipler.size, mudur: pidler.length, uyarilar };
 }
 
 /** Mağazaya Müdür / Kasa / Depo sorumlusu atar veya prim gününü / kök prim %'sini günceller (yalnız bu ay, elle satır). */
@@ -1141,10 +1313,18 @@ export async function mkdAta(
   let unvan = mevcut[0]?.unvan ?? "";
   let varsayilanGun = mevcut.length ? Math.min(30, Math.max(0, mevcut.reduce((t, x) => t + x.prim_gunu, 0))) : 30;
   if (!ucretKurus || !unvan) {
+    const kopya = await ayKaynakKopyasi(q, c.id);
+    const aylikUcret = kopya ? new Map(kopya.ucretler).get(personelId) : null;
+    if (kopya && !aylikUcret) throw new HttpHatasi(409, "ay-kisisi-yok", "Kişi bu ayın kaynak kopyasında yok; önce kadroyu bilinçli olarak yenileyin");
+    if (aylikUcret) {
+      if (!ucretKurus) ucretKurus = aylikUcret.ucretKurus;
+      if (!unvan) unvan = aylikUcret.unvan;
+    } else {
     const p = (await q.query<{ ucret_kurus: number; ucret_sekli: string; gorev: string | null }>("SELECT ucret_kurus, ucret_sekli, gorev FROM personel WHERE id = $1", [personelId])).rows[0];
     if (p) {
       if (!ucretKurus) ucretKurus = p.ucret_sekli === "GÜNLÜK" ? n(p.ucret_kurus) * 30 : n(p.ucret_kurus);
       if (!unvan) unvan = p.gorev ?? (gorev === "MUDUR" ? "Mağaza Müdürü" : gorev === "KASA" ? "Kasa Sorumlusu" : "Depo Sorumlusu");
+    }
     }
   }
   const rolVarsayilanUnvan = gorev === "MUDUR" ? "Mağaza Müdürü" : gorev === "KASA" ? "Kasa Sorumlusu" : "Depo Sorumlusu";
@@ -1380,7 +1560,7 @@ kancaKaydet("prim", {
     const kesAciklama = `${o.ay}/${o.yil} prim, sürüm ${o.kaynakSurum}`;
     const geriAciklama = `${o.ay}/${o.yil} prim, sürüm ${o.kaynakSurum} geri alındı`;
     if ((await sayimNetKesim(q, o.kaynakId, kaynakPid, kesAciklama, geriAciklama)) > 0) return;
-    if ((await sayimBakiyesi(q, kaynakPid)) < s) throw new HttpHatasi(409, "sayim-borcu-degisti", "Bir kişinin sayım borcu, prim gönderildikten sonra azalmış; primi yeniden gönderin");
+    if ((await sayimBakiyesi(q, kaynakPid)) < s) throw new HttpHatasi(409, "sayim-borcu-degisti", "Bir kişinin sayım borcu, prim gönderildikten sonra azalmış; Prim > Sayım borcu bölümünde bu ayın borçlarını yenileyip primi yeniden gönderin");
     await sayimHareketi(q, kaynakPid, "KESİNTİ", -s, o.kaynakId, kesAciklama, y);
   },
   async geriAlindi(q, o, y) {
@@ -1447,6 +1627,7 @@ export async function odemeDagitimKaydet(
 export async function gonder(q: Istemci, yil: number, ay: number, y: Yapan): Promise<{ surum: number; gonderilen: number; degismeyen: number; toplamKurus: number }> {
   const c = await calismaBul(q, yil, ay, true);
   if (!c) throw new HttpHatasi(422, "calisma-yok", "Bu ayın prim çalışması yok");
+  await ayAlaniAcik(q, c.id, "gonderim");
   const a = await ayGetir(q, yil, ay);
   if (c.durum === "GÖNDERİLDİ" && !a.ozet.oneri.reddedilen && !a.ozet.oneri.geriAlinan) throw new HttpHatasi(409, "gonderildi", "Bu çalışma zaten gönderildi");
   const durduran = a.ozet.kontroller.filter((k) => k.seviye === "DURDURUR" && k.adet);
@@ -1497,6 +1678,7 @@ export async function gonder(q: Istemci, yil: number, ay: number, y: Yapan): Pro
 export async function geriCek(q: Istemci, yil: number, ay: number, y: Yapan): Promise<number> {
   const c = await calismaBul(q, yil, ay, true);
   if (!c) throw new HttpHatasi(404, "bulunamadi", "Bu ayın prim çalışması yok");
+  await ayAlaniAcik(q, c.id, "gonderim");
   const k = await oneriGeriCek(q, "prim", c.id, y);
   await q.query("UPDATE prim_calisma SET durum = 'TASLAK' WHERE id = $1", [c.id]);
   await denetimYaz(q, { kullanici: y.kullanici, tablo: "prim_calisma", kayitId: c.id, islem: "GÜNCELLE", olay: "PRIM_GERI_CEKILDI", yeni: { yil, ay, adet: k }, ip: y.ip });

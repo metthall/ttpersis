@@ -26,6 +26,7 @@ import { Bos, Kart, tam } from "./ortak";
 import { PrimMkd } from "./PrimMkd";
 import { PrimOdemeTablosu } from "./PrimOdemeTablosu";
 import { PrimParametreleri } from "./PrimParametreleri";
+import { PrimAyKilit } from "./PrimAyKilit";
 import { BelgeOrtalamasi, BolgeMudurleri, Degisiklikler, Eslestirme, Iade, Magazalar, Online, Ozet, Sayim, type PrimSekmesi } from "./PrimSekmeleri";
 import { PrimTablosu } from "./PrimTablosu";
 import { primPanelSekmeleri } from "./PrimPanel";
@@ -101,9 +102,11 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
   const [onay, setOnay] = useState<"gonder" | "geri" | null>(null);
   const panel = useSagPanel("prim", "kisi", false, true);
   const [taslak, setTaslak] = useState<PrimParametreDonemi["deger"] | null>(null);
+  const taslakSurumu = useRef<number | null>(null);
   const istek = useRef(0);
   const { yil, ay } = donem, ad = `${AY_ADI[ay - 1]} ${yil}`;
-  const yaz = !saltOkunur && islemIzni("prim.yaz"), gonderir = !saltOkunur && islemIzni("prim.gonder");
+  const yazmaYetkisi = !saltOkunur && islemIzni("prim.yaz");
+  const yaz = yazmaYetkisi && !!veri?.ayModu.acikAlanlar.includes("veriler"), gonderir = !saltOkunur && islemIzni("prim.gonder") && !!veri?.ayModu.acikAlanlar.includes("gonderim");
   const yenile = useCallback(async () => {
     const n = ++istek.current;
     try { const v = await window.api["prim:ay"](yil, ay); if (n === istek.current) { setVeri(v); setHata(""); } } catch (e) { if (n === istek.current) setHata(hataMesaji(e)); }
@@ -112,7 +115,7 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
   const gecmisOku = useCallback(async () => { try { const l = await window.api["prim:gecmis"](yil, ay); setGecmis(gecmisHaritasi(l)); } catch (e) { toast.error(`Önceki aylar okunamadı: ${hataMesaji(e)}`); } }, [yil, ay]);
   useEffect(() => { setGecmis(null); void gecmisOku(); }, [gecmisOku]);
   useVeriTazele(useCallback(() => { void yenile(); void gecmisOku(); }, [yenile, gecmisOku]));
-  const ayKaydir = (f: number) => { const t = new Date(yil, ay - 1 + f, 1); setDonem({ yil: t.getFullYear(), ay: t.getMonth() + 1 }); };
+  const ayKaydir = (f: number) => { if (taslak && !window.confirm("Kaydedilmemiş parametre taslağını bırakıp ay değiştirmek istiyor musunuz?")) return; const t = new Date(yil, ay - 1 + f, 1); setDonem({ yil: t.getFullYear(), ay: t.getMonth() + 1 }); };
   /** Yalnız değişen kişiyi ve özeti günceller; liste konumu ve odak korunur. */
   const kisiGeldi = useCallback((s: PrimHucreSonucu, id: number) => {
     istek.current++;
@@ -155,14 +158,14 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
     ["Ayarlar", [["eslesme", bekleyen ? `Eşleştirme (${bekleyen})` : "Eşleştirme"], ["sayim", "Sayım borcu"], ["parametre", "Parametreler"]]],
   ];
 
-  const parametreYaz = !saltOkunur && islemIzni("prim.parametre");
+  const parametreYaz = !saltOkunur && islemIzni("prim.parametre") && !!veri?.ayModu.acikAlanlar.includes("parametreler");
+  const taslakYaz = (deger: PrimParametreDonemi["deger"] | null) => { if (deger && !taslak) taslakSurumu.current = veri?.ayModu.surum ?? 0; if (!deger) taslakSurumu.current = null; setTaslak(deger); };
+  useEffect(() => { if (!yaz) setDosyaAcik(false); if (!gonderir) setOnay(null); }, [yaz, gonderir]);
   const taslagiKaydet = () => calistir("Kurallar kaydediliyor…", async () => {
     if (!taslak || !veri) return;
-    const d = (await window.api["prim:parametreler"]()).find((x) => x.gecerlilik === veri.parametreDonemi);
-    if (!d) throw new Error("Geçerli dönem bulunamadı; ekranı yenileyin");
-    const r = await window.api["prim:parametreKaydet"](d.gecerlilik, taslak, d.surum);
+    await window.api["prim:ayParametreKaydet"](yil, ay, taslak, taslakSurumu.current ?? veri.ayModu.surum);
     setTaslak(null);
-    toast.success(r.etkilenen.length ? `Kaydedildi. Yeniden hesaplanan ay: ${r.etkilenen.join(", ")}` : "Kaydedildi");
+    toast.success("Yalnız bu ayın parametreleri kaydedildi");
   });
   const secKisi = veri?.kisiler.find((k) => k.personelId === secili);
   const eylemler = [
@@ -186,7 +189,7 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
     ] },
   ];
   return (
-    <PanelKabuk panel={panel} sekmeler={primPanelSekmeleri(veri, gecmis, secili, setSekme, { taslak, degistir: setTaslak, yazabilir: parametreYaz })} baglam={secKisi ? <b>{secKisi.adSoyad}</b> : <span className="text-muted-foreground">{ad}</span>} eylemler={eylemler} genislik={300} className="h-full">
+    <PanelKabuk panel={panel} sekmeler={primPanelSekmeleri(veri, gecmis, secili, setSekme, { taslak, degistir: taslakYaz, yazabilir: parametreYaz })} baglam={secKisi ? <b>{secKisi.adSoyad}</b> : <span className="text-muted-foreground">{ad}</span>} eylemler={eylemler} genislik={300} className="h-full">
     <div className="flex h-full min-h-0 flex-col gap-2 px-3 py-2">
       <Serit anahtar="prim" sekmeler={seritSekmeleri}
         sol={<div className="mr-2 flex items-center gap-1.5">
@@ -220,13 +223,14 @@ function MagazaIcerik({ donem, setDonem, geri }: { donem: { yil: number; ay: num
           {!!o?.oneri.geriAlinan && <DurumRozeti>{o.oneri.geriAlinan} kişi geri alındı</DurumRozeti>}
           {mesgul && <span className="text-xs text-muted-foreground" role="status">{mesgul}</span>}
           <PanelDugmesi panel={panel} /></div>} />
+      {veri && <PrimAyKilit key={`${yil}-${ay}`} veri={veri} veriYetkisi={yazmaYetkisi} parametreYetkisi={!saltOkunur && islemIzni("prim.parametre")} gonderimYetkisi={!saltOkunur && islemIzni("prim.gonder")} kayitsizDegisiklik={!!taslak} yenile={async () => { setTaslak(null); await yenile(); }} />}
       {belgeKota && yaz && <div role="status" className="flex flex-wrap items-center gap-2 rounded border border-primary/40 bg-primary/5 px-3 py-2 text-sm" data-belge-kota>
         <span className="flex-1">Belge Okuyucu'dan kişisel kota dosyası geldi. Ay farklıysa önce yukarıdan değiştirin.</span>
         <Button size="sm" variant="ghost" onClick={() => { setBelgeKota(null); toast.info("Kota alınmadı. Belge Okuyucu'nun Biten sekmesinden belgeyi yeniden açabilirsiniz"); }}>Vazgeç</Button>
         <Button size="sm" disabled={!!mesgul} onClick={() => void calistir("Dosya okunuyor…", async () => { await aktar(belgeKota, "kisisel"); setBelgeKota(null); })}>{ad} ayına al</Button>
       </div>}
       {hata ? <Kart><Bos>{hata}</Bos></Kart> : !veri || !p ? <Kart><Bos>Hesaplanıyor…</Bos></Kart>
-        : sekme === "parametre" ? <PrimParametreleri veri={veri} yaz={!saltOkunur && islemIzni("prim.parametre")} degisti={yenile} />
+        : sekme === "parametre" ? <PrimParametreleri veri={veri} yaz={parametreYaz} degisti={yenile} taslak={taslak} taslakDegisti={taslakYaz} baslangicSurumu={taslakSurumu.current ?? veri.ayModu.surum} />
         : sekme === "sayim" ? <Sayim {...p} />
         : !veri.magazalar.length && !veri.kisiler.length ? (
           <Kart baslik={`${ad} için henüz veri yok`}>

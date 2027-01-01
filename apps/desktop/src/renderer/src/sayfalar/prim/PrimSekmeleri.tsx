@@ -294,6 +294,7 @@ export function Online({ veri, kisiAc, git }: SekmeProps) {
 
 /** Bölge ve alan müdürü primi: her bölgenin hesabı (ücret × çarpan, mağaza farkı, sepet), reel ve destek mağaza yönetimi. */
 export function BolgeMudurleri({ veri, yaz, yenile, kisiAc }: SekmeProps) {
+  const [mesgul, setMesgul] = useState(false);
   const [acik, setAcik] = useState<string | null>(null);
   const [reelSecim, setReelSecim] = useState<Record<string, string[]>>({});
   const [destekSecim, setDestekSecim] = useState<Record<string, string | null>>({});
@@ -349,7 +350,14 @@ export function BolgeMudurleri({ veri, yaz, yenile, kisiAc }: SekmeProps) {
         <KpiKart etiket="Alan müdürü" deger={String(veri.alanMudurleri.length)} />
       </div>
 
-      <Kart className="flex min-h-0 flex-col" baslik={`${veri.bolgeler.length} bölge, toplam net ${tam(toplam)} TL`} sag={<small className="text-muted-foreground">Reel ve destek mağazaları yönetmek için bölgeye basın</small>}>
+      <Kart className="flex min-h-0 flex-col" baslik={`${veri.bolgeler.length} bölge, toplam net ${tam(toplam)} TL`} sag={<div className="flex flex-wrap items-center gap-2">
+        {yaz && <Button size="sm" variant="outline" disabled={mesgul} onClick={() => {
+          if (!window.confirm("Parametreler'deki Bölge Müdürü gruplarını ve mağazalarını yalnız bu aya kopyala? Bu grupların mevcut aylık mağaza seçimleri yenilenir.")) return;
+          setMesgul(true);
+          void isle(async () => { const r = await window.api["prim:bolgeGruplarindanAl"](veri.yil, veri.ay); if (r.uyarilar.length) toast.warning(r.uyarilar.join(" · "), { duration: 15000 }); }, "Bölge müdürü grupları bu aya alındı").then(ok => ok ? yenile() : undefined).finally(() => setMesgul(false));
+        }}>Bölge Müdürü gruplarından al</Button>}
+        <small className="text-muted-foreground">Mağazalar bu aya kopyalanır; sonraki grup değişiklikleri ayı etkilemez.</small>
+      </div>}>
         {satirlar.length ? (
           <Tablo basliklar={<><th className={thS}>Bölge müdürü</th><th className={thN}>Mağaza</th><th className={thN}>Ciro (TL)</th><th className={thN}>Kota (TL)</th><th className={thN}>Başarı</th><th className={thN}>Ücret × çarpan</th><th className={thN}>Bölge primi (TL)</th><th className={thN}>Mağaza farkı (TL)</th><th className={thN}>Belge ort.</th><th className={thN}>Sepet primi (TL)</th><th className={thN}>Net prim (TL)</th></>}>
             {satirlar.map(({ b, mudurler }) => {
@@ -516,7 +524,10 @@ export function Sayim({ veri, yaz, yenile }: SekmeProps) {
   const borclu = d?.bakiyeler.filter((b) => b.bakiyeKurus) ?? [];
   return (
     <div className="grid min-h-0 gap-3 overflow-auto lg:grid-cols-2">
-      <Kart baslik={`Açık borç: ${tam(borclu.reduce((t, b) => t + b.bakiyeKurus, 0))} TL`} sag={<small className="text-muted-foreground">{borclu.length} kişi</small>}>
+      <Kart baslik={`Güncel borç defteri: ${tam(borclu.reduce((t, b) => t + b.bakiyeKurus, 0))} TL`} sag={<small className="text-muted-foreground">{borclu.length} kişi</small>}>
+        <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs"><p className="flex-1 text-muted-foreground">Bu defter günceldir. Ayın hesabındaki borç kopyası kendiliğinden değişmez; güncel bakiyeyi almak için ayrıca yenileyin.</p>{yaz && veri.ayModu.yalitilmis && <Button size="sm" variant="outline" onClick={() => {
+          if (window.confirm("Yalnız bu ayın sayım borcu kopyası güncel bakiyeyle yenilensin mi?")) void isle(() => window.api["prim:ayBorcYenile"](veri.yil, veri.ay), "Bu ayın borç kopyası yenilendi").then(ok => ok ? yenile() : undefined);
+        }}>Bu ayın borçlarını yenile</Button>}</div>
         {yaz && (
           <div className="grid gap-2 border-b px-4 py-3 text-xs sm:grid-cols-[1.4fr_90px_1.4fr_auto]">
             {secili ? <button type="button" className="h-8 truncate rounded-md border px-2 text-left text-sm" title="Kişiyi değiştir" onClick={() => setSecili(null)}>{secili.ad}</button> : <KisiSec veri={veri} sec={(id) => setSecili({ id, ad: ad(id) })} />}

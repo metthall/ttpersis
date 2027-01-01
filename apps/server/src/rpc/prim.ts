@@ -4,7 +4,7 @@ import type { PrimAktarimSonucu, PrimAyi, PrimGecmisAyi, PrimGirisOzeti, PrimOni
 import type { PrimParametre } from "@bordro/motor";
 import { z } from "zod";
 import type { Yapan } from "../bordro/modul-onerisi.js";
-import { HttpHatasi } from "../kimlik.js";
+import { HttpHatasi, izinVar } from "../kimlik.js";
 import { dosyaYaz, gecmistenAl, type PrimDosyasi } from "../prim/aktar.js";
 import * as s from "../prim/servis.js";
 import { oncekiAylar } from "../satis/gecmis.js";
@@ -49,22 +49,38 @@ const kapi = (c: Ctx): Yapan => {
   if (!c.kimlik!.tumFirmalar) throw new HttpHatasi(403, "firma-izni-yok", "Prim çalışması bütün firmaları kapsar; tüm firmalara yetkili kullanıcı gerekir");
   return { kullanici: c.kimlik!.kullaniciAdi, ip: c.ip };
 };
+const primIslem = <T>(c: Ctx, f: (q: Istemci) => Promise<T>) => islem(c.db, async q => {
+  await q.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+  return f(q);
+}).catch((e: unknown) => {
+  if ((e as { code?: string }).code === "40001") throw new HttpHatasi(409, "surum-cakismasi", "Ay başka bir kullanıcı tarafından değiştirildi; ekranı yenileyip tekrar deneyin");
+  throw e;
+});
 /** [yıl, ay, …ek] argümanlı yazma kanalı: kapı + doğrulama + tek işlem. */
 const yazma = <T extends [z.ZodType, ...z.ZodType[]] | [], R>(ek: T, f: (q: Istemci, y: Yapan, a: [number, number, ...{ [K in keyof T]: z.output<T[K]> }]) => Promise<R>) =>
   async (c: Ctx, a: unknown[]): Promise<R> => {
     const y = kapi(c), g = dogrula(z.tuple([yilT, ayT, ...ek] as never), a) as [number, number, ...{ [K in keyof T]: z.output<T[K]> }];
-    return islem(c.db, (q) => f(q, y, g));
+    return primIslem(c, (q) => f(q, y, g));
   };
 
 export const primKanallari = {
+  async ayModu(c: Ctx, a: unknown[]): Promise<void> {
+    const y = kapi(c), [yil, ay, alanlar, surum] = dogrula(z.tuple([yilT, ayT, z.array(z.enum(["veriler", "parametreler", "gonderim"])).max(3).refine(l => new Set(l).size === l.length, "Alanlar tekrarlanamaz"), z.number().int().min(0)]), a);
+    const izinler = { veriler: "prim.yaz", parametreler: "prim.parametre", gonderim: "prim.gonder" } as const;
+    if (!Object.values(izinler).some(i => izinVar(c.kimlik!, i)) || alanlar.some(a => !izinVar(c.kimlik!, izinler[a]))) throw new HttpHatasi(403, "yetki-yok", "Seçilen bölümü düzenlemeye açma yetkiniz yok");
+    return primIslem(c, q => s.ayModuKaydet(q, yil, ay, alanlar, surum, y));
+  },
+  ayParametreKaydet: yazma([parametreT, z.number().int().min(1)], (q, y, [yil, ay, deger, surum]) => s.ayParametreKaydet(q, yil, ay, deger, surum, y)),
+  ayBorcYenile: yazma([], (q, y, [yil, ay]) => s.ayBorcYenile(q, yil, ay, y)),
+  bolgeGruplarindanAl: yazma([], (q, y, [yil, ay]) => s.bolgeGruplarindanAl(q, yil, ay, y)),
   ozetler: async (c: Ctx): Promise<PrimGirisOzeti> => { kapi(c); return s.girisOzeti(c.db); },
-  ay: async (c: Ctx, a: unknown[]): Promise<PrimAyi> => { kapi(c); const [yil, ay] = dogrula(z.tuple([yilT, ayT]), a); return s.ayGetir(c.db, yil, ay); },
+  ay: async (c: Ctx, a: unknown[]): Promise<PrimAyi> => { kapi(c); const [yil, ay] = dogrula(z.tuple([yilT, ayT]), a); return primIslem(c, q => s.ayGetir(q, yil, ay)); },
   async kadroYenile(c: Ctx, a: unknown[]): Promise<{ kisi: number; korunan: number; lokasyonGrupId: number | null }> {
     const y = kapi(c);
     const [yil, ay, grupId] = a.length >= 3
       ? dogrula(z.tuple([yilT, ayT, idT.nullish()]), a)
       : [...dogrula(z.tuple([yilT, ayT]), a), undefined] as const;
-    return islem(c.db, (q) => s.kadroYenile(q, yil, ay, y, grupId));
+    return primIslem(c, (q) => s.kadroYenile(q, yil, ay, y, grupId));
   },
   kapsamSec: yazma([idT.nullable()], (q, y, [yil, ay, grupId]) => s.kapsamSecimi(q, yil, ay, grupId, y)),
   hucre: yazma([idT, hucreT, z.number().int().min(0), z.string().max(30).nullable()], (q, y, [yil, ay, pid, h, m, d]) => s.hucreYaz(q, yil, ay, pid, h, m, d, y)),
@@ -78,7 +94,7 @@ export const primKanallari = {
       : a.length >= 6
         ? [...dogrula(z.tuple([yilT, ayT, idT, idT, mkdGorevT, z.number().int().min(0).max(30).nullish()]), a), null] as const
         : [...dogrula(z.tuple([yilT, ayT, idT, idT, mkdGorevT]), a), null, null] as const;
-    return islem(c.db, (q) => s.mkdAta(q, yil, ay, magazaId, pid, gorev, primGunu ?? null, primYuzdesi ?? null, y));
+    return primIslem(c, (q) => s.mkdAta(q, yil, ay, magazaId, pid, gorev, primGunu ?? null, primYuzdesi ?? null, y));
   },
   mkdKaldir: yazma([idT, idT, mkdGorevT], (q, y, [yil, ay, magazaId, pid, gorev]) => s.mkdKaldir(q, yil, ay, magazaId, pid, gorev, y)),
   bolgeReelGuncelle: yazma([z.string().trim().min(1).max(200), z.array(idT).max(2000)], (q, y, [yil, ay, bolge, idler]) => s.bolgeReelGuncelle(q, yil, ay, bolge, idler, y)),
@@ -87,7 +103,7 @@ export const primKanallari = {
     const [yil, ay, bolge, magazaId, not] = a.length >= 5
       ? dogrula(z.tuple([yilT, ayT, z.string().trim().min(1).max(200), idT, z.string().trim().max(500).optional()]), a)
       : [...dogrula(z.tuple([yilT, ayT, z.string().trim().min(1).max(200), idT]), a), ""] as const;
-    return islem(c.db, (q) => s.bolgeDestekEkle(q, yil, ay, bolge, magazaId, not ?? "", y));
+    return primIslem(c, (q) => s.bolgeDestekEkle(q, yil, ay, bolge, magazaId, not ?? "", y));
   },
   bolgeDestekSil: yazma([z.string().trim().min(1).max(200), idT], (q, y, [yil, ay, bolge, magazaId]) => s.bolgeDestekSil(q, yil, ay, bolge, magazaId, y)),
   magaza: yazma([magazaT], (q, y, [yil, ay, m]) => s.magazaYaz(q, yil, ay, m, y)),
@@ -109,7 +125,7 @@ export const primKanallari = {
     const g = await geciciDosya(c.db, c.kimlik!, yuklemeKimligi(yol), "prim");
     let d: PrimDosyasi;
     try { d = await c.isci.cagir<PrimDosyasi>("prim.oku", { yol: g.yol }, 600_000); } finally { await g.bitir(); }
-    return islem(c.db, (q) => dosyaYaz(q, yil, ay, d, g.dosyaAdi, y));
+    return primIslem(c, (q) => dosyaYaz(q, yil, ay, d, g.dosyaAdi, y));
   },
   async onizle(c: Ctx, a: unknown[]): Promise<PrimOnizleme> { kapi(c); const [yil, ay, deger, kota] = dogrula(z.tuple([yilT, ayT, parametreT, kotaDenemesiT.nullish()]), [a[0], a[1], a[2], a[3] ?? null]); return s.onizle(c.db, yil, ay, deger, kota ?? undefined); },
   /** Tablodaki ve sağ paneldeki önceki üç ay; kaydı olmayan ay dönmez. */
@@ -117,11 +133,11 @@ export const primKanallari = {
   async parametreler(c: Ctx): Promise<PrimParametreDonemi[]> { kapi(c); return s.parametreDonemleri(c.db); },
   async parametreKaydet(c: Ctx, a: unknown[]): Promise<{ etkilenen: string[] }> {
     const y = kapi(c), [d, deger, surum] = dogrula(z.tuple([donemT, parametreT, z.number().int().min(0)]), a);
-    return islem(c.db, (q) => s.parametreKaydet(q, d, deger, surum, y));
+    return primIslem(c, (q) => s.parametreKaydet(q, d, deger, surum, y));
   },
   async sayim(c: Ctx) { kapi(c); return s.sayimListe(c.db); },
   async sayimEkle(c: Ctx, a: unknown[]): Promise<number> {
     const y = kapi(c), [pid, kurus, aciklama] = dogrula(z.tuple([idT, z.number().int().min(-1e11).max(1e11).refine((k) => k !== 0, "tutar sıfır olamaz"), z.string().trim().min(1).max(300)]), a);
-    return islem(c.db, (q) => s.sayimElle(q, pid, kurus, aciklama, y));
+    return primIslem(c, (q) => s.sayimElle(q, pid, kurus, aciklama, y));
   },
 };

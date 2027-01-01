@@ -1,7 +1,7 @@
 /** Primler (yalnız sunucu sürümü, bütün firmalar): ay özeti, kişi tablosu ve döküm, kotalar, eşleştirme, mağazalar, sayım, parametreler. */
 import type { PrimAyi, PrimDegisenHucre, PrimEslesmeyen, PrimGorevGirdisi, PrimKisiMagazasi, PrimKisiSatiri, PrimMagazaGirdisi, PrimMagazaSatiri, PrimParametreDonemi, PrimSayimHareketi } from "../../../../shared/api";
 import { PRIM_CALISMA_YONTEMI, type PrimCalismaKisisi, type PrimCalismaOzeti, type PrimCalismaTuru } from "@bordro/db/prim-calisma";
-import type { PrimBolgeSatiri, PrimKontrolu } from "@bordro/db/tipler";
+import type { PrimBolgeSatiri, PrimKontrolu, PrimDuzenlemeAlani } from "@bordro/db/tipler";
 import { islemIzni } from "@/lib/alan-izin";
 import { AY_ADI, donemAdi } from "@/lib/donem";
 import { kullaniciIzinleri } from "../../moduller";
@@ -27,7 +27,7 @@ async function ayOku(b: Baglam): Promise<PrimAyi> {
 }
 const durum = (v: PrimAyi): Cift[] => {
   const o = v.ozet, n = o.oneri;
-  return [["Durum", o.durum === "GÖNDERİLDİ" ? "bordroya gönderildi" : o.durum === "YOK" ? "veri yok" : "taslak", o.durum === "GÖNDERİLDİ" ? "iyi" : "uyari"], ["Prim alan", `${o.primliSayisi}/${o.kisiSayisi}`], ["Toplam", para(o.toplamKurus)], ["Sayım", para(o.sayimKurus)], ["Net", para(o.netKurus), "iyi"],
+  return [["Mod", v.ayModu.acikAlanlar.length ? `düzenleme: ${v.ayModu.acikAlanlar.join(", ")}` : v.ayModu.yalitilmis ? "görüntüleme (kilitli)" : "görüntüleme (henüz bağımsızlaştırılmadı)"], ["Durum", o.durum === "GÖNDERİLDİ" ? "bordroya gönderildi" : o.durum === "YOK" ? "veri yok" : "taslak", o.durum === "GÖNDERİLDİ" ? "iyi" : "uyari"], ["Prim alan", `${o.primliSayisi}/${o.kisiSayisi}`], ["Toplam", para(o.toplamKurus)], ["Sayım", para(o.sayimKurus)], ["Net", para(o.netKurus), "iyi"],
     ...(n.bekleyen ? [["Bordro onayı bekleyen", String(n.bekleyen), "uyari"] as Cift] : []), ...(n.onayli ? [["Onaylı", String(n.onayli), "iyi"] as Cift] : []), ...(n.reddedilen ? [["Reddedilen", String(n.reddedilen), "hata"] as Cift] : [])];
 };
 const durduran = (v: PrimAyi) => v.ozet.kontroller.filter((k) => k.seviye === "DURDURUR" && k.adet);
@@ -46,6 +46,12 @@ const ayIslemleri = (b: Baglam, v: PrimAyi): Islem[] => {
   const o = v.ozet, eksik = durduran(v);
   return [
     ...(yazar() ? [
+      { ad: "Düzenleme bölümlerini seç", yazma: true, calis: () => formKaydet(b, `${ayAdi(b)} düzenleme modu`, (["veriler", "parametreler", "gonderim"] as const).filter(a => a === "veriler" || islemIzni(a === "parametreler" ? "prim.parametre" : "prim.gonder")).map(a => ({ ad: a, etiket: a === "veriler" ? "Prim verileri" : a === "parametreler" ? "Hesap parametreleri" : "Bordroya gönderim", t: "evet" })), Object.fromEntries(v.ayModu.acikAlanlar.map(a => [a, "1"])), d => api()["prim:ayModu"](b.yil, b.ay, (["veriler", "parametreler", "gonderim"] as PrimDuzenlemeAlani[]).filter(a => d[a] === "1"), v.ayModu.surum), { aciklama: "Yalnız bu ay açılır. Kaynaklar kendiliğinden yenilenmez; hiçbir bölüm seçilmezse ay kilitlenir." }) },
+      { ad: "Ayı kilitle", yazma: true, calis: () => onayla(b, `${ayAdi(b)} tüm düzenlemelere kapatılsın mı?`, () => api()["prim:ayModu"](b.yil, b.ay, [], v.ayModu.surum), () => "Ay kilitlendi.") },
+    ] : []),
+    ...(yazar() && v.ayModu.acikAlanlar.includes("veriler") ? [
+      { ad: "Bölge Müdürü gruplarından al", yazma: true, calis: () => onayla(b, "Bölge Müdürü grupları mağazalarıyla yalnız bu aya kopyalansın mı?", () => api()["prim:bolgeGruplarindanAl"](b.yil, b.ay), (s: { grup: number; magaza: number; uyarilar: string[] }) => `${s.grup} grup, ${s.magaza} mağaza alındı. ${s.uyarilar.join(". ")}`) },
+      { ad: "Bu ayın sayım borçlarını yenile", yazma: true, calis: () => onayla(b, "Bu ayın borç kopyası güncel bakiyeyle yenilensin mi?", () => api()["prim:ayBorcYenile"](b.yil, b.ay), () => "Bu ayın borç kopyası yenilendi.") },
       { ad: "Satışı Satış Geçmişi'nden al", yazma: true, calis: () => onayla(b, `${ayAdi(b)} satışı ve kotaları Satış Geçmişi'nden alınsın mı?`, () => api()["prim:gecmistenAl"](b.yil, b.ay), (s: any) => ["Satış alındı", ...s.uyarilar].join(". ")) },
       { ad: "Dosya al (mağaza kotası, kişisel kota, online paket, sayım)", yazma: true, calis: () => dosyaAl(b) },
       ...([["magaza", "Mağaza kotası"], ["kisisel", "Kişisel kota"], ["online", "Online paket"]] as const).map(([tur, ad]): Islem => ({ ad: `${ad} şablonu indir`, calis: () => dosya(b, () => api()["prim:sablon"](b.yil, b.ay, tur)) })),
@@ -56,7 +62,7 @@ const ayIslemleri = (b: Baglam, v: PrimAyi): Islem[] => {
         await api()["prim:sayimSecimi"](b.yil, b.ay, s === "evet");
       } },
     ] : []),
-    ...(islemIzni("prim.gonder") ? [
+    ...(islemIzni("prim.gonder") && v.ayModu.acikAlanlar.includes("gonderim") ? [
       ...(o.durum !== "GÖNDERİLDİ" || o.oneri.reddedilen > 0 || o.oneri.geriAlinan > 0 ? [{ ad: "Bordroya öner", yazma: true, calis: async () => {
         if (eksik.length) { await b.arac.bilgi("Önce bu eksikler tamamlanmalı", eksik.map((k) => bolum(`${k.metin} (${k.adet})`, k.ayrinti.map((a) => cift("!", a, "hata"))))); return false; }
         if (!o.primliSayisi) { b.arac.ileti("Bu ay prim alan kişi yok.", "uyari"); return false; }
@@ -69,6 +75,7 @@ const ayIslemleri = (b: Baglam, v: PrimAyi): Islem[] => {
 };
 /** Ayın verisini okuyan sekme: özet şeridi ve ay işlemleri hepsinde aynıdır. */
 function aySekmesi<R>(t: Omit<Sekme<R>, "yukle" | "islemler" | "kolonlar" | "ayrinti"> & {
+  alan?: PrimDuzenlemeAlani;
   /** Satırlardan önce okunacak ek veri */ once?: (b: Baglam, v: PrimAyi) => Promise<void>; satirlar: (v: PrimAyi) => R[]; ozet?: (v: PrimAyi) => Cift[]; uyarilar?: (v: PrimAyi) => string[];
   kolonlar: (v: PrimAyi, b: Baglam) => Kolon<R>[]; ayrinti?: (r: R, v: PrimAyi) => ReturnType<NonNullable<Sekme<R>["ayrinti"]>>;
   islemler?: (r: R | null, secili: R[], b: Baglam, v: PrimAyi) => Islem[];
@@ -77,9 +84,9 @@ function aySekmesi<R>(t: Omit<Sekme<R>, "yukle" | "islemler" | "kolonlar" | "ayr
   return sekme<R>({
     ...t,
     yukle: async (b): Promise<Yukleme<R>> => { const v = await ayOku(b); await t.once?.(b, v); return { satirlar: t.satirlar(v), ek: { v, b }, ozet: t.ozet?.(v) ?? durum(v), uyarilar: t.uyarilar?.(v) }; },
-    kolonlar: (ek) => { const e = ek as Ek; return e ? t.kolonlar(e.v, e.b) : []; },
+    kolonlar: (ek) => { const e = ek as Ek; return e ? t.kolonlar(e.v, e.b).map(k => e.v.ayModu.acikAlanlar.includes(t.alan ?? "veriler") ? k : { ...k, duz: undefined }) : []; },
     ayrinti: t.ayrinti && ((r, ek) => t.ayrinti!(r, (ek as NonNullable<Ek>).v)),
-    islemler: (r, s, b, ek) => { const e = ek as Ek; return e ? [...(t.islemler?.(r, s, b, e.v) ?? []), ...ayIslemleri(b, e.v)] : []; },
+    islemler: (r, s, b, ek) => { const e = ek as Ek; return e ? [...(t.islemler?.(r, s, b, e.v) ?? []).filter(i => !i.yazma || e.v.ayModu.acikAlanlar.includes(t.alan ?? "veriler")), ...ayIslemleri(b, e.v)] : []; },
   });
 }
 
@@ -384,29 +391,6 @@ function degerler(p: P): Deger[] {
   return l;
 }
 const degerMetni = (d: Deger, p: P) => { const v = d.oku(p); return d.tur === "tl" ? tam(Number(v)) : d.tur === "yuzde" ? oran(String(Math.round(Number(v) * 10000) / 100)) : oran(String(v)); };
-const etkilenen = (b: Baglam, s: { etkilenen: string[] }) => b.arac.ileti(s.etkilenen.length ? `Kaydedildi. Yeniden hesaplanan ay: ${s.etkilenen.map(donemAdi).join(", ")}` : "Kaydedildi.", "iyi");
-const parametreEkrani = (gecerlilik: string): Ekran => {
-  let d: PrimParametreDonemi | undefined, bg: Baglam;
-  const acik = () => !!d && !d.kilitli && islemIzni("prim.parametre");
-  return { baslik: `Prim parametreleri: ${donemAdi(gecerlilik)} ve sonrası`, sekmeler: [sekme<Deger>({
-    ad: "Değerler", anahtar: (r) => r.grup + r.ad,
-    yukle: async (b) => { bg = b; d = (await api()["prim:parametreler"]()).find((x) => x.gecerlilik === gecerlilik); return { satirlar: d ? degerler(d.deger) : [], ozet: d?.guncelleme ? [["Son değiştiren", d.guncelleyen], ["Tarih", zaman(d.guncelleme)]] : [], uyarilar: d?.kilitli ? ["Bu değerlerle bordroda onaylanmış prim var, değiştirilemez. Yeni değerler için yeni dönem açın."] : acik() ? ["Kaydedilen değer, bu dönemi kullanan ayların primini hemen yeniden hesaplar."] : [] }; },
-    kolonlar: () => [{ b: "Değer", d: (r) => r.ad, g: 52 }, { b: "Tutar / oran", t: "sag", d: (r) => degerMetni(r, d!.deger), ...(acik() ? { duz: async (r: Deger, m: string) => {
-      const v = r.tur === "tl" ? kurusOku(m) : r.tur === "yuzde" ? String(Math.round(Number(sayiOku(m)) * 100) / 10000) : sayiOku(m);
-      if (Number(v) < 0) throw new Error("Sıfır veya daha büyük bir sayı yazın");
-      const yeni = structuredClone(d!.deger); r.yaz(yeni, v as never);
-      etkilenen(bg, await api()["prim:parametreKaydet"](gecerlilik, yeni, d!.surum));
-    } } : {}) }, { b: "Bölüm", d: (r) => r.grup }],
-  })] };
-};
-async function donemAc(b: Baglam, l: PrimParametreDonemi[]) {
-  const son = l.at(-1)!;
-  const d = await b.arac.form("Yeni parametre dönemi", [{ ad: "a", etiket: "Başlangıç ayı", t: "ay", zorunlu: true, denetle: (x) => (x > son.gecerlilik ? null : `${donemAdi(son.gecerlilik)} ayından sonra olmalı`) }], { a: "" }, { aciklama: "Son dönemin değerleri kopyalanır; sonra tek tek değiştirirsiniz.", kaydet: async (x) => etkilenen(b, await api()["prim:parametreKaydet"](x.a!, son.deger, 0)) });
-  if (!d) return false;
-  b.arac.ac(parametreEkrani(d.a!));
-  return true;
-}
-
 /* ---- İkramiye ve merkez-depo çalışmaları: kurulum klasik görünümde, tutar ve öneri burada da yapılır ---- */
 const calismaKisileri = (id: number, ad: string): Ekran => ({ baslik: ad, sekmeler: [sekme<PrimCalismaKisisi>({
   ad: "Kişiler", anahtar: (r) => String(r.personelId), bos: "Kişi yok. Kişiler klasik görünümde eklenir.",
@@ -435,10 +419,14 @@ export const prim: Ekran = {
     sekme<PrimSayimHareketi>({ ad: "Sayım hareketleri", anahtar: (r) => String(r.id), bos: "Hareket yok.", yukle: async () => ({ satirlar: (await sayimOku()).hareketler }), kolonlar: [{ b: "Ad Soyad", d: (r) => r.adSoyad }, { b: "Tarih", d: (r) => zaman(r.zaman) }, { b: "Tür", d: (r) => SAYIM[r.tur] ?? "Düzeltme" }, { b: "Dönem", d: (r) => (r.donem ? donemAdi(r.donem) : "") }, { b: "Tutar", d: (r) => r.kurus, t: "kurus" }, { b: "Açıklama", d: (r) => r.aciklama, g: 50 }, { b: "Kaydeden", d: (r) => r.kaydeden }], islemler: (r, _s, b) => sayimEkle(b, r?.personelId) }),
     calismaSekmesi("İkramiye", "IKRAMIYE"), calismaSekmesi("Merkez – Depo", "MERKEZ_DEPO"),
     grafik,
-    sekme<PrimParametreDonemi>({ ad: "Parametreler", anahtar: (r) => r.gecerlilik, yukle: async () => { if (kullaniciIzinleri() === null) throw new Error("Prim yalnız sunucu sürümünde çalışır."); const l = await api()["prim:parametreler"](); return { satirlar: l, ek: l }; }, bos: "Parametre dönemi yok.",
-      kolonlar: [{ b: "Geçerli olduğu dönem", d: (r) => `${donemAdi(r.gecerlilik)} ve sonrası` }, { b: "Durum", d: (r) => (r.kilitli ? "kilitli (onaylı ay var)" : "değiştirilebilir"), renk: (r) => (r.kilitli ? "soluk" : "iyi") }, { b: "Son değiştiren", d: (r) => r.guncelleyen }, { b: "Tarih", d: (r) => (r.guncelleme ? zaman(r.guncelleme) : "") }],
-      ac: (r, b) => b.arac.ac(parametreEkrani(r.gecerlilik)),
-      islemler: (r, _s, b, ek) => [...(r ? [{ ad: "Değerleri aç", fn: "duzenle" as const, calis: () => b.arac.ac(parametreEkrani(r.gecerlilik)) }] : []), ...(islemIzni("prim.parametre") && (ek as PrimParametreDonemi[] | undefined)?.length ? [{ ad: "Yeni dönem", fn: "yeni" as const, yazma: true, calis: () => donemAc(b, ek as PrimParametreDonemi[]) }] : [])],
+    aySekmesi<Deger>({ ad: "Parametreler", alan: "parametreler", anahtar: r => r.grup + r.ad, satirlar: v => degerler(v.parametre),
+      kolonlar: (v, b) => [{ b: "Değer", d: r => r.ad, g: 52 }, { b: "Tutar / oran", t: "sag", d: r => degerMetni(r, v.parametre),
+        ...(islemIzni("prim.parametre") && v.ayModu.acikAlanlar.includes("parametreler") ? { duz: async (r: Deger, m: string) => {
+          const deger = r.tur === "tl" ? kurusOku(m) : r.tur === "yuzde" ? String(Math.round(Number(sayiOku(m)) * 100) / 10000) : sayiOku(m);
+          if (Number(deger) < 0) throw new Error("Sıfır veya daha büyük bir sayı yazın");
+          const yeni = structuredClone(v.parametre); r.yaz(yeni, deger as never);
+          await api()["prim:ayParametreKaydet"](b.yil, b.ay, yeni, v.ayModu.surum); b.arac.ileti("Yalnız bu ayın parametreleri kaydedildi.", "iyi");
+        } } : {}) }, { b: "Bölüm", d: r => r.grup }],
     }),
   ],
 };
