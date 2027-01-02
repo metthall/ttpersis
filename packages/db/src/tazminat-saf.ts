@@ -64,6 +64,7 @@ export const tazminatKaydiSql = (f: string, d: string, vt: "pg" | "sqlite") => {
       EXISTS (SELECT 1 FROM icra_dosyasi i WHERE i.personel_id = c.personel_id AND i.durum <> 'KAPANDI') AS icra
     FROM ${vt === "pg" ? CIKISLAR_PG : CIKISLAR_SQLITE} c JOIN personel p ON p.id = c.personel_id JOIN sube s ON s.id = p.sube_id
     WHERE p.firma_id = ${f} AND ${ay} = ${d} AND (c.kidem_brut_kurus > 0 OR c.ihbar_kurus > 0)
+      ${vt === 'pg' ? "AND EXISTS (SELECT 1 FROM tazminat_bordrosu tb WHERE tb.personel_id=c.personel_id AND tb.cikis_tarihi=c.cikis_tarihi AND tb.durum='KESINLESEN')" : ''}
     ORDER BY c.cikis_tarihi, c.id`;
 };
 

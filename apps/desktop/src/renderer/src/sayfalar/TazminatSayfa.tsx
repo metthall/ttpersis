@@ -51,15 +51,15 @@ export default function TazminatSayfa() {
         <TabsList className="max-w-full w-fit justify-start overflow-x-auto overflow-y-hidden">
           {hesapAcik && <TabsTrigger value="hesap">Tazminat Hesabı</TabsTrigger>}
           <TabsTrigger value="bordro">Tazminat Bordroları</TabsTrigger>
-          <TabsTrigger value="tahakkuk">Tahakkuk dökümü</TabsTrigger>
+          <TabsTrigger value="tahakkuk">Kesinleşen tahakkuklar</TabsTrigger>
           <TabsTrigger value="yuk">Tazminat Yükü</TabsTrigger>
         </TabsList>
         {hesapAcik && <TabsContent forceMount value="hesap" className="flex flex-1 flex-col gap-3 data-[state=inactive]:hidden"><TazminatCalisma key={`${kayit?.id ?? "yeni"}-${kayit?.surum ?? yeniNo}`} silindi={()=>{setKirli(false);setKayit(null);setYeniNo(n=>n+1);setSekme("bordro");}} kirliDegisti={setKirli} kayit={kayit} yeni={() => { if(!ayrilabilir())return;setKirli(false);setKayit(null);setYeniNo(n=>n+1); }} kaydedildi={b=>{setKirli(false);setKayit(b);setAy(b.cikisTarihi.slice(0,7));}} /></TabsContent>}
         <TabsContent value="bordro" className="flex flex-1 flex-col gap-3"><TazminatBordrolari donem={ay} donemDegisti={setAy} ac={b=>{if(!ayrilabilir())return;setKirli(false);setKayit(b);setSekme("hesap");}} /></TabsContent>
         <TabsContent value="tahakkuk" className="flex flex-1 flex-col gap-3">
-          <RaporGorunumu duzenle={hesapAcik&&islemIzni("cikis.yaz")&&islemIzni("bordro.yaz")&&islemIzni("alan.ucret.degistir")?(pid,t)=>{void eskiAc(pid,t);}:undefined} duzenleniyor={duzenleniyor} istek={ay ? { tur: "tazminat", yil: Number(ay.slice(0, 4)), ay: Number(ay.slice(5, 7)) } : null} bos="Bu ay kıdem ya da ihbar tazminatı doğan çıkış yok."
+          <RaporGorunumu duzenle={hesapAcik&&islemIzni("cikis.yaz")&&islemIzni("bordro.yaz")&&islemIzni("alan.ucret.degistir")?(pid,t)=>{void eskiAc(pid,t);}:undefined} duzenleniyor={duzenleniyor} istek={ay ? { tur: "tazminat", yil: Number(ay.slice(0, 4)), ay: Number(ay.slice(5, 7)) } : null} bos="Bu ay kullanıcı tarafından kesinleştirilmiş tazminat bordrosu yok."
             secim={<><span className="text-muted-foreground">Çıkış ayı</span><Input type="month" aria-label="Çıkış ayı" className="h-8 w-44" value={ay} onChange={(e) => setAy(e.target.value)} /></>} />
-          <BilgiSeridi>Eski çıkış kayıtları sizin tarafınızdan kesinleştirilmiş sayılmaz; onay durumu sütununda ayrılır. Satırdaki Düzenle ile taslağa alabilir, hesap ekranında değiştirebilir veya silebilirsiniz. Kesinleşen kayıtlar vergi ve ödeme planına kaynak olur; plan oluşması ödeme yapıldığı anlamına gelmez. Vergiler MuhSGK'ya (muhtasar) katılır; net tutar Ödemeler &gt; Finans'ta "Bordro &amp; Hukuktan Çek" ile ödeme planına alınır. Ödeme, Finans hareketi kaydedilince gerçekleşir.</BilgiSeridi>
+          <BilgiSeridi>Bu döküm, toplamlar ve çıktılar yalnız sizin kesinleştirdiğiniz tazminat bordrolarını içerir. Eski çıkış kayıtları ve taslaklar dahil edilmez. Kesinleşen kayıtlar vergi ve ödeme planına kaynak olur; ödeme, Finans hareketi kaydedilince gerçekleşir.</BilgiSeridi>
         </TabsContent>
         <TabsContent value="yuk" className="flex flex-1 flex-col gap-3">
           <RaporGorunumu istek={tarih ? { tur: "karsilik", tarih } : null} bos="Bu tarihte çalışan yok."

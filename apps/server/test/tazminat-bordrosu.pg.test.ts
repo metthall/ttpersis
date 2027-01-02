@@ -12,6 +12,7 @@ import { maasOdemeKanallari } from '../src/rpc/maas-odeme.js';
 import { CIKISLAR_PG } from '@bordro/db/tazminat-saf';
 import { odemeMutabakatlari } from '../src/bordro/odeme-mutabakat.js';
 import { yenidenIseGirisTx } from '../src/rpc/istihdam.js';
+import { tazminatBordrosu } from '../src/rpc/rapor-merkezi.js';
 describe.skipIf(process.env.TT_IZOLE_DENEME!=='1')('Bağımsız tazminat ve ödeme eşitliği',()=>{
   let yonetim:Havuz,db:Havuz,firma:number,sube:number,pid:number,merkez:number;
   const sema=`t_tazminat_${Date.now().toString(36)}`;
@@ -40,9 +41,11 @@ describe.skipIf(process.env.TT_IZOLE_DENEME!=='1')('Bağımsız tazminat ve öde
   });
   it('taslak / kesin / yeniden taslak; sürüm çakışması ve etkin tahakkuk',async()=>{
     const b=await tazminatKaydet(db,k,null,g(),null,null);expect(b.durum).toBe('TASLAK');
+    expect((await tazminatBordrosu(db,k,firma,2026,12)).satirlar).toHaveLength(0);
     await expect(tazminatKaydet(db,k,null,{...g(),cikis:{...g().cikis,cikisTarihi:'2026-12-28'}},null,null)).rejects.toMatchObject({durum:409});
     expect((await db.query(`SELECT * FROM ${CIKISLAR_PG} c WHERE c.personel_id=$1 AND c.ihbar_kurus>0`,[pid])).rows).toHaveLength(0);
     let s=await tazminatDurum(db,k,null,b.id,b.surum,'KESINLESEN');expect(s.durum).toBe('KESINLESEN');
+    expect((await tazminatBordrosu(db,k,firma,2026,12)).satirlar.map(r=>r.personelId)).toContain(pid);
     const bd=await bordroGetir(db,firma,2026,12,pid);expect(bd.satirlar[0]!.sonuc!.tazminat).toBeTruthy();expect(bd.satirlar[0]!.puantaj.primGunu).toBe(30);
     await expect(puantajYaz(db,'test',null,firma,2026,12,[{personelId:pid,puantaj:{...bd.satirlar[0]!.puantaj,ucretKurus:5000000}}],false)).rejects.toMatchObject({kod:'tazminat-kaynak-degisti'});
     await expect(tazminatDurum(db,k,null,b.id,b.surum,'TASLAK')).rejects.toMatchObject({durum:409});
@@ -91,6 +94,7 @@ describe.skipIf(process.env.TT_IZOLE_DENEME!=='1')('Bağımsız tazminat ve öde
   });
   it('eski tahakkuktan taslağa geçiş aynı işlemde açık ödeme planını kapatır ve izni korur',async()=>{
     await db.query('UPDATE cikis_kaydi SET tazminat_oneri=FALSE WHERE personel_id=$1',[merkez]);
+    expect((await tazminatBordrosu(db,k,firma,2026,12)).satirlar.map(r=>r.personelId)).not.toContain(merkez);
     await finansKanallari.senkronize(db,k,[firma,2026,12],null);
     const plan=(await db.query(`SELECT id FROM finans_odeme WHERE personel_id=$1 AND tur='TAZMINAT' AND durum<>'IPTAL'`,[merkez])).rows[0];expect(plan).toBeTruthy();
     const b=await tazminatEskiTaslak(db,k,null,merkez,'2026-12-20');
