@@ -352,6 +352,56 @@ function Veri-Aktar([string]$yon) {
   if ($k) { Node-Betigi "db-tasi.mjs" @("al", "--yalniz-admin", "--klasor=$k") }
 }
 
+function Access-Raporlama([string]$islem) {
+  Baslik "Access raporlama hesabı"
+  if ($islem -notin "kur", "kapat") { Hata "İşlem kur veya kapat olmalı."; return }
+  $rol = (Read-Host "  Hesap adı (tt_access_ ile başlamalı; boş = vazgeç)").Trim()
+  if (-not $rol) { return }
+  if ($rol -cnotmatch '^tt_access_[a-z0-9_]{1,30}$') { Hata "Geçersiz Access hesap adı."; return }
+  $firmalar = ""; $ucret = "0"; $parola = $null
+  if ($islem -eq "kur") {
+    $firmalar = (Read-Host "  İzin verilen firma kimlikleri (virgülle; ör. 1,2)").Trim()
+    if ($firmalar -notmatch '^\s*[1-9][0-9]*\s*(,\s*[1-9][0-9]*\s*)*$') { Hata "Geçerli firma kimliklerini yazın."; return }
+    $cevap = (Read-Host "  Bu firmaların ücret/bordro raporları da açılsın mı? (e/H)").Trim()
+    if ($cevap -ieq "e") { $ucret = "1" }
+    $parola = Read-Host "  Yeni Access parolası (20-128 ASCII karakter; Türkçe harf yok; görünmez)" -AsSecureString
+    $tekrar = Read-Host "  Access parolasını tekrar yazın" -AsSecureString
+  }
+  $yonetici = (Read-Host "  PostgreSQL yönetici hesabı (boş = $($script:DbYonetici))").Trim()
+  if (-not $yonetici) { $yonetici = $script:DbYonetici }
+  $yonParola = Read-Host "  PostgreSQL yönetici parolası (görünmez)" -AsSecureString
+  # Sırlar yalnız alt sürecin ortamında; dosyaya, komut satırına ve çıktıya yazılmaz.
+  $adlar = @("TT_DB_ADMIN_USER", "TT_DB_ADMIN_PASSWORD", "TT_ACCESS_ROLE", "TT_ACCESS_PASSWORD", "TT_ACCESS_COMPANIES", "TT_ACCESS_SALARY")
+  $once = @{}
+  foreach ($ad in $adlar) { $once[$ad] = [Environment]::GetEnvironmentVariable($ad, "Process") }
+  function Gizli-Coz($deger) {
+    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($deger)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+  }
+  try {
+    $env:TT_ACCESS_PASSWORD = ""
+    if ($islem -eq "kur") {
+      $env:TT_ACCESS_PASSWORD = Gizli-Coz $parola
+      if ($env:TT_ACCESS_PASSWORD -cne (Gizli-Coz $tekrar)) { Hata "Access parolaları eşleşmiyor; hesap açılmadı."; return }
+    }
+    $env:TT_DB_ADMIN_USER = $yonetici
+    $env:TT_DB_ADMIN_PASSWORD = Gizli-Coz $yonParola
+    $env:TT_ACCESS_ROLE = $rol
+    $env:TT_ACCESS_COMPANIES = $firmalar
+    $env:TT_ACCESS_SALARY = $ucret
+    Push-Location $script:Repo
+    try {
+      & node --import tsx (Join-Path $script:Repo "packages\db-pg\src\access-reporting-cli.ts") $islem
+      if ($LASTEXITCODE -ne 0) { throw "Access işlemi tamamlanamadı. Ekrandaki açıklamayı kontrol edin." }
+    } finally { Pop-Location }
+  } finally {
+    foreach ($ad in $adlar) { [Environment]::SetEnvironmentVariable($ad, $once[$ad], "Process") }
+    if ($parola) { $parola.Dispose(); $tekrar.Dispose() }
+    $yonParola.Dispose()
+  }
+}
+
 function Kurulum {
   Baslik "Kurulum / onarım"
   Write-Host "  1) Sunucu hizmeti (TTPersis): denetim (hiçbir şey değişmez)"
@@ -366,6 +416,7 @@ function Kurulum {
   Write-Host "  11) Yedekleri Google Drive'a kopyala (yönetici gerekir)   12) Drive kopyasını kapat"
   Write-Host "  13) Eski sistemin yedeğini bu sunucuya al (yönetici gerekir)   14) Aktarımı geri al (yönetici gerekir)"
   Write-Host "  15) Yerel yapay zekâ modelini kur (yönetici gerekir)   16) Yerel modeli kaldır (yönetici gerekir)"
+  Write-Host "  17) Access raporlama hesabı aç   18) Access raporlama hesabını kapat (PostgreSQL yöneticisi gerekir)"
   Write-Host "  q) Geri"
   Write-Host "  İlk kurulumda sıra: 7, 8 (veritabanı), 3 (sertifika), 1, 2 (sunucu), 10 (yedek), 11 (Drive kopyası)." -ForegroundColor DarkGray
   if (Get-ScheduledTask -TaskName "HRStudioSunucu", "HRStudioSaglik" -ErrorAction SilentlyContinue) { Write-Host "  Eski sistemin zamanlanmış görevi bu bilgisayarda var; bu menü ona dokunmaz." -ForegroundColor DarkGray }
@@ -387,6 +438,8 @@ function Kurulum {
     "14" { Veri-Aktar "geri" }
     "15" { Alt-Surec "_model-kur" }
     "16" { Alt-Surec "_model-kaldir" }
+    "17" { Access-Raporlama "kur" }
+    "18" { Access-Raporlama "kapat" }
     default { }
   }
 }
@@ -1857,6 +1910,7 @@ function Yardim {
   Write-Host "  ttpersis geri-yukle      yedeği deneme veritabanına açıp sınar (canlıya dokunmaz)"
   Write-Host "  ttpersis ozel [ad]       ops\custom içindeki betikleri listeler/çalıştırır"
   Write-Host "  ttpersis cihaz           onaylı ve bekleyen bilgisayarlar (cihaz onayla KOD | cihaz kapat)"
+  Write-Host "  ttpersis access-kur|access-kapat   salt okunur Access hesabı (bilgileri sorar)"
   Write-Host "  guncelle | eve-al | kur"
 }
 
@@ -1910,6 +1964,8 @@ switch ($Komut.ToLowerInvariant()) {
     Goster-Log $sat $canli
   }
   "ayar" { Goster-Ayar }
+  "access-kur" { Access-Raporlama "kur" }
+  "access-kapat" { Access-Raporlama "kapat" }
   "cihaz" { Cihaz-Onayi ([string]($Arg | Select-Object -First 1)) ([string]($Arg | Select-Object -Skip 1 -First 1)); exit $script:sonKod }
   "yedek" { Yedek-Al }
   "baslat" { Hizmet-Islem "baslat" }

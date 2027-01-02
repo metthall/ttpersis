@@ -10,6 +10,7 @@ import type { Havuz } from "@bordro/db-pg";
 
 /** Bu tablolar okuma rolüne hiç verilmez (parola/oturum/yetki/sır, kullanıcıya özel veya ikili içerik). */
 export const DB_DISLANAN: readonly string[] = [
+  "access_rapor_yetki", // Access firma/ücret kapsamını yalnız veritabanı yöneticisi yönetir.
   "tazminat_bordrosu",
   "prim_ay_yalitim", // Aylık kopyadaki kişi ve kaynak bilgileri yalnız prim kanallarından okunur.
   "kullanici", "oturum", "cihaz", "giris_denemesi", "ayar", "rol", "rol_izin", "rol_grup", "izin_grubu", "izin_grubu_izin",

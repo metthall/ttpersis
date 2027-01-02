@@ -7,7 +7,7 @@ Göç **0104**, `belge_okuma_sablonu.ad` için Türkçe harf eşitliği ve NFC n
 Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) eski masaüstü sürümünün katmanıdır; kodu korunur ve SQLite→PostgreSQL taşıma aracı ona dayanır.
 
 ## Göç (migration) kuralları
-- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0107_tazminat_kisi_ay_tekilligi.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v53). Numara atlanmaz, yeniden kullanılmaz.
+- Göç numaraları **sıralı ve boşluksuzdur.** Eklemeden önce klasörün sonunu oku: PostgreSQL `packages/db-pg/migrations` (son: `0108_access_raporlama.sql`), SQLite `packages/db/src/migrasyonlar.ts` (son: v53). Numara atlanmaz, yeniden kullanılmaz.
 - **Yayımlanmış göç değiştirilmez.** Yorum ve boşluk dahil tek karakter bile değişse dosyanın sağlaması (sha256) bozulur ve o göçün uygulandığı her veritabanı "uygulandıktan sonra değiştirilmiş" hatasıyla açılmaz. Toplu "ad değiştir" işlemlerinde `migrations/` hariç tutulur.
 - **Yalnız ekleme:** yeni tablo/sütun/indeks, `IF NOT EXISTS`. Sütun/tablo silme, yeniden adlandırma, veri değiştirme/silme yok; gerekirse önce ekle, sonra ayrı sürümde (Metin onayıyla) temizle.
 - Gerçek veride çalışacak göç, **dolu bir veritabanında** (uydurma veriyle) denenmeden birleşmez; geri dönüş yolu (yedek) PR açıklamasına yazılır. Eski sürüm yeni sütunu yok sayabilmelidir.
@@ -51,6 +51,8 @@ Etkin veritabanı **PostgreSQL**'dir (`packages/db-pg`). SQLite (`packages/db`) 
 - Örnek verili yerel deneme kendi kümesini kullanır (`.araclar/yerel-deneme/`) ve gerçek ortama bağlanmaz.
 
 ## Database ekranı (salt okunur SQL)
+
+Access raporlaması ayrı hesaplarla çalışır: göç **0108**, korumalı `access_rapor_yetki` tablosu ve `v_access_personel`, `v_access_bordro_satirlari`, `v_access_bordro_aylik` görünümlerini ekler. Firma kapsamı oturum hesabına bağlıdır; bordro kaynakları ücret izni ister. Ham tablolar, TC/IBAN ve iletişim alanları açılmaz. Ortak personel/bordro tipleri değişmez. Kurulum ve sınırlar: [Access raporlama](sunucu/access-raporlama.md).
 Yalnız `sql.calistir` + tüm firmalar + tüm `alan.*` izni olan kullanıcıya (varsayılan Yönetici) ve **ayrı salt okunur PostgreSQL rolü** kuruluysa açılır. Parola/oturum/yetki/sır tabloları rolden dışlıdır; her sorgu denetim izine yazılır; tek ifade, en çok 5.000 satır.
 
 ## Ölçek ve ileri okuma

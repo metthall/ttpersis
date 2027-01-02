@@ -1,5 +1,7 @@
 # SQLite → PostgreSQL migration eşlemesi
 
+**0108_access_raporlama:** Yalnız PostgreSQL. `access_rapor_yetki` firma/ücret kapsamı tablosu ve `v_access_personel`, `v_access_bordro_satirlari`, `v_access_bordro_aylik` güvenlik bariyerli rapor görünümleri. Bordro hesabı yapılmaz; rol yalnız izinli görünümleri okur. [Kurulum](../../../docs/sunucu/access-raporlama.md).
+
 | PG dosyası | İçerdiği | SQLite karşılığı (son hali) |
 |---|---|---|
 | 0001_cekirdek | ayar, firma, sube, lokasyon, kisi, personel (+sicil tetikleyicileri), personel_gecmis, istihdam_gecmisi, avans, odeme_tanimi, kesinti_tanimi, parametre_seti, bordro_donemi, bordro_satiri, bordro_odeme, denetim_izi (yalnız ekleme), v_personel, v_bordro | v1–v44'ün birleşik son hali |
