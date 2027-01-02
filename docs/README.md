@@ -20,6 +20,7 @@ Bu dizin **güncel** belgeleri içerir. Geçmiş, faz notları ve eski kararlar 
 | `sunucu/config.md` | `TT_` ayar anahtarları, `server.env`, secrets, öncelik sırası |
 | `sunucu/yedek-guncelleme.md` | Yedek, geri yükleme, güncelleme, eve alma |
 | `sunucu/baglantilar.md` | Dış bağlantılar (Drive, Gmail, MCP, Notion…) |
+| `sunucu/access-raporlama.md` | Access salt okunur ODBC bağlantısı, rapor kaynakları ve kurulum |
 | `arsiv/` | Tarihçe, faz notları, kararlar, açık noktalar, eski belgelerin envanteri |
 
 Kural: yeni belge ilgili klasöre konur; kök `docs/` altına yalnız bu dizinde sayılanlar girer. Bir modül değişirse ilgili belge aynı PR'da güncellenir.

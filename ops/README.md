@@ -1,5 +1,7 @@
 # ops — sunucu işletimi
 
+**Access raporlama:** Kurulum menüsü **9 → 17** (`access-kur`) firma/ücret kapsamlı salt okunur hesap açar; **9 → 18** (`access-kapat`) girişi kapatır ve oturumları keser. Parola dosyaya yazılmaz. Gerçek sunucuda henüz denenmedi; güncelleme akışı değişmez. [Kurulum ve Access bağlantısı](../docs/sunucu/access-raporlama.md).
+
 Sunucuyu kuran, çalıştıran, yedekleyen ve güncelleyen her şey burada. Kökteki `ttpersis.cmd` bu klasördeki `ttpersis.ps1` menüsünü açar.
 
 | Yol | Ne |

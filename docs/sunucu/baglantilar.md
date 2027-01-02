@@ -1,5 +1,7 @@
 # Bağlantılar (connector)
 
+**Access raporlaması:** AI bağlantılarından bağımsız, firma kapsamlı salt okunur ODBC bağlantısıdır. Göç 0108 ve hesap açma/kapatma aracı hazır; gerçek Access bağlantısı henüz denenmedi. Kurulum: [Access ile özel sorgu ve rapor](access-raporlama.md).
+
 **Durum:** Google Drive yedek kopyası, Google Workspace, veri kaynakları, dış API/MCP (deneme) ve **AI > Bağlantılar** ekranı (Notion, Craft, Miro, Telegram, MCP sunucusu, HTTP servisi, klasör, webhook) yazıldı; durumları `/admin` > Bağlantılar bölümünde görünür. Yeni bağlantılar sahte servislerle sınandı, gerçek hesaplarla henüz denenmedi. Sunucu uyarılarını e-posta/Telegram ile gönderme ve Multinet **planlı**. Sunucu iki yönde dış sistemlerle konuşur. Metin'e göre bağlantılar için veri kısıtı sorun değildir; **TC ve IBAN gönderilmez, ad ve ücret gidebilir** (Metin, 29 Aralık 2026).
 
 ## Yön 1: sunucu MCP sunucusu olur
